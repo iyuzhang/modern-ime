@@ -25,7 +25,8 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "$smoke_root/config/fcitx5" "$smoke_root/data/fcitx5/addon" \
-  "$smoke_root/data/fcitx5/inputmethod" "$smoke_root/state" "$smoke_root/bin"
+  "$smoke_root/data/fcitx5/inputmethod" "$smoke_root/state" "$smoke_root/bin" "$smoke_root/cache"
+install -d -m 0700 "$smoke_root/runtime"
 install -m 0644 "$source_dir/tests/fixtures/fcitx-profile-modernime" \
   "$smoke_root/config/fcitx5/profile"
 sed "s|^Library=.*|Library=$engine_library|" \
@@ -37,6 +38,8 @@ ln -s "$candidate_ui_executable" "$smoke_root/bin/modern-ime-candidate-ui"
 export XDG_CONFIG_HOME="$smoke_root/config"
 export XDG_DATA_HOME="$smoke_root/data"
 export XDG_STATE_HOME="$smoke_root/state"
+export XDG_RUNTIME_DIR="$smoke_root/runtime"
+export XDG_CACHE_HOME="$smoke_root/cache"
 export XDG_DATA_DIRS="$smoke_root/data:/usr/share"
 export QT_IM_MODULE=fcitx
 export XMODIFIERS=@im=fcitx
@@ -60,6 +63,33 @@ if [[ -z $service_ready ]]; then
   cat "$smoke_root/service.log" >&2
   exit 5
 fi
+
+service_call() {
+  local method=$1
+  shift
+  gdbus call --session --dest org.modernime.Service1 --object-path /org/modernime/Service1 \
+    --method "org.modernime.Service1.$method" "$@"
+}
+config_file="$smoke_root/config/modern-ime/config.json"
+initial_config=$(service_call GetConfig)
+mv "$config_file" "$config_file.saved"
+mkdir "$config_file"
+failed_config=$(service_call UpdateConfig '{"protocol_version":1,"input_mode":"english"}')
+if [[ $failed_config != '(false,)' || $(service_call GetConfig) != "$initial_config" ]]; then
+  printf 'A failed config write changed the live settings.\n' >&2
+  exit 13
+fi
+rmdir "$config_file"
+mv "$config_file.saved" "$config_file"
+
+for token in ok pr; do
+  for _ in 1 2; do
+    if [[ $(service_call RecordInputPreference "$token" '' true) != '(true,)' ]]; then
+      printf 'Could not record a literal preference for %s.\n' "$token" >&2
+      exit 17
+    fi
+  done
+done
 
 fcitx5 -D --disable=all --enable=modernime,dbus,dbusfrontend,xim,keyboard \
   >"$smoke_root/fcitx.log" 2>&1 &
@@ -98,12 +128,39 @@ if [[ $active_input_method != modernime ]]; then
   cat "$smoke_root/fcitx.log" >&2
   exit 4
 fi
+
+assert_candidate_status() {
+  local expected=$1 status=
+  for _ in $(seq 1 30); do
+    status=$(gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
+      --method org.modernime.UI1.Status 2>/dev/null || true)
+    if [[ $status == *"$expected"* ]]; then return; fi
+    sleep 0.02
+  done
+  printf 'Candidate UI did not show %s. Last snapshot: %s\n' "$expected" "$status" >&2
+  exit 14
+}
+
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
-# Page two, item six is the prefix candidate “妙”. The next candidate list
-# must remain active; item five then selects “控触摸板” for the remaining input.
 xdotool key --window "$window_id" Page_Down
-xdotool key --window "$window_id" 6
-xdotool key --window "$window_id" 5
+assert_candidate_status '"page":2'
+xdotool key --window "$window_id" Page_Up 4
+assert_candidate_status '"preedit":"妙kongchumoban"'
+xdotool key --window "$window_id" --repeat 12 --delay 2 BackSpace
+assert_candidate_status '"preedit":"妙"'
+xdotool key --window "$window_id" BackSpace
+assert_candidate_status '"preedit":"miao"'
+xdotool key --window "$window_id" Escape
+
+xdotool type --window "$window_id" --delay 10 miaokongchumoban
+xdotool key --window "$window_id" 4
+xdotool key --window "$window_id" --repeat 12 --delay 2 BackSpace
+xdotool type --window "$window_id" --delay 10 nihao
+assert_candidate_status '"preedit":"妙nihao"'
+xdotool key --window "$window_id" space
+
+xdotool type --window "$window_id" --delay 10 miaokongchumoban
+xdotool key --window "$window_id" 4 7
 
 # The segmented commit must also learn the complete reading/output pair and
 # refresh the running engine. Wait until the asynchronous D-Bus write is
@@ -206,6 +263,16 @@ xdotool type --window "$window_id" --delay 10 nihao
 xdotool key --window "$window_id" period
 xdotool type --window "$window_id" --delay 10 git
 xdotool key --window "$window_id" Return
+text_after_git='妙你好妙控触摸板妙控触摸板 git status ls, ll React std::vector main make sha256 你好 agent你好 gitlab agent 你好 /usr/local/bin --help 你好.git'
+
+for token in ok pr; do
+  xdotool key --window "$window_id" space
+  xdotool type --window "$window_id" --delay 10 "$token"
+  assert_candidate_status "\"preedit\":\"$token\""
+  xdotool key --window "$window_id" Return
+  assert_candidate_status '"preedit":""'
+done
+xdotool key --window "$window_id" Return space
 
 # Neither a normal Control shortcut nor a short Control press may toggle mode.
 xdotool key --window "$window_id" ctrl+c
@@ -243,6 +310,35 @@ xdotool key --window "$window_id" ctrl+alt+space
 xdotool type --window "$window_id" --delay 10 git
 xdotool key --window "$window_id" space
 
+xdotool key --window "$window_id" ctrl+slash
+xdotool type --window "$window_id" --delay 10 shang
+assert_candidate_status '"preedit":"shang"'
+xdotool key --window "$window_id" ctrl+slash
+assert_candidate_status '"preedit":"shang"'
+xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 shao
+xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 '(nihao'
+xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 gitgui
+xdotool key --window "$window_id" space
+
+navigation_config='{"protocol_version":1,"next_candidate_hotkey":"Down"}'
+if [[ $(service_call UpdateConfig "$navigation_config") != '(true,)' ]]; then
+  printf 'Could not bind Down to the next candidate.\n' >&2
+  exit 15
+fi
+sleep 0.2
+xdotool type --window "$window_id" --delay 10 miaokongchumoban
+assert_candidate_status '"preedit":"miaokongchumoban"'
+xdotool key --window "$window_id" Down Down
+assert_candidate_status '"selected":1'
+assert_candidate_status '"page":1'
+xdotool key --window "$window_id" Escape
+
+xdotool key --window "$window_id" F8
+assert_candidate_status '"voice_error":"AudioDeviceMissing"'
+
 # Explicit English mode remains available as a predictable escape hatch and
 # forwards the original key stream without opening a composition.
 english_config='{"protocol_version":1,"input_mode":"english"}'
@@ -260,17 +356,24 @@ xdotool type --window "$window_id" --delay 10 EnglishMode
 wait "$client_pid"
 client_pid=
 result=$(sed -n 's/^RESULT=//p' "$smoke_root/client.log")
-return_count=$(sed -n 's/^RETURN_COUNT=//p' "$smoke_root/client.log")
-expected='妙控触摸板妙控触摸板 git status ls, ll React std::vector main make sha256 你好 agent你好 gitlab agent 你好 /usr/local/bin --help 你好.gitgit 你好 git EnglishMode'
+return_events=$(sed -n '/^RETURN_\(PRESS\|RELEASE\)=/p' "$smoke_root/client.log")
+slash_shortcut_count=$(sed -n 's/^SLASH_SHORTCUT_COUNT=//p' "$smoke_root/client.log")
+expected="$text_after_git ok pr git 你好 git 上少(你好 gitgui EnglishMode"
 if [[ $result != "$expected" ]]; then
   printf 'Expected %s, got %s\n' "$expected" "$result" >&2
   cat "$smoke_root/fcitx.log" >&2
   cat "$smoke_root/service.log" >&2
   exit 3
 fi
-if [[ $return_count != 1 ]]; then
-  printf 'Expected one forwarded Return after a confident literal token, got %s\n' "$return_count" >&2
+expected_return_events=$(printf 'RETURN_PRESS=%s\nRETURN_RELEASE=%s\n' \
+  "$text_after_git" "$text_after_git" "$text_after_git ok pr" "$text_after_git ok pr")
+if [[ $return_events != "$expected_return_events" ]]; then
+  printf 'Unexpected Return events, with text at each event:\n%s\n' "$return_events" >&2
   cat "$smoke_root/fcitx.log" >&2
   exit 7
+fi
+if [[ $slash_shortcut_count != 2 ]]; then
+  printf 'Expected two Ctrl+/ shortcuts in the application, got %s\n' "$slash_shortcut_count" >&2
+  exit 16
 fi
 printf 'fcitx_composition_result=%s\n' "$result"

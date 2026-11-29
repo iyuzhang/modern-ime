@@ -24,7 +24,7 @@ Modern IME 是一个面向 Fcitx5 的本地输入法，将全拼、英文原文�
 - 语音识别尚无完整数字/日期逆规范化和 VAD 自动结束；普通话模型不适合长段中英混说。
 - 真实口音、噪声和蓝牙设备仍需用用户授权录制的固定语料持续做 CER 回归。
 - 候选窗尚不支持鼠标选择，视觉样式和长候选布局仍需改进。
-- 安装脚本需要把 Fcitx 插件写入系统 ABI 目录，因此当前要求可用的非交互 `sudo`。
+- 从源码部署需要使用 `sudo` 将 Fcitx 插件写入系统 ABI 目录。
 - 模型与 sherpa-onnx 运行时由安装脚本下载，不存放在仓库中；音频只在内存中处理。
 
 ## 使用截图
@@ -46,10 +46,14 @@ Modern IME 是一个面向 Fcitx5 的本地输入法，将全拼、英文原文�
 推荐使用 Debian 安装包。拿到项目生成的 `.deb` 后，在文件所在目录运行：
 
 ```bash
-sudo apt install ./modern-ime_0.1.6_amd64.deb
+sudo apt install ./modern-ime_0.1.7_amd64.deb
 ```
 
 安装完成后，从应用菜单打开“Modern 输入法”，点击“启用 Modern IME”，再用 `Ctrl+Space` 或 Fcitx 输入法切换器选择它。首次使用语音时，在设置的“语音”页点击“下载离线语音模型”；键盘输入不需要下载模型。
+
+升级后可重新登录桌面来加载新版。需要保留已打开的应用时，先退出 Fcitx，等旧进程结束后再启动 Fcitx。这个顺序也能恢复 Firefox Snap 在 Fcitx 重启后丢失的输入法连接。
+
+如果以前运行过源码安装脚本，请在装好 `.deb` 后从仓库运行 `./tools/uninstall-user.sh`，再重新登录桌面。脚本会清理旧的用户安装文件，保留 `.deb`、Fcitx 配置、个人词库和语音模型。迁移前可以用 `/usr/bin/modern-ime-settings` 直接打开包内的设置程序。
 
 语音输入时按住 `F8` 说话、松开提交。候选窗会立即显示连接或聆听状态；实时文字保持低延迟原文预览，只在松开后对完整结果恢复标点。标点模型异常会自动退回未加标点的识别文本，不会中断语音进程。
 
@@ -74,7 +78,7 @@ ctest --test-dir build-release --output-on-failure
 ./tools/install-user.sh build-release
 ```
 
-源码安装默认只安装键盘输入功能，不再自动下载语音模型；可在设置页按需下载，或设置 `MODERN_IME_INSTALL_MODEL=1` 让脚本同时安装。卸载程序使用 `./tools/uninstall-user.sh`，个人配置、词库和模型默认保留。
+源码部署和 `.deb` 共用系统 Fcitx 插件路径。已安装 `.deb` 时请通过 apt 升级，切换到源码部署时请先用 apt 移除包。源码安装默认只安装键盘输入功能，可在设置页按需下载语音模型，或设置 `MODERN_IME_INSTALL_MODEL=1` 让脚本同时安装。源码部署使用 `./tools/uninstall-user.sh` 卸载，个人配置、词库和模型默认保留。
 
 维护者可运行 `./tools/build-deb.sh`，经过 Release 构建和完整 CTest 后，安装包会生成到 `dist/`。
 

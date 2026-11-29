@@ -1,27 +1,73 @@
 #include "language-core/language_core.h"
+#include "language-core/lexicon_store.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
-#include <filesystem>
 #include <iostream>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
-int main() {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-latency-benchmark.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+namespace {
+constexpr size_t SAMPLE_COUNT = 500;
+constexpr size_t SYNTHETIC_LEXICON_SIZE = 10'000;
+constexpr std::array<std::string_view, 1> SHORT_INPUTS{"nihao"};
+constexpr std::array<std::string_view, 3> LONG_INPUTS{
+    "miaokongchumoban", "woxianghezhenzhunaicha", "jintiankeyiqichifan",
+};
+
+std::optional<double> candidateP95(const modernime::LanguageCore &core, std::span<const std::string_view> inputs, size_t candidateLimit) {
     std::vector<double> milliseconds;
-    milliseconds.reserve(500);
-    for (int iteration = 0; iteration < 500; ++iteration) {
+    milliseconds.reserve(SAMPLE_COUNT);
+    for (size_t iteration = 0; iteration < SAMPLE_COUNT; ++iteration) {
         const auto started = std::chrono::steady_clock::now();
-        const auto candidates = core.candidates("nihao", 9);
+        const auto candidates = core.candidates(inputs[iteration % inputs.size()], candidateLimit);
         const auto finished = std::chrono::steady_clock::now();
-        if (candidates.empty()) return 2;
+        if (candidates.empty()) return std::nullopt;
         milliseconds.push_back(std::chrono::duration<double, std::milli>(finished - started).count());
     }
     std::sort(milliseconds.begin(), milliseconds.end());
-    const auto p95 = milliseconds.at(474);
-    std::cout << "keyboard_candidate_model_p95_ms=" << p95 << '\n';
-    std::filesystem::remove(database);
-    return p95 <= 20.0 ? 0 : 3;
+    return milliseconds.at(SAMPLE_COUNT * 95 / 100 - 1);
+}
+
+bool populateLexicon(modernime::LanguageCore &core) {
+    constexpr std::array<std::string_view, 10> SYLLABLES{
+        "jin", "tian", "ke", "yi", "qi", "chi", "fan", "xiang", "zhen", "zhu",
+    };
+    modernime::Lexeme matchingEntry;
+    matchingEntry.reading = LONG_INPUTS.front();
+    matchingEntry.output = "妙控触摸板";
+    if (!core.lexicon().upsert(std::move(matchingEntry))) return false;
+
+    for (size_t index = 0; index + 1 < SYNTHETIC_LEXICON_SIZE; ++index) {
+        modernime::Lexeme entry;
+        auto combination = index;
+        for (size_t position = 0; position < 4; ++position) {
+            entry.reading += SYLLABLES[combination % SYLLABLES.size()];
+            combination /= SYLLABLES.size();
+        }
+        entry.output = "测试词" + std::to_string(index);
+        if (!core.lexicon().upsert(std::move(entry))) return false;
+    }
+    core.refreshUserLexicon();
+    return true;
+}
+} // namespace
+
+int main() {
+    modernime::LanguageCore core(":memory:");
+    const auto shortP95 = candidateP95(core, SHORT_INPUTS, 9);
+    const auto longP95 = candidateP95(core, LONG_INPUTS, 35);
+    if (!shortP95 || !longP95 || !populateLexicon(core)) return 2;
+    const auto populatedP95 = candidateP95(core, LONG_INPUTS, 35);
+    if (!populatedP95) return 2;
+
+    std::cout << "keyboard_candidate_model_p95_ms=" << *shortP95 << '\n';
+    std::cout << "keyboard_long_candidate_model_p95_ms=" << *longP95 << '\n';
+    std::cout << "keyboard_populated_lexicon_candidate_model_p95_ms=" << *populatedP95 << '\n';
+    return *shortP95 <= 20.0 ? 0 : 3;
 }

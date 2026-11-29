@@ -50,7 +50,7 @@ private slots:
 
 private:
     bool loadConfig();
-    bool saveConfig();
+    bool saveConfig(ConfigSnapshot updated);
     bool ensureVoiceWorker();
     void refreshVoiceHotwords();
     void restartVoiceWorkerForModelConfig();

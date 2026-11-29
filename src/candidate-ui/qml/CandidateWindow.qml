@@ -4,9 +4,11 @@ import QtQuick.Controls 2.15
 Item {
     id: root
     width: controller.windowWidth
-    height: controller.vertical
-            ? Math.min(420, Math.max(controller.windowHeight, mascotTopInset + verticalHeader.implicitHeight + candidateList.contentHeight + 32))
-            : controller.windowHeight
+    height: Math.min(controller.windowHeightLimit, preferredHeight)
+    readonly property int candidateRowHeight: Math.max(30, controller.fontSize + 9)
+    readonly property real preferredHeight: controller.vertical
+        ? Math.max(controller.windowHeight, mascotTopInset + verticalHeader.implicitHeight + candidateList.count * candidateRowHeight + 32)
+        : controller.windowHeight
 
     function mascotSourceFor(theme) {
         if (theme === "starlight") return "qrc:/themes/anime-mascot.png"
@@ -70,7 +72,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: controller.vertical ? root.height - root.mascotTopInset : controller.candidateHeight
+        height: Math.max(1, root.height - root.mascotTopInset)
+        clip: true
         radius: controller.cornerRadius
         color: root.translucent(root.backgroundColor, controller.backgroundOpacity / 100)
         border.width: 1
@@ -97,6 +100,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.margins: 12
         anchors.rightMargin: root.showMascot ? mascotSlot.width + 8 : 12
+        clip: true
         spacing: 12
 
         Text {
@@ -181,12 +185,15 @@ Item {
         ListView {
             id: candidateList
             width: parent.width
-            height: Math.min(contentHeight, Math.max(120, 372 - verticalHeader.implicitHeight))
+            height: Math.min(count * root.candidateRowHeight, Math.max(0, parent.height - verticalHeader.height - parent.spacing))
             clip: true
             model: controller.candidates
+            currentIndex: controller.selected
+            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+            onHeightChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
             delegate: Item {
                 width: parent.width
-                height: Math.max(30, controller.fontSize + 9)
+                height: root.candidateRowHeight
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
@@ -216,7 +223,7 @@ Item {
     Item {
         id: mascotSlot
         visible: root.showMascot
-        width: 112
+        width: Math.min(112, root.width / 3)
         height: parent.height
         anchors.right: parent.right
         anchors.rightMargin: 4
@@ -228,7 +235,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: height * root.mascotAspectRatio
-            height: Math.min(parent.height - 4, 126)
+            height: Math.max(0, Math.min(parent.height - 4, 126))
             source: root.mascotSource
             sourceClipRect: root.mascotClipRect
             fillMode: Image.PreserveAspectFit

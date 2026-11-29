@@ -8,25 +8,40 @@
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/instance.h>
 #include <fcitx-utils/dbus/bus.h>
+#include <fcitx-utils/dbus/servicewatcher.h>
 #include <fcitx-utils/event.h>
 
 #include <memory>
 #include <chrono>
+#include <optional>
+#include <utility>
 #include <vector>
 
-namespace fcitx { class InputContext; }
+namespace fcitx { class CandidateList; class InputContext; }
 namespace modernime {
 
 class CompositionState final : public fcitx::InputContextProperty {
 public:
+    struct RawCommitKey {
+        fcitx::Key key;
+        int release_time = 0;
+    };
+
+    bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }
+
     std::string buffer;
     std::string selected_text;
     std::string selected_reading;
+    std::vector<std::pair<size_t, size_t>> selected_segments;
     std::vector<Candidate> candidates;
+    std::optional<RawCommitKey> raw_commit_key;
     uint64_t focus_generation = 0;
     std::string voice_session_id;
-    bool voice_recording = false;
-    bool f8_pressed = false;
+    VoiceState voice_state = VoiceState::Idle;
+    std::string voice_result;
+    bool voice_stop_requested = false;
+    bool voice_commit_requested = false;
+    std::optional<fcitx::Key> voice_pressed_key;
     bool shift_pressed = false;
     bool manual_chinese = false;
     bool literal_prefix = false;
@@ -34,6 +49,9 @@ public:
     std::string recent_literal;
     std::unique_ptr<fcitx::EventSource> pending_voice_release;
     std::unique_ptr<fcitx::EventSource> pending_voice_commit;
+    std::unique_ptr<fcitx::EventSourceTime> voice_result_timeout;
+    std::unique_ptr<fcitx::dbus::Slot> voice_start_request;
+    std::unique_ptr<fcitx::dbus::Slot> voice_stop_request;
     VoiceTriggerMode voice_trigger = VoiceTriggerMode::PushToTalk;
     bool voice_auto_commit = false;
     int candidate_page_size = 7;
@@ -53,11 +71,16 @@ private:
     void installInputPanelCallback(fcitx::InputContext *context);
     void update(fcitx::InputContext *context, bool allowAutoCommit = false);
     void clear(fcitx::InputContext *context);
+    void eraseComposition(fcitx::InputContext *context);
+    void commitComposition(fcitx::InputContext *context, std::string text);
+    bool navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list);
     void publish(fcitx::InputContext *context, bool visible);
+    void sendCandidateSnapshot();
     void requestVoice(fcitx::InputContext *context);
     void stopVoice(fcitx::InputContext *context);
     void cancelVoice(fcitx::InputContext *context);
-    bool commitVoiceResult(fcitx::InputContext *context);
+    void commitVoiceResult(fcitx::InputContext *context);
+    void handleVoiceEvent(const VoiceEvent &event);
     void applyConfig(CompositionState *current) const;
     InputMode effectiveInputMode(const CompositionState *current) const;
     InputContextFeatures inputFeatures(fcitx::InputContext *context, const CompositionState *current) const;
@@ -65,10 +88,16 @@ private:
     void ensureCandidateUi();
     CompositionState *state(fcitx::InputContext *context);
     fcitx::Instance *instance_;
+    fcitx::dbus::Bus bus_;
     fcitx::FactoryFor<CompositionState> factory_;
     LanguageCore language_;
-    fcitx::dbus::Bus lexicon_bus_;
+    fcitx::dbus::ServiceWatcher service_watcher_;
     std::unique_ptr<fcitx::dbus::Slot> lexicon_changed_slot_;
+    std::unique_ptr<fcitx::dbus::Slot> voice_updated_slot_;
+    std::unique_ptr<fcitx::dbus::ServiceWatcherEntry> candidate_ui_watch_;
+    std::string candidate_ui_owner_;
+    std::optional<CandidateSnapshot> candidate_snapshot_;
+    std::unique_ptr<fcitx::EventSource> candidate_ui_publish_;
     ConfigSnapshot config_;
     std::string producer_id_;
     uint64_t next_sequence_ = 0;

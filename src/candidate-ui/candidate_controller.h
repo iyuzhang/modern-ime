@@ -2,8 +2,10 @@
 #include "contracts/contracts.h"
 #include <QObject>
 #include <QPoint>
+#include <QRect>
 #include <QTimer>
 #include <QVariantList>
+#include <optional>
 class QScreen;
 namespace modernime {
 class CandidateController final : public QObject {
@@ -17,6 +19,7 @@ class CandidateController final : public QObject {
     Q_PROPERTY(QString pageIndicator READ pageIndicator NOTIFY changed)
     Q_PROPERTY(int windowWidth READ windowWidth NOTIFY changed)
     Q_PROPERTY(int windowHeight READ windowHeight NOTIFY changed)
+    Q_PROPERTY(int windowHeightLimit READ windowHeightLimit NOTIFY changed)
     Q_PROPERTY(int candidateHeight READ candidateHeight NOTIFY changed)
     Q_PROPERTY(bool vertical READ vertical NOTIFY changed)
     Q_PROPERTY(QString theme READ theme NOTIFY changed)
@@ -28,6 +31,8 @@ class CandidateController final : public QObject {
 public:
     explicit CandidateController(QObject *parent = nullptr);
     bool visible() const; QString preedit() const; QString mode() const; QVariantList candidates() const; int selected() const; QString pageIndicator() const; int windowWidth() const; int windowHeight() const; int candidateHeight() const; bool vertical() const; QString theme() const; int fontSize() const; int cornerRadius() const; int backgroundOpacity() const; int windowX() const; int windowY() const;
+    int windowHeightLimit() const;
+    QPoint placeWindow(const QSize &size);
 public slots:
     void ShowSnapshot(const QString &serialized);
     void Hide();
@@ -39,13 +44,14 @@ signals:
     void changed();
 private:
     struct LogicalCursor {
-        QPoint position{-1, -1};
+        std::optional<QPoint> position;
         int height = 0;
         qreal scale = 1.0;
         QScreen *screen = nullptr;
     };
     LogicalCursor logicalCursor() const;
-    void position();
+    int preferredWindowWidth() const;
+    QRect workArea() const;
     void loadAppearance();
     QString voiceErrorText() const;
     QString voiceErrorHint() const;
@@ -55,7 +61,7 @@ private:
     QString hidden_voice_session_;
     QTimer error_timer_;
     bool visible_ = false;
-    int x_ = 0;
-    int y_ = 0;
+    QPoint window_position_;
+    QSize window_size_;
 };
 }

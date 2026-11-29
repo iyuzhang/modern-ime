@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(modern-ime VERSION 0.1.6 LANGUAGES CXX)
+project(modern-ime VERSION 0.1.7 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CTest)
@@ -104,9 +104,10 @@ modern_ime_target_defaults(modern-ime-settings)
 add_library(modern-ime-engine-addon MODULE
     src/fcitx-engine/engine.cpp
     src/fcitx-engine/engine_factory.cpp
+    src/fcitx-engine/engine_voice.cpp
 )
 set_target_properties(modern-ime-engine-addon PROPERTIES PREFIX "lib" OUTPUT_NAME "modernime")
-target_link_libraries(modern-ime-engine-addon PRIVATE modern-ime-language-core Qt6::Core Qt6::DBus Fcitx5::Core Fcitx5::Utils)
+target_link_libraries(modern-ime-engine-addon PRIVATE modern-ime-language-core Qt6::Core Fcitx5::Core Fcitx5::Utils)
 modern_ime_target_defaults(modern-ime-engine-addon)
 
 add_library(modern-ime-ui-addon MODULE src/fcitx-ui-bridge/ui_bridge.cpp)
@@ -155,6 +156,10 @@ if(BUILD_TESTING)
     target_link_libraries(modern-ime-fcitx-client-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
     modern_ime_target_defaults(modern-ime-fcitx-client-smoke)
 
+    add_executable(modern-ime-fcitx-voice-session-smoke tests/integration/fcitx_voice_session_smoke.cpp)
+    target_link_libraries(modern-ime-fcitx-voice-session-smoke PRIVATE modern-ime-contracts Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick)
+    modern_ime_target_defaults(modern-ime-fcitx-voice-session-smoke)
+
     find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
     set(MODERN_IME_ISOLATED_DBUS_ARGS --config-file=${CMAKE_SOURCE_DIR}/tests/fixtures/dbus-session-isolated.conf --)
     add_test(NAME modern-ime-candidate-ui-smoke
@@ -188,7 +193,7 @@ if(BUILD_TESTING)
         find_program(XDOTOOL_EXECUTABLE xdotool)
         if(XDOTOOL_EXECUTABLE)
             add_test(NAME modern-ime-fcitx-composition-smoke
-                COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} --
+                COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
                         bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_composition_smoke.sh
                         ${CMAKE_SOURCE_DIR}
                         $<TARGET_FILE:modern-ime-engine-addon>
@@ -196,6 +201,14 @@ if(BUILD_TESTING)
                         $<TARGET_FILE:modern-ime-candidate-ui>
                         $<TARGET_FILE:modern-ime-service>)
             set_tests_properties(modern-ime-fcitx-composition-smoke PROPERTIES TIMEOUT 20)
+            add_test(NAME modern-ime-fcitx-voice-session-smoke
+                COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+                        bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_voice_session_smoke.sh
+                        ${CMAKE_SOURCE_DIR}
+                        $<TARGET_FILE:modern-ime-engine-addon>
+                        $<TARGET_FILE:modern-ime-fcitx-voice-session-smoke>
+                        $<TARGET_FILE:modern-ime-candidate-ui>)
+            set_tests_properties(modern-ime-fcitx-voice-session-smoke PROPERTIES TIMEOUT 20)
         endif()
     endif()
     add_test(NAME modern-ime-keyboard-latency COMMAND modern-ime-latency-benchmark)

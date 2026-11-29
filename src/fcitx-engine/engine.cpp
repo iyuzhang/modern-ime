@@ -3,9 +3,6 @@
 #include "contracts/contracts.h"
 #include "contracts/xdg.h"
 
-#include <QDBusConnection>
-#include <QDBusConnectionInterface>
-#include <QDBusInterface>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -41,6 +38,10 @@ namespace modernime {
 namespace {
 constexpr size_t kCandidatePageCount = 5;
 constexpr uint64_t kVoiceReleaseTailUs = 180'000;
+constexpr auto CANDIDATE_UI_SERVICE = "org.modernime.UI1";
+constexpr auto CANDIDATE_UI_PATH = "/org/modernime/UI1";
+constexpr auto SERVICE_NAME = "org.modernime.Service1";
+constexpr auto SERVICE_PATH = "/org/modernime/Service1";
 
 class ModernCandidate final : public fcitx::CandidateWord {
 public:
@@ -51,8 +52,20 @@ private:
     ModernEngine *engine_;
     Candidate candidate_;
 };
-bool sensitive(const fcitx::InputContext *context) { return context->capabilityFlags().test(fcitx::CapabilityFlag::Password) || context->capabilityFlags().test(fcitx::CapabilityFlag::Sensitive); }
 bool isShiftKey(const fcitx::Key &key) { return key.sym() == FcitxKey_Shift_L || key.sym() == FcitxKey_Shift_R; }
+bool hasShortcutModifier(const fcitx::KeyEvent &event) {
+    using fcitx::KeyState;
+    constexpr fcitx::KeyStates MODIFIERS{KeyState::Ctrl, KeyState::Alt, KeyState::Super,
+                                         KeyState::Super2, KeyState::Hyper, KeyState::Hyper2, KeyState::Meta};
+    return (event.key().states() | event.rawKey().states() | event.origKey().states()).testAny(MODIFIERS);
+}
+bool samePhysicalKey(const fcitx::Key &first, const fcitx::Key &second) {
+    if (first.code() && second.code()) return first.code() == second.code();
+    return first.sym() == second.sym();
+}
+bool isRepeatedKey(const fcitx::KeyEvent &event) {
+    return (event.key().states() | event.rawKey().states() | event.origKey().states()).test(fcitx::KeyState::Repeat);
+}
 bool isLiteralWordCharacter(const fcitx::Key &key) {
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     return key.isLAZ() || key.isUAZ() || (text.size() == 1 && (text.front() == '.' || text.front() == '_' || text.front() == '-' || text.front() == '/' || text.front() == '@' || text.front() == ':' || text.front() == '+' || text.front() == '#' || text.front() == '>'));
@@ -94,9 +107,22 @@ void appendToBuffer(std::string *buffer, const fcitx::Key &key, bool uppercaseLe
     if (uppercaseLetter && text.size() == 1) text.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(text.front())));
     *buffer += text;
 }
+
+void recordPreference(fcitx::dbus::Bus &bus, const std::string &reading, const std::string &scope, bool literal) {
+    auto message = bus.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, "RecordInputPreference");
+    (message << reading << scope << literal).send();
 }
 
-ModernEngine::ModernEngine(fcitx::Instance *instance) : instance_(instance), factory_([](fcitx::InputContext &) { return new CompositionState; }), language_(xdgPaths().data / "user.db"), lexicon_bus_(fcitx::dbus::BusType::Session) {
+void recordSelection(fcitx::dbus::Bus &bus, const std::string &reading, const std::string &text) {
+    auto message = bus.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, "RecordSelection");
+    (message << reading << text).send();
+}
+}
+
+ModernEngine::ModernEngine(fcitx::Instance *instance)
+    : instance_(instance), bus_(fcitx::dbus::BusType::Session),
+      factory_([](fcitx::InputContext &) { return new CompositionState; }),
+      language_(xdgPaths().data / "user.db"), service_watcher_(bus_) {
     producer_id_ = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
     instance_->inputContextManager().registerProperty("modern-ime-state", &factory_);
     // Cursor geometry can arrive after the key event that opened the
@@ -104,21 +130,45 @@ ModernEngine::ModernEngine(fcitx::Instance *instance) : instance_(instance), fac
     // rectangle, matching the lifecycle used by Fcitx's built-in UIs.
     cursor_rect_watcher_ = instance_->watchEvent(fcitx::EventType::InputContextCursorRectChanged, fcitx::EventWatcherPhase::Default, [this](fcitx::Event &event) {
         auto *context = static_cast<fcitx::InputContextEvent &>(event).inputContext();
-        if (!context || !context->hasFocus() || (state(context)->buffer.empty() && state(context)->selected_text.empty())) return;
+        if (!context || !context->hasFocus() || !state(context)->hasComposition()) return;
         publish(context, true);
     });
-    lexicon_bus_.attachEventLoop(&instance_->eventLoop());
-    lexicon_changed_slot_ = lexicon_bus_.addMatch(
-        fcitx::dbus::MatchRule(std::string{}, "/org/modernime/Service1", "org.modernime.Service1", "LexiconChanged"),
+    bus_.attachEventLoop(&instance_->eventLoop());
+    candidate_ui_watch_ = service_watcher_.watchService(CANDIDATE_UI_SERVICE, [this](const auto &, const auto &, const auto &owner) {
+        candidate_ui_owner_ = owner;
+        sendCandidateSnapshot();
+    });
+    lexicon_changed_slot_ = bus_.addMatch(
+        fcitx::dbus::MatchRule(std::string{}, SERVICE_PATH, SERVICE_NAME, "LexiconChanged"),
         [this](fcitx::dbus::Message &) {
             language_.refreshUserLexicon();
+            return true;
+        });
+    voice_updated_slot_ = bus_.addMatch(
+        fcitx::dbus::MatchRule(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, "VoiceUpdated"),
+        [this](fcitx::dbus::Message &message) {
+            std::string payload;
+            if (message >> payload) {
+                if (const auto event = parseVoiceEvent(payload)) handleVoiceEvent(*event);
+            }
             return true;
         });
     reloadConfig();
 }
 CompositionState *ModernEngine::state(fcitx::InputContext *context) { return context->propertyFor(&factory_); }
 void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) { auto *context = event.inputContext(); auto *current = state(context); current->focus_generation++; current->recent_literal.clear(); if (config_.input_mode != InputMode::Auto) current->manual_chinese = false; applyConfig(current); installInputPanelCallback(context); }
-void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) { auto *current = state(event.inputContext()); current->f8_pressed = false; current->shift_pressed = false; current->manual_chinese = false; current->pending_voice_release.reset(); current->pending_voice_commit.reset(); cancelVoice(event.inputContext()); clear(event.inputContext()); }
+void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
+    auto *context = event.inputContext();
+    auto *current = state(context);
+    current->raw_commit_key.reset();
+    current->voice_pressed_key.reset();
+    current->shift_pressed = false;
+    current->manual_chinese = false;
+    current->pending_voice_release.reset();
+    current->pending_voice_commit.reset();
+    cancelVoice(context);
+    clear(context);
+}
 std::string ModernEngine::subMode(const fcitx::InputMethodEntry &, fcitx::InputContext &context) {
     if (effectiveInputMode(state(&context)) == InputMode::English) return "英";
     if (effectiveInputMode(state(&context)) == InputMode::Chinese) return "中";
@@ -127,10 +177,40 @@ std::string ModernEngine::subMode(const fcitx::InputMethodEntry &, fcitx::InputC
 
 void ModernEngine::installInputPanelCallback(fcitx::InputContext *context) {
     context->inputPanel().setCustomInputPanelCallback([this](fcitx::InputContext *input) {
-        publish(input, !state(input)->buffer.empty());
+        publish(input, state(input)->hasComposition());
     });
 }
-void ModernEngine::clear(fcitx::InputContext *context) { auto *current = state(context); current->buffer.clear(); current->selected_text.clear(); current->selected_reading.clear(); current->candidates.clear(); current->literal_prefix = false; current->literal_passthrough = false; current->recent_literal.clear(); context->inputPanel().reset(); installInputPanelCallback(context); context->updatePreedit(); context->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel); publish(context, false); }
+void ModernEngine::clear(fcitx::InputContext *context) {
+    auto *current = state(context);
+    current->buffer.clear();
+    current->selected_text.clear();
+    current->selected_reading.clear();
+    current->selected_segments.clear();
+    current->candidates.clear();
+    current->literal_prefix = false;
+    current->literal_passthrough = false;
+    current->recent_literal.clear();
+    context->inputPanel().reset();
+    installInputPanelCallback(context);
+    context->updatePreedit();
+    context->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
+    publish(context, false);
+}
+void ModernEngine::eraseComposition(fcitx::InputContext *context) {
+    auto *current = state(context);
+    if (!current->buffer.empty()) {
+        current->buffer.pop_back();
+    } else if (!current->selected_segments.empty()) {
+        const auto [textSize, readingSize] = current->selected_segments.back();
+        const auto readingStart = current->selected_reading.size() - readingSize;
+        current->buffer = current->selected_reading.substr(readingStart);
+        current->selected_reading.resize(readingStart);
+        current->selected_text.resize(current->selected_text.size() - textSize);
+        current->selected_segments.pop_back();
+    }
+    if (current->hasComposition()) update(context);
+    else clear(context);
+}
 void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
     installInputPanelCallback(context);
     auto *current = state(context);
@@ -195,18 +275,32 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
     }
     const auto rect = context->cursorRect();
     snapshot.cursor_x = rect.left(); snapshot.cursor_y = rect.top(); snapshot.cursor_height = rect.height();
-    ensureCandidateUi();
-    QDBusInterface ui(QStringLiteral("org.modernime.UI1"), QStringLiteral("/org/modernime/UI1"), QStringLiteral("org.modernime.UI1"), QDBusConnection::sessionBus());
-    ui.asyncCall(QStringLiteral("ShowSnapshot"), QString::fromUtf8(serialize(snapshot)));
+    candidate_snapshot_ = std::move(snapshot);
+    if (candidate_ui_owner_.empty()) {
+        if (visible) ensureCandidateUi();
+        return;
+    }
+    // Send only the latest snapshot from each event-loop turn.
+    if (candidate_ui_publish_ && candidate_ui_publish_->isEnabled()) return;
+    candidate_ui_publish_ = instance_->eventLoop().addDeferEvent([this](fcitx::EventSource *) {
+        sendCandidateSnapshot();
+        return true;
+    });
+    candidate_ui_publish_->setOneShot();
+}
+void ModernEngine::sendCandidateSnapshot() {
+    if (candidate_ui_owner_.empty() || !candidate_snapshot_) return;
+    auto message = bus_.createMethodCall(candidate_ui_owner_.c_str(), CANDIDATE_UI_PATH, CANDIDATE_UI_SERVICE, "ShowSnapshot");
+    (message << serialize(*candidate_snapshot_)).send();
 }
 void ModernEngine::selectCandidate(fcitx::InputContext *context, Candidate candidate) {
     auto *current = state(context);
     const auto advance = advanceComposition(current->selected_text, current->buffer, candidate);
     if (!advance) return;
-    QDBusInterface service(QStringLiteral("org.modernime.Service1"), QStringLiteral("/org/modernime/Service1"), QStringLiteral("org.modernime.Service1"), QDBusConnection::sessionBus());
-    service.asyncCall(QStringLiteral("RecordInputPreference"), QString::fromUtf8(advance->selected_reading), QString::fromUtf8(inputFeatures(context, current).scope), candidate.literal);
-    if (!candidate.literal) service.asyncCall(QStringLiteral("RecordSelection"), QString::fromUtf8(advance->selected_reading), QString::fromUtf8(candidate.text));
+    recordPreference(bus_, advance->selected_reading, inputFeatures(context, current).scope, candidate.literal);
+    if (!candidate.literal) recordSelection(bus_, advance->selected_reading, candidate.text);
     if (!advance->complete) {
+        current->selected_segments.emplace_back(candidate.text.size(), advance->selected_reading.size());
         current->selected_text = advance->composed_text;
         current->selected_reading += advance->selected_reading;
         current->buffer = advance->remaining_input;
@@ -214,12 +308,15 @@ void ModernEngine::selectCandidate(fcitx::InputContext *context, Candidate candi
         return;
     }
     if (!current->selected_text.empty()) {
-        service.asyncCall(QStringLiteral("RecordSelection"), QString::fromUtf8(current->selected_reading + advance->selected_reading), QString::fromUtf8(advance->composed_text));
+        recordSelection(bus_, current->selected_reading + advance->selected_reading, advance->composed_text);
     }
-    auto text = language_.normalizeForCommit(advance->composed_text);
+    commitComposition(context, advance->composed_text);
+}
+void ModernEngine::commitComposition(fcitx::InputContext *context, std::string text) {
+    text = language_.normalizeForCommit(text);
     // Preserve the boundary the user typed after an auto-committed word.
     // A typed separator clears recent_literal and keeps normal spacing rules.
-    if (current->recent_literal.empty()) text = withContextSpacing(context, std::move(text), config_.insert_spacing);
+    if (state(context)->recent_literal.empty()) text = withContextSpacing(context, std::move(text), config_.insert_spacing);
     context->commitString(text);
     clear(context);
 }
@@ -247,11 +344,6 @@ InputContextFeatures ModernEngine::inputFeatures(fcitx::InputContext *context, c
     result.url = flags.test(fcitx::CapabilityFlag::Url);
     result.email = flags.test(fcitx::CapabilityFlag::Email);
     result.code_context = current && current->literal_prefix;
-    const auto &surrounding = context->surroundingText();
-    if (!result.code_context && surrounding.isValid()) {
-        const auto previous = characterBeforeCursor(surrounding);
-        result.code_context = previous < 128 && std::string_view("/._-@:$=>`([{\\").find(static_cast<char>(previous)) != std::string_view::npos;
-    }
     return result;
 }
 bool ModernEngine::matchesHotkey(const fcitx::KeyEvent &event, const std::string &hotkey) const {
@@ -260,12 +352,31 @@ bool ModernEngine::matchesHotkey(const fcitx::KeyEvent &event, const std::string
     const auto normalized = configured.normalize();
     return event.rawKey().normalize().check(normalized) || event.key().normalize().check(normalized);
 }
-void ModernEngine::ensureCandidateUi() {
-    auto *interface = QDBusConnection::sessionBus().interface();
-    if (interface) {
-        const auto registered = interface->isServiceRegistered(QStringLiteral("org.modernime.UI1"));
-        if (registered.isValid() && registered.value()) return;
+bool ModernEngine::navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list) {
+    const auto key = event.key();
+    bool previousPage = matchesHotkey(event, config_.previous_page_hotkey);
+    bool nextPage = matchesHotkey(event, config_.next_page_hotkey);
+    bool previousCandidate = matchesHotkey(event, config_.previous_candidate_hotkey);
+    bool nextCandidate = matchesHotkey(event, config_.next_candidate_hotkey);
+    if (!previousPage && !nextPage && !previousCandidate && !nextCandidate && !hasShortcutModifier(event)) {
+        previousPage = key.check(FcitxKey_Page_Up) || key.check(FcitxKey_bracketleft) || key.check(FcitxKey_Up);
+        nextPage = key.check(FcitxKey_Page_Down) || key.check(FcitxKey_bracketright) || key.check(FcitxKey_Down);
+        previousCandidate = key.check(FcitxKey_Left);
+        nextCandidate = key.check(FcitxKey_Right);
     }
+    if (auto *pageable = list.toPageable(); pageable && (previousPage || nextPage)) {
+        if (previousPage) pageable->prev();
+        else pageable->next();
+        return true;
+    }
+    if (auto *movable = list.toCursorMovable(); movable && (previousCandidate || nextCandidate)) {
+        if (previousCandidate) movable->prevCandidate();
+        else movable->nextCandidate();
+        return true;
+    }
+    return false;
+}
+void ModernEngine::ensureCandidateUi() {
     const auto now = std::chrono::steady_clock::now();
     if (last_candidate_ui_start_.time_since_epoch().count() != 0 && now - last_candidate_ui_start_ < std::chrono::seconds(2)) return;
     last_candidate_ui_start_ = now;
@@ -276,116 +387,45 @@ void ModernEngine::ensureCandidateUi() {
     }
     QProcess::startDetached(command.isEmpty() ? QStringLiteral("modern-ime-candidate-ui") : command);
 }
-void ModernEngine::requestVoice(fcitx::InputContext *context) {
-    if (sensitive(context)) return;
-    auto *current = state(context);
-    if (!current->voice_session_id.empty()) {
-        if (current->voice_recording) {
-            stopVoice(context);
-            return;
-        }
-        // A finished or failed session must not consume the next F8 press.
-        // Cancel is deliberately best-effort: the worker may already have
-        // released its stream after reporting a final result or an error.
-        cancelVoice(context);
-    }
-    clear(context);
-    const auto id = QString::number(reinterpret_cast<quintptr>(context), 16) + QStringLiteral("-") + QString::number(current->focus_generation) + QStringLiteral("-") + QString::number(++next_sequence_);
-    current->voice_session_id = id.toUtf8().toStdString();
-    current->voice_recording = true;
-    QDBusInterface service(QStringLiteral("org.modernime.Service1"), QStringLiteral("/org/modernime/Service1"), QStringLiteral("org.modernime.Service1"), QDBusConnection::sessionBus());
-    service.setTimeout(6'000);
-    // Do not leave a key-held session marked as recording when the service
-    // cannot start it. A blocking call is short after the worker's initial
-    // model load and gives the F8 release a definite session state.
-    const auto reply = service.call(QStringLiteral("StartVoice"), id, static_cast<qulonglong>(current->focus_generation));
-    const bool started = reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().empty() && reply.arguments().front().toBool();
-    if (!started) {
-        current->voice_session_id.clear();
-        current->voice_recording = false;
-    }
-}
-void ModernEngine::stopVoice(fcitx::InputContext *context) {
-    auto *current = state(context);
-    if (current->voice_session_id.empty() || !current->voice_recording) return;
-    QDBusInterface service(QStringLiteral("org.modernime.Service1"), QStringLiteral("/org/modernime/Service1"), QStringLiteral("org.modernime.Service1"), QDBusConnection::sessionBus());
-    service.setTimeout(6'000);
-    const auto reply = service.call(QStringLiteral("StopVoice"), QString::fromUtf8(current->voice_session_id));
-    current->voice_recording = false;
-    const bool stopped = reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().empty() && reply.arguments().front().toBool();
-    // Push-to-talk has exactly one final transcript. Committing at the F8
-    // release edge matches normal dictation controls and never leaves Enter
-    // to be interpreted by the host application.
-    if (stopped && (current->voice_trigger == VoiceTriggerMode::PushToTalk || current->voice_auto_commit) && commitVoiceResult(context)) clear(context);
-}
-void ModernEngine::cancelVoice(fcitx::InputContext *context) { auto *current = state(context); if (current->voice_session_id.empty()) return; QDBusInterface service(QStringLiteral("org.modernime.Service1"), QStringLiteral("/org/modernime/Service1"), QStringLiteral("org.modernime.Service1"), QDBusConnection::sessionBus()); service.asyncCall(QStringLiteral("CancelVoice"), QString::fromUtf8(current->voice_session_id)); current->voice_session_id.clear(); current->voice_recording = false; }
-bool ModernEngine::commitVoiceResult(fcitx::InputContext *context) {
-    auto *current = state(context);
-    if (current->voice_session_id.empty() || current->voice_recording) return false;
-    const auto session = QString::fromUtf8(current->voice_session_id);
-    const auto decode = [](const QDBusMessage &reply) -> std::optional<VoiceEvent> {
-        if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().empty()) return std::nullopt;
-        return parseVoiceEvent(reply.arguments().front().toString().toUtf8().toStdString());
-    };
-    // Get the result directly from the worker first. Its final signal is
-    // delivered asynchronously through the service, so reading only the
-    // service cache races the F8 release and used to make Enter reach Codex.
-    QDBusInterface worker(QStringLiteral("org.modernime.VoiceWorker1"), QStringLiteral("/org/modernime/VoiceWorker1"), QStringLiteral("org.modernime.VoiceWorker1"), QDBusConnection::sessionBus());
-    worker.setTimeout(500);
-    auto result = decode(worker.call(QStringLiteral("GetResult"), session));
-    if (!result) {
-        QDBusInterface service(QStringLiteral("org.modernime.Service1"), QStringLiteral("/org/modernime/Service1"), QStringLiteral("org.modernime.Service1"), QDBusConnection::sessionBus());
-        service.setTimeout(500);
-        result = decode(service.call(QStringLiteral("GetVoiceResult"), session));
-    }
-    if (!result || result->state != VoiceState::Review || result->focus_generation != current->focus_generation || result->text.empty()) return false;
-    const auto text = language_.normalizeForCommit(result->text);
-    const auto generation = current->focus_generation;
-    current->voice_session_id.clear();
-    // Some XIM clients discard commits made while processing a key-release
-    // event. Post it to Fcitx's next loop turn, after the F8 release has
-    // completed, while retaining the original focus-generation guard.
-    current->pending_voice_commit.reset();
-    current->pending_voice_commit = instance_->eventLoop().addDeferEvent(
-        [this, context, generation, text](fcitx::EventSource *) {
-            auto *latest = state(context);
-            if (latest->focus_generation == generation) context->commitString(text);
-            return false;
-        });
-    QDBusInterface ui(QStringLiteral("org.modernime.UI1"), QStringLiteral("/org/modernime/UI1"), QStringLiteral("org.modernime.UI1"), QDBusConnection::sessionBus());
-    ui.asyncCall(QStringLiteral("HideSession"), session);
-    return true;
-}
-
 void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &event) {
     auto *context = event.inputContext(); auto *current = state(context); const auto key = event.key();
     applyConfig(current);
+    if (auto &commitKey = current->raw_commit_key; commitKey && samePhysicalKey(commitKey->key, event.origKey())) {
+        if (event.isRelease()) {
+            commitKey->release_time = event.time();
+            event.filterAndAccept();
+            return;
+        }
+        // Recognize X11 auto-repeat pairs when the frontend omits the Repeat flag.
+        const bool followsRepeatRelease = event.time() != 0 && event.time() == commitKey->release_time;
+        if (isRepeatedKey(event) || followsRepeatRelease) {
+            commitKey->release_time = 0;
+            event.filterAndAccept();
+            return;
+        }
+        commitKey.reset();
+    }
     if (isShiftKey(event.rawKey()) || isShiftKey(key)) {
         current->shift_pressed = !event.isRelease();
         return;
     }
     if (!event.isRelease() && config_.control_mode_toggle && config_.input_mode == InputMode::Auto &&
         matchesHotkey(event, config_.mode_toggle_hotkey)) {
-        const bool repeated = event.rawKey().states().test(fcitx::KeyState::Repeat) ||
-                              event.origKey().states().test(fcitx::KeyState::Repeat) ||
-                              key.states().test(fcitx::KeyState::Repeat);
-        if (!repeated) {
+        if (!isRepeatedKey(event)) {
             current->manual_chinese = !current->manual_chinese;
             current->literal_passthrough = false;
             current->recent_literal.clear();
             if (!current->voice_session_id.empty()) cancelVoice(context);
-            if (!current->buffer.empty() || !current->selected_text.empty()) update(context);
+            if (current->hasComposition()) update(context);
             else clear(context);
             context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
         }
         event.filterAndAccept();
         return;
     }
-    if (matchesHotkey(event, config_.voice_hotkey)) {
-        const bool repeated = event.rawKey().states().test(fcitx::KeyState::Repeat) ||
-                              event.origKey().states().test(fcitx::KeyState::Repeat) ||
-                              key.states().test(fcitx::KeyState::Repeat);
-        if (repeated) {
+    const bool matchesPressedVoiceKey = current->voice_pressed_key && samePhysicalKey(*current->voice_pressed_key, event.origKey());
+    if (matchesPressedVoiceKey || (!event.isRelease() && matchesHotkey(event, config_.voice_hotkey))) {
+        if (isRepeatedKey(event)) {
             // Qt/X11 generates synthetic release/press pairs while a key is
             // held and marks both halves as Repeat. Neither half is a physical
             // edge. In particular, stopping on the synthetic release used to
@@ -396,7 +436,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         }
         if (event.isRelease()) {
             current->pending_voice_release.reset();
-            if (current->f8_pressed && current->voice_trigger == VoiceTriggerMode::PushToTalk) {
+            if (matchesPressedVoiceKey && current->voice_trigger == VoiceTriggerMode::PushToTalk) {
                 // Some X11 frontends do not preserve KeyState::Repeat. Delay a
                 // release briefly so an immediately following synthetic press
                 // can cancel it. A real release has no matching press and
@@ -406,8 +446,8 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
                     CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + kVoiceReleaseTailUs, 0,
                     [this, context, generation](fcitx::EventSourceTime *, uint64_t) {
                         auto *latest = state(context);
-                        if (latest->focus_generation == generation && latest->f8_pressed) {
-                            latest->f8_pressed = false;
+                        if (latest->focus_generation == generation && latest->voice_pressed_key) {
+                            latest->voice_pressed_key.reset();
                             stopVoice(context);
                         }
                         return true;
@@ -415,83 +455,96 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
                 release->setOneShot();
                 current->pending_voice_release = std::move(release);
             } else {
-                current->f8_pressed = false;
+                current->voice_pressed_key.reset();
             }
         } else {
             current->pending_voice_release.reset();
-            if (!current->f8_pressed) {
-                current->f8_pressed = true;
+            if (!current->voice_pressed_key) {
+                current->voice_pressed_key = event.origKey();
                 requestVoice(context);
             }
         }
         event.filterAndAccept(); return;
     }
     if (event.isRelease()) return;
+    const bool shortcutModifier = hasShortcutModifier(event);
     const bool shiftedLetter = (current->shift_pressed || event.rawKey().states().test(fcitx::KeyState::Shift) || event.origKey().states().test(fcitx::KeyState::Shift) || key.isUAZ()) && (key.isLAZ() || key.isUAZ());
-    if (!current->recent_literal.empty() && current->buffer.empty() && (!key.isLAZ() || shiftedLetter)) current->recent_literal.clear();
+    if (!shortcutModifier && !key.isModifier() && current->buffer.empty() && (!key.isLAZ() || shiftedLetter)) {
+        current->recent_literal.clear();
+    }
     if (current->literal_passthrough) {
-        const auto text = fcitx::Key::keySymToUTF8(key.sym());
-        const bool wordCharacter = key.isLAZ() || key.isUAZ() || key.digitSelection() >= 0 || key.check(FcitxKey_BackSpace) ||
-                                   (text.size() == 1 && std::string_view("._-/@:+#>\\").find(text.front()) != std::string_view::npos);
-        if (!wordCharacter) current->literal_passthrough = false;
+        if (!shortcutModifier && !key.isModifier()) {
+            const auto text = fcitx::Key::keySymToUTF8(key.sym());
+            const bool wordCharacter = key.isLAZ() || key.isUAZ() || key.digitSelection() >= 0 || key.check(FcitxKey_BackSpace) ||
+                                       (text.size() == 1 && std::string_view("._-/@:+#>\\").find(text.front()) != std::string_view::npos);
+            if (!wordCharacter) current->literal_passthrough = false;
+        }
+        return;
+    }
+    if (matchesHotkey(event, config_.cancel_hotkey)) {
+        if (current->hasComposition() || !current->voice_session_id.empty()) {
+            cancelVoice(context);
+            clear(context);
+            event.filterAndAccept();
+        } else current->literal_prefix = false;
+        return;
+    }
+    if (matchesHotkey(event, config_.commit_raw_hotkey)) {
+        if (current->hasComposition()) {
+            if (!current->buffer.empty()) recordPreference(bus_, current->buffer, inputFeatures(context, current).scope, true);
+            const auto text = language_.normalizeForCommit(current->selected_text + current->buffer);
+            context->commitString(withContextSpacing(context, text, config_.insert_spacing));
+            clear(context);
+            current->raw_commit_key = CompositionState::RawCommitKey{event.origKey()};
+            event.filterAndAccept();
+            return;
+        }
+        if (!current->voice_session_id.empty()) {
+            if (current->voice_state == VoiceState::Finalizing || current->voice_stop_requested) current->voice_commit_requested = true;
+            else commitVoiceResult(context);
+            event.filterAndAccept();
+        } else current->literal_prefix = false;
         return;
     }
     auto candidateList = context->inputPanel().candidateList();
+    if (candidateList && candidateList->size() && navigateCandidates(event, *candidateList)) {
+        publish(context, true);
+        event.filterAndAccept();
+        return;
+    }
+    if (shortcutModifier || key.isModifier()) return;
+    if (effectiveInputMode(current) == InputMode::English) {
+        if (current->hasComposition()) clear(context);
+        return;
+    }
+    if (key.check(FcitxKey_BackSpace) && current->hasComposition()) {
+        eraseComposition(context);
+        event.filterAndAccept();
+        return;
+    }
+    if (current->buffer.empty() && !current->selected_text.empty()) {
+        if (key.check(FcitxKey_space)) {
+            commitComposition(context, current->selected_text);
+            event.filterAndAccept();
+            return;
+        }
+        if (isAsciiPunctuation(key)) {
+            commitComposition(context, current->selected_text);
+            return;
+        }
+    }
     const auto candidateData = [](const std::shared_ptr<fcitx::CandidateList> &list, int index) -> const Candidate * {
         if (!list || index < 0 || index >= list->size()) return nullptr;
         const auto *candidate = dynamic_cast<const ModernCandidate *>(&list->candidate(index));
         return candidate ? &candidate->candidate() : nullptr;
     };
-    // Retain the original navigation vocabulary in addition to the rebinding
-    // configured in Settings. Existing muscle memory must not disappear when
-    // a new configurable binding is introduced.
-    const bool previousPage = matchesHotkey(event, config_.previous_page_hotkey) || key.check(FcitxKey_Page_Up) || key.check(FcitxKey_bracketleft) || key.check(FcitxKey_Up);
-    const bool nextPage = matchesHotkey(event, config_.next_page_hotkey) || key.check(FcitxKey_Page_Down) || key.check(FcitxKey_bracketright) || key.check(FcitxKey_Down);
-    if ((previousPage || nextPage) && candidateList) { if (auto *pageable = candidateList->toPageable()) { previousPage ? pageable->prev() : pageable->next(); publish(context, true); event.filterAndAccept(); return; } }
-    const bool previousCandidate = matchesHotkey(event, config_.previous_candidate_hotkey) || key.check(FcitxKey_Left);
-    const bool nextCandidate = matchesHotkey(event, config_.next_candidate_hotkey) || key.check(FcitxKey_Right);
-    if ((previousCandidate || nextCandidate) && candidateList) {
-        if (auto *movable = candidateList->toCursorMovable()) {
-            previousCandidate ? movable->prevCandidate() : movable->nextCandidate();
-            publish(context, true);
-            event.filterAndAccept();
-            return;
-        }
-    }
-    if (matchesHotkey(event, config_.cancel_hotkey)) {
-        if (!current->buffer.empty() || !current->voice_session_id.empty()) { cancelVoice(context); clear(context); event.filterAndAccept(); }
-        return;
-    }
-    if (matchesHotkey(event, config_.commit_raw_hotkey)) {
-        if (!current->buffer.empty()) {
-            const bool fluentLiteral = effectiveInputMode(current) == InputMode::Auto && !current->candidates.empty() && current->candidates.front().literal;
-            QDBusInterface service(QStringLiteral("org.modernime.Service1"), QStringLiteral("/org/modernime/Service1"), QStringLiteral("org.modernime.Service1"), QDBusConnection::sessionBus());
-            service.asyncCall(QStringLiteral("RecordInputPreference"), QString::fromUtf8(current->buffer), QString::fromUtf8(inputFeatures(context, current).scope), true);
-            context->commitString(withContextSpacing(context, language_.normalizeForCommit(current->selected_text + current->buffer), config_.insert_spacing));
-            clear(context);
-            if (fluentLiteral) context->forwardKey(event.rawKey(), false, event.time());
-            event.filterAndAccept();
-            return;
-        }
-        if (!current->voice_session_id.empty()) {
-            if (commitVoiceResult(context)) clear(context);
-            // A stale review cannot be allowed to submit the surrounding
-            // application (for example, Codex's send shortcut).
-            event.filterAndAccept();
-        }
-        return;
-    }
-    if (effectiveInputMode(current) == InputMode::English) {
-        if (!current->buffer.empty()) clear(context);
-        return;
-    }
     // Letters always join the current token. Developer punctuation joins only
     // after a token has started; a leading path/option marker is forwarded to
     // the application and makes the next token literal.
     if (isLiteralWordCharacter(key)) {
         const bool letter = key.isLAZ() || key.isUAZ();
         if (current->buffer.empty() && !letter) {
-            if (effectiveInputMode(current) == InputMode::Auto && startsLiteralPrefix(key)) current->literal_prefix = true;
+            current->literal_prefix = effectiveInputMode(current) == InputMode::Auto && startsLiteralPrefix(key);
             return;
         }
         const auto text = fcitx::Key::keySymToUTF8(key.sym());
@@ -507,11 +560,10 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         }
     }
     if (current->buffer.empty()) {
-        if (key.digitSelection() >= 0 && effectiveInputMode(current) == InputMode::Auto) current->literal_prefix = true;
-        else if (key.check(FcitxKey_BackSpace) || key.check(FcitxKey_space)) current->literal_prefix = false;
+        current->literal_prefix = effectiveInputMode(current) == InputMode::Auto &&
+                                  (key.digitSelection() >= 0 || startsLiteralPrefix(key));
         return;
     }
-    if (key.check(FcitxKey_BackSpace)) { current->buffer.pop_back(); if (current->buffer.empty()) clear(context); else update(context); event.filterAndAccept(); return; }
     if (key.check(FcitxKey_space) && candidateList && candidateList->size()) {
         const int selected = std::max(0, candidateList->cursorIndex());
         const auto *choice = candidateData(candidateList, selected);
@@ -537,6 +589,5 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         event.filterAndAccept();
         return;
     }
-    if (key.hasModifier()) return;
 }
 } // namespace modernime

@@ -108,6 +108,51 @@ TEST_CASE("only unambiguous developer prefixes absorb candidate-selection digits
     std::filesystem::remove(database);
 }
 
+TEST_CASE("shouldAutoCommitLiteral_completePinyinDeveloperWordsStayEditable") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+
+    for (const std::string_view token : {"sha", "shang", "shao", "shanghai", "data", "cache", "bashi"}) {
+        CAPTURE(token);
+        const auto candidates = core.candidates(token, 9, features);
+        REQUIRE_FALSE(candidates.empty());
+        CHECK_FALSE(candidates.front().literal);
+        CHECK_FALSE(core.shouldAutoCommitLiteral(token, features, candidates));
+        CHECK(candidates.back().text == token);
+        CHECK(candidates.back().literal);
+    }
+
+    for (const std::string_view token : {"git", "gitgui", "gitlab", "agent", "sha256", "env", "nano", "tee"}) {
+        CAPTURE(token);
+        const auto candidates = core.candidates(token, 9, features);
+        REQUIRE_FALSE(candidates.empty());
+        CHECK(candidates.front().text == token);
+        CHECK(candidates.front().literal);
+        CHECK(core.shouldAutoCommitLiteral(token, features, candidates));
+    }
+    CHECK(core.knownDeveloperWord("gitgui"));
+    CHECK(core.knownDeveloperWord("gitlab"));
+    CHECK_FALSE(core.knownDeveloperWord("agentnihao"));
+
+    features.code_context = true;
+    const auto explicitCode = core.candidates("sha", 9, features);
+    REQUIRE_FALSE(explicitCode.empty());
+    CHECK(explicitCode.front().literal);
+    CHECK(core.shouldAutoCommitLiteral("sha", features, explicitCode));
+}
+
+TEST_CASE("shouldAutoCommitLiteral_learnedPinyinCollisionStillAwaitsConfirmation") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+    REQUIRE(core.lexicon().recordInputPreference("sha", {}, true));
+    core.refreshUserLexicon();
+
+    const auto candidates = core.candidates("sha", 9, features);
+    REQUIRE_FALSE(candidates.empty());
+    CHECK(candidates.front().literal);
+    CHECK_FALSE(core.shouldAutoCommitLiteral("sha", features, candidates));
+}
+
 TEST_CASE("high confidence literals auto commit while ambiguous pinyin stays editable") {
     const auto database = std::filesystem::temp_directory_path() / "modern-ime-auto-literal-test.db";
     std::filesystem::remove(database);
@@ -186,6 +231,25 @@ TEST_CASE("pinyin prefix candidates preserve the unconsumed sentence suffix") {
     });
     REQUIRE(direct != candidates.end());
     std::filesystem::remove(database);
+}
+
+TEST_CASE("candidates_longPinyinKeepsWholeSentencesAndShortPrefixesOnFirstPage") {
+    modernime::LanguageCore core(":memory:");
+
+    const auto candidates = core.candidates("woxianghezhenzhunaicha", 35);
+    REQUIRE(candidates.size() >= 7);
+    for (size_t index = 0; index < 3; ++index) {
+        CHECK(candidates.at(index).consumed_input == std::string_view("woxianghezhenzhunaicha").size());
+    }
+    CHECK(std::any_of(candidates.begin(), candidates.begin() + 3, [](const modernime::Candidate &candidate) {
+        return candidate.text == "我想喝珍珠奶茶";
+    }));
+    CHECK(std::any_of(candidates.begin(), candidates.begin() + 7, [](const modernime::Candidate &candidate) {
+        return candidate.text == "我想" && candidate.consumed_input == 7;
+    }));
+    CHECK(std::any_of(candidates.begin(), candidates.begin() + 7, [](const modernime::Candidate &candidate) {
+        return candidate.text == "我" && candidate.consumed_input == 2;
+    }));
 }
 
 TEST_CASE("learned composed sentence becomes the first candidate after refresh") {

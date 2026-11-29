@@ -17,7 +17,8 @@ int main(int argc, char **argv) {
             height: 120
             color: "white"
             property alias enteredText: editor.text
-            property int forwardedReturns: 0
+            property string returnEvents: ""
+            property int forwardedSlashShortcuts: 0
             TextInput {
                 id: editor
                 anchors.fill: parent
@@ -25,9 +26,20 @@ int main(int argc, char **argv) {
                 focus: true
                 font.pixelSize: 28
                 color: "black"
+                Keys.onPressed: function(event) {
+                    if (event.key === Qt.Key_Slash && event.modifiers === Qt.ControlModifier) {
+                        root.forwardedSlashShortcuts += 1
+                        event.accepted = true
+                    }
+                }
                 Keys.onReturnPressed: function(event) {
-                    root.forwardedReturns += 1
+                    root.returnEvents += "RETURN_PRESS=" + editor.text + "\n"
                     event.accepted = true
+                }
+                Keys.onReleased: function(event) {
+                    if (event.key === Qt.Key_Return) {
+                        root.returnEvents += "RETURN_RELEASE=" + editor.text + "\n"
+                    }
                 }
             }
         }
@@ -40,9 +52,10 @@ int main(int argc, char **argv) {
     view.setContent(QUrl(), &component, root);
     view.setTitle(QStringLiteral("Modern IME Fcitx smoke"));
     view.show();
-    QTimer::singleShot(5'000, &app, [&] {
+    QTimer::singleShot(6'500, &app, [&] {
         std::cout << "RESULT=" << root->property("enteredText").toString().toStdString() << '\n';
-        std::cout << "RETURN_COUNT=" << root->property("forwardedReturns").toInt() << '\n';
+        std::cout << root->property("returnEvents").toString().toStdString();
+        std::cout << "SLASH_SHORTCUT_COUNT=" << root->property("forwardedSlashShortcuts").toInt() << '\n';
         app.quit();
     });
     return app.exec();

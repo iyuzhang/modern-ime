@@ -2,12 +2,21 @@
 set -euo pipefail
 
 project_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+source "$project_root/tools/user-install-common.sh"
 build_dir=${1:-"$project_root/build-release"}
 prefix="$HOME/.local"
 profile="$HOME/.config/fcitx5/profile"
 backup_dir="${XDG_STATE_HOME:-$HOME/.local/state}/modern-ime/install-backup"
 ime_xdg_data_dirs="$HOME/.local/share:/usr/share/plasma:/usr/share/gnome:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share:/var/lib/snapd/desktop"
 
+require_source_install_available() {
+  if modern_ime_deb_present; then
+    printf '%s\n' 'The Modern IME Debian package manages the system Fcitx plugins. Use the Debian package to upgrade, or remove it with apt before installing from source.' >&2
+    exit 1
+  fi
+}
+
+require_source_install_available
 fcitx_library_dir="$(pkg-config --variable=libdir Fcitx5Core)/fcitx5"
 if ! sudo -n true; then
   printf 'Modern IME needs non-interactive sudo access to install Fcitx ABI plugins in %s. Run sudo -v, then retry.\n' "$fcitx_library_dir" >&2
@@ -18,6 +27,7 @@ cmake -S "$project_root" -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$prefix" -DMODERN_IME_WARNINGS_AS_ERRORS=ON
 cmake --build "$build_dir" -j "$(nproc)"
 ctest --test-dir "$build_dir" --output-on-failure
+require_source_install_available
 
 deploy_stamp=$(date +%Y%m%d-%H%M%S)
 deploy_backup="$backup_dir/deploy-$deploy_stamp"

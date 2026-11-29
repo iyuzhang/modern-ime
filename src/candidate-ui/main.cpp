@@ -1,14 +1,70 @@
 #include "candidate-ui/candidate_controller.h"
+#include "candidate-ui/candidate_geometry.h"
 #include "contracts/contracts.h"
 #include <QGuiApplication>
 #include <QCommandLineParser>
 #include <QDBusConnection>
+#include <QQuickItem>
 #include <QQuickView>
 #include <QQmlContext>
 #include <QScreen>
 #include <QTimer>
 
 #include <algorithm>
+
+namespace {
+bool checkSyntheticCandidateGeometry() {
+    const QRect leftScreen(-720, -120, 640, 480);
+    const QPoint nativeCursor(-570, -30);
+    const auto logicalCursor = modernime::logicalCursorPosition(nativeCursor, leftScreen.topLeft(), 1.5);
+    const auto area = modernime::candidateWorkArea(leftScreen);
+    const QSize popup(420, 220);
+    const auto leftPosition = modernime::candidateWindowPosition(area, popup, logicalCursor, 20, 0);
+
+    const auto narrowArea = modernime::candidateWorkArea(QRect(10, 20, 72, 120));
+    const auto narrowPosition = modernime::candidateWindowPosition(narrowArea, narrowArea.size(), QPoint(78, 135), 20, 0);
+    return modernime::nativeScreenGeometry(leftScreen, 1.5).contains(nativeCursor) &&
+           logicalCursor == QPoint(-620, -60) && leftPosition == QPoint(-620, -20) &&
+           area.contains(QRect(leftPosition, popup)) && narrowPosition == narrowArea.topLeft();
+}
+
+void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateController &controller, QQuickView &view,
+                                QQuickItem &root, QScreen &screen) {
+    const auto workArea = modernime::candidateWorkArea(screen.availableGeometry());
+    const auto screenOrigin = screen.geometry().topLeft();
+    const auto scale = std::max<qreal>(1.0, screen.devicePixelRatio());
+    const QPoint cursor(workArea.right() - 50, workArea.bottom() - 20);
+    const auto offset = cursor - screenOrigin;
+    const auto nativeCursor = screenOrigin + QPoint(qRound(offset.x() * scale), qRound(offset.y() * scale));
+
+    modernime::CandidateSnapshot snapshot;
+    snapshot.producer_id = "smoke-geometry";
+    snapshot.sequence = 1;
+    snapshot.cursor_x = nativeCursor.x();
+    snapshot.cursor_y = nativeCursor.y();
+    snapshot.cursor_height = 20;
+    snapshot.visible = true;
+    snapshot.candidates.assign(9, {std::string(180, 'w'), {}, false, false});
+    controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
+    const auto horizontalWidth = qRound(root.width());
+    if (horizontalWidth != std::min(1'280, workArea.width())) {
+        app.exit(5);
+        return;
+    }
+
+    snapshot.sequence++;
+    snapshot.layout = modernime::CandidateLayout::Vertical;
+    snapshot.candidates.assign(9, {"候选", {}, false, false});
+    controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
+    QTimer::singleShot(50, &app, [&app, &controller, &view, workArea, cursor] {
+        const QRect popup(QPoint(controller.windowX(), controller.windowY()), view.size());
+        app.exit(view.isVisible() && popup.height() > controller.candidateHeight() &&
+                         popup.bottom() < cursor.y() && workArea.contains(popup)
+                     ? 0
+                     : 6);
+    });
+}
+}
 
 int main(int argc, char **argv) {
     // The candidate popup is a background component managed by systemd and
@@ -44,12 +100,17 @@ int main(int argc, char **argv) {
     view.setResizeMode(QQuickView::SizeViewToRootObject);
     view.rootContext()->setContextProperty(QStringLiteral("controller"), &controller);
     view.setSource(QUrl(QStringLiteral("qrc:/qml/CandidateWindow.qml")));
-    if (view.status() == QQuickView::Error || !view.rootObject()) return 2;
+    auto *root = view.rootObject();
+    if (view.status() == QQuickView::Error || !root) return 2;
 
+    const auto placeWindow = [&] {
+        if (controller.visible()) view.setPosition(controller.placeWindow({qRound(root->width()), qRound(root->height())}));
+    };
+    QObject::connect(root, &QQuickItem::widthChanged, &view, placeWindow);
+    QObject::connect(root, &QQuickItem::heightChanged, &view, placeWindow);
     QObject::connect(&controller, &modernime::CandidateController::changed, &view, [&] {
-        view.setX(controller.windowX());
-        view.setY(controller.windowY());
         if (controller.visible()) {
+            placeWindow();
             if (!view.isVisible()) view.show();
             // A shell popup can be created after the candidate window. Raise
             // again on every snapshot without activating or stealing focus.
@@ -93,17 +154,21 @@ int main(int argc, char **argv) {
     }
     if (smokeTest) {
         QTimer::singleShot(50, &app, [&] {
-            const auto scale = QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->devicePixelRatio() : 1.0;
+            auto *screen = QGuiApplication::primaryScreen();
+            const auto scale = screen ? screen->devicePixelRatio() : 1.0;
             const int expectedX = qRound(300 / std::max<qreal>(1.0, scale));
             const auto flags = view.flags();
             const bool x11LayeringOk = QGuiApplication::platformName() != QStringLiteral("xcb") ||
                                        flags.testFlag(Qt::X11BypassWindowManagerHint);
-            app.exit(view.isVisible() && view.width() > 0 && view.height() > 0 &&
-                             controller.windowX() == expectedX && controller.preedit() == QStringLiteral("restart-ok") &&
-                             flags.testFlag(Qt::WindowStaysOnTopHint) && flags.testFlag(Qt::WindowDoesNotAcceptFocus) &&
-                             x11LayeringOk
-                         ? 0
-                         : 3);
+            const bool baselineOk = view.isVisible() && view.width() > 0 && view.height() > 0 &&
+                                    controller.windowX() == expectedX && controller.preedit() == QStringLiteral("restart-ok") &&
+                                    flags.testFlag(Qt::WindowStaysOnTopHint) && flags.testFlag(Qt::WindowDoesNotAcceptFocus) &&
+                                    x11LayeringOk;
+            if (!screen || !baselineOk || !checkSyntheticCandidateGeometry()) {
+                app.exit(3);
+                return;
+            }
+            smokeTestCandidateGeometry(app, controller, view, *root, *screen);
         });
     } else if (voiceErrorSmokeTest) {
         QTimer::singleShot(50, &app, [&] {

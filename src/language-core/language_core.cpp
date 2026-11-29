@@ -1,10 +1,12 @@
 #include "language-core/language_core.h"
 #include "language-core/lexicon_store.h"
 
+#include <fcitx-utils/utf8.h>
 #include <libime/core/languagemodel.h>
 #include <libime/core/segmentgraph.h>
 #include <libime/core/userlanguagemodel.h>
 #include <libime/pinyin/pinyincontext.h>
+#include <libime/pinyin/pinyindata.h>
 #include <libime/pinyin/pinyindictionary.h>
 #include <libime/pinyin/pinyinime.h>
 
@@ -42,7 +44,7 @@ bool isDeveloperWord(std::string_view value) {
         "alias", "apt", "awk", "bash", "bg", "brew", "cat", "cd", "chmod", "chown", "clear", "cmake", "code", "cp", "curl", "cut", "df", "dig", "docker", "egrep", "env", "exit", "export", "fg", "fgrep", "find", "flatpak", "free", "gcc", "gdb", "git", "grep", "gunzip", "gzip", "head", "history", "htop", "jobs", "journalctl", "kill", "kubectl", "less", "ll", "ln", "ls", "mkdir", "more", "mv", "nano", "netstat", "ninja", "nohup", "npm", "nvim", "pacman", "pgrep", "pip", "pkill", "pnpm", "printenv", "ps", "pwd", "rg", "rm", "rmdir", "rsync", "scp", "screen", "sed", "snap", "sort", "source", "ssh", "stat", "sudo", "systemctl", "tail", "tar", "tee", "tmux", "top", "touch", "tr", "unalias", "uniq", "unzip", "vim", "wc", "wget", "whereis", "which", "xargs", "yarn", "zip", "zsh",
         // Languages, tools, APIs, code vocabulary, and established project
         // names. Case and structural punctuation are handled separately.
-        "agent", "angular", "api", "async", "await", "backend", "bool", "branch", "build", "cache", "class", "claude", "client", "clone", "codex", "commit", "config", "const", "context", "css", "data", "database", "debug", "double", "enum", "fetch", "float", "frontend", "from", "function", "github", "gitlab", "html", "http", "https", "import", "int", "java", "javascript", "json", "kotlin", "kubernetes", "lambda", "linux", "main", "make", "merge", "model", "module", "mysql", "node", "null", "package", "postgres", "private", "prompt", "public", "pull", "push", "python", "react", "rebase", "redis", "release", "request", "response", "return", "rust", "self", "server", "sha", "shell", "sql", "state", "status", "std", "string", "struct", "swift", "test", "this", "token", "true", "typescript", "ubuntu", "utf", "variable", "vector", "void", "vue", "xml", "yaml"
+        "agent", "angular", "api", "async", "await", "backend", "bool", "branch", "build", "cache", "class", "claude", "client", "clone", "codex", "commit", "config", "const", "context", "css", "data", "database", "debug", "double", "enum", "fetch", "float", "frontend", "from", "function", "gitgui", "github", "gitlab", "html", "http", "https", "import", "int", "java", "javascript", "json", "kotlin", "kubernetes", "lambda", "linux", "main", "make", "merge", "model", "module", "mysql", "node", "null", "package", "postgres", "private", "prompt", "public", "pull", "push", "python", "react", "rebase", "redis", "release", "request", "response", "return", "rust", "self", "server", "sha", "shell", "sql", "state", "status", "std", "string", "struct", "swift", "test", "this", "token", "true", "typescript", "ubuntu", "utf", "variable", "vector", "void", "vue", "xml", "yaml"
     };
     return words.contains(normalizedToken(value));
 }
@@ -53,8 +55,51 @@ bool isAmbiguousDeveloperWord(std::string_view value) {
     static const std::unordered_set<std::string> words{"bash", "cat", "main", "make", "more", "sed", "sudo", "tail", "touch", "zip"};
     return words.contains(normalizedToken(value));
 }
+constexpr size_t MIN_COMPLETE_SYLLABLE_LENGTH = 2;
+constexpr size_t MAX_PINYIN_SYLLABLE_LENGTH = 6;
+
+bool isCompletePinyinSyllable(std::string_view syllable) {
+    const auto [begin, end] = libime::getPinyinMapV2().equal_range(syllable);
+    return std::any_of(begin, end, [](const libime::PinyinEntry &entry) {
+        return !entry.flags() && entry.final() != libime::PinyinFinal::NG && entry.final() != libime::PinyinFinal::Zero;
+    });
+}
+
+bool hasCompletePinyinReading(std::string_view input) {
+    // Require full syllables without treating single vowels or initials as strong evidence.
+    std::vector<bool> reachable(input.size() + 1, false);
+    reachable.front() = true;
+    for (size_t end = MIN_COMPLETE_SYLLABLE_LENGTH; end <= input.size(); ++end) {
+        const auto maxLength = std::min(end, MAX_PINYIN_SYLLABLE_LENGTH);
+        for (size_t length = MIN_COMPLETE_SYLLABLE_LENGTH; length <= maxLength; ++length) {
+            const auto start = end - length;
+            if (reachable[start] && isCompletePinyinSyllable(input.substr(start, length))) {
+                reachable[end] = true;
+                break;
+            }
+        }
+    }
+    return reachable.back();
+}
+
+bool isDeveloperPinyinCollision(std::string_view input) {
+    // Keep established command rankings for the words that already require confirmation.
+    return !isAmbiguousDeveloperWord(input) && hasCompletePinyinReading(input);
+}
+
+constexpr size_t LONG_PINYIN_INPUT_LENGTH = 12;
+constexpr size_t LEADING_SENTENCE_CANDIDATES = 3;
 constexpr size_t kPreferredSentenceCandidates = 12;
 constexpr size_t kPreferredPrefixCandidates = 6;
+
+void appendLeadingPrefixes(const std::vector<Candidate> &prefixes, const auto &append) {
+    append(prefixes.front());
+    const auto firstSingle = std::find_if(prefixes.begin(), prefixes.end(), [](const Candidate &candidate) {
+        return fcitx::utf8::length(candidate.text) == 1;
+    });
+    if (firstSingle != prefixes.begin() && firstSingle != prefixes.end()) append(*firstSingle);
+    else if (prefixes.size() > 1) append(prefixes[1]);
+}
 }
 
 LanguageCore::LanguageCore(std::filesystem::path database, std::filesystem::path system_dictionary) : lexicon_(std::make_unique<LexiconStore>(std::move(database))) {
@@ -120,15 +165,17 @@ bool LanguageCore::prefersLiteral(std::string_view input, const InputContextFeat
     if (features.mode == InputMode::English) return true;
     if (features.mode == InputMode::Chinese || input.empty()) return false;
     if (hasDeveloperStructure(input) || features.url || features.email || features.code_context) return true;
-    const auto token = normalizedToken(input);
-    if (const auto learned = learnedLiteralPreference(input, features, !isDeveloperWord(token))) return *learned;
-    return isDeveloperWord(token);
+    const bool developerWord = isDeveloperWord(input);
+    if (const auto learned = learnedLiteralPreference(input, features, !developerWord)) return *learned;
+    return developerWord && !isDeveloperPinyinCollision(input);
 }
 
 bool LanguageCore::shouldAutoCommitLiteral(std::string_view input, const InputContextFeatures &features, const std::vector<Candidate> &) const {
     if (features.mode != InputMode::Auto || input.empty()) return false;
     if (hasDeveloperStructure(input) || features.url || features.email || features.code_context) return true;
     const bool developerWord = isDeveloperWord(input);
+    // Keep complete pinyin editable even when a learned choice ranks the literal first.
+    if (developerWord && isDeveloperPinyinCollision(input)) return false;
     // A learned raw choice for "n" or "ai" must not commit the beginning of
     // a longer pinyin word before the user can finish typing it.
     if (!developerWord && input.size() <= 2 && isPinyinInput(input)) return false;
@@ -181,7 +228,14 @@ std::vector<Candidate> LanguageCore::candidates(std::string_view input, size_t l
         }
         const auto preferredSentences = std::min(kPreferredSentenceCandidates, sentences.size());
         const auto preferredPrefixes = std::min(kPreferredPrefixCandidates, prefixes.size());
-        for (size_t index = 0; index < preferredSentences; ++index) append(sentences[index]);
+        size_t leadingSentences = 0;
+        if (raw.size() >= LONG_PINYIN_INPUT_LENGTH && !prefixes.empty()) {
+            // Keep the strongest whole sentences before the options for correcting their first segment.
+            leadingSentences = std::min(LEADING_SENTENCE_CANDIDATES, preferredSentences);
+            for (size_t index = 0; index < leadingSentences; ++index) append(sentences[index]);
+            appendLeadingPrefixes(prefixes, append);
+        }
+        for (size_t index = leadingSentences; index < preferredSentences; ++index) append(sentences[index]);
         for (size_t index = 0; index < preferredPrefixes; ++index) append(prefixes[index]);
         for (size_t index = preferredSentences; index < sentences.size(); ++index) append(sentences[index]);
         for (size_t index = preferredPrefixes; index < prefixes.size(); ++index) append(prefixes[index]);

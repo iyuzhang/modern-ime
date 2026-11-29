@@ -1,4 +1,5 @@
 #include "candidate-ui/candidate_controller.h"
+#include "candidate-ui/candidate_geometry.h"
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QGuiApplication>
@@ -10,6 +11,7 @@ namespace modernime {
 namespace {
 constexpr int kMascotTopInset = 66;
 constexpr int kMascotReservedWidth = 120;
+constexpr int MAX_WINDOW_HEIGHT = 420;
 
 bool hasMascot(CandidateTheme theme) {
     switch (theme) {
@@ -62,8 +64,17 @@ QString CandidateController::pageIndicator() const { return snapshot_.pages > 1 
 int CandidateController::windowHeight() const {
     return candidateHeight() + (hasMascot(appearance_.theme) ? kMascotTopInset : 0);
 }
+int CandidateController::windowHeightLimit() const {
+    const auto area = workArea();
+    return area.isEmpty() ? MAX_WINDOW_HEIGHT : std::min(MAX_WINDOW_HEIGHT, area.height());
+}
 int CandidateController::candidateHeight() const { return std::max(52, appearance_.font_size + 36); }
 int CandidateController::windowWidth() const {
+    const auto area = workArea();
+    const int preferredWidth = preferredWindowWidth();
+    return area.isEmpty() ? preferredWidth : std::min(preferredWidth, area.width());
+}
+int CandidateController::preferredWindowWidth() const {
     if (vertical()) return 420;
     const auto textWidth = [](const QString &text, int pixelSize, bool bold = false) {
         QFont font;
@@ -121,8 +132,19 @@ QString CandidateController::theme() const {
 int CandidateController::fontSize() const { return appearance_.font_size; }
 int CandidateController::cornerRadius() const { return appearance_.corner_radius; }
 int CandidateController::backgroundOpacity() const { return appearance_.opacity; }
-int CandidateController::windowX() const { return x_; }
-int CandidateController::windowY() const { return y_; }
+int CandidateController::windowX() const { return window_position_.x(); }
+int CandidateController::windowY() const { return window_position_.y(); }
+
+QPoint CandidateController::placeWindow(const QSize &size) {
+    const auto cursor = logicalCursor();
+    if (!cursor.screen || size.isEmpty()) return window_position_;
+
+    const auto area = candidateWorkArea(cursor.screen->availableGeometry());
+    const int topInset = hasMascot(appearance_.theme) ? std::min(kMascotTopInset, size.height() - 1) : 0;
+    window_position_ = candidateWindowPosition(area, size, cursor.position, cursor.height, topInset);
+    window_size_ = size;
+    return window_position_;
+}
 
 void CandidateController::loadAppearance() {
     auto request = QDBusMessage::createMethodCall(QStringLiteral("org.modernime.Service1"),
@@ -142,7 +164,6 @@ void CandidateController::ApplyConfig(qulonglong, const QString &serialized) {
     const auto config = parseConfigSnapshot(serialized.toUtf8().toStdString());
     if (!config) return;
     appearance_ = *config;
-    if (visible_) position();
     emit changed();
 }
 QString CandidateController::voiceErrorText() const {
@@ -173,10 +194,11 @@ QString CandidateController::voiceErrorHint() const {
 }
 CandidateController::LogicalCursor CandidateController::logicalCursor() const {
     LogicalCursor result;
-    result.position = {snapshot_.cursor_x, snapshot_.cursor_y};
-    result.height = snapshot_.cursor_height;
     result.screen = QGuiApplication::primaryScreen();
-    if (snapshot_.cursor_x < 0) return result;
+    const QPoint nativePoint(snapshot_.cursor_x, snapshot_.cursor_y);
+    if (nativePoint == QPoint(-1, -1) && snapshot_.cursor_height <= 0) return result;
+    result.position = nativePoint;
+    result.height = snapshot_.cursor_height;
 
     // Fcitx's Qt X11 frontend deliberately converts Qt's device-independent
     // cursor rectangle to native pixels before publishing it. QWindow::setX/Y
@@ -187,13 +209,10 @@ CandidateController::LogicalCursor CandidateController::logicalCursor() const {
     // Match the inverse of fcitx5-qt's conversion. Screen origins remain in
     // the virtual desktop coordinate space while each screen's size and local
     // cursor offset are scaled by its devicePixelRatio.
-    const QPoint nativePoint(snapshot_.cursor_x, snapshot_.cursor_y);
     for (auto *screen : QGuiApplication::screens()) {
         const auto geometry = screen->geometry();
         const qreal scale = std::max<qreal>(1.0, screen->devicePixelRatio());
-        const QRect nativeGeometry(geometry.topLeft(),
-                                   QSize(qRound(geometry.width() * scale), qRound(geometry.height() * scale)));
-        if (nativeGeometry.contains(nativePoint)) {
+        if (nativeScreenGeometry(geometry, scale).contains(nativePoint)) {
             result.screen = screen;
             break;
         }
@@ -201,32 +220,14 @@ CandidateController::LogicalCursor CandidateController::logicalCursor() const {
     if (!result.screen) return result;
     result.scale = std::max<qreal>(1.0, result.screen->devicePixelRatio());
     const auto origin = result.screen->geometry().topLeft();
-    result.position = origin + QPoint(qRound((snapshot_.cursor_x - origin.x()) / result.scale),
-                                      qRound((snapshot_.cursor_y - origin.y()) / result.scale));
+    result.position = logicalCursorPosition(nativePoint, origin, result.scale);
     result.height = qRound(snapshot_.cursor_height / result.scale);
     return result;
 }
 
-void CandidateController::position() {
-    const auto cursor = logicalCursor();
-    auto *screen = cursor.screen;
-    if (!screen) return;
-    const auto geometry = screen->availableGeometry();
-    const int width = windowWidth();
-    const int height = windowHeight();
-    const int candidateHeight = this->candidateHeight();
-    const int topInset = height - candidateHeight;
-    constexpr int margin = 16;
-    if (cursor.position.x() < 0) {
-        x_ = geometry.center().x() - width / 2;
-        y_ = geometry.bottom() - height - margin;
-        return;
-    }
-    x_ = std::clamp(cursor.position.x(), geometry.left() + margin, geometry.right() - width - margin);
-    const int below = cursor.position.y() + std::max(cursor.height, 24) + margin;
-    y_ = below + candidateHeight <= geometry.bottom() - margin
-             ? std::max(geometry.top() + margin, below - topInset)
-             : std::max(geometry.top() + margin, cursor.position.y() - height - margin);
+QRect CandidateController::workArea() const {
+    const auto *screen = logicalCursor().screen;
+    return screen ? candidateWorkArea(screen->availableGeometry()) : QRect{};
 }
 void CandidateController::ShowSnapshot(const QString &serialized) {
     const auto value = parseCandidateSnapshot(serialized.toUtf8().toStdString());
@@ -239,7 +240,6 @@ void CandidateController::ShowSnapshot(const QString &serialized) {
         error_timer_.stop();
     }
     visible_ = snapshot_.visible || voice_.state != VoiceState::Idle;
-    if (visible_) position();
     emit changed();
 }
 void CandidateController::Hide() { snapshot_.visible = false; if (voice_.state == VoiceState::Idle) visible_ = false; emit changed(); }
@@ -260,7 +260,6 @@ void CandidateController::ShowVoiceEvent(const QString &serialized) {
     voice_ = *value;
     if (voice_.state == VoiceState::Error) error_timer_.start(); else error_timer_.stop();
     visible_ = snapshot_.visible || voice_.state != VoiceState::Idle;
-    if (visible_ && (!wasVisible || changedVisually)) position();
     if (changedVisually || wasVisible != visible_) emit changed();
 }
 QString CandidateController::Status() const {
@@ -268,24 +267,26 @@ QString CandidateController::Status() const {
     value.insert(QStringLiteral("visible"), visible_);
     value.insert(QStringLiteral("preedit"), preedit());
     value.insert(QStringLiteral("candidate_count"), candidates().size());
+    value.insert(QStringLiteral("selected"), selected());
     value.insert(QStringLiteral("page"), snapshot_.page);
     value.insert(QStringLiteral("pages"), snapshot_.pages);
     value.insert(QStringLiteral("theme"), theme());
     value.insert(QStringLiteral("font_size"), fontSize());
     value.insert(QStringLiteral("corner_radius"), cornerRadius());
     value.insert(QStringLiteral("background_opacity"), backgroundOpacity());
-    value.insert(QStringLiteral("window_width"), windowWidth());
-    value.insert(QStringLiteral("window_height"), windowHeight());
+    value.insert(QStringLiteral("window_width"), window_size_.isValid() ? window_size_.width() : windowWidth());
+    value.insert(QStringLiteral("window_height"), window_size_.isValid() ? window_size_.height() : windowHeight());
     value.insert(QStringLiteral("candidate_height"), candidateHeight());
     value.insert(QStringLiteral("voice_state"), QString::fromStdString(voiceStateName(voice_.state)));
     if (voice_.error) value.insert(QStringLiteral("voice_error"), QString::fromStdString(errorCodeName(*voice_.error)));
-    value.insert(QStringLiteral("x"), x_);
-    value.insert(QStringLiteral("y"), y_);
+    value.insert(QStringLiteral("x"), windowX());
+    value.insert(QStringLiteral("y"), windowY());
     const auto cursor = logicalCursor();
+    const auto logicalPosition = cursor.position.value_or(QPoint(-1, -1));
     value.insert(QStringLiteral("cursor_native_x"), snapshot_.cursor_x);
     value.insert(QStringLiteral("cursor_native_y"), snapshot_.cursor_y);
-    value.insert(QStringLiteral("cursor_logical_x"), cursor.position.x());
-    value.insert(QStringLiteral("cursor_logical_y"), cursor.position.y());
+    value.insert(QStringLiteral("cursor_logical_x"), logicalPosition.x());
+    value.insert(QStringLiteral("cursor_logical_y"), logicalPosition.y());
     value.insert(QStringLiteral("device_pixel_ratio"), cursor.scale);
     return QJsonDocument(value).toJson(QJsonDocument::Compact);
 }

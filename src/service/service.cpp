@@ -160,7 +160,8 @@ bool sourceAppearsAvailable(const QString &source) {
 }
 
 Service::Service(QObject *parent) : QObject(parent), paths_(xdgPaths()), language_(paths_.data / "user.db") {
-    ensureXdgDirectories(paths_); loadConfig();
+    ensureXdgDirectories(paths_);
+    if (!loadConfig()) logError("service", "could not load or initialize config.json");
     refreshVoiceHotwords();
     voice_hotword_refresh_timer_.setSingleShot(true);
     voice_hotword_refresh_timer_.setInterval(30'000);
@@ -176,8 +177,24 @@ Service::Service(QObject *parent) : QObject(parent), paths_(xdgPaths()), languag
     QTimer::singleShot(0, this, &Service::prewarmVoiceWorker);
 }
 
-bool Service::loadConfig() { QFile file(pathString(paths_.config / "config.json")); if (!file.exists()) return saveConfig(); if (!file.open(QIODevice::ReadOnly)) return false; const auto parsed = parseConfigSnapshot(file.readAll().toStdString()); if (!parsed) return false; config_ = *parsed; if (!isValidVoiceModelId(toQString(config_.model_id))) config_.model_id = kDefaultVoiceModel; return true; }
-bool Service::saveConfig() { config_.version++; QSaveFile file(pathString(paths_.config / "config.json")); if (!file.open(QIODevice::WriteOnly)) return false; file.write(QByteArray::fromStdString(serialize(config_))); return file.commit(); }
+bool Service::loadConfig() {
+    QFile file(pathString(paths_.config / "config.json"));
+    if (!file.exists()) return saveConfig(config_);
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    const auto parsed = parseConfigSnapshot(file.readAll().toStdString());
+    if (!parsed) return false;
+    config_ = *parsed;
+    if (!isValidVoiceModelId(toQString(config_.model_id))) config_.model_id = kDefaultVoiceModel;
+    return true;
+}
+bool Service::saveConfig(ConfigSnapshot updated) {
+    updated.version = config_.version + 1;
+    const auto bytes = QByteArray::fromStdString(serialize(updated));
+    QSaveFile file(pathString(paths_.config / "config.json"));
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) return false;
+    config_ = std::move(updated);
+    return true;
+}
 QString Service::GetConfig() { return toQString(serialize(config_)); }
 bool Service::validHotkeys(const ConfigSnapshot &config) const {
     if (!isValidVoiceModelId(toQString(config.model_id))) return false;
@@ -193,7 +210,15 @@ bool Service::validHotkeys(const ConfigSnapshot &config) const {
     }
     return true;
 }
-bool Service::UpdateConfig(const QString &serialized) { const auto parsed = parseConfigSnapshot(toString(serialized)); if (!parsed || !validHotkeys(*parsed)) return false; auto updated = *parsed; updated.version = config_.version; config_ = std::move(updated); if (!saveConfig()) return false; QDBusInterface controller(QStringLiteral("org.fcitx.Fcitx5"), QStringLiteral("/controller"), QStringLiteral("org.fcitx.Fcitx.Controller1")); controller.asyncCall(QStringLiteral("ReloadAddonConfig"), QStringLiteral("modernime")); emit ConfigChanged(config_.version, toQString(serialize(config_))); QTimer::singleShot(0, this, &Service::prewarmVoiceWorker); return true; }
+bool Service::UpdateConfig(const QString &serialized) {
+    auto parsed = parseConfigSnapshot(toString(serialized));
+    if (!parsed || !validHotkeys(*parsed) || !saveConfig(std::move(*parsed))) return false;
+    QDBusInterface controller(QStringLiteral("org.fcitx.Fcitx5"), QStringLiteral("/controller"), QStringLiteral("org.fcitx.Fcitx.Controller1"));
+    controller.asyncCall(QStringLiteral("ReloadAddonConfig"), QStringLiteral("modernime"));
+    emit ConfigChanged(config_.version, toQString(serialize(config_)));
+    QTimer::singleShot(0, this, &Service::prewarmVoiceWorker);
+    return true;
+}
 QString Service::lexemeJson(const Lexeme &lexeme) const { QJsonObject object; object.insert(QStringLiteral("id"), static_cast<qint64>(lexeme.id)); object.insert(QStringLiteral("reading"), toQString(lexeme.reading)); object.insert(QStringLiteral("output"), toQString(lexeme.output)); object.insert(QStringLiteral("language_tag"), toQString(lexeme.language_tag)); object.insert(QStringLiteral("kind"), toQString(lexeme.kind)); object.insert(QStringLiteral("pinned"), lexeme.pinned); object.insert(QStringLiteral("blocked"), lexeme.blocked); object.insert(QStringLiteral("base_weight"), lexeme.base_weight); object.insert(QStringLiteral("select_count"), static_cast<qint64>(lexeme.select_count)); object.insert(QStringLiteral("last_selected_at"), static_cast<qint64>(lexeme.last_selected_at)); return QJsonDocument(object).toJson(QJsonDocument::Compact); }
 QString Service::ListLexemes(const QString &query) { QJsonArray entries; for (const auto &lexeme : language_.lexicon().list(toString(query))) entries.append(QJsonDocument::fromJson(lexemeJson(lexeme).toUtf8()).object()); return QJsonDocument(QJsonObject{{QStringLiteral("format"), QStringLiteral("modern-ime-lexeme-list")}, {QStringLiteral("version"), 1}, {QStringLiteral("entries"), entries}}).toJson(QJsonDocument::Compact); }
 QString Service::UpsertLexeme(const QString &serialized) {
