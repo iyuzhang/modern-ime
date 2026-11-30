@@ -32,6 +32,10 @@ enum class VoiceState { Idle, Starting, Listening, Finalizing, Review, Committin
 enum class VoiceTriggerMode { PushToTalk, Toggle };
 enum class InputMode { Auto, Chinese, English };
 enum class CandidateLayout { Horizontal, Vertical };
+enum class CandidateAction : int32_t { Select = 0, PreviousPage = 1, NextPage = 2 };
+inline constexpr auto CANDIDATE_UI_SERVICE = "org.modernime.UI1";
+inline constexpr auto CANDIDATE_UI_PATH = "/org/modernime/UI1";
+inline constexpr auto CANDIDATE_ACTION_SIGNAL = "CandidateAction";
 enum class CandidateTheme {
     Midnight,
     Aurora,
@@ -57,6 +61,8 @@ struct Candidate {
     // libime emits both whole-sentence and prefix candidates; preserving the
     // endpoint lets the engine keep the unselected suffix in composition.
     size_t consumed_input = 0;
+
+    bool operator==(const Candidate &) const = default;
 };
 
 struct CandidateSnapshot {
@@ -66,6 +72,7 @@ struct CandidateSnapshot {
     // after Fcitx restarts.
     std::string producer_id;
     uint64_t sequence = 0;
+    uint64_t action_revision = 0;
     std::string preedit;
     std::vector<Candidate> candidates;
     int selected = 0;

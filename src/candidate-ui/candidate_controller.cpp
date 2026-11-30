@@ -2,6 +2,7 @@
 #include "candidate-ui/candidate_geometry.h"
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QDBusMessage>
 #include <QGuiApplication>
 #include <QFontMetrics>
 #include <QJsonDocument>
@@ -38,6 +39,7 @@ CandidateController::CandidateController(QObject *parent) : QObject(parent) {
         if (voice_.state != VoiceState::Error) return;
         voice_ = {};
         visible_ = snapshot_.visible;
+        emit candidatesChanged();
         emit changed();
     });
 }
@@ -60,7 +62,27 @@ QVariantList CandidateController::candidates() const {
     return result;
 }
 int CandidateController::selected() const { return snapshot_.selected; }
-QString CandidateController::pageIndicator() const { return snapshot_.pages > 1 ? QStringLiteral("%1/%2").arg(snapshot_.page).arg(snapshot_.pages) : QString{}; }
+QString CandidateController::pageIndicator() const {
+    return !voiceActive() && snapshot_.pages > 1 ? QStringLiteral("%1/%2").arg(snapshot_.page).arg(snapshot_.pages) : QString{};
+}
+QString CandidateController::actionToken() const {
+    if (!snapshot_.visible || voiceActive() || !snapshot_.action_revision || snapshot_sender_.isEmpty()) return {};
+    return QStringLiteral("%1:%2").arg(QString::fromUtf8(snapshot_.producer_id)).arg(snapshot_.action_revision);
+}
+bool CandidateController::previousPageAvailable() const { return !actionToken().isEmpty() && snapshot_.page > 1; }
+bool CandidateController::nextPageAvailable() const { return !actionToken().isEmpty() && snapshot_.page < snapshot_.pages; }
+bool CandidateController::voiceActive() const { return voice_.state != VoiceState::Idle; }
+
+void CandidateController::selectCandidate(int index, const QString &token) {
+    if (index < 0 || static_cast<size_t>(index) >= snapshot_.candidates.size()) return;
+    sendCandidateAction(CandidateAction::Select, index, token);
+}
+
+void CandidateController::changePage(bool forward, const QString &token) {
+    if (forward ? !nextPageAvailable() : !previousPageAvailable()) return;
+    sendCandidateAction(forward ? CandidateAction::NextPage : CandidateAction::PreviousPage, 0, token);
+}
+
 int CandidateController::windowHeight() const {
     return candidateHeight() + (hasMascot(appearance_.theme) ? kMascotTopInset : 0);
 }
@@ -82,35 +104,28 @@ int CandidateController::preferredWindowWidth() const {
         font.setBold(bold);
         return QFontMetrics(font).horizontalAdvance(text);
     };
-    int width = 24;
-    bool first = true;
-    const auto addItem = [&width, &first](int itemWidth) {
-        if (!first) width += 12;
-        width += itemWidth;
-        first = false;
-    };
     const int preeditSize = std::max(12, appearance_.font_size - 1);
     const int indexSize = std::max(11, appearance_.font_size - 2);
     const int candidateSize = appearance_.font_size + 1;
     const int annotationSize = std::max(11, appearance_.font_size - 3);
-    if (!mode().isEmpty()) addItem(textWidth(mode(), preeditSize, true));
-    if (!preedit().isEmpty()) addItem(std::min(140, textWidth(preedit(), preeditSize)));
-    if (!pageIndicator().isEmpty()) addItem(textWidth(pageIndicator(), annotationSize));
-    int index = 0;
+    int headerWidth = textWidth(mode(), preeditSize, true) + std::min(240, textWidth(preedit(), preeditSize)) + 16;
+    const auto page = pageIndicator();
+    if (!page.isEmpty()) headerWidth += textWidth(page, annotationSize) + 72;
+    int candidatesWidth = 0;
     for (const auto &candidate : candidates()) {
         const auto item = candidate.toMap();
-        int candidateWidth = textWidth(item.value(QStringLiteral("number")).toString(), indexSize);
-        candidateWidth += 5 + textWidth(item.value(QStringLiteral("text")).toString(), candidateSize, index == selected());
+        int candidateWidth = 16 + textWidth(item.value(QStringLiteral("text")).toString(), candidateSize);
         const auto annotation = item.value(QStringLiteral("annotation")).toString();
-        if (!annotation.isEmpty()) candidateWidth += 5 + textWidth(annotation, annotationSize);
-        addItem(candidateWidth);
-        ++index;
+        if (voiceActive()) {
+            candidateWidth = std::max(candidateWidth, textWidth(annotation, annotationSize));
+        } else {
+            candidateWidth += 6 + textWidth(item.value(QStringLiteral("number")).toString(), indexSize);
+            if (!annotation.isEmpty()) candidateWidth += 6 + textWidth(annotation, annotationSize);
+        }
+        candidatesWidth += candidateWidth + 6;
     }
-    // Extra breathing room covers font fallback differences between the Qt
-    // metrics and the QML renderer, preventing the trailing Esc hint from
-    // being cut off on CJK fonts.
     const int mascotWidth = hasMascot(appearance_.theme) ? kMascotReservedWidth : 0;
-    return std::clamp(width + 24 + mascotWidth, 240, 1'280);
+    return std::clamp(std::max(headerWidth, candidatesWidth) + 32 + mascotWidth, 240, 1'280);
 }
 bool CandidateController::vertical() const { return snapshot_.layout == CandidateLayout::Vertical; }
 QString CandidateController::theme() const {
@@ -234,12 +249,15 @@ void CandidateController::ShowSnapshot(const QString &serialized) {
     if (!value) return;
     const bool sameProducer = value->producer_id == snapshot_.producer_id;
     if (sameProducer && value->sequence < snapshot_.sequence) return;
+    const bool updateCandidates = snapshot_.candidates != value->candidates || (value->visible && voiceActive());
     snapshot_ = *value;
+    snapshot_sender_ = calledFromDBus() ? message().service() : QString{};
     if (snapshot_.visible) {
         voice_ = {};
         error_timer_.stop();
     }
     visible_ = snapshot_.visible || voice_.state != VoiceState::Idle;
+    if (updateCandidates) emit candidatesChanged();
     emit changed();
 }
 void CandidateController::Hide() { snapshot_.visible = false; if (voice_.state == VoiceState::Idle) visible_ = false; emit changed(); }
@@ -249,6 +267,7 @@ void CandidateController::HideSession(const QString &sessionId) {
     voice_ = {};
     error_timer_.stop();
     visible_ = snapshot_.visible;
+    emit candidatesChanged();
     emit changed();
 }
 void CandidateController::ShowVoiceEvent(const QString &serialized) {
@@ -260,6 +279,7 @@ void CandidateController::ShowVoiceEvent(const QString &serialized) {
     voice_ = *value;
     if (voice_.state == VoiceState::Error) error_timer_.start(); else error_timer_.stop();
     visible_ = snapshot_.visible || voice_.state != VoiceState::Idle;
+    if (changedVisually) emit candidatesChanged();
     if (changedVisually || wasVisible != visible_) emit changed();
 }
 QString CandidateController::Status() const {
@@ -289,5 +309,14 @@ QString CandidateController::Status() const {
     value.insert(QStringLiteral("cursor_logical_y"), logicalPosition.y());
     value.insert(QStringLiteral("device_pixel_ratio"), cursor.scale);
     return QJsonDocument(value).toJson(QJsonDocument::Compact);
+}
+void CandidateController::sendCandidateAction(CandidateAction action, int index, const QString &token) const {
+    if (token.isEmpty() || token != actionToken()) return;
+    auto request = QDBusMessage::createTargetedSignal(snapshot_sender_, QString::fromLatin1(CANDIDATE_UI_PATH),
+                                                      QString::fromLatin1(CANDIDATE_UI_SERVICE),
+                                                      QString::fromLatin1(CANDIDATE_ACTION_SIGNAL));
+    request << QString::fromUtf8(snapshot_.producer_id) << static_cast<qulonglong>(snapshot_.action_revision)
+            << static_cast<int>(action) << index;
+    QDBusConnection::sessionBus().send(request);
 }
 }

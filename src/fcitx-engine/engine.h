@@ -10,6 +10,7 @@
 #include <fcitx-utils/dbus/bus.h>
 #include <fcitx-utils/dbus/servicewatcher.h>
 #include <fcitx-utils/event.h>
+#include <fcitx-utils/trackableobject.h>
 
 #include <memory>
 #include <chrono>
@@ -75,6 +76,9 @@ private:
     void commitComposition(fcitx::InputContext *context, std::string text);
     bool navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list);
     void publish(fcitx::InputContext *context, bool visible);
+    void trackCandidatePage(fcitx::InputContext *context, const std::shared_ptr<fcitx::CandidateList> &list,
+                            CandidateSnapshot &snapshot);
+    void handleCandidateAction(fcitx::dbus::Message &message);
     void sendCandidateSnapshot();
     void requestVoice(fcitx::InputContext *context);
     void stopVoice(fcitx::InputContext *context);
@@ -94,9 +98,12 @@ private:
     fcitx::dbus::ServiceWatcher service_watcher_;
     std::unique_ptr<fcitx::dbus::Slot> lexicon_changed_slot_;
     std::unique_ptr<fcitx::dbus::Slot> voice_updated_slot_;
+    std::unique_ptr<fcitx::dbus::Slot> candidate_action_slot_;
     std::unique_ptr<fcitx::dbus::ServiceWatcherEntry> candidate_ui_watch_;
     std::string candidate_ui_owner_;
     std::optional<CandidateSnapshot> candidate_snapshot_;
+    fcitx::TrackableObjectReference<fcitx::InputContext> candidate_context_;
+    std::weak_ptr<fcitx::CandidateList> candidate_list_;
     std::unique_ptr<fcitx::EventSource> candidate_ui_publish_;
     ConfigSnapshot config_;
     std::string producer_id_;

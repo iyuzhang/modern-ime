@@ -1,5 +1,6 @@
 #pragma once
 #include "contracts/contracts.h"
+#include <QDBusContext>
 #include <QObject>
 #include <QPoint>
 #include <QRect>
@@ -8,15 +9,19 @@
 #include <optional>
 class QScreen;
 namespace modernime {
-class CandidateController final : public QObject {
+class CandidateController final : public QObject, protected QDBusContext {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.modernime.UI1")
     Q_PROPERTY(bool visible READ visible NOTIFY changed)
     Q_PROPERTY(QString preedit READ preedit NOTIFY changed)
     Q_PROPERTY(QString mode READ mode NOTIFY changed)
-    Q_PROPERTY(QVariantList candidates READ candidates NOTIFY changed)
+    Q_PROPERTY(QVariantList candidates READ candidates NOTIFY candidatesChanged)
     Q_PROPERTY(int selected READ selected NOTIFY changed)
     Q_PROPERTY(QString pageIndicator READ pageIndicator NOTIFY changed)
+    Q_PROPERTY(QString actionToken READ actionToken NOTIFY changed)
+    Q_PROPERTY(bool previousPageAvailable READ previousPageAvailable NOTIFY changed)
+    Q_PROPERTY(bool nextPageAvailable READ nextPageAvailable NOTIFY changed)
+    Q_PROPERTY(bool voiceActive READ voiceActive NOTIFY changed)
     Q_PROPERTY(int windowWidth READ windowWidth NOTIFY changed)
     Q_PROPERTY(int windowHeight READ windowHeight NOTIFY changed)
     Q_PROPERTY(int windowHeightLimit READ windowHeightLimit NOTIFY changed)
@@ -33,6 +38,12 @@ public:
     bool visible() const; QString preedit() const; QString mode() const; QVariantList candidates() const; int selected() const; QString pageIndicator() const; int windowWidth() const; int windowHeight() const; int candidateHeight() const; bool vertical() const; QString theme() const; int fontSize() const; int cornerRadius() const; int backgroundOpacity() const; int windowX() const; int windowY() const;
     int windowHeightLimit() const;
     QPoint placeWindow(const QSize &size);
+    QString actionToken() const;
+    bool previousPageAvailable() const;
+    bool nextPageAvailable() const;
+    bool voiceActive() const;
+    Q_INVOKABLE void selectCandidate(int index, const QString &token);
+    Q_INVOKABLE void changePage(bool forward, const QString &token);
 public slots:
     void ShowSnapshot(const QString &serialized);
     void Hide();
@@ -42,6 +53,7 @@ public slots:
     QString Status() const;
 signals:
     void changed();
+    void candidatesChanged();
 private:
     struct LogicalCursor {
         std::optional<QPoint> position;
@@ -55,7 +67,9 @@ private:
     void loadAppearance();
     QString voiceErrorText() const;
     QString voiceErrorHint() const;
+    void sendCandidateAction(CandidateAction action, int index, const QString &token) const;
     CandidateSnapshot snapshot_;
+    QString snapshot_sender_;
     ConfigSnapshot appearance_;
     VoiceEvent voice_;
     QString hidden_voice_session_;

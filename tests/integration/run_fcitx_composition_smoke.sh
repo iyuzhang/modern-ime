@@ -141,10 +141,42 @@ assert_candidate_status() {
   exit 14
 }
 
+move_to_candidate_popup() {
+  local x_offset=$1 y_offset=$2 status popup_x popup_y popup_width scale mouse_x mouse_y
+  status=$(gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
+    --method org.modernime.UI1.Status)
+  popup_x=$(sed -nE 's/.*"x":(-?[0-9]+).*/\1/p' <<<"$status")
+  popup_y=$(sed -nE 's/.*"y":(-?[0-9]+).*/\1/p' <<<"$status")
+  popup_width=$(sed -nE 's/.*"window_width":([0-9]+).*/\1/p' <<<"$status")
+  scale=$(sed -nE 's/.*"device_pixel_ratio":([0-9.]+).*/\1/p' <<<"$status")
+  if (( x_offset < 0 )); then x_offset=$((popup_width + x_offset)); fi
+  read -r mouse_x mouse_y < <(awk -v x="$((popup_x + x_offset))" -v y="$((popup_y + y_offset))" -v scale="$scale" \
+    'BEGIN { printf "%.0f %.0f\n", x * scale, y * scale }')
+  xdotool mousemove "$mouse_x" "$mouse_y"
+}
+
+click_candidate_popup() {
+  move_to_candidate_popup "$@"
+  xdotool click 1
+  if [[ $(xdotool getwindowfocus) != "$window_id" ]]; then
+    printf 'Clicking the candidate popup moved focus away from the input client.\n' >&2
+    exit 18
+  fi
+}
+
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
-xdotool key --window "$window_id" Page_Down
+assert_candidate_status '"preedit":"miaokongchumoban"'
+click_candidate_popup -26 25
 assert_candidate_status '"page":2'
-xdotool key --window "$window_id" Page_Up 4
+click_candidate_popup -80 25
+assert_candidate_status '"page":1'
+move_to_candidate_popup -26 25
+xdotool mousedown 1 sleep 0.05 key --window "$window_id" Page_Down
+assert_candidate_status '"page":2'
+move_to_candidate_popup -26 25
+xdotool mouseup 1 sleep 0.1 key --window "$window_id" Page_Up
+assert_candidate_status '"page":1'
+xdotool key --window "$window_id" 4
 assert_candidate_status '"preedit":"妙kongchumoban"'
 xdotool key --window "$window_id" --repeat 12 --delay 2 BackSpace
 assert_candidate_status '"preedit":"妙"'
@@ -157,7 +189,8 @@ xdotool key --window "$window_id" 4
 xdotool key --window "$window_id" --repeat 12 --delay 2 BackSpace
 xdotool type --window "$window_id" --delay 10 nihao
 assert_candidate_status '"preedit":"妙nihao"'
-xdotool key --window "$window_id" space
+click_candidate_popup 33 60
+assert_candidate_status '"visible":false'
 
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 xdotool key --window "$window_id" 4 7

@@ -38,8 +38,6 @@ namespace modernime {
 namespace {
 constexpr size_t kCandidatePageCount = 5;
 constexpr uint64_t kVoiceReleaseTailUs = 180'000;
-constexpr auto CANDIDATE_UI_SERVICE = "org.modernime.UI1";
-constexpr auto CANDIDATE_UI_PATH = "/org/modernime/UI1";
 constexpr auto SERVICE_NAME = "org.modernime.Service1";
 constexpr auto SERVICE_PATH = "/org/modernime/Service1";
 
@@ -138,6 +136,12 @@ ModernEngine::ModernEngine(fcitx::Instance *instance)
         candidate_ui_owner_ = owner;
         sendCandidateSnapshot();
     });
+    candidate_action_slot_ = bus_.addMatch(
+        fcitx::dbus::MatchRule(std::string{}, CANDIDATE_UI_PATH, CANDIDATE_UI_SERVICE, CANDIDATE_ACTION_SIGNAL),
+        [this](fcitx::dbus::Message &message) {
+            handleCandidateAction(message);
+            return true;
+        });
     lexicon_changed_slot_ = bus_.addMatch(
         fcitx::dbus::MatchRule(std::string{}, SERVICE_PATH, SERVICE_NAME, "LexiconChanged"),
         [this](fcitx::dbus::Message &) {
@@ -275,6 +279,7 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
     }
     const auto rect = context->cursorRect();
     snapshot.cursor_x = rect.left(); snapshot.cursor_y = rect.top(); snapshot.cursor_height = rect.height();
+    trackCandidatePage(context, list, snapshot);
     candidate_snapshot_ = std::move(snapshot);
     if (candidate_ui_owner_.empty()) {
         if (visible) ensureCandidateUi();
@@ -288,6 +293,64 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
     });
     candidate_ui_publish_->setOneShot();
 }
+
+void ModernEngine::trackCandidatePage(fcitx::InputContext *context, const std::shared_ptr<fcitx::CandidateList> &list,
+                                      CandidateSnapshot &snapshot) {
+    if (!snapshot.visible || snapshot.candidates.empty()) {
+        candidate_context_.unwatch();
+        candidate_list_.reset();
+        return;
+    }
+    // Keep clicks valid across cursor geometry and highlight updates.
+    if (candidate_snapshot_ && candidate_context_.get() == context && candidate_list_.lock() == list &&
+        candidate_snapshot_->page == snapshot.page) {
+        snapshot.action_revision = candidate_snapshot_->action_revision;
+        return;
+    }
+    candidate_context_ = context->watch();
+    candidate_list_ = list;
+    snapshot.action_revision = snapshot.sequence;
+}
+
+void ModernEngine::handleCandidateAction(fcitx::dbus::Message &message) {
+    if (candidate_ui_owner_.empty() || message.sender() != candidate_ui_owner_ || !candidate_snapshot_ ||
+        !candidate_snapshot_->action_revision) return;
+
+    std::string producer;
+    uint64_t revision = 0;
+    int32_t action = 0;
+    int32_t index = 0;
+    if (!(message >> producer >> revision >> action >> index) ||
+        producer != producer_id_ || revision != candidate_snapshot_->action_revision) return;
+
+    auto *context = candidate_context_.get();
+    if (!context || !context->hasFocus() || instance_->lastFocusedInputContext() != context ||
+        instance_->inputMethod(context) != "modernime") return;
+    auto *current = state(context);
+    const auto list = candidate_list_.lock();
+    if (!list || list != context->inputPanel().candidateList() || !current->hasComposition() ||
+        !current->voice_session_id.empty() || effectiveInputMode(current) == InputMode::English) return;
+
+    auto *page = list->toPageable();
+    if (!page || page->currentPage() + 1 != candidate_snapshot_->page) return;
+    switch (static_cast<CandidateAction>(action)) {
+    case CandidateAction::Select:
+        if (index >= 0 && index < list->size()) list->candidate(index).select(context);
+        return;
+    case CandidateAction::PreviousPage:
+        if (!page->hasPrev()) return;
+        page->prev();
+        break;
+    case CandidateAction::NextPage:
+        if (!page->hasNext()) return;
+        page->next();
+        break;
+    default:
+        return;
+    }
+    publish(context, true);
+}
+
 void ModernEngine::sendCandidateSnapshot() {
     if (candidate_ui_owner_.empty() || !candidate_snapshot_) return;
     auto message = bus_.createMethodCall(candidate_ui_owner_.c_str(), CANDIDATE_UI_PATH, CANDIDATE_UI_SERVICE, "ShowSnapshot");

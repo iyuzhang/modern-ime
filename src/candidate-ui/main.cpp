@@ -28,8 +28,40 @@ bool checkSyntheticCandidateGeometry() {
            area.contains(QRect(leftPosition, popup)) && narrowPosition == narrowArea.topLeft();
 }
 
+void smokeTestCandidateScroll(QGuiApplication &app, modernime::CandidateController &controller, QQuickItem &viewport,
+                              modernime::CandidateSnapshot snapshot) {
+    QTimer::singleShot(50, &app, [&app, &controller, &viewport, snapshot]() mutable {
+        const auto scrollRange = viewport.property("contentHeight").toReal() - viewport.height();
+        if (scrollRange < 40) {
+            qWarning("Candidate smoke data did not overflow the viewport");
+            app.exit(9);
+            return;
+        }
+        viewport.setProperty("contentY", 35.0);
+        snapshot.sequence++;
+        snapshot.cursor_x++;
+        controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
+        QTimer::singleShot(50, &app, [&app, &controller, &viewport, snapshot]() mutable {
+            if (viewport.property("contentY").toReal() != 35.0) {
+                qWarning("A cursor-only update reset the scroll position");
+                app.exit(10);
+                return;
+            }
+            snapshot.sequence++;
+            snapshot.selected = 8;
+            snapshot.candidates.back().text = std::string(180, 'm');
+            controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
+            QTimer::singleShot(50, &app, [&app, &viewport] {
+                const auto bottom = viewport.property("contentHeight").toReal() - viewport.height();
+                app.exit(qAbs(viewport.property("contentY").toReal() - bottom) < 1.0 ? 0 : 11);
+            });
+        });
+    });
+}
+
 void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateController &controller, QQuickView &view,
                                 QQuickItem &root, QScreen &screen) {
+    const int compactHeight = view.height();
     const auto workArea = modernime::candidateWorkArea(screen.availableGeometry());
     const auto screenOrigin = screen.geometry().topLeft();
     const auto scale = std::max<qreal>(1.0, screen.devicePixelRatio());
@@ -44,7 +76,7 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
     snapshot.cursor_y = nativeCursor.y();
     snapshot.cursor_height = 20;
     snapshot.visible = true;
-    snapshot.candidates.assign(9, {std::string(180, 'w'), {}, false, false});
+    snapshot.candidates.assign(1, {std::string(180, 'w'), {}, false, false});
     controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
     const auto horizontalWidth = qRound(root.width());
     if (horizontalWidth != std::min(1'280, workArea.width())) {
@@ -52,16 +84,34 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
         return;
     }
 
-    snapshot.sequence++;
-    snapshot.layout = modernime::CandidateLayout::Vertical;
-    snapshot.candidates.assign(9, {"候选", {}, false, false});
-    controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
-    QTimer::singleShot(50, &app, [&app, &controller, &view, workArea, cursor] {
-        const QRect popup(QPoint(controller.windowX(), controller.windowY()), view.size());
-        app.exit(view.isVisible() && popup.height() > controller.candidateHeight() &&
-                         popup.bottom() < cursor.y() && workArea.contains(popup)
-                     ? 0
-                     : 6);
+    QTimer::singleShot(50, &app, [&app, &controller, &view, &root, workArea, cursor, compactHeight, snapshot]() mutable {
+        const QRect wrappedPopup(QPoint(controller.windowX(), controller.windowY()), view.size());
+        if (wrappedPopup.height() <= compactHeight || !workArea.contains(wrappedPopup)) {
+            qWarning("Long horizontal candidates did not wrap inside the work area");
+            app.exit(8);
+            return;
+        }
+
+        snapshot.sequence++;
+        snapshot.layout = modernime::CandidateLayout::Vertical;
+        snapshot.candidates.assign(9, {std::string(180, 'w'), {}, false, false});
+        controller.ApplyConfig(2, QStringLiteral(R"({"protocol_version":1,"font_size":32})"));
+        controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
+        QTimer::singleShot(50, &app, [&app, &controller, &view, &root, workArea, cursor, snapshot] {
+            const QRect popup(QPoint(controller.windowX(), controller.windowY()), view.size());
+            auto *viewport = root.findChild<QQuickItem *>(QStringLiteral("candidateEntries"));
+            if (!viewport || !view.isVisible() || popup.height() <= controller.candidateHeight() ||
+                !workArea.contains(popup)) {
+                app.exit(6);
+                return;
+            }
+            const bool fitsAbove = popup.height() + modernime::WINDOW_MARGIN <= cursor.y() - workArea.top();
+            if (fitsAbove && popup.bottom() >= cursor.y()) {
+                app.exit(6);
+                return;
+            }
+            smokeTestCandidateScroll(app, controller, *viewport, snapshot);
+        });
     });
 }
 }

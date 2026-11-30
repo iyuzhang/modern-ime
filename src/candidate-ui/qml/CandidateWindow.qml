@@ -1,14 +1,13 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
 
 Item {
     id: root
     width: controller.windowWidth
     height: Math.min(controller.windowHeightLimit, preferredHeight)
-    readonly property int candidateRowHeight: Math.max(30, controller.fontSize + 9)
-    readonly property real preferredHeight: controller.vertical
-        ? Math.max(controller.windowHeight, mascotTopInset + verticalHeader.implicitHeight + candidateList.count * candidateRowHeight + 32)
-        : controller.windowHeight
+    readonly property real preferredHeight: mascotTopInset + 24 + header.height
+                                            + (candidateViewport.preferredHeight > 0 ? 6 + candidateViewport.preferredHeight : 0)
 
     function mascotSourceFor(theme) {
         if (theme === "starlight") return "qrc:/themes/anime-mascot.png"
@@ -91,133 +90,98 @@ Item {
             z: 0
         }
 
-    Row {
-        id: horizontalContent
-        visible: !controller.vertical
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.margins: 12
-        anchors.rightMargin: root.showMascot ? mascotSlot.width + 8 : 12
-        clip: true
-        spacing: 12
+        Item {
+            id: contents
+            anchors.fill: parent
+            anchors.margins: 12
+            anchors.rightMargin: root.showMascot ? mascotSlot.width + 8 : 12
 
-        Text {
-            text: controller.mode
-            visible: text.length > 0
-            color: root.accentColor
-            font.pixelSize: Math.max(12, controller.fontSize - 1)
-            font.bold: true
-            verticalAlignment: Text.AlignVCenter
-        }
-        Text {
-            text: controller.preedit
-            color: root.preeditColor
-            font.pixelSize: Math.max(12, controller.fontSize - 1)
-            verticalAlignment: Text.AlignVCenter
-            width: Math.min(140, implicitWidth)
-            elide: Text.ElideRight
-        }
-        Text {
-            text: controller.pageIndicator
-            visible: text.length > 0
-            color: root.mutedColor
-            font.pixelSize: Math.max(11, controller.fontSize - 3)
-            verticalAlignment: Text.AlignVCenter
-        }
-        Repeater {
-            model: controller.candidates
-            delegate: Row {
-                spacing: 5
-                Text {
-                    text: modelData.number
-                    color: root.mutedColor
-                    font.pixelSize: Math.max(11, controller.fontSize - 2)
-                    verticalAlignment: Text.AlignVCenter
-                }
-                Text {
-                    text: modelData.text
-                    color: index === controller.selected ? root.selectedColor : root.candidateColor
-                    font.pixelSize: controller.fontSize + 1
-                    font.bold: index === controller.selected
-                    verticalAlignment: Text.AlignVCenter
-                }
-                Text {
-                    text: modelData.annotation
-                    color: root.mutedColor
-                    font.pixelSize: Math.max(11, controller.fontSize - 3)
-                    verticalAlignment: Text.AlignVCenter
-                }
-            }
-        }
-    }
-
-    Column {
-        visible: controller.vertical
-        anchors.fill: parent
-        anchors.margins: 12
-        anchors.rightMargin: root.showMascot ? mascotSlot.width + 8 : 12
-        spacing: 8
-
-        Row {
-            id: verticalHeader
-            spacing: 12
-            Text {
-                text: controller.mode
-                visible: text.length > 0
-                color: root.accentColor
-                font.pixelSize: Math.max(12, controller.fontSize - 1)
-                font.bold: true
-            }
-            Text {
-                text: controller.preedit
-                color: root.preeditColor
-                font.pixelSize: Math.max(12, controller.fontSize - 1)
-            }
-            Text {
-                text: controller.pageIndicator
-                visible: text.length > 0
-                color: root.mutedColor
-                font.pixelSize: Math.max(11, controller.fontSize - 3)
-            }
-        }
-        ListView {
-            id: candidateList
-            width: parent.width
-            height: Math.min(count * root.candidateRowHeight, Math.max(0, parent.height - verticalHeader.height - parent.spacing))
-            clip: true
-            model: controller.candidates
-            currentIndex: controller.selected
-            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-            onHeightChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-            delegate: Item {
+            RowLayout {
+                id: header
                 width: parent.width
-                height: root.candidateRowHeight
+                height: Math.max(26, implicitHeight)
+                spacing: 8
+
+                Text {
+                    text: controller.mode
+                    color: root.accentColor
+                    font.pixelSize: Math.max(12, controller.fontSize - 1)
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: controller.preedit
+                    color: root.preeditColor
+                    font.pixelSize: Math.max(12, controller.fontSize - 1)
+                    elide: Text.ElideLeft
+                    textFormat: Text.PlainText
+                }
+
                 Row {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
-                    Text {
-                        text: modelData.number
-                        color: root.mutedColor
-                        font.pixelSize: Math.max(11, controller.fontSize - 2)
+                    spacing: 4
+                    visible: controller.pageIndicator.length > 0
+
+                    PageButton {
+                        text: "‹"
+                        Accessible.name: "上一页"
+                        enabled: controller.previousPageAvailable
+                        onClicked: controller.changePage(false, pressedToken)
                     }
+
                     Text {
-                        text: modelData.text
-                        color: index === controller.selected ? root.selectedColor : root.candidateColor
-                        font.pixelSize: controller.fontSize + 1
-                        font.bold: index === controller.selected
-                    }
-                    Text {
-                        text: modelData.annotation
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: controller.pageIndicator
                         color: root.mutedColor
                         font.pixelSize: Math.max(11, controller.fontSize - 3)
                     }
+
+                    PageButton {
+                        text: "›"
+                        Accessible.name: "下一页"
+                        enabled: controller.nextPageAvailable
+                        onClicked: controller.changePage(true, pressedToken)
+                    }
                 }
+            }
+
+            CandidateEntries {
+                id: candidateViewport
+                objectName: "candidateEntries"
+                anchors.top: header.bottom
+                anchors.topMargin: 6
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                accentColor: root.accentColor
+                mutedColor: root.mutedColor
+                candidateColor: root.candidateColor
+                selectedColor: root.selectedColor
             }
         }
     }
 
+    component PageButton: ToolButton {
+        property string pressedToken
+        width: 28
+        height: 26
+        focusPolicy: Qt.NoFocus
+        font.pixelSize: 20
+        onPressed: pressedToken = controller.actionToken
+        contentItem: Text {
+            text: parent.text
+            font: parent.font
+            color: parent.enabled ? root.accentColor : root.mutedColor
+            opacity: parent.enabled ? 1 : 0.45
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: 5
+            color: parent.down || parent.hovered ? root.translucent(root.accentColor, 0.18) : "transparent"
+        }
     }
 
     Item {
