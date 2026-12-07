@@ -4,7 +4,9 @@
 
 在终端输入 `git status`，命令原样上屏。回到编辑器继续打拼音，中文候选自动出现。想说一段话时，按住 `F8`，松开即可提交带标点的文字。
 
-[**下载 Ubuntu 安装包**](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8) · [使用手册](docs/usage.md) · [English](README.en.md)
+**Ubuntu 24.04 x86_64** · 已在 **KDE Plasma 5.27 / X11** 验证
+
+[**下载 .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.1.8/modern-ime_0.1.8_amd64.deb) · [发布说明与校验文件](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8) · [使用手册](docs/usage.md) · [English](README.en.md)
 
 ![真实录屏：git status 原样上屏，输入 nihaoshijie 后出现中文候选，按空格提交“你好世界”](docs/images/mixed-input.gif)
 
@@ -12,7 +14,7 @@
 
 ## 安装与试用
 
-首个公开预览包面向 **Ubuntu 24.04 x86_64**，已在 **KDE Plasma 5.27 / X11** 验证。其他桌面环境的验证进度见[兼容性记录](docs/status.md)。
+其他桌面环境的验证进度见[兼容性记录](docs/status.md)。
 
 1. 从 [v0.1.8 Release](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8) 下载 `modern-ime_0.1.8_amd64.deb` 和 `SHA256SUMS`。
 2. 在下载目录运行：

@@ -4,13 +4,15 @@
 
 Type `git status` as usual, then start a Chinese phrase in pinyin. Modern IME brings up candidates as you type. For dictation, hold `F8` and release to commit the transcript with punctuation.
 
-[**Download for Ubuntu**](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8) · [Usage guide (Chinese)](docs/usage.md) · [简体中文](README.md)
+**Ubuntu 24.04 x86_64** · Tested on **KDE Plasma 5.27 / X11**
+
+[**Download .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.1.8/modern-ime_0.1.8_amd64.deb) · [Release notes and checksum](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8) · [Usage guide (Chinese)](docs/usage.md) · [简体中文](README.md)
 
 ![Screen recording: git status is committed as typed, then nihaoshijie opens Chinese candidates and Space commits 你好世界.](docs/images/mixed-input.gif)
 
 ## Install
 
-The first public preview targets **Ubuntu 24.04 x86_64** and has been tested on **KDE Plasma 5.27 / X11**. See the [compatibility notes](docs/status.md) for other environments.
+See the [compatibility notes](docs/status.md) for other environments.
 
 Download `modern-ime_0.1.8_amd64.deb` and `SHA256SUMS` from [v0.1.8](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8), then run:
 
