@@ -8,6 +8,8 @@ Type `git status` as usual, then start a Chinese phrase in pinyin. Modern IME br
 
 [**Download .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.1.8/modern-ime_0.1.8_amd64.deb) · [Release notes and checksum](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8) · [Usage guide (Chinese)](docs/usage.md) · [简体中文](README.md)
 
+**Switch between Chinese and English automatically.** In the default mixed mode, common commands, paths, and recognizable code pass through as typed, while ordinary pinyin opens Chinese candidates. For ambiguous input, choose a Chinese candidate or press `Enter` to submit the original text.
+
 ![Screen recording: git status is committed as typed, then nihaoshijie opens Chinese candidates and Space commits 你好世界.](docs/images/mixed-input.gif)
 
 ## Install

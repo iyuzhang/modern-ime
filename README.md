@@ -8,6 +8,8 @@
 
 [**下载 .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.1.8/modern-ime_0.1.8_amd64.deb) · [发布说明与校验文件](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8) · [使用手册](docs/usage.md) · [English](README.en.md)
 
+**自动判断中英文，无需手动切换。** 默认的智能混合模式会让常见英文命令、路径和代码结构原样上屏，普通拼音则会打开中文候选。遇到两种解释都说得通的输入时，可以选中文候选，也可以按 `Enter` 提交原文。
+
 ![真实录屏：git status 原样上屏，输入 nihaoshijie 后出现中文候选，按空格提交“你好世界”](docs/images/mixed-input.gif)
 
 *在同一个输入框输入 `git status`，再把 `nihaoshijie` 选成「你好世界」，全程使用智能混合模式。*
