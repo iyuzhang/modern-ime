@@ -5,6 +5,6 @@ Name[zh_CN]=Modern 输入法
 Comment=Configure Modern IME
 Comment[zh_CN]=配置 Modern 输入法
 Exec=modern-ime-settings
-Icon=fcitx-pinyin
+Icon=input-keyboard
 Categories=Settings;
 Terminal=false

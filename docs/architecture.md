@@ -2,18 +2,23 @@
 
 ## 进程与数据流
 
-```text
-应用程序
-  ↕
-Fcitx5 + libmodernime.so
-  ├─ language-core（libime + SQLite）
-  ├─ D-Bus → modern-ime-candidate-ui（Qt Quick）
-  └─ D-Bus → modern-ime-service
-                    └─ modern-ime-voice-worker
-                         └─ PipeWire + sherpa-onnx
-
-modern-ime-settings ── D-Bus ── modern-ime-service
+```mermaid
+flowchart LR
+    App["应用输入框"] -->|按键| Engine["Fcitx5 插件<br/>libmodernime.so"]
+    Engine -->|上屏| App
+    Engine <-->|解码与排序| Core["language-core / libime"]
+    Core -->|刷新时读取词库| Store[("本地 SQLite")]
+    Engine -->|候选快照| UI["候选窗 / Qt Quick"]
+    UI -->|鼠标选词与翻页| Engine
+    Engine -->|学习与语音会话| Service["Modern IME Service"]
+    Service -->|更新通知与语音结果| Engine
+    Settings["设置 / Qt Quick"] <-->|配置、词库与设备| Service
+    Service -->|写入词库与偏好| Store
+    Service <-->|语音控制与转写| Worker["语音 Worker / sherpa-onnx"]
+    Mic["麦克风"] -->|PipeWire 音频| Worker
 ```
+
+引擎、候选窗、设置、Service 和语音 Worker 之间的跨进程消息通过会话 D-Bus 传递。
 
 | 组件 | 职责 |
 | --- | --- |

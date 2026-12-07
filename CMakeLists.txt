@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(modern-ime VERSION 0.1.7 LANGUAGES CXX)
+project(modern-ime VERSION 0.1.8 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CTest)
@@ -15,6 +15,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(MODERN_IME_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(MODERN_IME_INSTALL_TEST_TOOLS "Install ASR smoke test and latency benchmark programs" ON)
 option(MODERN_IME_ENABLE_DEB_PACKAGING "Generate CPack configuration for the Ubuntu Debian package" OFF)
+option(MODERN_IME_REQUIRE_X11_TESTS "Fail configuration when X11 test tools are missing" OFF)
 
 # User units and D-Bus activation files contain the final executable path.
 # Configuring them, rather than shipping a path tied to one installation
@@ -132,7 +133,9 @@ install(FILES
     DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
 install(FILES data/modern-ime-settings.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(PROGRAMS tools/install-voice-model.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/modern-ime)
-install(FILES README.md DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime)
+install(FILES README.md README.en.md CONTRIBUTING.md CHANGELOG.md LICENSE
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime)
+install(DIRECTORY docs DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime RENAME copyright)
 install(FILES
     "${MODERN_IME_GENERATED_DATA_DIR}/systemd/modern-ime-service.service"
@@ -183,33 +186,41 @@ if(BUILD_TESTING)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XDG_DATA_DIRS=${CMAKE_SOURCE_DIR}/tests/fixtures/model-installer:/usr/local/share:/usr/share"
         TIMEOUT 10)
     find_program(XVFB_RUN_EXECUTABLE xvfb-run)
-    if(XVFB_RUN_EXECUTABLE)
+    find_program(XAUTH_EXECUTABLE xauth)
+    find_program(XDOTOOL_EXECUTABLE xdotool)
+    find_program(FCITX5_EXECUTABLE fcitx5)
+    find_program(FCITX5_REMOTE_EXECUTABLE fcitx5-remote)
+    find_program(GDBUS_EXECUTABLE gdbus)
+    if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE)
         add_test(NAME modern-ime-candidate-ui-x11-smoke
             COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
                     $<TARGET_FILE:modern-ime-candidate-ui> --smoke-test)
         set_tests_properties(modern-ime-candidate-ui-x11-smoke PROPERTIES
             ENVIRONMENT "QT_QPA_PLATFORM=xcb"
             TIMEOUT 10)
-        find_program(XDOTOOL_EXECUTABLE xdotool)
-        if(XDOTOOL_EXECUTABLE)
-            add_test(NAME modern-ime-fcitx-composition-smoke
-                COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
-                        bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_composition_smoke.sh
-                        ${CMAKE_SOURCE_DIR}
-                        $<TARGET_FILE:modern-ime-engine-addon>
-                        $<TARGET_FILE:modern-ime-fcitx-client-smoke>
-                        $<TARGET_FILE:modern-ime-candidate-ui>
-                        $<TARGET_FILE:modern-ime-service>)
-            set_tests_properties(modern-ime-fcitx-composition-smoke PROPERTIES TIMEOUT 20)
-            add_test(NAME modern-ime-fcitx-voice-session-smoke
-                COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
-                        bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_voice_session_smoke.sh
-                        ${CMAKE_SOURCE_DIR}
-                        $<TARGET_FILE:modern-ime-engine-addon>
-                        $<TARGET_FILE:modern-ime-fcitx-voice-session-smoke>
-                        $<TARGET_FILE:modern-ime-candidate-ui>)
-            set_tests_properties(modern-ime-fcitx-voice-session-smoke PROPERTIES TIMEOUT 20)
-        endif()
+    endif()
+    if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE AND XDOTOOL_EXECUTABLE
+       AND FCITX5_EXECUTABLE AND FCITX5_REMOTE_EXECUTABLE AND GDBUS_EXECUTABLE)
+        add_test(NAME modern-ime-fcitx-composition-smoke
+            COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+                    bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_composition_smoke.sh
+                    ${CMAKE_SOURCE_DIR}
+                    $<TARGET_FILE:modern-ime-engine-addon>
+                    $<TARGET_FILE:modern-ime-fcitx-client-smoke>
+                    $<TARGET_FILE:modern-ime-candidate-ui>
+                    $<TARGET_FILE:modern-ime-service>)
+        add_test(NAME modern-ime-fcitx-voice-session-smoke
+            COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+                    bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_voice_session_smoke.sh
+                    ${CMAKE_SOURCE_DIR}
+                    $<TARGET_FILE:modern-ime-engine-addon>
+                    $<TARGET_FILE:modern-ime-fcitx-voice-session-smoke>
+                    $<TARGET_FILE:modern-ime-candidate-ui>)
+        set_tests_properties(modern-ime-fcitx-composition-smoke modern-ime-fcitx-voice-session-smoke PROPERTIES
+            ENVIRONMENT "LC_ALL=C.UTF-8"
+            TIMEOUT 20)
+    elseif(MODERN_IME_REQUIRE_X11_TESTS)
+        message(FATAL_ERROR "X11 tests require xvfb-run, xauth, xdotool, fcitx5, fcitx5-remote and gdbus")
     endif()
     add_test(NAME modern-ime-keyboard-latency COMMAND modern-ime-latency-benchmark)
 endif()
@@ -239,7 +250,7 @@ if(MODERN_IME_ENABLE_DEB_PACKAGING)
     set(CPACK_DEBIAN_PACKAGE_SECTION "x11")
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     set(CPACK_DEBIAN_PACKAGE_DEPENDS
-        "fcitx5 (>= 5.1.7), qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, curl, bzip2, ca-certificates")
+        "fcitx5 (>= 5.1.7), qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, curl, bzip2, ca-certificates")
     set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "fcitx5-config-qt")
     set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA
         "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/postinst"

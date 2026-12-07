@@ -8,6 +8,7 @@ backup_dir="${XDG_STATE_HOME:-$HOME/.local/state}/modern-ime/install-backup"
 profile="$HOME/.config/fcitx5/profile"
 
 remove_user_files() {
+  local doc_dir="$prefix/share/doc/modern-ime"
   rm -f "$HOME/.config/systemd/user/modern-ime-ui.service" "$HOME/.config/systemd/user/modern-ime-service.service"
   rm -f "$HOME/.config/environment.d/90-modern-ime.conf"
   rm -f "$prefix/bin/modern-ime-service" "$prefix/bin/modern-ime-voice-worker" "$prefix/bin/modern-ime-candidate-ui" "$prefix/bin/modern-ime-settings"
@@ -15,7 +16,9 @@ remove_user_files() {
   rm -f "$prefix/share/fcitx5/addon/modernime.conf" "$prefix/share/fcitx5/addon/modernimeui.conf" "$prefix/share/fcitx5/inputmethod/modernime.conf" "$prefix/share/applications/modern-ime-settings.desktop"
   rm -f "$prefix/share/dbus-1/services/org.modernime.Service1.service" "$prefix/share/dbus-1/services/org.modernime.UI1.service"
   rm -f "$prefix/share/modern-ime/install-voice-model.sh" "$prefix/share/modern-ime/dbus/org.modernime.Service1.xml"
-  rm -f "$prefix/share/doc/modern-ime/README.md" "$prefix/share/doc/modern-ime/copyright"
+  rm -f "$doc_dir"/{README.md,README.en.md,CONTRIBUTING.md,CHANGELOG.md,LICENSE,copyright}
+  rm -f "$doc_dir/docs"/{architecture.md,development.md,status.md,usage.md}
+  rm -f "$doc_dir/docs/images"/{appearance.png,mixed-input.gif,mixed-input.png,pinyin-candidates.jpg,starlight-theme.jpg,voice-recognition.jpg}
   rm -f "$prefix/lib/systemd/user/modern-ime-service.service" "$prefix/lib/systemd/user/modern-ime-ui.service" "$prefix/lib/systemd/user/modern-ime-voice-worker.service"
 }
 

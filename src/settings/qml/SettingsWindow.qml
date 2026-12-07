@@ -246,7 +246,7 @@ Rectangle {
                         onToggled: { root.config.control_mode_toggle = checked; settings.saveConfig(JSON.stringify(root.config)) }
                     }
                     Text { text: "当前快捷键：" + root.hotkeyLabel(root.config.mode_toggle_hotkey || "Control+Alt+space") + "，可在“快捷键”页修改。临时中文会关闭开发词自动直输；失焦或重置后恢复智能模式。"; color: "#9aa8c2"; width: 620; wrapMode: Text.Wrap }
-                    DarkSwitch { text: "中文与英文、数字之间插入空格"; checked: root.config.insert_spacing; onToggled: { root.config.insert_spacing = checked; settings.saveConfig(JSON.stringify(root.config)) } }
+                    DarkSwitch { text: "中文与英文、数字之间插入空格"; checked: root.config.insert_spacing !== false; onToggled: { root.config.insert_spacing = checked; settings.saveConfig(JSON.stringify(root.config)) } }
                     SpinBox { from: 3; to: 9; value: root.config.candidate_count || 7; editable: true; onValueModified: { root.config.candidate_count = value; settings.saveConfig(JSON.stringify(root.config)) } }
                 }
 
@@ -387,7 +387,7 @@ Rectangle {
                         currentIndex: root.config.voice_trigger === "toggle" ? 1 : 0
                         onActivated: { root.config.voice_trigger = currentIndex === 1 ? "toggle" : "push_to_talk"; settings.saveConfig(JSON.stringify(root.config)) }
                     }
-                    DarkCheckBox { text: "焦点未变化时自动提交"; checked: root.config.voice_auto_commit; onToggled: { root.config.voice_auto_commit = checked; settings.saveConfig(JSON.stringify(root.config)) } }
+                    DarkCheckBox { text: "焦点未变化时自动提交"; checked: root.config.voice_auto_commit === true; onToggled: { root.config.voice_auto_commit = checked; settings.saveConfig(JSON.stringify(root.config)) } }
                 }
 
                 Column {

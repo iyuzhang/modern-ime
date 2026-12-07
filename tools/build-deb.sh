@@ -13,8 +13,10 @@ fi
 cmake -S "$project_root" -B "$build_dir" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX=/usr \
+  -DBUILD_TESTING=ON \
   -DMODERN_IME_ENABLE_DEB_PACKAGING=ON \
   -DMODERN_IME_INSTALL_TEST_TOOLS=OFF \
+  -DMODERN_IME_REQUIRE_X11_TESTS=ON \
   -DMODERN_IME_WARNINGS_AS_ERRORS=ON
 cmake --build "$build_dir" --parallel
 ctest --test-dir "$build_dir" --output-on-failure

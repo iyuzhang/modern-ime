@@ -7,12 +7,15 @@
 Ubuntu 开发依赖：
 
 ```bash
-sudo apt install cmake ninja-build g++ pkg-config catch2 xvfb xdotool desktop-file-utils \
-  curl ca-certificates bzip2 dpkg-dev fakeroot \
-  qt6-base-dev qt6-declarative-dev \
+sudo apt update
+sudo apt install cmake ninja-build g++ pkg-config catch2 libsqlite3-dev libboost-iostreams-dev \
+  dbus-daemon libglib2.0-bin xvfb xauth xdotool desktop-file-utils \
+  curl ca-certificates bzip2 dpkg-dev fakeroot file \
+  qt6-base-dev qt6-declarative-dev qml6-module-qtquick \
   qml6-module-qtquick-controls qml6-module-qtqml-workerscript \
   qml6-module-qtquick-layouts qml6-module-qtquick-templates \
   qml6-module-qtquick-window \
+  fcitx5 fcitx5-frontend-qt6 \
   libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev \
   libimecore-dev libimepinyin-dev libpipewire-0.3-dev
 ```
@@ -22,12 +25,14 @@ sudo apt install cmake ninja-build g++ pkg-config catch2 xvfb xdotool desktop-fi
 ```bash
 cmake -S . -B build-debug -G Ninja \
   -DCMAKE_BUILD_TYPE=Debug \
+  -DMODERN_IME_REQUIRE_X11_TESTS=ON \
   -DMODERN_IME_WARNINGS_AS_ERRORS=ON
 cmake --build build-debug --parallel
 ctest --test-dir build-debug --output-on-failure
 
 cmake -S . -B build-release -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
+  -DMODERN_IME_REQUIRE_X11_TESTS=ON \
   -DMODERN_IME_WARNINGS_AS_ERRORS=ON
 cmake --build build-release --parallel
 ctest --test-dir build-release --output-on-failure
@@ -61,18 +66,18 @@ modern-ime-asr-smoke --wav sample.wav --hotwords ~/.local/share/modern-ime/voice
 
 ## 安装
 
-### Debian 安装包
+### 构建 Debian 安装包
 
 面向普通用户的安装包使用 CPack 生成：
 
 ```bash
 ./tools/build-deb.sh
-sudo apt install ./dist/modern-ime_0.1.7_amd64.deb
+sudo apt install ./dist/modern-ime_0.1.8_amd64.deb
 ```
 
 构建脚本使用 `/usr` 前缀，运行 Release 构建和完整 CTest，再由 `dpkg-shlibdeps` 自动补充二进制库依赖。包内包含 Fcitx ABI 插件、输入法元数据、D-Bus 激活文件、systemd 用户服务、设置程序和可选模型下载器，但不包含语音模型。安装后的程序路径和服务文件不得混用 `~/.local` 路径。
 
-已经分发或安装过的包发生代码变化时必须递增项目版本，方便区分 apt 缓存中的安装包、正在运行的 Fcitx 插件和故障报告中的 Build ID。升级后可以重新登录桌面。需要在当前会话加载新版时，先运行 `systemctl --user restart modern-ime-service.service modern-ime-ui.service`，再用 `fcitx5-remote -e` 请求旧 Fcitx 退出。确认旧进程结束后运行 `fcitx5 -d`，并检查 `/proc/<fcitx-pid>/maps` 指向新版插件文件。
+升级后可以重新登录桌面。需要在当前会话加载新版时，先运行 `systemctl --user restart modern-ime-service.service modern-ime-ui.service`，再用 `fcitx5-remote -e` 请求旧 Fcitx 退出。确认旧进程结束后运行 `fcitx5 -d`，并检查 `/proc/<fcitx-pid>/maps` 指向新版插件文件。
 
 在 Ubuntu 24.04 的 X11 会话中，`fcitx5 -d --replace` 可能让已经打开的 Firefox Snap 失去输入法连接，`Ctrl+Space` 也会失效。按先退出、再启动的顺序重启 Fcitx，可以让受影响的 Firefox 重新建立输入上下文。
 
@@ -104,6 +109,13 @@ journalctl --user -u modern-ime-service.service -u modern-ime-ui.service -b
 ```
 
 改动引擎后必须重新安装系统 ABI 目录中的插件并重启 Fcitx；只改候选 UI 或 Service 时只需安装对应用户程序并重启相应 user service。
+
+## 发布预览版本
+
+1. 同步更新 `CMakeLists.txt`、`data/fcitx5/` 下两个插件的版本号、双语首页的下载链接和安装命令、上面的安装示例和[变更日志](../CHANGELOG.md)。版本号需要与已经分发或安装过的包区分。
+2. 在基线桌面实测首次启用、拼音候选、混合输入、设置页和可选语音下载，并记录测试环境和结果。
+3. 给通过验证的提交打 `v<版本号>` tag。GitHub Actions 会校验 tag 与包版本一致，再构建、测试并验证安装。等待该 tag 的两个任务全部通过。
+4. 从该次运行下载 `modern-ime-ubuntu-24.04-amd64` 产物。将 `.deb` 和 `SHA256SUMS` 上传到 GitHub Release，按变更日志填写说明，并标记为 pre-release。
 
 ## 候选窗主题
 

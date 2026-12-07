@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, test and package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ pkg-config catch2 libsqlite3-dev libboost-iostreams-dev \
+            qt6-base-dev qt6-declarative-dev qml6-module-qtquick \
+            qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates qml6-module-qtquick-window \
+            qml6-module-qtqml-workerscript \
+            fcitx5 fcitx5-frontend-qt6 libfcitx5core-dev libfcitx5config-dev \
+            libfcitx5utils-dev libimecore-dev libimepinyin-dev libpipewire-0.3-dev \
+            dbus-daemon libglib2.0-bin xvfb xauth xdotool dpkg-dev fakeroot file
+      - name: Build and run Release tests
+        run: ./tools/build-deb.sh
+      - name: Verify tag and record package checksum
+        working-directory: dist
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=$(dpkg-deb -f modern-ime_*_amd64.deb Version)
+            [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          fi
+          sha256sum modern-ime_*_amd64.deb > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: modern-ime-ubuntu-24.04-amd64
+          path: |
+            dist/modern-ime_*_amd64.deb
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  package-smoke:
+    name: Install and smoke-test the Debian package
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: modern-ime-ubuntu-24.04-amd64
+          path: dist
+      - name: Install the package with its declared dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dbus-daemon desktop-file-utils
+          (cd dist && sha256sum --check SHA256SUMS)
+          sudo apt-get install -y --no-install-recommends \
+            -o 'Dpkg::Options::=--path-include=/usr/share/doc/modern-ime/*' \
+            ./dist/modern-ime_*_amd64.deb
+          verification=$(dpkg --verify modern-ime)
+          if [[ -n "$verification" ]]; then
+            printf '%s\n' "$verification" >&2
+            exit 1
+          fi
+          desktop-file-validate /usr/share/applications/modern-ime-settings.desktop
+      - name: Run installed UI binaries on a private D-Bus session
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          dbus-run-session --config-file=tests/fixtures/dbus-session-isolated.conf -- \
+            /usr/bin/modern-ime-settings --smoke-test
+          dbus-run-session --config-file=tests/fixtures/dbus-session-isolated.conf -- \
+            /usr/bin/modern-ime-candidate-ui --smoke-test
