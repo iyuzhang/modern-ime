@@ -2,7 +2,7 @@
 
 #include "contracts/contracts.h"
 #include "contracts/xdg.h"
-#include "language-core/language_core.h"
+#include "language-core/lexicon_store.h"
 
 #include <QObject>
 #include <QProcess>
@@ -26,6 +26,9 @@ public slots:
     bool ClearLearned();
     bool RecordSelection(const QString &reading, const QString &output);
     bool RecordInputPreference(const QString &token, const QString &scope, bool literal);
+    bool RecordCommit(const QString &reading, const QString &output, const QString &scope, bool literal);
+    bool ForgetCandidate(const QString &reading, const QString &output);
+    QString ListDictionaries();
     QString ExportLexicon();
     bool ImportLexicon(const QString &serialized);
     QString Diagnostics();
@@ -59,7 +62,7 @@ private:
     void publishVoiceEvent(const VoiceEvent &event);
     QString lexemeJson(const Lexeme &lexeme) const;
     XdgPaths paths_;
-    LanguageCore language_;
+    LexiconStore lexicon_;
     ConfigSnapshot config_;
     QProcess voice_worker_;
     QTimer voice_hotword_refresh_timer_;

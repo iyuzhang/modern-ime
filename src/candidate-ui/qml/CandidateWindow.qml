@@ -113,7 +113,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    text: controller.preedit
+                    text: controller.displayPreedit
                     color: root.preeditColor
                     font.pixelSize: Math.max(12, controller.fontSize - 1)
                     elide: Text.ElideLeft

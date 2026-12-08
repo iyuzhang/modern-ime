@@ -10,6 +10,9 @@
     <method name="ClearLearned"><arg name="success" type="b" direction="out"/></method>
     <method name="RecordSelection"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="RecordInputPreference"><arg name="token" type="s" direction="in"/><arg name="scope" type="s" direction="in"/><arg name="literal" type="b" direction="in"/><arg name="success" type="b" direction="out"/></method>
+    <method name="RecordCommit"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="scope" type="s" direction="in"/><arg name="literal" type="b" direction="in"/><arg name="success" type="b" direction="out"/></method>
+    <method name="ForgetCandidate"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
+    <method name="ListDictionaries"><arg name="serialized" type="s" direction="out"/></method>
     <method name="ExportLexicon"><arg name="serialized" type="s" direction="out"/></method>
     <method name="ImportLexicon"><arg name="serialized" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="Diagnostics"><arg name="serialized" type="s" direction="out"/></method>

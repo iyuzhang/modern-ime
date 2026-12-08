@@ -28,17 +28,21 @@ public:
     bool clearLearned();
     bool recordSelection(std::string_view reading, std::string_view output);
     bool recordInputPreference(std::string_view token, std::string_view scope, bool literal);
+    bool recordCommit(std::string_view reading, std::string_view output, std::string_view scope, bool literal);
+    bool blockEntry(std::string_view reading, std::string_view output);
     std::string exportJson() const;
     bool importJson(std::string_view document, std::string *reason = nullptr);
 
 private:
     bool execute(const char *sql) const;
     bool migrate();
+    void maybeCheckpointLocked() const;
     void setError(std::string message) const;
     std::filesystem::path database_;
     mutable std::mutex mutex_;
     mutable sqlite3 *database_handle_ = nullptr;
     mutable std::string last_error_;
+    mutable uint64_t write_count_ = 0;
 };
 
 } // namespace modernime

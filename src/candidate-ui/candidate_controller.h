@@ -14,6 +14,7 @@ class CandidateController final : public QObject, protected QDBusContext {
     Q_CLASSINFO("D-Bus Interface", "org.modernime.UI1")
     Q_PROPERTY(bool visible READ visible NOTIFY changed)
     Q_PROPERTY(QString preedit READ preedit NOTIFY changed)
+    Q_PROPERTY(QString displayPreedit READ displayPreedit NOTIFY changed)
     Q_PROPERTY(QString mode READ mode NOTIFY changed)
     Q_PROPERTY(QVariantList candidates READ candidates NOTIFY candidatesChanged)
     Q_PROPERTY(int selected READ selected NOTIFY changed)
@@ -35,7 +36,7 @@ class CandidateController final : public QObject, protected QDBusContext {
     Q_PROPERTY(int windowY READ windowY NOTIFY changed)
 public:
     explicit CandidateController(QObject *parent = nullptr);
-    bool visible() const; QString preedit() const; QString mode() const; QVariantList candidates() const; int selected() const; QString pageIndicator() const; int windowWidth() const; int windowHeight() const; int candidateHeight() const; bool vertical() const; QString theme() const; int fontSize() const; int cornerRadius() const; int backgroundOpacity() const; int windowX() const; int windowY() const;
+    bool visible() const; QString preedit() const; QString displayPreedit() const; QString mode() const; QVariantList candidates() const; int selected() const; QString pageIndicator() const; int windowWidth() const; int windowHeight() const; int candidateHeight() const; bool vertical() const; QString theme() const; int fontSize() const; int cornerRadius() const; int backgroundOpacity() const; int windowX() const; int windowY() const;
     int windowHeightLimit() const;
     QPoint placeWindow(const QSize &size);
     QString actionToken() const;

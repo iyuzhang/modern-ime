@@ -20,6 +20,9 @@ cleanup() {
   for pid in "$client_pid" "$candidate_ui_pid" "$fcitx_pid" "$service_pid"; do
     if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; fi
   done
+  for pid in "$client_pid" "$candidate_ui_pid" "$fcitx_pid" "$service_pid"; do
+    if [[ -n $pid ]]; then wait "$pid" 2>/dev/null || true; fi
+  done
   rm -rf "$smoke_root"
 }
 trap cleanup EXIT
@@ -296,7 +299,7 @@ xdotool type --window "$window_id" --delay 10 nihao
 xdotool key --window "$window_id" period
 xdotool type --window "$window_id" --delay 10 git
 xdotool key --window "$window_id" Return
-text_after_git='妙你好妙控触摸板妙控触摸板 git status ls, ll React std::vector main make sha256 你好 agent你好 gitlab agent 你好 /usr/local/bin --help 你好.git'
+text_after_git='妙你好妙控触摸板妙控触摸板 git status ls, ll React std::vector main make sha256 你好 agent你好 gitlab agent 你好 /usr/local/bin --help 你好。git'
 
 for token in ok pr; do
   xdotool key --window "$window_id" space
@@ -356,6 +359,35 @@ xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 gitgui
 xdotool key --window "$window_id" space
 
+# Verify smart decimal point, "=" / "-" paging, "[" / "]" character selection,
+# v-mode arithmetic, and Ctrl+. punctuation toggle in the live Fcitx session.
+xdotool type --window "$window_id" --delay 10 '3.14'
+xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 miaokongchumoban
+assert_candidate_status '"preedit":"miaokongchumoban"'
+xdotool key --window "$window_id" equal
+assert_candidate_status '"page":2'
+xdotool key --window "$window_id" minus
+assert_candidate_status '"page":1'
+xdotool key --window "$window_id" Escape
+xdotool type --window "$window_id" --delay 10 nihao
+xdotool key --window "$window_id" bracketleft
+xdotool type --window "$window_id" --delay 10 nihao
+xdotool key --window "$window_id" bracketright
+xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 'v1+2*3'
+xdotool key --window "$window_id" space
+xdotool key --window "$window_id" space
+xdotool key --window "$window_id" ctrl+period
+xdotool type --window "$window_id" --delay 10 nihao
+xdotool key --window "$window_id" period
+xdotool key --window "$window_id" ctrl+period
+xdotool key --window "$window_id" space
+xdotool key --window "$window_id" Shift_L
+xdotool type --window "$window_id" --delay 10 shifteng
+xdotool key --window "$window_id" space
+xdotool key --window "$window_id" Shift_L
+
 navigation_config='{"protocol_version":1,"next_candidate_hotkey":"Down"}'
 if [[ $(service_call UpdateConfig "$navigation_config") != '(true,)' ]]; then
   printf 'Could not bind Down to the next candidate.\n' >&2
@@ -391,7 +423,7 @@ client_pid=
 result=$(sed -n 's/^RESULT=//p' "$smoke_root/client.log")
 return_events=$(sed -n '/^RETURN_\(PRESS\|RELEASE\)=/p' "$smoke_root/client.log")
 slash_shortcut_count=$(sed -n 's/^SLASH_SHORTCUT_COUNT=//p' "$smoke_root/client.log")
-expected="$text_after_git ok pr git 你好 git 上少(你好 gitgui EnglishMode"
+expected="$text_after_git ok pr git 你好 git 上少（你好 gitgui 3.14 你好 7 你好. shifteng EnglishMode"
 if [[ $result != "$expected" ]]; then
   printf 'Expected %s, got %s\n' "$expected" "$result" >&2
   cat "$smoke_root/fcitx.log" >&2

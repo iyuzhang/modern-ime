@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
     view.setContent(QUrl(), &component, root);
     view.setTitle(QStringLiteral("Modern IME Fcitx smoke"));
     view.show();
-    QTimer::singleShot(6'500, &app, [&] {
+    QTimer::singleShot(8'500, &app, [&] {
         std::cout << "RESULT=" << root->property("enteredText").toString().toStdString() << '\n';
         std::cout << root->property("returnEvents").toString().toStdString();
         std::cout << "SLASH_SHORTCUT_COUNT=" << root->property("forwardedSlashShortcuts").toInt() << '\n';

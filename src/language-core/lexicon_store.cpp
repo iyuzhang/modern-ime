@@ -31,6 +31,11 @@ LexiconStore::~LexiconStore() { std::scoped_lock lock(mutex_); if (database_hand
 bool LexiconStore::healthy() const { std::scoped_lock lock(mutex_); return database_handle_ != nullptr && last_error_.empty(); }
 std::string LexiconStore::lastError() const { std::scoped_lock lock(mutex_); return last_error_; }
 void LexiconStore::setError(std::string message) const { last_error_ = std::move(message); }
+void LexiconStore::maybeCheckpointLocked() const {
+    if (!database_handle_) return;
+    if (++write_count_ % 100 != 0) return;
+    sqlite3_wal_checkpoint_v2(database_handle_, nullptr, SQLITE_CHECKPOINT_PASSIVE, nullptr, nullptr);
+}
 bool LexiconStore::execute(const char *sql) const { char *error = nullptr; if (!database_handle_ || sqlite3_exec(database_handle_, sql, nullptr, nullptr, &error) != SQLITE_OK) { setError(error ? error : "sqlite execution failed"); sqlite3_free(error); return false; } return true; }
 
 bool LexiconStore::migrate() {
@@ -133,7 +138,107 @@ bool LexiconStore::recordSelection(std::string_view reading, std::string_view ou
         return rollback();
     }
     if (!execute("COMMIT")) return rollback();
+    maybeCheckpointLocked();
     return true;
+}
+
+bool LexiconStore::recordCommit(std::string_view reading, std::string_view output,
+                                std::string_view scope, bool literal) {
+    if (reading.empty() || reading.size() > 256 || scope.size() > 128) return false;
+    if (!literal && (output.empty() || output.size() > 1024)) return false;
+    std::scoped_lock lock(mutex_);
+    if (!database_handle_ || !execute("BEGIN IMMEDIATE")) return false;
+    const auto rollback = [this] {
+        execute("ROLLBACK");
+        return false;
+    };
+    const int64_t now = nowSeconds();
+    const char *prefSql = "INSERT INTO input_preference(token,scope,literal_count,chinese_count,last_selected_at,last_literal) "
+                          "VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(token,scope) DO UPDATE SET "
+                          "literal_count=literal_count+excluded.literal_count,"
+                          "chinese_count=chinese_count+excluded.chinese_count,"
+                          "last_selected_at=excluded.last_selected_at,last_literal=excluded.last_literal";
+    const auto updatePreference = [&](std::string_view preferenceScope) {
+        sqlite3_stmt *statement = nullptr;
+        if (sqlite3_prepare_v2(database_handle_, prefSql, -1, &statement, nullptr) != SQLITE_OK) {
+            setError(sqlite3_errmsg(database_handle_));
+            return false;
+        }
+        bindText(statement, 1, reading);
+        bindText(statement, 2, preferenceScope);
+        sqlite3_bind_int(statement, 3, literal ? 1 : 0);
+        sqlite3_bind_int(statement, 4, literal ? 0 : 1);
+        sqlite3_bind_int64(statement, 5, now);
+        sqlite3_bind_int(statement, 6, literal);
+        const bool ok = sqlite3_step(statement) == SQLITE_DONE;
+        if (!ok) setError(sqlite3_errmsg(database_handle_));
+        sqlite3_finalize(statement);
+        return ok;
+    };
+    if (!updatePreference({}) || (!scope.empty() && !updatePreference(scope))) return rollback();
+
+    if (!literal) {
+        sqlite3_stmt *statement = nullptr;
+        const char *upsertSql = "INSERT INTO lexeme(reading,output,language_tag,kind,created_at,updated_at) "
+                                "VALUES(?1,?2,'und','learned',?3,?3) ON CONFLICT(reading,output) DO UPDATE SET "
+                                "blocked=0,updated_at=excluded.updated_at";
+        if (sqlite3_prepare_v2(database_handle_, upsertSql, -1, &statement, nullptr) != SQLITE_OK) {
+            setError(sqlite3_errmsg(database_handle_));
+            return rollback();
+        }
+        bindText(statement, 1, reading);
+        bindText(statement, 2, output);
+        sqlite3_bind_int64(statement, 3, now);
+        const bool upserted = sqlite3_step(statement) == SQLITE_DONE;
+        sqlite3_finalize(statement);
+        if (!upserted) {
+            setError(sqlite3_errmsg(database_handle_));
+            return rollback();
+        }
+
+        const char *incSql = "INSERT INTO selection_stat(lexeme_id,select_count,last_selected_at) "
+                             "SELECT id,1,?3 FROM lexeme WHERE reading=?1 AND output=?2 "
+                             "ON CONFLICT(lexeme_id) DO UPDATE SET select_count=select_count+1,last_selected_at=excluded.last_selected_at";
+        if (sqlite3_prepare_v2(database_handle_, incSql, -1, &statement, nullptr) != SQLITE_OK) {
+            setError(sqlite3_errmsg(database_handle_));
+            return rollback();
+        }
+        bindText(statement, 1, reading);
+        bindText(statement, 2, output);
+        sqlite3_bind_int64(statement, 3, now);
+        const bool incremented = sqlite3_step(statement) == SQLITE_DONE;
+        sqlite3_finalize(statement);
+        if (!incremented) {
+            setError(sqlite3_errmsg(database_handle_));
+            return rollback();
+        }
+    }
+    if (!execute("COMMIT")) return rollback();
+    maybeCheckpointLocked();
+    return true;
+}
+
+bool LexiconStore::blockEntry(std::string_view reading, std::string_view output) {
+    if (reading.empty() || output.empty() || reading.size() > 256 || output.size() > 1024) return false;
+    std::scoped_lock lock(mutex_);
+    if (!database_handle_) return false;
+    const int64_t now = nowSeconds();
+    const char *sql = "INSERT INTO lexeme(reading,output,language_tag,kind,pinned,blocked,created_at,updated_at) "
+                      "VALUES(?1,?2,'und','learned',0,1,?3,?3) ON CONFLICT(reading,output) DO UPDATE SET "
+                      "pinned=0,blocked=1,updated_at=excluded.updated_at";
+    sqlite3_stmt *statement = nullptr;
+    if (sqlite3_prepare_v2(database_handle_, sql, -1, &statement, nullptr) != SQLITE_OK) {
+        setError(sqlite3_errmsg(database_handle_));
+        return false;
+    }
+    bindText(statement, 1, reading);
+    bindText(statement, 2, output);
+    sqlite3_bind_int64(statement, 3, now);
+    const bool ok = sqlite3_step(statement) == SQLITE_DONE;
+    if (!ok) setError(sqlite3_errmsg(database_handle_));
+    sqlite3_finalize(statement);
+    if (ok) maybeCheckpointLocked();
+    return ok;
 }
 
 bool LexiconStore::recordInputPreference(std::string_view token, std::string_view scope, bool literal) {
@@ -165,6 +270,7 @@ bool LexiconStore::recordInputPreference(std::string_view token, std::string_vie
     };
     if (!update({}) || (!scope.empty() && !update(scope))) return rollback();
     if (!execute("COMMIT")) return rollback();
+    maybeCheckpointLocked();
     return true;
 }
 

@@ -22,12 +22,12 @@ flowchart LR
 
 | 组件 | 职责 |
 | --- | --- |
-| `libmodernime.so` | Fcitx5 输入法引擎；维护组合、候选、快捷键、语音会话并调用 `commitString`。 |
-| `language-core` | 合并用户词条、libime 拼音候选和原文候选，并根据词元特征、输入上下文和本地偏好决定首选。 |
-| `modern-ime-candidate-ui` | 通过 `org.modernime.UI1` 接收完整快照并渲染无焦点候选窗。 |
-| `modern-ime-service` | 保存配置和词库、发现麦克风、管理 voice worker、修复 Fcitx profile。 |
+| `libmodernime.so` | Fcitx5 输入法引擎（拆分主编排 `engine.cpp`、组合/编辑/标点 `engine_composition.cpp`、X11/Wayland 候选窗桥接 `engine_ui.cpp` 与语音控制 `engine_voice.cpp`）。 |
+| `language-core` | 编排层 `LanguageCore` 协调 `PinyinEngine`（libime 全拼/7 种双拼、模糊音与纠错、多词库、`UserDict` + `HistoryBigram` 持久学习、`PinyinPrediction` 联想）、`InputClassifier`（中英智能判定）、`PunctuationEngine`（智能标点与成对引号）、`SpecialInputResolver`（`v` 模式/日期时间/Emoji）与 `OpenCCConverter`（动态加载 `libopencc` 简繁转换）。 |
+| `modern-ime-candidate-ui` | 通过 `org.modernime.UI1` 接收完整快照并渲染无焦点候选窗，支持分词预编辑和光标编辑指示；Wayland 前端自动回退到 Fcitx5 原生面板定位。 |
+| `modern-ime-service` | 直接持有轻量 `LexiconStore`（不常驻 libime 语料模型），保存配置与合并提交事务、发现麦克风与扩展词库、管理 voice worker、修复 Fcitx profile。 |
 | `modern-ime-voice-worker` | 常驻但暂停指定 PipeWire source，按会话采集音频并执行 VAD、流式 ASR 和标点恢复。 |
-| `modern-ime-settings` | 通过 Service D-Bus 修改配置和词库。 |
+| `modern-ime-settings` | 通过 Service D-Bus 管理输入策略、全拼/双拼、模糊音、标点、词库搜索与备份、外观、快捷键与语音设备。 |
 
 键盘链路：`KeyEvent → engine → language-core → Fcitx InputPanel/UI1 → commitString`。
 
@@ -38,6 +38,8 @@ flowchart LR
 - Service 接口定义：`data/dbus/org.modernime.Service1.xml`。
 - 配置：`$XDG_CONFIG_HOME/modern-ime/config.json`。
 - 个人词库与中英文选择偏好：`$XDG_DATA_HOME/modern-ime/user.db`。
+- libime 动态用户词典与二元语言模型历史：`$XDG_DATA_HOME/modern-ime/libime/user.dict`、`user.history`。
+- 扩展词库目录：`$XDG_DATA_HOME/modern-ime/dicts/`（自动加载 `.dict`/`.txt`，同时自动加载 `/usr/share/libime/extb.dict` 并兼容 `/usr/share/fcitx5/pinyin/dictionaries/`）。
 - 模型和运行时：`$XDG_DATA_HOME/modern-ime/models/`、`runtime/`。
 - 日志：`$XDG_STATE_HOME/modern-ime/modern-ime.jsonl`。
 - 音频使用内存环形缓冲，不写入音频文件。
@@ -61,6 +63,9 @@ flowchart LR
 15. 流式 ASR 的中间假设不得送入离线标点模型；只在会话最终化时对完整文本恢复标点。标点推理异常必须降级为原始识别文本，不能越过动态加载的 C API 导致 worker 退出。
 16. 麦克风收到持续数字零不等于用户静音。达到 500 ms 时销毁并重建 PipeWire 流一次；重连后仍为数字零则以 `AudioStreamSilent` 结束会话，不要把蓝牙 SCO 假在线误报为 `EmptySpeech`。
 17. 候选窗把鼠标动作定向发回快照的 D-Bus 发送方。引擎校验候选 UI 的当前总线所有者、producer、候选页版本、焦点和当前 Fcitx 候选列表，再复用正常的选择或翻页流程。候选列表、页码或输入上下文切换会使旧版本失效，光标位置刷新仍可使用同一版本。
+18. 引擎在选词提交时即时更新内存 `UserDict`、`HistoryBigram` 和 O(1) 词库索引，并通过合并 D-Bus 调用 `RecordCommit` 落盘，跳过自身回声引起的重复全量重载；`user.dict` / `user.history` 采用延迟防抖原子落盘，按键热路径零磁盘 I/O。
+19. Wayland 前端在默认 `candidate_ui_mode=auto` 下不接管 `customInputPanelCallback`，把渲染与光标跟随交还 Fcitx5 原生 `InputPanel`，避免客户端窗口无法定位；X11 前端保持使用自绘 Qt Quick 候选窗。
+20. `OpenCCConverter` 通过 `dlopen` 按需动态加载系统 `libopencc`，在无 OpenCC 环境下优雅降级为原文，不引入硬性构建依赖。
 
 ## 当前候选和提交规则
 

@@ -45,6 +45,16 @@ CandidateController::CandidateController(QObject *parent) : QObject(parent) {
 }
 bool CandidateController::visible() const { return visible_; }
 QString CandidateController::preedit() const { return voice_.state == VoiceState::Idle ? QString::fromUtf8(snapshot_.preedit) : QString{}; }
+QString CandidateController::displayPreedit() const {
+    if (voice_.state != VoiceState::Idle) return {};
+    const auto &source = snapshot_.display_preedit.empty() ? snapshot_.preedit : snapshot_.display_preedit;
+    if (snapshot_.preedit_cursor >= 0 && static_cast<size_t>(snapshot_.preedit_cursor) < snapshot_.preedit.size()) {
+        std::string withCursor = snapshot_.preedit;
+        withCursor.insert(static_cast<size_t>(snapshot_.preedit_cursor), "▏");
+        return QString::fromUtf8(withCursor);
+    }
+    return QString::fromUtf8(source);
+}
 QString CandidateController::mode() const { if (voice_.state == VoiceState::Starting) return QStringLiteral("↻ 正在连接麦克风"); if (voice_.state == VoiceState::Listening) return QStringLiteral("● 聆听中"); if (voice_.state == VoiceState::Finalizing) return QStringLiteral("⌛ 识别中"); if (voice_.state == VoiceState::Review) return QStringLiteral("✓ 识别完成"); if (voice_.state == VoiceState::Error) return QStringLiteral("! 语音错误"); return QString::fromUtf8(snapshot_.mode); }
 QVariantList CandidateController::candidates() const {
     QVariantList result;
@@ -58,7 +68,17 @@ QVariantList CandidateController::candidates() const {
         items = &voiceItems;
     }
     int index = 0;
-    for (const auto &candidate : *items) result.push_back(QVariantMap{{QStringLiteral("number"), index++ + 1}, {QStringLiteral("text"), QString::fromUtf8(candidate.text)}, {QStringLiteral("annotation"), showingVoice || candidate.literal || candidate.pinned ? QString::fromUtf8(candidate.annotation) : QString{}}, {QStringLiteral("pinned"), candidate.pinned}});
+    for (const auto &candidate : *items) {
+        const bool showTag = showingVoice || candidate.literal || candidate.pinned ||
+                             (!candidate.annotation.empty() && candidate.annotation != "拼音" &&
+                              candidate.annotation != "个人词库");
+        result.push_back(QVariantMap{
+            {QStringLiteral("number"), index++ + 1},
+            {QStringLiteral("text"), QString::fromUtf8(candidate.text)},
+            {QStringLiteral("annotation"), showTag ? QString::fromUtf8(candidate.annotation) : QString{}},
+            {QStringLiteral("pinned"), candidate.pinned},
+        });
+    }
     return result;
 }
 int CandidateController::selected() const { return snapshot_.selected; }
@@ -108,7 +128,7 @@ int CandidateController::preferredWindowWidth() const {
     const int indexSize = std::max(11, appearance_.font_size - 2);
     const int candidateSize = appearance_.font_size + 1;
     const int annotationSize = std::max(11, appearance_.font_size - 3);
-    int headerWidth = textWidth(mode(), preeditSize, true) + std::min(240, textWidth(preedit(), preeditSize)) + 16;
+    int headerWidth = textWidth(mode(), preeditSize, true) + std::min(240, textWidth(displayPreedit(), preeditSize)) + 16;
     const auto page = pageIndicator();
     if (!page.isEmpty()) headerWidth += textWidth(page, annotationSize) + 72;
     int candidatesWidth = 0;

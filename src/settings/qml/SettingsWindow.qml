@@ -99,7 +99,15 @@ Rectangle {
         return -1
     }
     function hotkeyLabel(value) {
-        return (value || "未设置").replace("Control", "Ctrl").replace("bracketleft", "[").replace("bracketright", "]").replace("Page_Up", "PgUp").replace("Page_Down", "PgDn")
+        return (value || "未设置")
+            .replace("Control", "Ctrl")
+            .replace("bracketleft", "[")
+            .replace("bracketright", "]")
+            .replace("period", ".")
+            .replace("minus", "-")
+            .replace("equal", "=")
+            .replace("Page_Up", "PgUp")
+            .replace("Page_Down", "PgDn")
     }
     function selectedTheme() { return config.theme || "midnight" }
     function saveAppearance(field, value) {
@@ -107,15 +115,34 @@ Rectangle {
         next[field] = value
         if (settings.saveConfig(JSON.stringify(next))) config = next
     }
+    function fuzzyFlag(name, fallbackValue) {
+        if (!config.fuzzy_pinyin || config.fuzzy_pinyin[name] === undefined) return fallbackValue
+        return config.fuzzy_pinyin[name] === true
+    }
+    function setFuzzyFlag(name, checked) {
+        const next = JSON.parse(JSON.stringify(config))
+        if (!next.fuzzy_pinyin) next.fuzzy_pinyin = {}
+        next.fuzzy_pinyin[name] = checked
+        if (settings.saveConfig(JSON.stringify(next))) config = next
+    }
+    function pinyinSchemeIndex() {
+        const ids = ["full_pinyin", "shuangpin_xiaohe", "shuangpin_ziranma", "shuangpin_ms", "shuangpin_ziguang", "shuangpin_abc", "shuangpin_zhongwenzhixing", "shuangpin_pinyinjiajia"]
+        const idx = ids.indexOf(config.pinyin_scheme || "full_pinyin")
+        return idx >= 0 ? idx : 0
+    }
     function capturedKey(event) {
         if (event.key >= Qt.Key_F1 && event.key <= Qt.Key_F35) return "F" + (event.key - Qt.Key_F1 + 1)
         const names = {}
         names[Qt.Key_Escape] = "Escape"; names[Qt.Key_Return] = "Return"; names[Qt.Key_Enter] = "KP_Enter"; names[Qt.Key_Space] = "space"
         names[Qt.Key_Left] = "Left"; names[Qt.Key_Right] = "Right"; names[Qt.Key_Up] = "Up"; names[Qt.Key_Down] = "Down"
         names[Qt.Key_PageUp] = "Page_Up"; names[Qt.Key_PageDown] = "Page_Down"; names[Qt.Key_Home] = "Home"; names[Qt.Key_End] = "End"
-        names[Qt.Key_Backspace] = "BackSpace"; names[Qt.Key_Delete] = "Delete"; names[Qt.Key_Tab] = "Tab"; names[Qt.Key_BracketLeft] = "bracketleft"; names[Qt.Key_BracketRight] = "bracketright"
+        names[Qt.Key_Backspace] = "BackSpace"; names[Qt.Key_Delete] = "Delete"; names[Qt.Key_Tab] = "Tab"
+        names[Qt.Key_BracketLeft] = "bracketleft"; names[Qt.Key_BracketRight] = "bracketright"
+        names[Qt.Key_Period] = "period"; names[Qt.Key_Comma] = "comma"; names[Qt.Key_Minus] = "minus"; names[Qt.Key_Equal] = "equal"
         if (names[event.key]) return names[event.key]
-        if (event.text && /^[a-zA-Z0-9]$/.test(event.text)) return event.text.toLowerCase()
+        if (event.text && /^[a-zA-Z0-9]$/.test(event.text)) {
+            return (event.modifiers & Qt.ShiftModifier) ? event.text.toUpperCase() : event.text.toLowerCase()
+        }
         return ""
     }
     function setCapturedHotkey(event) {
@@ -226,37 +253,108 @@ Rectangle {
                     }
                 }
 
-                Column {
-                    spacing: 18
-                    Text { text: "输入"; color: "white"; font.pixelSize: 28; font.bold: true }
-                    Text { text: "输入策略"; color: "#cbd6e8"; font.pixelSize: 14 }
-                    ComboBox {
-                        width: 260
-                        model: ["智能混合", "中文优先", "英文直输"]
-                        currentIndex: root.config.input_mode === "chinese" ? 1 : root.config.input_mode === "english" ? 2 : 0
-                        onActivated: {
-                            root.config.input_mode = currentIndex === 1 ? "chinese" : currentIndex === 2 ? "english" : "auto"
-                            settings.saveConfig(JSON.stringify(root.config))
+                ScrollView {
+                    clip: true
+                    contentWidth: availableWidth
+                    Column {
+                        width: 720
+                        spacing: 14
+                        Text { text: "输入"; color: "white"; font.pixelSize: 28; font.bold: true }
+                        Row {
+                            spacing: 16
+                            Column {
+                                spacing: 6
+                                Text { text: "输入策略"; color: "#cbd6e8"; font.pixelSize: 13 }
+                                ComboBox {
+                                    width: 210
+                                    model: ["智能混合", "中文优先", "英文直输"]
+                                    currentIndex: root.config.input_mode === "chinese" ? 1 : root.config.input_mode === "english" ? 2 : 0
+                                    onActivated: root.saveAppearance("input_mode", currentIndex === 1 ? "chinese" : currentIndex === 2 ? "english" : "auto")
+                                }
+                            }
+                            Column {
+                                spacing: 6
+                                Text { text: "拼音方案"; color: "#cbd6e8"; font.pixelSize: 13 }
+                                ComboBox {
+                                    width: 210
+                                    model: ["全拼", "小鹤双拼", "自然码双拼", "微软双拼", "紫光双拼", "智能ABC双拼", "中文之星双拼", "拼音加加双拼"]
+                                    currentIndex: root.pinyinSchemeIndex()
+                                    onActivated: {
+                                        const ids = ["full_pinyin", "shuangpin_xiaohe", "shuangpin_ziranma", "shuangpin_ms", "shuangpin_ziguang", "shuangpin_abc", "shuangpin_zhongwenzhixing", "shuangpin_pinyinjiajia"]
+                                        root.saveAppearance("pinyin_scheme", ids[currentIndex])
+                                    }
+                                }
+                            }
+                            Column {
+                                spacing: 6
+                                Text { text: "标点符号"; color: "#cbd6e8"; font.pixelSize: 13 }
+                                ComboBox {
+                                    width: 210
+                                    model: ["智能中英标点", "中文全角标点", "英文半角标点"]
+                                    currentIndex: root.config.punctuation_mode === "chinese" ? 1 : root.config.punctuation_mode === "english" ? 2 : 0
+                                    onActivated: root.saveAppearance("punctuation_mode", currentIndex === 1 ? "chinese" : currentIndex === 2 ? "english" : "smart")
+                                }
+                            }
+                        }
+                        Text { text: "智能标点在写中文时自动输出全角标点与成对引号，在数字小数点、时间、英文词、终端和代码上下文保持半角；按 Ctrl+. 可随时切换。"; color: "#9aa8c2"; width: 680; wrapMode: Text.Wrap }
+                        Row {
+                            spacing: 18
+                            Text { text: "每页候选数"; color: "#d7deea"; anchors.verticalCenter: parent.verticalCenter }
+                            SpinBox { from: 3; to: 9; value: root.config.candidate_count || 7; editable: true; onValueModified: root.saveAppearance("candidate_count", value) }
+                            Text { text: "候选窗模式"; color: "#d7deea"; anchors.verticalCenter: parent.verticalCenter }
+                            ComboBox {
+                                width: 250
+                                model: ["自动（X11 现代 / Wayland 原生）", "始终使用现代候选窗", "始终使用 Fcitx 原生面板"]
+                                currentIndex: root.config.candidate_ui_mode === "modern" ? 1 : root.config.candidate_ui_mode === "native" ? 2 : 0
+                                onActivated: root.saveAppearance("candidate_ui_mode", currentIndex === 1 ? "modern" : currentIndex === 2 ? "native" : "auto")
+                            }
+                        }
+                        Grid {
+                            columns: 2
+                            columnSpacing: 28
+                            rowSpacing: 6
+                            DarkSwitch { text: "单按 Shift 切换中英文"; checked: root.config.shift_tap_toggle !== false; onToggled: root.saveAppearance("shift_tap_toggle", checked) }
+                            DarkSwitch { text: "- / = 键翻页候选"; checked: root.config.minus_equal_page !== false; onToggled: root.saveAppearance("minus_equal_page", checked) }
+                            DarkSwitch { text: "[ / ] 键以词定字"; checked: root.config.bracket_select_char !== false; onToggled: root.saveAppearance("bracket_select_char", checked) }
+                            DarkSwitch { text: "繁体中文输出（Ctrl+Shift+F）"; checked: root.config.traditional_chinese === true; onToggled: root.saveAppearance("traditional_chinese", checked) }
+                            DarkSwitch { text: "拼音分词预编辑显示"; checked: root.config.show_segmented_preedit !== false; onToggled: root.saveAppearance("show_segmented_preedit", checked) }
+                            DarkSwitch { text: "中英文与数字间自动补空格"; checked: root.config.insert_spacing !== false; onToggled: root.saveAppearance("insert_spacing", checked) }
+                            DarkSwitch { text: "拼音 Emoji 表情候选"; checked: root.config.enable_emoji !== false; onToggled: root.saveAppearance("enable_emoji", checked) }
+                            DarkSwitch { text: "日期/时间与 v 模式（rq/sj/v123）"; checked: root.config.enable_quick_expressions !== false; onToggled: root.saveAppearance("enable_quick_expressions", checked) }
+                            DarkSwitch { text: "上屏后显示联想词预测"; checked: root.config.enable_prediction === true; onToggled: root.saveAppearance("enable_prediction", checked) }
+                            DarkSwitch { text: "快捷键切换智能混合 / 临时中文"; checked: root.config.control_mode_toggle !== false; onToggled: root.saveAppearance("control_mode_toggle", checked) }
+                        }
+                        Rectangle { width: 680; height: 1; color: "#323c52" }
+                        Text { text: "模糊音与智能纠错"; color: "#eaf0ff"; font.pixelSize: 16; font.bold: true }
+                        Grid {
+                            columns: 4
+                            columnSpacing: 18
+                            rowSpacing: 4
+                            DarkCheckBox { text: "智能纠错 (gn/ng)"; checked: root.fuzzyFlag("common_typo", true); onToggled: root.setFuzzyFlag("common_typo", checked) }
+                            DarkCheckBox { text: "ue = ve (lue→略)"; checked: root.fuzzyFlag("ve_ue", true); onToggled: root.setFuzzyFlag("ve_ue", checked) }
+                            DarkCheckBox { text: "v = u (lu↔lü)"; checked: root.fuzzyFlag("v_u", false); onToggled: root.setFuzzyFlag("v_u", checked) }
+                            DarkCheckBox { text: "u = ou"; checked: root.fuzzyFlag("u_ou", false); onToggled: root.setFuzzyFlag("u_ou", checked) }
+                            DarkCheckBox { text: "z = zh"; checked: root.fuzzyFlag("z_zh", false); onToggled: root.setFuzzyFlag("z_zh", checked) }
+                            DarkCheckBox { text: "c = ch"; checked: root.fuzzyFlag("c_ch", false); onToggled: root.setFuzzyFlag("c_ch", checked) }
+                            DarkCheckBox { text: "s = sh"; checked: root.fuzzyFlag("s_sh", false); onToggled: root.setFuzzyFlag("s_sh", checked) }
+                            DarkCheckBox { text: "l = n"; checked: root.fuzzyFlag("l_n", false); onToggled: root.setFuzzyFlag("l_n", checked) }
+                            DarkCheckBox { text: "f = h"; checked: root.fuzzyFlag("f_h", false); onToggled: root.setFuzzyFlag("f_h", checked) }
+                            DarkCheckBox { text: "an = ang"; checked: root.fuzzyFlag("an_ang", false); onToggled: root.setFuzzyFlag("an_ang", checked) }
+                            DarkCheckBox { text: "en = eng"; checked: root.fuzzyFlag("en_eng", false); onToggled: root.setFuzzyFlag("en_eng", checked) }
+                            DarkCheckBox { text: "in = ing"; checked: root.fuzzyFlag("in_ing", false); onToggled: root.setFuzzyFlag("in_ing", checked) }
+                            DarkCheckBox { text: "ian = iang"; checked: root.fuzzyFlag("ian_iang", false); onToggled: root.setFuzzyFlag("ian_iang", checked) }
+                            DarkCheckBox { text: "uan = uang"; checked: root.fuzzyFlag("uan_uang", false); onToggled: root.setFuzzyFlag("uan_uang", checked) }
                         }
                     }
-                    Text { text: "智能混合会同时提供拼音和开发词原文，并记住你在不同应用中的选择。"; color: "#9aa8c2"; width: 620; wrapMode: Text.Wrap }
-                    DarkSwitch {
-                        text: "快捷键切换智能混合 / 临时中文"
-                        checked: root.config.control_mode_toggle === undefined ? true : root.config.control_mode_toggle
-                        onToggled: { root.config.control_mode_toggle = checked; settings.saveConfig(JSON.stringify(root.config)) }
-                    }
-                    Text { text: "当前快捷键：" + root.hotkeyLabel(root.config.mode_toggle_hotkey || "Control+Alt+space") + "，可在“快捷键”页修改。临时中文会关闭开发词自动直输；失焦或重置后恢复智能模式。"; color: "#9aa8c2"; width: 620; wrapMode: Text.Wrap }
-                    DarkSwitch { text: "中文与英文、数字之间插入空格"; checked: root.config.insert_spacing !== false; onToggled: { root.config.insert_spacing = checked; settings.saveConfig(JSON.stringify(root.config)) } }
-                    SpinBox { from: 3; to: 9; value: root.config.candidate_count || 7; editable: true; onValueModified: { root.config.candidate_count = value; settings.saveConfig(JSON.stringify(root.config)) } }
                 }
 
                 Column {
-                    spacing: 14
+                    spacing: 12
                     Text { text: "词库"; color: "white"; font.pixelSize: 28; font.bold: true }
                     Row {
                         spacing: 8
-                        TextField { id: reading; width: 190; placeholderText: "读音或触发词"; color: "#f4f7ff"; placeholderTextColor: "#9aa8c2"; background: Rectangle { radius: 7; color: "#10141d"; border.color: reading.activeFocus ? "#7fa9ff" : "#4a5875" } }
-                        TextField { id: output; width: 240; placeholderText: "输出文本，例如 GitHub Actions"; color: "#f4f7ff"; placeholderTextColor: "#9aa8c2"; background: Rectangle { radius: 7; color: "#10141d"; border.color: output.activeFocus ? "#7fa9ff" : "#4a5875" } }
+                        TextField { id: reading; width: 170; placeholderText: "读音或触发词"; color: "#f4f7ff"; placeholderTextColor: "#9aa8c2"; background: Rectangle { radius: 7; color: "#10141d"; border.color: reading.activeFocus ? "#7fa9ff" : "#4a5875" } }
+                        TextField { id: output; width: 220; placeholderText: "输出文本，例如 GitHub Actions"; color: "#f4f7ff"; placeholderTextColor: "#9aa8c2"; background: Rectangle { radius: 7; color: "#10141d"; border.color: output.activeFocus ? "#7fa9ff" : "#4a5875" } }
                         DarkCheckBox { id: pinned; text: "固定" }
                         DarkButton {
                             text: "添加"
@@ -268,27 +366,50 @@ Rectangle {
                             }
                         }
                     }
+                    Row {
+                        spacing: 8
+                        TextField {
+                            id: lexemeSearch
+                            width: 300
+                            placeholderText: "搜索个人词库（读音或输出文本）"
+                            color: "#f4f7ff"
+                            placeholderTextColor: "#9aa8c2"
+                            background: Rectangle { radius: 7; color: "#10141d"; border.color: lexemeSearch.activeFocus ? "#7fa9ff" : "#4a5875" }
+                            onTextChanged: settings.searchLexemes(text)
+                        }
+                        DarkButton { text: "导出备份"; onClicked: settings.exportLexiconToBackup() }
+                        DarkButton { text: "导入备份"; onClicked: settings.importLexiconFromBackup() }
+                        DarkButton { text: "清空自动学习"; onClicked: settings.clearLearned() }
+                    }
                     ListView {
                         width: 700
-                        height: 390
+                        height: 310
                         clip: true
                         model: settings.lexemes
                         delegate: Rectangle {
                             width: 680
-                            height: 48
+                            height: 44
                             color: index % 2 ? "#202530" : "#1a1d25"
                             Row {
                                 anchors.fill: parent
-                                anchors.margins: 10
-                                spacing: 16
-                                Text { text: modelData.reading; width: 180; color: "#cbd6e8" }
-                                Text { text: modelData.output; width: 270; color: "white" }
-                                Text { text: modelData.pinned ? "固定" : modelData.kind; width: 80; color: "#8ab4f8" }
-                                DarkButton { text: "删除"; onClicked: settings.deleteLexeme(modelData.id) }
+                                anchors.margins: 8
+                                spacing: 14
+                                Text { text: modelData.reading; width: 170; color: "#cbd6e8"; elide: Text.ElideRight }
+                                Text { text: modelData.output; width: 270; color: "white"; elide: Text.ElideRight }
+                                Text { text: modelData.blocked ? "已屏蔽" : (modelData.pinned ? "固定" : modelData.kind); width: 80; color: modelData.blocked ? "#ffb4ab" : "#8ab4f8" }
+                                DarkButton { text: "删除"; implicitHeight: 28; onClicked: settings.deleteLexeme(modelData.id) }
                             }
                         }
                     }
-                    DarkButton { text: "清空自动学习"; onClicked: settings.clearLearned() }
+                    Text {
+                        width: 700
+                        wrapMode: Text.Wrap
+                        color: "#9aa8c2"
+                        font.pixelSize: 12
+                        text: "已发现词库：" + settings.dictionaries.map(function(d) { return d.name + " (" + d.size_kb + " KB)" }).join(" · ")
+                              + "\n扩展词库目录：" + settings.userDictDir + "（放入 .dict 或 .txt 词库后重启 Fcitx5 自动加载；也兼容系统 /usr/share/fcitx5/pinyin/dictionaries）"
+                    }
+                    Text { text: root.captureMessage; visible: root.captureMessage.length > 0; color: "#9fe1b6"; width: 700; wrapMode: Text.Wrap }
                 }
 
                 Column {
@@ -482,46 +603,54 @@ Rectangle {
                     }
                 }
 
-                Column {
-                    spacing: 16
-                    Text { text: "快捷键"; color: "white"; font.pixelSize: 28; font.bold: true }
-                    Text { text: "点击右侧按钮后直接按下想要的组合键。修改会立即写入配置并让 Fcitx 引擎重载；模式切换需包含修饰键，不接受重复绑定。"; color: "#b8c5dc"; width: 680; wrapMode: Text.Wrap }
-                    Repeater {
-                        model: [
-                            { field: "mode_toggle_hotkey", title: "智能混合 / 临时中文", hint: "默认 Ctrl+Alt+Space；仅智能混合模式生效" },
-                            { field: "voice_hotkey", title: "语音输入", hint: "按住说话；默认 F8" },
-                            { field: "cancel_hotkey", title: "取消组合/语音", hint: "默认 Esc" },
-                            { field: "commit_raw_hotkey", title: "提交原文", hint: "默认 Enter" },
-                            { field: "previous_page_hotkey", title: "上一页候选", hint: "默认 PgUp" },
-                            { field: "next_page_hotkey", title: "下一页候选", hint: "默认 PgDn" },
-                            { field: "previous_candidate_hotkey", title: "上一个候选", hint: "默认 ←" },
-                            { field: "next_candidate_hotkey", title: "下一个候选", hint: "默认 →" }
-                        ]
-                        delegate: Rectangle {
-                            width: 680
-                            height: 52
-                            radius: 8
-                            color: root.captureField === modelData.field ? "#263a5d" : "#202631"
-                            Row {
-                                anchors.fill: parent
-                                anchors.margins: 10
-                                spacing: 12
-                                Column {
-                                    width: 390
-                                    Text { text: modelData.title; color: "#f4f7ff"; font.pixelSize: 15 }
-                                    Text { text: modelData.hint; color: "#adbbd3"; font.pixelSize: 12 }
-                                }
-                                DarkButton {
-                                    width: 240
-                                    text: root.captureField === modelData.field ? "请按键…" : root.hotkeyLabel(root.config[modelData.field])
-                                    onClicked: { root.captureField = modelData.field; root.captureMessage = "正在录入“" + modelData.title + "”。按 Esc 也会被记录；如需取消请点击其它页面。"; root.forceActiveFocus() }
+                ScrollView {
+                    clip: true
+                    contentWidth: availableWidth
+                    Column {
+                        width: 700
+                        spacing: 12
+                        Text { text: "快捷键"; color: "white"; font.pixelSize: 28; font.bold: true }
+                        Text { text: "点击右侧按钮后直接按下想要的组合键。修改会立即写入配置并让 Fcitx 引擎重载；模式切换需包含修饰键，不接受重复绑定。"; color: "#b8c5dc"; width: 680; wrapMode: Text.Wrap }
+                        Repeater {
+                            model: [
+                                { field: "mode_toggle_hotkey", title: "智能混合 / 临时中文", hint: "默认 Ctrl+Alt+Space；仅智能混合模式生效" },
+                                { field: "punctuation_toggle_hotkey", title: "切换中英文标点", hint: "默认 Ctrl+." },
+                                { field: "traditional_toggle_hotkey", title: "切换简体 / 繁体", hint: "默认 Ctrl+Shift+F" },
+                                { field: "voice_hotkey", title: "语音输入", hint: "按住说话；默认 F8" },
+                                { field: "cancel_hotkey", title: "取消组合/语音", hint: "默认 Esc" },
+                                { field: "commit_raw_hotkey", title: "提交原文", hint: "默认 Enter" },
+                                { field: "previous_page_hotkey", title: "上一页候选", hint: "默认 PgUp（亦支持 -）" },
+                                { field: "next_page_hotkey", title: "下一页候选", hint: "默认 PgDn（亦支持 =）" },
+                                { field: "previous_candidate_hotkey", title: "上一个候选", hint: "默认 ←" },
+                                { field: "next_candidate_hotkey", title: "下一个候选", hint: "默认 →" }
+                            ]
+                            delegate: Rectangle {
+                                width: 680
+                                height: 48
+                                radius: 8
+                                color: root.captureField === modelData.field ? "#263a5d" : "#202631"
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.margins: 8
+                                    spacing: 12
+                                    Column {
+                                        width: 390
+                                        Text { text: modelData.title; color: "#f4f7ff"; font.pixelSize: 14 }
+                                        Text { text: modelData.hint; color: "#adbbd3"; font.pixelSize: 12 }
+                                    }
+                                    DarkButton {
+                                        width: 240
+                                        implicitHeight: 32
+                                        text: root.captureField === modelData.field ? "请按键…" : root.hotkeyLabel(root.config[modelData.field])
+                                        onClicked: { root.captureField = modelData.field; root.captureMessage = "正在录入“" + modelData.title + "”。按 Esc 也会被记录；如需取消请点击其它页面。"; root.forceActiveFocus() }
+                                    }
                                 }
                             }
                         }
+                        Text { text: root.captureMessage; color: root.captureField ? "#a9c7ff" : "#9fe1b6"; width: 680; wrapMode: Text.Wrap }
+                        Rectangle { width: 680; height: 1; color: "#3b465d" }
+                        Text { text: "内置编辑键：Ctrl+←/→ 移动预编辑光标，Home/End 跳至首尾，Ctrl+BackSpace 删除整段，Ctrl+Delete 或 Ctrl+Shift+1–9 遗忘/屏蔽错误词条，[ / ] 以词定字，单按 Shift 切换中英文。"; color: "#b8c5dc"; width: 680; wrapMode: Text.Wrap }
                     }
-                    Text { text: root.captureMessage; color: root.captureField ? "#a9c7ff" : "#9fe1b6"; width: 680; wrapMode: Text.Wrap }
-                    Rectangle { width: 680; height: 1; color: "#3b465d" }
-                    Text { text: "智能模式下按 " + root.hotkeyLabel(root.config.mode_toggle_hotkey || "Control+Alt+space") + " 可进入临时中文，再按一次恢复智能；可在上方修改此快捷键。Space 选择首选候选，1–9 选择候选。切换输入法的 Ctrl+Space 属于 Fcitx 全局设置，可在 fcitx5-configtool 的“全局选项”中修改。"; color: "#b8c5dc"; width: 680; wrapMode: Text.Wrap }
                 }
 
                 Column {

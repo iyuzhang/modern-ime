@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(modern-ime VERSION 0.1.8 LANGUAGES CXX)
+project(modern-ime VERSION 0.2.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CTest)
@@ -62,11 +62,16 @@ target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core)
 modern_ime_target_defaults(modern-ime-contracts)
 
 add_library(modern-ime-language-core
+    src/language-core/input_classifier.cpp
     src/language-core/language_core.cpp
     src/language-core/lexicon_store.cpp
+    src/language-core/opencc_converter.cpp
+    src/language-core/pinyin_engine.cpp
+    src/language-core/punctuation_engine.cpp
+    src/language-core/special_input.cpp
 )
 target_include_directories(modern-ime-language-core PUBLIC src)
-target_link_libraries(modern-ime-language-core PUBLIC modern-ime-contracts SQLite::SQLite3 LibIME::Pinyin)
+target_link_libraries(modern-ime-language-core PUBLIC modern-ime-contracts SQLite::SQLite3 LibIME::Pinyin ${CMAKE_DL_LIBS})
 modern_ime_target_defaults(modern-ime-language-core)
 
 add_executable(modern-ime-service src/service/main.cpp src/service/service.cpp)
@@ -104,7 +109,9 @@ modern_ime_target_defaults(modern-ime-settings)
 
 add_library(modern-ime-engine-addon MODULE
     src/fcitx-engine/engine.cpp
+    src/fcitx-engine/engine_composition.cpp
     src/fcitx-engine/engine_factory.cpp
+    src/fcitx-engine/engine_ui.cpp
     src/fcitx-engine/engine_voice.cpp
 )
 set_target_properties(modern-ime-engine-addon PROPERTIES PREFIX "lib" OUTPUT_NAME "modernime")
@@ -148,6 +155,7 @@ if(BUILD_TESTING)
     add_executable(modern-ime-tests
         tests/unit/contracts_test.cpp
         tests/unit/candidate_list_test.cpp
+        tests/unit/features_test.cpp
         tests/unit/language_core_test.cpp
         tests/unit/lexicon_store_test.cpp
     )

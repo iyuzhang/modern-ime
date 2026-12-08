@@ -27,6 +27,9 @@ cleanup() {
   for pid in "$fixture_pid" "$fcitx_pid" "$candidate_ui_pid"; do
     if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; fi
   done
+  for pid in "$fixture_pid" "$fcitx_pid" "$candidate_ui_pid"; do
+    if [[ -n $pid ]]; then wait "$pid" 2>/dev/null || true; fi
+  done
   rm -rf "$smoke_root"
 }
 

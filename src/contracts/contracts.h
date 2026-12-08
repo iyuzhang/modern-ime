@@ -31,6 +31,18 @@ enum class ErrorCode {
 enum class VoiceState { Idle, Starting, Listening, Finalizing, Review, Committing, Error };
 enum class VoiceTriggerMode { PushToTalk, Toggle };
 enum class InputMode { Auto, Chinese, English };
+enum class PinyinScheme {
+    FullPinyin,
+    ShuangpinXiaohe,
+    ShuangpinZiranma,
+    ShuangpinMS,
+    ShuangpinZiguang,
+    ShuangpinABC,
+    ShuangpinZhongwenzhixing,
+    ShuangpinPinyinJiajia,
+};
+enum class PunctuationMode { Smart, Chinese, English };
+enum class CandidateUiMode { Auto, Modern, Native };
 enum class CandidateLayout { Horizontal, Vertical };
 enum class CandidateAction : int32_t { Select = 0, PreviousPage = 1, NextPage = 2 };
 inline constexpr auto CANDIDATE_UI_SERVICE = "org.modernime.UI1";
@@ -51,6 +63,25 @@ enum class CandidateTheme {
     BerryBear,
 };
 
+struct FuzzyPinyinConfig {
+    bool common_typo = true;
+    bool ve_ue = true;
+    bool v_u = false;
+    bool z_zh = false;
+    bool c_ch = false;
+    bool s_sh = false;
+    bool l_n = false;
+    bool f_h = false;
+    bool an_ang = false;
+    bool en_eng = false;
+    bool in_ing = false;
+    bool ian_iang = false;
+    bool uan_uang = false;
+    bool u_ou = false;
+
+    bool operator==(const FuzzyPinyinConfig &) const = default;
+};
+
 struct Candidate {
     std::string text;
     std::string annotation;
@@ -61,6 +92,19 @@ struct Candidate {
     // libime emits both whole-sentence and prefix candidates; preserving the
     // endpoint lets the engine keep the unselected suffix in composition.
     size_t consumed_input = 0;
+    // Canonical quote-separated full pinyin (e.g. "ni'hao") produced by the
+    // decoder. Engine-local metadata used for UserDict and HistoryBigram learning.
+    std::string full_pinyin;
+
+    Candidate() = default;
+    Candidate(std::string textValue, std::string annotationValue = {}, bool pinnedValue = false,
+              bool literalValue = false, size_t consumedValue = 0, std::string fullPinyinValue = {})
+        : text(std::move(textValue)),
+          annotation(std::move(annotationValue)),
+          pinned(pinnedValue),
+          literal(literalValue),
+          consumed_input(consumedValue),
+          full_pinyin(std::move(fullPinyinValue)) {}
 
     bool operator==(const Candidate &) const = default;
 };
@@ -74,6 +118,8 @@ struct CandidateSnapshot {
     uint64_t sequence = 0;
     uint64_t action_revision = 0;
     std::string preedit;
+    std::string display_preedit;
+    int preedit_cursor = -1;
     std::vector<Candidate> candidates;
     int selected = 0;
     int page = 1;
@@ -94,10 +140,24 @@ struct ConfigSnapshot {
     // clients, but input_mode is authoritative when present.
     InputMode input_mode = InputMode::Auto;
     bool chinese_mode = true;
+    PinyinScheme pinyin_scheme = PinyinScheme::FullPinyin;
+    FuzzyPinyinConfig fuzzy_pinyin;
+    PunctuationMode punctuation_mode = PunctuationMode::Smart;
+    bool shift_tap_toggle = true;
+    bool traditional_chinese = false;
+    bool bracket_select_char = true;
+    bool minus_equal_page = true;
+    bool enable_prediction = false;
+    bool enable_emoji = true;
+    bool enable_quick_expressions = true;
+    bool show_segmented_preedit = true;
+    CandidateUiMode candidate_ui_mode = CandidateUiMode::Auto;
     // Retain the existing on/off preference when migrating older configs.
     bool control_mode_toggle = true;
     // Toggles a context-local Chinese override in Auto mode.
     std::string mode_toggle_hotkey = "Control+Alt+space";
+    std::string punctuation_toggle_hotkey = "Control+period";
+    std::string traditional_toggle_hotkey = "Control+Shift+F";
     bool insert_spacing = true;
     int candidate_count = 7;
     CandidateLayout layout = CandidateLayout::Horizontal;
