@@ -6,7 +6,7 @@ Type `git status` as usual, then start a Chinese phrase in pinyin. Modern IME br
 
 **Ubuntu 24.04 x86_64** · Tested on **KDE Plasma 5.27 / X11**
 
-[**Download .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.1.8/modern-ime_0.1.8_amd64.deb) · [Release notes and checksum](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8) · [Usage guide (Chinese)](docs/usage.md) · [简体中文](README.md)
+[**Download .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.2.1/modern-ime_0.2.1_amd64.deb) · [Release notes and checksum](https://github.com/iyuzhang/modern-ime/releases/tag/v0.2.1) · [Usage guide (Chinese)](docs/usage.md) · [简体中文](README.md)
 
 **Switch between Chinese and English automatically.** In the default mixed mode, common commands, paths, and recognizable code pass through as typed, while ordinary pinyin opens Chinese candidates. For ambiguous input, choose a Chinese candidate or press `Enter` to submit the original text.
 
@@ -16,10 +16,10 @@ Type `git status` as usual, then start a Chinese phrase in pinyin. Modern IME br
 
 See the [compatibility notes](docs/status.md) for other environments.
 
-Download `modern-ime_0.1.8_amd64.deb` and `SHA256SUMS` from [v0.1.8](https://github.com/iyuzhang/modern-ime/releases/tag/v0.1.8), then run:
+Download `modern-ime_0.2.1_amd64.deb` and `SHA256SUMS` from [v0.2.1](https://github.com/iyuzhang/modern-ime/releases/tag/v0.2.1), then run:
 
 ```bash
-sha256sum --check SHA256SUMS && sudo apt install ./modern-ime_0.1.8_amd64.deb
+sha256sum --check SHA256SUMS && sudo apt install ./modern-ime_0.2.1_amd64.deb
 ```
 
 Open **Modern IME** from the application menu and click **启用 Modern IME** (Enable Modern IME). Select it in Fcitx, type `nihao`, and press Space to commit 你好. Settings are currently in Simplified Chinese.
