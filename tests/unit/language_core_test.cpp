@@ -178,7 +178,8 @@ TEST_CASE("high confidence literals auto commit while ambiguous pinyin stays edi
     REQUIRE(core.lexicon().recordInputPreference("main", {}, true));
     core.refreshUserLexicon();
     const auto learnedMain = core.candidates("main", 9, features);
-    REQUIRE(core.shouldAutoCommitLiteral("main", features, learnedMain));
+    REQUIRE(learnedMain.front().literal);
+    REQUIRE_FALSE(core.shouldAutoCommitLiteral("main", features, learnedMain));
     modernime::InputContextFeatures terminal;
     terminal.scope = "wezterm-gui";
     terminal.terminal = true;

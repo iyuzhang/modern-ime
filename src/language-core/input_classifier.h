@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace modernime {
@@ -58,8 +59,11 @@ private:
     std::optional<bool> learnedLiteralPreference(std::string_view input,
                                                  const InputContextFeatures &features,
                                                  bool requireRepeatedLiteral = false) const;
+    bool hasChineseContinuation(std::string_view input) const;
+    void indexChinesePrefixes(std::string_view token);
 
     std::unordered_map<std::string, InputPreference> input_preferences_;
+    std::unordered_set<std::string> chinese_prefixes_;
 };
 
 } // namespace modernime

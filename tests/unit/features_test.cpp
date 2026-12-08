@@ -254,3 +254,37 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     CHECK(legacy->fuzzy_pinyin.common_typo);
     CHECK(legacy->fuzzy_pinyin.ve_ue);
 }
+
+TEST_CASE("inputClassifier_pinyinContinuationPrefixNeverAutoCommits") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+    features.scope = "wezterm-gui";
+    features.terminal = true;
+
+    for (int i = 0; i < 3; ++i) {
+        REQUIRE(core.lexicon().recordInputPreference("key", features.scope, true));
+        REQUIRE(core.lexicon().recordInputPreference("chat", features.scope, true));
+    }
+    REQUIRE(core.lexicon().recordInputPreference("keyi", features.scope, false));
+    core.refreshUserLexicon();
+
+    const auto keyCandidates = core.candidates("key", 9, features);
+    REQUIRE_FALSE(keyCandidates.empty());
+    CHECK(keyCandidates.front().text == "key");
+    CHECK(keyCandidates.front().literal);
+    CHECK_FALSE(core.shouldAutoCommitLiteral("key", features, keyCandidates));
+
+    const auto keyiCandidates = core.candidates("keyi", 9, features);
+    REQUIRE_FALSE(keyiCandidates.empty());
+    CHECK(keyiCandidates.front().text == "可以");
+    CHECK_FALSE(keyiCandidates.front().literal);
+
+    const auto chatCandidates = core.candidates("chat", 9, features);
+    REQUIRE_FALSE(chatCandidates.empty());
+    CHECK(chatCandidates.front().text == "chat");
+    CHECK(chatCandidates.front().literal);
+    CHECK_FALSE(core.shouldAutoCommitLiteral("chat", features, chatCandidates));
+
+    CHECK(core.shouldAutoCommitLiteral("git", features, core.candidates("git", 9, features)));
+    CHECK(core.shouldAutoCommitLiteral("agent", features, core.candidates("agent", 9, features)));
+}

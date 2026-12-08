@@ -85,8 +85,8 @@ fi
 rmdir "$config_file"
 mv "$config_file.saved" "$config_file"
 
-for token in ok pr; do
-  for _ in 1 2; do
+for token in ok pr key; do
+  for _ in 1 2 3; do
     if [[ $(service_call RecordInputPreference "$token" '' true) != '(true,)' ]]; then
       printf 'Could not record a literal preference for %s.\n' "$token" >&2
       exit 17
@@ -358,6 +358,11 @@ xdotool type --window "$window_id" --delay 10 '(nihao'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 gitgui
 xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 key
+xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 keyi
+xdotool key --window "$window_id" space
+xdotool key --window "$window_id" space
 
 # Verify smart decimal point, "=" / "-" paging, "[" / "]" character selection,
 # v-mode arithmetic, and Ctrl+. punctuation toggle in the live Fcitx session.
@@ -423,7 +428,7 @@ client_pid=
 result=$(sed -n 's/^RESULT=//p' "$smoke_root/client.log")
 return_events=$(sed -n '/^RETURN_\(PRESS\|RELEASE\)=/p' "$smoke_root/client.log")
 slash_shortcut_count=$(sed -n 's/^SLASH_SHORTCUT_COUNT=//p' "$smoke_root/client.log")
-expected="$text_after_git ok pr git 你好 git 上少（你好 gitgui 3.14 你好 7 你好. shifteng EnglishMode"
+expected="$text_after_git ok pr git 你好 git 上少（你好 gitgui key 可以 3.14 你好 7 你好. shifteng EnglishMode"
 if [[ $result != "$expected" ]]; then
   printf 'Expected %s, got %s\n' "$expected" "$result" >&2
   cat "$smoke_root/fcitx.log" >&2
