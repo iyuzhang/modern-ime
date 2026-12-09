@@ -17,7 +17,7 @@ namespace {
 
 constexpr size_t kCandidatePageCount = 5;
 constexpr size_t kMaxRecentChineseWords = 3;
-constexpr auto kShiftTapMaxDuration = std::chrono::milliseconds(450);
+constexpr auto kShiftTapMaxDuration = std::chrono::milliseconds(300);
 
 std::string withContextSpacing(fcitx::InputContext *context, std::string text, bool enabled) {
     if (!enabled || text.empty()) return text;
@@ -420,8 +420,10 @@ bool ModernEngine::handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEve
     }
     current->english_override = !current->english_override;
     current->manual_chinese = false;
+    current->literal_prefix = false;
     current->literal_passthrough = false;
     context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+    instance_->showInputMethodInformation(context);
     return true;
 }
 
@@ -435,11 +437,13 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
         if (!isRepeatedKey(event)) {
             current->english_override = false;
             current->manual_chinese = !current->manual_chinese;
+            current->literal_prefix = false;
             current->literal_passthrough = false;
             if (!current->voice_session_id.empty()) cancelVoice(context);
             if (current->hasComposition()) update(context);
             else clear(context);
             context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+            instance_->showInputMethodInformation(context);
         }
         event.filterAndAccept();
         return true;
@@ -605,9 +609,8 @@ bool ModernEngine::handleMinusEqualPaging(fcitx::InputContext *context, fcitx::K
 
 PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *context,
                                                          const CompositionState *current,
-                                                         bool forceAfterAsciiWord) const {
+                                                         std::optional<bool> committedLiteral) const {
     const auto features = inputFeatures(context, current);
-    const auto prevChar = characterBeforeCursor(context->surroundingText());
 
     PunctuationContext pctx;
     pctx.mode = effectivePunctuationMode(current);
@@ -616,8 +619,16 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.url = features.url;
     pctx.email = features.email;
     pctx.code_context = features.code_context;
-    pctx.after_ascii_word = forceAfterAsciiWord || current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
-    pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
+    if (committedLiteral.has_value()) {
+        // Rely on the just-committed candidate type instead of surroundingText,
+        // which has not yet refreshed asynchronously on the client side.
+        pctx.after_ascii_word = *committedLiteral;
+        pctx.after_digit = *committedLiteral && current->last_commit_was_digit;
+    } else {
+        const auto prevChar = characterBeforeCursor(context->surroundingText());
+        pctx.after_ascii_word = current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
+        pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
+    }
     return pctx;
 }
 
@@ -648,7 +659,7 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
         return true;
     }
 
-    const auto pctx = buildPunctuationContext(context, current, false);
+    const auto pctx = buildPunctuationContext(context, current);
     if (const auto mapped = current->punctuation.map(ascii, pctx)) {
         context->commitString(*mapped);
         current->last_commit_was_ascii_word = false;

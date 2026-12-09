@@ -274,6 +274,8 @@ xdotool type --window "$window_id" --delay 10 '/usr/local/bin'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 -- '--help'
 xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 '/tmp'
+xdotool key --window "$window_id" ctrl+c
 xdotool type --window "$window_id" --delay 10 nihao
 xdotool key --window "$window_id" period
 xdotool type --window "$window_id" --delay 10 git
@@ -281,7 +283,7 @@ assert_candidate_status '"preedit":"git"'
 xdotool key --window "$window_id" Return
 assert_candidate_status '"preedit":""'
 xdotool key --window "$window_id" Return
-text_after_git='妙你好妙控触摸板妙控触摸板 git status ls, ll llm true React std::vector main make sha256 你好 gitlab agent 你好 /usr/local/bin --help 你好。git'
+text_after_git='妙你好妙控触摸板妙控触摸板 git status ls, ll llm true React std::vector main make sha256 你好 gitlab agent 你好 /usr/local/bin --help /tmp 你好。git'
 
 for token in ok pr; do
   xdotool key --window "$window_id" space

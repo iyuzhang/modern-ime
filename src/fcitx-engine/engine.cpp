@@ -128,6 +128,8 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
     auto *context = event.inputContext();
     auto *current = state(context);
     current->focus_generation++;
+    current->literal_prefix = false;
+    current->literal_passthrough = false;
     current->last_commit_was_ascii_word = false;
     current->last_commit_was_digit = false;
     if (config_.input_mode != InputMode::Auto) current->manual_chinese = false;
@@ -157,6 +159,15 @@ std::string ModernEngine::subMode(const fcitx::InputMethodEntry &, fcitx::InputC
     if (mode == InputMode::English) return "英";
     if (effectiveTraditional(current)) return mode == InputMode::Chinese ? "繁" : "智·繁";
     return mode == InputMode::Chinese ? "中" : "智";
+}
+
+std::string ModernEngine::subModeIconImpl(const fcitx::InputMethodEntry &, fcitx::InputContext &context) {
+    const auto *current = state(&context);
+    return effectiveInputMode(current) == InputMode::English ? "input-keyboard" : "fcitx-pinyin";
+}
+
+std::string ModernEngine::subModeLabelImpl(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) {
+    return subMode(entry, context);
 }
 
 void ModernEngine::reloadConfig() {
@@ -326,6 +337,15 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
                                (key.isLAZ() || key.isUAZ());
 
     if (current->literal_passthrough) {
+        if (shortcutModifier && !key.isModifier()) {
+            // Terminal or editor shortcuts (e.g. Ctrl+C, Ctrl+U, Alt+T) end the
+            // active code-token passthrough so subsequent input starts fresh.
+            current->literal_passthrough = false;
+            current->literal_prefix = false;
+            current->last_commit_was_ascii_word = false;
+            current->last_commit_was_digit = false;
+            return;
+        }
         if (!shortcutModifier && !key.isModifier()) {
             const auto text = fcitx::Key::keySymToUTF8(key.sym());
             const bool wordCharacter = key.isLAZ() || key.isUAZ() || key.digitSelection() >= 0 ||
@@ -398,7 +418,15 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         return;
     }
 
-    if (shortcutModifier || key.isModifier()) return;
+    if (shortcutModifier || key.isModifier()) {
+        if (shortcutModifier && !key.isModifier()) {
+            current->literal_prefix = false;
+            current->literal_passthrough = false;
+            current->last_commit_was_ascii_word = false;
+            current->last_commit_was_digit = false;
+        }
+        return;
+    }
 
     if (effectiveInputMode(current) == InputMode::English) {
         if (current->hasVisibleCandidates()) clear(context);

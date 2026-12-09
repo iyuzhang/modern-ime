@@ -89,6 +89,8 @@ public:
     void reset(const fcitx::InputMethodEntry &entry, fcitx::InputContextEvent &event) override;
     void reloadConfig() override;
     std::string subMode(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
+    std::string subModeIconImpl(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
+    std::string subModeLabelImpl(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
     void selectCandidate(fcitx::InputContext *context, Candidate candidate);
 
 private:
@@ -119,7 +121,7 @@ private:
     bool navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list);
     PunctuationContext buildPunctuationContext(fcitx::InputContext *context,
                                                const CompositionState *current,
-                                               bool forceAfterAsciiWord = false) const;
+                                               std::optional<bool> committedLiteral = std::nullopt) const;
 
     // UI bridge and Wayland/X11 publishing helpers (engine_ui.cpp)
     bool shouldUseModernUi(fcitx::InputContext *context) const;
