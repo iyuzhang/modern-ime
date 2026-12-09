@@ -128,7 +128,6 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
     auto *context = event.inputContext();
     auto *current = state(context);
     current->focus_generation++;
-    current->recent_literal.clear();
     current->last_commit_was_ascii_word = false;
     current->last_commit_was_digit = false;
     if (config_.input_mode != InputMode::Auto) current->manual_chinese = false;
@@ -325,9 +324,6 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     const bool shiftedLetter = (current->shift_pressed || event.rawKey().states().test(fcitx::KeyState::Shift) ||
                                 event.origKey().states().test(fcitx::KeyState::Shift) || key.isUAZ()) &&
                                (key.isLAZ() || key.isUAZ());
-    if (!shortcutModifier && !key.isModifier() && current->buffer.empty() && (!key.isLAZ() || shiftedLetter)) {
-        current->recent_literal.clear();
-    }
 
     if (current->literal_passthrough) {
         if (!shortcutModifier && !key.isModifier()) {

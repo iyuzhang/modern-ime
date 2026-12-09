@@ -35,16 +35,16 @@ TEST_CASE("automatic mixed input recognizes common shell commands and aliases") 
         REQUIRE_FALSE(candidates.empty());
         REQUIRE(candidates.front().text == token);
         REQUIRE(candidates.front().literal);
-        REQUIRE(core.shouldAutoCommitLiteral(token, features, candidates));
+        REQUIRE_FALSE(core.shouldAutoCommitLiteral(token, features, candidates));
     }
-    // These are valid and common pinyin syllables, so command recognition
-    // must not make their Chinese candidates unreachable.
     for (const auto token : {"su", "du", "man", "ping"}) {
         const auto candidates = core.candidates(token, 9, features);
         REQUIRE_FALSE(candidates.front().literal);
         REQUIRE_FALSE(core.shouldAutoCommitLiteral(token, features, candidates));
     }
     const auto bash = core.candidates("bash", 9, features);
+    REQUIRE(bash.front().text == "bash");
+    REQUIRE(bash.front().literal);
     REQUIRE_FALSE(core.shouldAutoCommitLiteral("bash", features, bash));
     std::filesystem::remove(database);
 }
@@ -122,23 +122,54 @@ TEST_CASE("shouldAutoCommitLiteral_completePinyinDeveloperWordsStayEditable") {
         CHECK(candidates.back().literal);
     }
 
-    for (const std::string_view token : {"git", "gitgui", "gitlab", "agent", "sha256", "env", "nano", "tee"}) {
+    for (const std::string_view token : {"git", "gitgui", "gitlab", "agent", "env", "nano", "tee"}) {
         CAPTURE(token);
         const auto candidates = core.candidates(token, 9, features);
         REQUIRE_FALSE(candidates.empty());
         CHECK(candidates.front().text == token);
         CHECK(candidates.front().literal);
-        CHECK(core.shouldAutoCommitLiteral(token, features, candidates));
+        CHECK_FALSE(core.shouldAutoCommitLiteral(token, features, candidates));
     }
-    CHECK(core.knownDeveloperWord("gitgui"));
-    CHECK(core.knownDeveloperWord("gitlab"));
-    CHECK_FALSE(core.knownDeveloperWord("agentnihao"));
+
+    const auto sha256 = core.candidates("sha256", 9, features);
+    REQUIRE_FALSE(sha256.empty());
+    CHECK(sha256.front().text == "sha256");
+    CHECK(sha256.front().literal);
+    CHECK(core.shouldAutoCommitLiteral("sha256", features, sha256));
 
     features.code_context = true;
     const auto explicitCode = core.candidates("sha", 9, features);
     REQUIRE_FALSE(explicitCode.empty());
     CHECK(explicitCode.front().literal);
     CHECK(core.shouldAutoCommitLiteral("sha", features, explicitCode));
+}
+
+TEST_CASE("shouldAutoCommitLiteral_pureLowercasePrefixesNeverTruncateLongerWords") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+
+    for (const std::string_view prefix : {"ll", "tr", "cp", "ls", "cd", "ps", "int", "pip", "sql", "env", "tar", "stat", "java", "http"}) {
+        CAPTURE(prefix);
+        const auto candidates = core.candidates(prefix, 9, features);
+        REQUIRE_FALSE(candidates.empty());
+        CHECK_FALSE(core.shouldAutoCommitLiteral(prefix, features, candidates));
+    }
+
+    for (const std::string_view word : {"llm", "llama", "llvm", "lldb", "true", "cpu", "cpp", "lsof", "lsp", "cdn",
+                                        "psql", "status", "database", "gemini", "module", "rebase", "javascript", "https", "sqlite"}) {
+        CAPTURE(word);
+        const auto candidates = core.candidates(word, 9, features);
+        REQUIRE_FALSE(candidates.empty());
+        CHECK(candidates.front().text == word);
+        CHECK(candidates.front().literal);
+        CHECK_FALSE(core.shouldAutoCommitLiteral(word, features, candidates));
+    }
+
+    const auto interfacePrefix = core.candidates("inter", 9, features);
+    REQUIRE(interfacePrefix.size() >= 2);
+    CHECK(std::any_of(interfacePrefix.begin(), interfacePrefix.end(), [](const modernime::Candidate &c) {
+        return c.text == "interface" && c.literal;
+    }));
 }
 
 TEST_CASE("shouldAutoCommitLiteral_learnedPinyinCollisionStillAwaitsConfirmation") {
@@ -162,12 +193,14 @@ TEST_CASE("high confidence literals auto commit while ambiguous pinyin stays edi
     const auto main = core.candidates("main", 9, features);
     const auto nihao = core.candidates("nihao", 9, features);
     const auto react = core.candidates("React", 9, features);
-    REQUIRE(core.shouldAutoCommitLiteral("git", features, git));
+    const auto vector = core.candidates("std::vector", 9, features);
+    REQUIRE(git.front().text == "git");
+    REQUIRE(git.front().literal);
+    REQUIRE_FALSE(core.shouldAutoCommitLiteral("git", features, git));
     REQUIRE_FALSE(core.shouldAutoCommitLiteral("main", features, main));
     REQUIRE_FALSE(core.shouldAutoCommitLiteral("nihao", features, nihao));
     REQUIRE(core.shouldAutoCommitLiteral("React", features, react));
-    REQUIRE(core.knownDeveloperWord("gitlab"));
-    REQUIRE_FALSE(core.knownDeveloperWord("agentnihao"));
+    REQUIRE(core.shouldAutoCommitLiteral("std::vector", features, vector));
     for (const auto token : {"n", "ai"}) {
         REQUIRE(core.lexicon().recordInputPreference(token, {}, true));
         REQUIRE(core.lexicon().recordInputPreference(token, {}, true));
@@ -192,9 +225,9 @@ TEST_CASE("high confidence literals auto commit while ambiguous pinyin stays edi
     core.refreshUserLexicon();
     const auto repeatedlyRawNihao = core.candidates("nihao", 9, terminal);
     REQUIRE(repeatedlyRawNihao.front().literal);
-    REQUIRE(core.shouldAutoCommitLiteral("nihao", terminal, repeatedlyRawNihao));
+    REQUIRE_FALSE(core.shouldAutoCommitLiteral("nihao", terminal, repeatedlyRawNihao));
     features.mode = modernime::InputMode::Chinese;
-    REQUIRE_FALSE(core.shouldAutoCommitLiteral("git", features, git));
+    REQUIRE_FALSE(core.shouldAutoCommitLiteral("React", features, react));
     std::filesystem::remove(database);
 }
 

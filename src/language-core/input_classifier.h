@@ -6,7 +6,6 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace modernime {
@@ -34,7 +33,7 @@ public:
     // Reports whether literal English/code should be ranked first.
     bool prefersLiteral(std::string_view input, const InputContextFeatures &features) const;
 
-    // Reports whether a high-confidence literal token should auto-commit immediately.
+    // Reports whether a token with strong code/structural signals should auto-commit immediately.
     bool shouldAutoCommitLiteral(std::string_view input, const InputContextFeatures &features) const;
 
     // Reports whether the user has an explicit learned preference for Chinese on this token.
@@ -65,11 +64,8 @@ private:
     std::optional<bool> learnedLiteralPreference(std::string_view input,
                                                  const InputContextFeatures &features,
                                                  bool requireRepeatedLiteral = false) const;
-    bool hasChineseContinuation(std::string_view input) const;
-    void indexChinesePrefixes(std::string_view token);
 
     std::unordered_map<std::string, InputPreference> input_preferences_;
-    std::unordered_set<std::string> chinese_prefixes_;
 };
 
 } // namespace modernime

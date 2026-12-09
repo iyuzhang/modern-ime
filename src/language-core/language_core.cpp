@@ -243,10 +243,6 @@ bool LanguageCore::shouldAutoCommitLiteral(std::string_view input,
     return classifier_.shouldAutoCommitLiteral(input, features);
 }
 
-bool LanguageCore::knownDeveloperWord(std::string_view input) const {
-    return InputClassifier::isDeveloperWord(input);
-}
-
 bool LanguageCore::shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const {
     if (enable_quick_expressions_ && (input == "v" || SpecialInputResolver::isVModeInput(input))) return true;
     if (enable_quick_expressions_ && !isShuangpin() && input.size() >= 2 && input[0] == 'u' && input[1] == 'x' &&

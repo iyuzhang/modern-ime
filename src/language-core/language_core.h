@@ -65,12 +65,9 @@ public:
     // Reports whether literal English/code should outrank Chinese candidates.
     bool prefersLiteral(std::string_view input, const InputContextFeatures &features = {}) const;
 
-    // Reports whether a high-confidence literal token should auto-commit immediately.
+    // Reports whether a token with strong structural code signals should auto-commit immediately.
     bool shouldAutoCommitLiteral(std::string_view input, const InputContextFeatures &features,
                                  const std::vector<Candidate> &candidates) const;
-
-    // Reports whether input is a recognized developer word or shell command.
-    bool knownDeveloperWord(std::string_view input) const;
 
     // Reports whether a digit should be appended to input instead of selecting a candidate.
     bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features = {}) const;

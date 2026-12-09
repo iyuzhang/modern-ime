@@ -218,23 +218,12 @@ sleep 0.2
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 xdotool key --window "$window_id" space
 
-# High-confidence developer tokens commit as soon as they become unambiguous,
-# hide the candidate window, and temporarily pass the rest of that token
-# straight through. The following Space is only the normal word boundary.
+# Pure-lowercase developer tokens rank literal first without mid-word auto-commit
+# so prefixes like ll->llm, tr->true, or stat->status never truncate. Space commits
+# the literal token with a trailing space. Structural code tokens (uppercase, digits,
+# code punctuation) auto-commit immediately and pass the remainder of the token through.
 xdotool type --window "$window_id" --delay 10 git
-literal_status=
-for _ in $(seq 1 20); do
-  literal_status=$(gdbus call --session \
-    --dest org.modernime.UI1 \
-    --object-path /org/modernime/UI1 \
-    --method org.modernime.UI1.Status 2>/dev/null || true)
-  if [[ $literal_status == *'"visible":false'* && $literal_status == *'"preedit":""'* ]]; then break; fi
-  sleep 0.02
-done
-if [[ $literal_status != *'"visible":false'* || $literal_status != *'"preedit":""'* ]]; then
-  printf 'git did not leave automatic literal mode with a hidden candidate window: %s\n' "$literal_status" >&2
-  exit 9
-fi
+assert_candidate_status '"preedit":"git"'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 status
 xdotool key --window "$window_id" space
@@ -243,7 +232,14 @@ xdotool key --window "$window_id" comma
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 ll
 xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 llm
+assert_candidate_status '"preedit":"llm"'
+xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 true
+xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 React
+assert_candidate_status '"visible":false'
+assert_candidate_status '"preedit":""'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 'std::vector'
 xdotool key --window "$window_id" space
@@ -265,24 +261,7 @@ done
 sleep 0.2
 xdotool type --window "$window_id" --delay 10 nihao
 xdotool key --window "$window_id" space
-# A complete developer word should commit at once, while adjacent pinyin
-# starts a new Chinese composition without requiring a typed separator.
-xdotool type --window "$window_id" --delay 10 agentnihao
-adjacent_status=
-for _ in $(seq 1 20); do
-  adjacent_status=$(gdbus call --session \
-    --dest org.modernime.UI1 \
-    --object-path /org/modernime/UI1 \
-    --method org.modernime.UI1.Status 2>/dev/null || true)
-  if [[ $adjacent_status == *'"visible":true'* && $adjacent_status == *'"preedit":"nihao"'* ]]; then break; fi
-  sleep 0.02
-done
-if [[ $adjacent_status != *'"visible":true'* || $adjacent_status != *'"preedit":"nihao"'* ]]; then
-  printf 'Adjacent pinyin did not resume Chinese composition: %s\n' "$adjacent_status" >&2
-  exit 12
-fi
-xdotool key --window "$window_id" space
-# Known English continuations such as gitlab remain English without a space.
+# Longer developer words sharing a shorter command prefix stay intact.
 xdotool type --window "$window_id" --delay 10 gitlab
 xdotool key --window "$window_id" space
 # A typed separator between an English word and pinyin remains present.
@@ -298,8 +277,11 @@ xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 nihao
 xdotool key --window "$window_id" period
 xdotool type --window "$window_id" --delay 10 git
+assert_candidate_status '"preedit":"git"'
 xdotool key --window "$window_id" Return
-text_after_git='妙你好妙控触摸板妙控触摸板 git status ls, ll React std::vector main make sha256 你好 agent你好 gitlab agent 你好 /usr/local/bin --help 你好。git'
+assert_candidate_status '"preedit":""'
+xdotool key --window "$window_id" Return
+text_after_git='妙你好妙控触摸板妙控触摸板 git status ls, ll llm true React std::vector main make sha256 你好 gitlab agent 你好 /usr/local/bin --help 你好。git'
 
 for token in ok pr; do
   xdotool key --window "$window_id" space
@@ -313,32 +295,14 @@ xdotool key --window "$window_id" Return space
 # Neither a normal Control shortcut nor a short Control press may toggle mode.
 xdotool key --window "$window_id" ctrl+c
 xdotool key --window "$window_id" Control_L
-xdotool type --window "$window_id" --delay 10 git
-literal_after_control=$(gdbus call --session \
-  --dest org.modernime.UI1 \
-  --object-path /org/modernime/UI1 \
-  --method org.modernime.UI1.Status 2>/dev/null || true)
-if [[ $literal_after_control == *'"visible":true'* ]]; then
-  printf 'Control shortcut or short Control incorrectly toggled mode: %s\n' "$literal_after_control" >&2
-  exit 11
-fi
+xdotool type --window "$window_id" --delay 10 React
+assert_candidate_status '"visible":false'
 xdotool key --window "$window_id" space
 # Only the configured full shortcut disables automatic literal decisions.
 xdotool key --window "$window_id" ctrl+alt+space
-xdotool type --window "$window_id" --delay 10 git
-manual_status=
-for _ in $(seq 1 20); do
-  manual_status=$(gdbus call --session \
-    --dest org.modernime.UI1 \
-    --object-path /org/modernime/UI1 \
-    --method org.modernime.UI1.Status 2>/dev/null || true)
-  if [[ $manual_status == *'"visible":true'* && $manual_status == *'"preedit":"git"'* ]]; then break; fi
-  sleep 0.02
-done
-if [[ $manual_status != *'"visible":true'* || $manual_status != *'"preedit":"git"'* ]]; then
-  printf 'Mode shortcut did not keep git in Chinese composition: %s\n' "$manual_status" >&2
-  exit 10
-fi
+xdotool type --window "$window_id" --delay 10 React
+assert_candidate_status '"visible":true'
+assert_candidate_status '"preedit":"React"'
 xdotool key --window "$window_id" Escape
 xdotool type --window "$window_id" --delay 10 nihao
 xdotool key --window "$window_id" space
@@ -444,7 +408,7 @@ client_pid=
 result=$(sed -n 's/^RESULT=//p' "$smoke_root/client.log")
 return_events=$(sed -n '/^RETURN_\(PRESS\|RELEASE\)=/p' "$smoke_root/client.log")
 slash_shortcut_count=$(sed -n 's/^SLASH_SHORTCUT_COUNT=//p' "$smoke_root/client.log")
-expected="$text_after_git ok pr git 你好 git 上少（你好 gitgui key 可以 3.14 你好 7 你好. shifteng 鑫 kubernetes 你好 EnglishMode"
+expected="$text_after_git ok pr React 你好 git 上少（你好 gitgui key 可以 3.14 你好 7 你好. shifteng 鑫 kubernetes 你好 EnglishMode"
 if [[ $result != "$expected" ]]; then
   printf 'Expected %s, got %s\n' "$expected" "$result" >&2
   cat "$smoke_root/fcitx.log" >&2

@@ -67,7 +67,6 @@ public:
     bool literal_passthrough = false;
     bool last_commit_was_ascii_word = false;
     bool last_commit_was_digit = false;
-    std::string recent_literal;
     PunctuationEngine punctuation;
     std::unique_ptr<fcitx::EventSource> pending_voice_release;
     std::unique_ptr<fcitx::EventSource> pending_voice_commit;

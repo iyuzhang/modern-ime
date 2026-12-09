@@ -20,21 +20,13 @@ std::string preferenceKey(std::string_view token, std::string_view scope) {
     return result;
 }
 
-bool isAmbiguousDeveloperWord(std::string_view value) {
-    // Keep tokens that are valid pinyin or prefixes of longer pinyin editable
-    // until the user explicitly confirms them with Space or Enter.
+bool isExplicitDeveloperPriorityWord(std::string_view value) {
+    // Allow a small set of high-frequency commands whose letters happen to
+    // decompose into rare complete pinyin readings to rank first as literal.
     static const std::unordered_set<std::string> kWords{
-        "bash", "cat", "key", "main", "make", "more", "sed", "sudo", "tail", "touch", "zip",
+        "make", "more",
     };
     return kWords.contains(InputClassifier::normalizedToken(value));
-}
-
-bool isValidPinyinInitial(std::string_view value) {
-    static const std::unordered_set<std::string_view> kInitials{
-        "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "j", "q", "x",
-        "z", "c", "s", "r", "y", "w", "zh", "ch", "sh",
-    };
-    return kInitials.contains(value);
 }
 
 bool isCompletePinyinSyllable(std::string_view syllable) {
@@ -61,23 +53,15 @@ std::vector<bool> computeCompleteSyllableReachability(std::string_view input) {
     return reachable;
 }
 
-bool hasPinyinContinuationPrefix(std::string_view input) {
-    // Detect tokens formed by one or more complete pinyin syllables followed by
-    // a dangling pinyin initial (e.g. "key" = "ke"+"y" -> "keyi", "chat" = "cha"+"t").
-    // Auto-committing such prefixes truncates longer Chinese words mid-typing.
-    if (input.size() < kMinCompleteSyllableLength + 1 || !InputClassifier::isPinyinInput(input)) return false;
-    const auto reachable = computeCompleteSyllableReachability(input);
-    for (size_t tailLen : {size_t{1}, size_t{2}}) {
-        if (input.size() > tailLen && reachable[input.size() - tailLen] &&
-            isValidPinyinInitial(input.substr(input.size() - tailLen))) {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool isDeveloperPinyinCollision(std::string_view input) {
-    return !isAmbiguousDeveloperWord(input) && InputClassifier::hasCompletePinyinReading(input);
+    // Only guard short developer tokens (<= 5 chars, e.g. "sha", "data", "cache")
+    // that collide with common 1-2 syllable Chinese words. Longer recognized
+    // technical words such as "database", "gemini", "module", and "rebase"
+    // accidentally decompose into 3-4 nonsensical syllables and should rank first.
+    constexpr size_t kMaxShortPinyinCollisionLength = 5;
+    return input.size() <= kMaxShortPinyinCollisionLength &&
+           !isExplicitDeveloperPriorityWord(input) &&
+           InputClassifier::hasCompletePinyinReading(input);
 }
 
 int64_t nowSeconds() {
@@ -90,13 +74,9 @@ int64_t nowSeconds() {
 
 void InputClassifier::setPreferences(const std::vector<InputPreference> &preferences) {
     input_preferences_.clear();
-    chinese_prefixes_.clear();
     input_preferences_.reserve(preferences.size());
     for (auto preference : preferences) {
         preference.token = normalizedToken(preference.token);
-        if (preference.chinese_count > preference.literal_count && isPinyinInput(preference.token)) {
-            indexChinesePrefixes(preference.token);
-        }
         input_preferences_.insert_or_assign(preferenceKey(preference.token, preference.scope), std::move(preference));
     }
 }
@@ -114,9 +94,6 @@ void InputClassifier::recordPreferenceInMemory(std::string_view token, std::stri
         else entry.chinese_count += 1;
         entry.last_selected_at = now;
         entry.last_literal = literal;
-        if (entry.chinese_count > entry.literal_count && isPinyinInput(normToken)) {
-            indexChinesePrefixes(normToken);
-        }
     };
     apply({});
     if (!normScope.empty()) apply(normScope);
@@ -132,19 +109,13 @@ bool InputClassifier::prefersLiteral(std::string_view input, const InputContextF
 }
 
 bool InputClassifier::shouldAutoCommitLiteral(std::string_view input, const InputContextFeatures &features) const {
+    // Only strong structural code signals (uppercase, digits, code punctuation,
+    // URL/email/code contexts) auto-commit mid-typing. Pure-lowercase words stay
+    // editable until a boundary key (Space/Enter/punctuation) so prefixes such as
+    // "ll" -> "llm", "tr" -> "true", "int" -> "interface", or "key" -> "keyi"
+    // are never truncated mid-word.
     if (features.mode != InputMode::Auto || input.empty()) return false;
-    if (hasDeveloperStructure(input) || features.url || features.email || features.code_context) return true;
-    const bool developerWord = isDeveloperWord(input);
-    if (developerWord && isDeveloperPinyinCollision(input)) return false;
-    if (!developerWord && input.size() <= 2 && isPinyinInput(input)) return false;
-    // Never auto-commit a token that is a valid pinyin continuation prefix
-    // (such as "key" -> "keyi", "chat" -> "chatu") or a prefix of a learned
-    // Chinese word. Keep it ranked first so Space/Enter commits it cleanly
-    // without blocking longer Chinese words.
-    if (hasPinyinContinuationPrefix(input) || hasChineseContinuation(input)) return false;
-    if (const auto learned = learnedLiteralPreference(input, features, !developerWord)) return *learned;
-    if (!developerWord) return false;
-    return !isAmbiguousDeveloperWord(input);
+    return hasDeveloperStructure(input) || features.url || features.email || features.code_context;
 }
 
 bool InputClassifier::hasLearnedChinesePreference(std::string_view input, const InputContextFeatures &features) const {
@@ -170,21 +141,22 @@ bool InputClassifier::isDeveloperWord(std::string_view value) {
         "alias", "apt", "awk", "bash", "bg", "brew", "cat", "cd", "chmod", "chown", "clear", "cmake", "code", "cp",
         "curl", "cut", "df", "dig", "docker", "egrep", "env", "exit", "export", "fg", "fgrep", "find", "flatpak",
         "free", "gcc", "gdb", "git", "grep", "gunzip", "gzip", "head", "history", "htop", "jobs", "journalctl",
-        "kill", "kubectl", "less", "ll", "ln", "ls", "mkdir", "more", "mv", "nano", "netstat", "ninja", "nohup",
-        "npm", "nvim", "pacman", "pgrep", "pip", "pkill", "pnpm", "printenv", "ps", "pwd", "rg", "rm", "rmdir",
+        "kill", "kubectl", "less", "ll", "ln", "ls", "lsblk", "lsof", "mkdir", "more", "mv", "nano", "netstat", "ninja", "nohup",
+        "npm", "nvim", "pacman", "pgrep", "pip", "pkill", "pnpm", "printenv", "ps", "psql", "pwd", "rg", "rm", "rmdir",
         "rsync", "scp", "screen", "sed", "snap", "sort", "source", "ssh", "stat", "sudo", "systemctl", "tail", "tar",
         "tee", "tmux", "top", "touch", "tr", "unalias", "uniq", "unzip", "vim", "wc", "wget", "whereis", "which",
         "xargs", "yarn", "zip", "zsh",
         // Languages, tools, APIs, code vocabulary, and established project names.
-        "agent", "angular", "api", "async", "await", "backend", "bool", "branch", "build", "cache", "cargo", "chrome",
-        "class", "claude", "client", "clone", "cmake", "codex", "commit", "config", "const", "context", "css", "data",
-        "database", "debug", "deploy", "diff", "double", "enum", "error", "fcitx", "fetch", "firefox", "float",
-        "frontend", "from", "function", "gemini", "gitgui", "github", "gitlab", "golang", "gradle", "graphql", "helm",
-        "html", "http", "https", "import", "int", "java", "javascript", "json", "kafka", "key", "kotlin", "kubernetes",
-        "lambda", "linux", "localhost", "main", "make", "maven", "merge", "model", "module", "mysql", "nginx", "node",
-        "null", "onnx", "openai", "package", "plugin", "postgres", "private", "prompt", "protobuf", "public", "pull",
-        "push", "python", "react", "rebase", "redis", "refactor", "release", "request", "response", "return", "rust",
-        "self", "server", "sha", "shell", "sql", "sqlite", "state", "status", "std", "string", "struct", "swift",
+        "agent", "angular", "api", "async", "await", "backend", "bool", "branch", "build", "cache", "cargo", "cdk", "cdn",
+        "chrome", "class", "claude", "cli", "client", "clone", "cmake", "codex", "commit", "config", "const", "context",
+        "cpp", "cpu", "css", "data", "database", "debug", "deploy", "diff", "double", "enum", "error", "fcitx", "fetch",
+        "firefox", "float", "frontend", "from", "function", "gemini", "gitgui", "github", "gitlab", "golang", "gpu",
+        "gradle", "graphql", "helm", "html", "http", "https", "ide", "import", "int", "java", "javascript", "json",
+        "kafka", "key", "kotlin", "kubernetes", "lambda", "linux", "llama", "lldb", "llm", "llvm", "localhost", "lsp",
+        "main", "make", "maven", "mcp", "merge", "model", "module", "mysql", "nginx", "node", "npu", "null", "onnx",
+        "openai", "package", "plugin", "postgres", "private", "prompt", "protobuf", "public", "pull", "push", "python",
+        "rag", "react", "rebase", "redis", "refactor", "release", "request", "response", "return", "rgb", "rgba", "rust",
+        "sdk", "self", "server", "sha", "shell", "sql", "sqlite", "state", "status", "std", "string", "struct", "swift",
         "systemd", "terraform", "test", "this", "token", "true", "typescript", "ubuntu", "utf", "variable", "vector",
         "void", "vscode", "vue", "wayland", "webpack", "xml", "yaml",
     };
@@ -249,16 +221,6 @@ std::optional<bool> InputClassifier::learnedLiteralPreference(std::string_view i
     if (learned && *learned && requireRepeatedLiteral && literalSelections < 2) return std::nullopt;
     if (learned) return learned;
     return std::nullopt;
-}
-
-bool InputClassifier::hasChineseContinuation(std::string_view input) const {
-    return chinese_prefixes_.contains(normalizedToken(input));
-}
-
-void InputClassifier::indexChinesePrefixes(std::string_view token) {
-    for (size_t len = 1; len < token.size(); ++len) {
-        chinese_prefixes_.emplace(token.substr(0, len));
-    }
 }
 
 } // namespace modernime

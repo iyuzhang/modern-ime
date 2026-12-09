@@ -112,7 +112,6 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->single_char_only = false;
     current->literal_prefix = false;
     current->literal_passthrough = false;
-    current->recent_literal.clear();
     if (resetContextMemory) {
         current->last_commit_was_ascii_word = false;
         current->last_commit_was_digit = false;
@@ -213,23 +212,7 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
     current->prediction_active = false;
     if (current->buffer_cursor > current->buffer.size()) current->buffer_cursor = current->buffer.size();
 
-    if (allowAutoCommit && !current->buffer.empty() && effectiveInputMode(current) == InputMode::Auto &&
-        !current->recent_literal.empty() && current->selected_text.empty() &&
-        language_.knownDeveloperWord(current->recent_literal + current->buffer)) {
-        const auto combined = current->recent_literal + current->buffer;
-        context->commitString(current->buffer);
-        clear(context);
-        auto *after = state(context);
-        after->recent_literal = combined;
-        after->last_commit_was_ascii_word = true;
-        after->last_commit_was_digit = false;
-        return;
-    }
-
-    auto features = inputFeatures(context, current);
-    if (!current->recent_literal.empty() && features.mode == InputMode::Auto) {
-        features.mode = InputMode::Chinese;
-    }
+    const auto features = inputFeatures(context, current);
 
     const size_t limit = static_cast<size_t>(current->candidate_page_size) * kCandidatePageCount;
     auto queried = language_.query(current->buffer, limit, features, current->single_char_only);
@@ -243,19 +226,13 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
 
     if (allowAutoCommit && current->selected_text.empty() &&
         language_.shouldAutoCommitLiteral(current->buffer, features, current->candidates)) {
-        const auto raw = current->buffer;
-        const bool continueLiteral = features.code_context || features.url || features.email ||
-                                     std::any_of(raw.begin(), raw.end(), [](unsigned char character) {
-                                         return !(character >= 'a' && character <= 'z');
-                                     });
         const auto text = withContextSpacing(context, language_.normalizeForCommit(current->buffer), config_.insert_spacing);
         context->commitString(text);
         clear(context);
         auto *after = state(context);
-        after->literal_passthrough = continueLiteral;
+        after->literal_passthrough = true;
         after->last_commit_was_ascii_word = true;
         after->last_commit_was_digit = false;
-        if (!continueLiteral) after->recent_literal = raw;
         return;
     }
 
@@ -361,10 +338,7 @@ void ModernEngine::selectCandidate(fcitx::InputContext *context, Candidate candi
 void ModernEngine::commitComposition(fcitx::InputContext *context, std::string text, bool isChinese) {
     auto *current = state(context);
     text = language_.normalizeForCommit(text);
-    // Preserve the boundary the user typed after an auto-committed word.
-    if (current->recent_literal.empty()) {
-        text = withContextSpacing(context, std::move(text), config_.insert_spacing);
-    }
+    text = withContextSpacing(context, std::move(text), config_.insert_spacing);
     context->commitString(text);
 
     if (isChinese && !text.empty()) {
@@ -447,7 +421,6 @@ bool ModernEngine::handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEve
     current->english_override = !current->english_override;
     current->manual_chinese = false;
     current->literal_passthrough = false;
-    current->recent_literal.clear();
     context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
     return true;
 }
@@ -463,7 +436,6 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
             current->english_override = false;
             current->manual_chinese = !current->manual_chinese;
             current->literal_passthrough = false;
-            current->recent_literal.clear();
             if (!current->voice_session_id.empty()) cancelVoice(context);
             if (current->hasComposition()) update(context);
             else clear(context);
@@ -644,8 +616,7 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.url = features.url;
     pctx.email = features.email;
     pctx.code_context = features.code_context;
-    pctx.after_ascii_word = forceAfterAsciiWord || !current->recent_literal.empty() ||
-                            current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
+    pctx.after_ascii_word = forceAfterAsciiWord || current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
     pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
     return pctx;
 }
@@ -666,11 +637,13 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
         const auto pctx = buildPunctuationContext(context, current, wasLiteral);
         if (const auto mapped = current->punctuation.map(ascii, pctx)) {
             context->commitString(*mapped);
-            current->last_commit_was_ascii_word = false;
-            current->last_commit_was_digit = false;
         } else {
-            context->forwardKey(event.rawKey(), false, event.time());
+            // Commit ASCII punctuation on the same FIFO channel as the preceding
+            // candidate text to prevent X11 out-of-order character delivery.
+            context->commitString(std::string(1, ascii));
         }
+        current->last_commit_was_ascii_word = false;
+        current->last_commit_was_digit = false;
         event.filterAndAccept();
         return true;
     }
@@ -680,7 +653,6 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
         context->commitString(*mapped);
         current->last_commit_was_ascii_word = false;
         current->last_commit_was_digit = false;
-        current->recent_literal.clear();
         event.filterAndAccept();
         return true;
     }

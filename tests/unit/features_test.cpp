@@ -295,8 +295,14 @@ TEST_CASE("inputClassifier_pinyinContinuationPrefixNeverAutoCommits") {
     CHECK(chatCandidates.front().literal);
     CHECK_FALSE(core.shouldAutoCommitLiteral("chat", features, chatCandidates));
 
-    CHECK(core.shouldAutoCommitLiteral("git", features, core.candidates("git", 9, features)));
-    CHECK(core.shouldAutoCommitLiteral("agent", features, core.candidates("agent", 9, features)));
+    const auto gitCandidates = core.candidates("git", 9, features);
+    REQUIRE_FALSE(gitCandidates.empty());
+    CHECK(gitCandidates.front().text == "git");
+    CHECK(gitCandidates.front().literal);
+    CHECK_FALSE(core.shouldAutoCommitLiteral("git", features, gitCandidates));
+    CHECK_FALSE(core.shouldAutoCommitLiteral("agent", features, core.candidates("agent", 9, features)));
+    CHECK(core.shouldAutoCommitLiteral("React", features, core.candidates("React", 9, features)));
+    CHECK(core.shouldAutoCommitLiteral("std::vector", features, core.candidates("std::vector", 9, features)));
 }
 
 TEST_CASE("englishCompleter_completesTechWordsAndPreservesCase") {
