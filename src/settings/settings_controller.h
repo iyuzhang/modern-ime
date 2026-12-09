@@ -18,6 +18,8 @@ class SettingsController final : public QObject {
     Q_PROPERTY(QString userDictDir READ userDictDir NOTIFY changed)
     Q_PROPERTY(bool voiceModelInstallRunning READ voiceModelInstallRunning NOTIFY voiceModelInstallChanged)
     Q_PROPERTY(QString voiceModelInstallStatus READ voiceModelInstallStatus NOTIFY voiceModelInstallChanged)
+    Q_PROPERTY(bool dictInstallRunning READ dictInstallRunning NOTIFY dictInstallChanged)
+    Q_PROPERTY(QString dictInstallStatus READ dictInstallStatus NOTIFY dictInstallChanged)
 
 public:
     explicit SettingsController(QObject *parent = nullptr);
@@ -30,6 +32,8 @@ public:
     QString userDictDir() const;
     bool voiceModelInstallRunning() const;
     QString voiceModelInstallStatus() const;
+    bool dictInstallRunning() const;
+    QString dictInstallStatus() const;
 
 public slots:
     void refresh();
@@ -44,11 +48,15 @@ public slots:
     bool importLexiconFromBackup();
     bool repairFcitx();
     bool installVoiceModel();
+    bool installDictionary(const QString &packId);
+    bool deleteDictionary(const QString &name);
+    bool reloadDictionaries();
 
 signals:
     void changed();
     void notification(const QString &message);
     void voiceModelInstallChanged();
+    void dictInstallChanged();
 
 private:
     QString config_json_;
@@ -61,6 +69,8 @@ private:
     QString user_dict_dir_;
     QProcess voice_model_installer_;
     QString voice_model_install_status_;
+    QProcess dict_installer_;
+    QString dict_install_status_;
 };
 
 } // namespace modernime

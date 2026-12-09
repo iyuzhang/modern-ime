@@ -25,6 +25,11 @@ public:
 
     // Returns curated emoji candidates matching an exact pinyin reading.
     static std::vector<Candidate> resolveEmoji(std::string_view input);
+
+    // Expands dynamic template macros ({date}, {date_cn}, {time}, {datetime}, {week})
+    // in manual or replacement user phrases.
+    static std::string expandPhraseMacros(std::string_view text,
+                                          std::optional<std::tm> nowOverride = std::nullopt);
 };
 
 } // namespace modernime

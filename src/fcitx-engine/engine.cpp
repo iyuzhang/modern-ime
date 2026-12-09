@@ -98,6 +98,12 @@ ModernEngine::ModernEngine(fcitx::Instance *instance)
             scheduleLexiconRefresh();
             return true;
         });
+    dictionaries_changed_slot_ = bus_.addMatch(
+        fcitx::dbus::MatchRule(std::string{}, kServicePath, kServiceName, "DictionariesChanged"),
+        [this](fcitx::dbus::Message &) {
+            language_.reloadExtraDictionaries();
+            return true;
+        });
     voice_updated_slot_ = bus_.addMatch(
         fcitx::dbus::MatchRule(kServiceName, kServicePath, kServiceName, "VoiceUpdated"),
         [this](fcitx::dbus::Message &message) {
@@ -414,6 +420,13 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
             return;
         }
         dismissPredictions(context);
+    }
+
+    if (key.check(FcitxKey_Tab) && current->hasComposition() && !current->buffer.empty()) {
+        current->single_char_only = !current->single_char_only;
+        update(context, false);
+        event.filterAndAccept();
+        return;
     }
 
     if (key.check(FcitxKey_BackSpace) && current->hasComposition()) {

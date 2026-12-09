@@ -1,5 +1,13 @@
 # 变更日志
 
+## 0.3.0
+
+- **开源大词库一键安装与零重启热重载**：内置 SHA-256 校验的扩展词库安装器（`tools/install-dictionary.sh`），支持在设置页一键安装社区中文维基百科词库（`zhwiki`）、网络热词（`web-slang`）与萌娘百科词库（`moegirl`），新增 `ReloadDictionaries` / `DeleteDictionary` D-Bus 接口与 `DictionariesChanged` 信号，装卸词库秒级热重载生效，无需重启 Fcitx5。
+- **离线英文单词前缀补全**：新增轻量级 `EnglishCompleter`（内置 1,100+ 高频开发者与常用英文词，并自动融合系统 `/usr/share/dict/words`），支持大小写自适应保留（`kuber` → `kubernetes`、`Kuber` → `Kubernetes`）；仅在非完整中文拼音前缀或英文优先上下文触发，不干扰正常中文与用户已学习中文偏好。
+- **全拼 `u` 模式（拆字反查 / Unicode / 特殊符号）与动态短语模板**：支持 `u` + 部件拆字并附带声调拼音标注（如 `ujinjinjin` → `鑫 [xīn]`）、`ux` + 十六进制 Unicode 码点直输（`ux4e2d` → `中`、`ux1f680` → `🚀`）、分类符号（`ujt` 箭头 / `usx` 数学 / `uxh` 序号 / `ugk` 希腊 / `ufh` 符号 / `udw` 单位），双拼模式下自动关闭不冲突；个人词库手动短语支持 `{date}`、`{date_cn}`、`{time}`、`{datetime}`、`{week}` 动态展开。
+- **高级纠错、音节级编辑与单字过滤**：接入 libime `AdvancedTypo` 高级拼写纠错开关；`Ctrl+←/→` 升级为按拼音音节边界跳转、`Ctrl+BackSpace` 删除整音节；新增 `Tab` 一键切换「单字优先」模式并在候选窗状态胶囊提示。
+- **现代候选窗交互打磨**：支持候选窗鼠标滚轮翻页、右键点击候选词直接遗忘/屏蔽（复用 `action_revision` 安全校验链）、胶囊式状态与候选标签以及平滑选中高亮过渡。
+
 ## 0.2.1
 
 - 修复 `key` 与 `可以`（`keyi`）等拼音续写前缀冲突：所有“完整音节 + 合法声母”前缀（如 `key`、`chat`、`bash`、`cat`、`main`、`sed`）以及已有中文续写偏好的前缀不再在键入途中提前自动直出，同时保留原文首位排序（按 `Space` 提交 `key `、按 `Enter` 提交 `key`、继续键入 `i` 无缝组成 `可以`）。

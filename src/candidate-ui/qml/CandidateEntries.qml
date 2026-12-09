@@ -63,8 +63,9 @@ Flickable {
                 height: Math.max(root.candidateRowHeight, labels.implicitHeight + 8)
                 radius: 6
                 color: selected || pointer.containsMouse
-                       ? root.highlight(selected ? 0.20 : 0.10)
+                       ? root.highlight(selected ? 0.22 : 0.11)
                        : "transparent"
+                Behavior on color { ColorAnimation { duration: 70 } }
 
                 Column {
                     id: labels
@@ -99,15 +100,27 @@ Flickable {
                             elide: Text.ElideRight
                         }
 
-                        Text {
+                        Rectangle {
                             id: inlineHint
-                            visible: !entry.voice && text.length > 0
-                            width: Math.min(implicitWidth, Math.floor(candidateLine.width * 0.4))
-                            text: modelData.annotation
-                            color: root.mutedColor
-                            font.pixelSize: Math.max(11, controller.fontSize - 3)
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
+                            visible: !entry.voice && inlineHintText.text.length > 0
+                            width: Math.min(implicitWidth, Math.floor(candidateLine.width * 0.42))
+                            implicitWidth: inlineHintText.implicitWidth + 10
+                            implicitHeight: Math.max(18, inlineHintText.implicitHeight + 4)
+                            anchors.verticalCenter: candidateLabel.verticalCenter
+                            radius: 4
+                            color: root.highlight(entry.selected ? 0.24 : 0.12)
+
+                            Text {
+                                id: inlineHintText
+                                anchors.centerIn: parent
+                                width: Math.max(0, parent.width - 8)
+                                horizontalAlignment: Text.AlignHCenter
+                                text: modelData.annotation
+                                color: entry.selected ? root.selectedColor : root.mutedColor
+                                font.pixelSize: Math.max(10, controller.fontSize - 3)
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                            }
                         }
                     }
 
@@ -128,9 +141,16 @@ Flickable {
                     anchors.fill: parent
                     enabled: controller.actionToken.length > 0
                     hoverEnabled: enabled
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
                     onPressed: pressedToken = controller.actionToken
-                    onClicked: controller.selectCandidate(index, pressedToken)
+                    onClicked: function(mouse) {
+                        if (mouse.button === Qt.RightButton) {
+                            controller.forgetCandidate(index, pressedToken)
+                        } else {
+                            controller.selectCandidate(index, pressedToken)
+                        }
+                    }
                 }
             }
         }

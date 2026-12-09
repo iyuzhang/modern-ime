@@ -29,6 +29,8 @@ public slots:
     bool RecordCommit(const QString &reading, const QString &output, const QString &scope, bool literal);
     bool ForgetCandidate(const QString &reading, const QString &output);
     QString ListDictionaries();
+    bool ReloadDictionaries();
+    bool DeleteDictionary(const QString &name);
     QString ExportLexicon();
     bool ImportLexicon(const QString &serialized);
     QString Diagnostics();
@@ -44,6 +46,7 @@ public slots:
 signals:
     void ConfigChanged(qulonglong version, const QString &serialized);
     void LexiconChanged();
+    void DictionariesChanged();
     void VoiceUpdated(const QString &serialized);
 
 private slots:

@@ -61,10 +61,6 @@ std::vector<bool> computeCompleteSyllableReachability(std::string_view input) {
     return reachable;
 }
 
-bool hasCompletePinyinReading(std::string_view input) {
-    return computeCompleteSyllableReachability(input).back();
-}
-
 bool hasPinyinContinuationPrefix(std::string_view input) {
     // Detect tokens formed by one or more complete pinyin syllables followed by
     // a dangling pinyin initial (e.g. "key" = "ke"+"y" -> "keyi", "chat" = "cha"+"t").
@@ -81,7 +77,7 @@ bool hasPinyinContinuationPrefix(std::string_view input) {
 }
 
 bool isDeveloperPinyinCollision(std::string_view input) {
-    return !isAmbiguousDeveloperWord(input) && hasCompletePinyinReading(input);
+    return !isAmbiguousDeveloperWord(input) && InputClassifier::hasCompletePinyinReading(input);
 }
 
 int64_t nowSeconds() {
@@ -151,6 +147,11 @@ bool InputClassifier::shouldAutoCommitLiteral(std::string_view input, const Inpu
     return !isAmbiguousDeveloperWord(input);
 }
 
+bool InputClassifier::hasLearnedChinesePreference(std::string_view input, const InputContextFeatures &features) const {
+    const auto learned = learnedLiteralPreference(input, features, false);
+    return learned.has_value() && !*learned;
+}
+
 bool InputClassifier::shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const {
     if (features.mode != InputMode::Auto || input.empty()) return false;
     if (features.code_context || hasDeveloperStructure(input)) return true;
@@ -210,6 +211,10 @@ bool InputClassifier::isPinyinInput(std::string_view value) {
     return !value.empty() && std::all_of(value.begin(), value.end(), [](unsigned char character) {
         return (character >= 'a' && character <= 'z') || character == '\'';
     });
+}
+
+bool InputClassifier::hasCompletePinyinReading(std::string_view value) {
+    return !value.empty() && isPinyinInput(value) && computeCompleteSyllableReachability(value).back();
 }
 
 std::string InputClassifier::normalizedToken(std::string_view value) {

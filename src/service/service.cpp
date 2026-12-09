@@ -350,6 +350,21 @@ QString Service::ListDictionaries() {
     result.insert(QStringLiteral("dictionaries"), dicts);
     return QJsonDocument(result).toJson(QJsonDocument::Compact);
 }
+bool Service::ReloadDictionaries() {
+    emit DictionariesChanged();
+    return true;
+}
+bool Service::DeleteDictionary(const QString &name) {
+    if (name.isEmpty() || name.contains(QLatin1Char('/')) || name.contains(QLatin1Char('\\')) ||
+        name == QStringLiteral(".") || name == QStringLiteral("..") ||
+        (!name.endsWith(QStringLiteral(".dict")) && !name.endsWith(QStringLiteral(".txt")))) {
+        return false;
+    }
+    const auto target = pathString(paths_.data / "dicts" / toString(name));
+    if (!QFile::exists(target) || !QFile::remove(target)) return false;
+    emit DictionariesChanged();
+    return true;
+}
 QString Service::ExportLexicon() { return toQString(lexicon_.exportJson()); }
 bool Service::ImportLexicon(const QString &serialized) {
     std::string reason;

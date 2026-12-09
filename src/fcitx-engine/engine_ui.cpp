@@ -85,6 +85,7 @@ std::string ModernEngine::modeBadge(const CompositionState *current) const {
             label += sp;
         }
         if (effectiveTraditional(current)) label += "·繁";
+        if (current && current->single_char_only) label += "·单字";
         if (effectivePunctuationMode(current) == PunctuationMode::English) label += "·英标";
     }
     return label;
@@ -219,6 +220,9 @@ void ModernEngine::handleCandidateAction(fcitx::dbus::Message &message) {
         if (!page->hasNext()) return;
         page->next();
         break;
+    case CandidateAction::Forget:
+        forgetCandidateAt(context, list, index);
+        return;
     default:
         return;
     }

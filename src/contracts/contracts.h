@@ -44,7 +44,7 @@ enum class PinyinScheme {
 enum class PunctuationMode { Smart, Chinese, English };
 enum class CandidateUiMode { Auto, Modern, Native };
 enum class CandidateLayout { Horizontal, Vertical };
-enum class CandidateAction : int32_t { Select = 0, PreviousPage = 1, NextPage = 2 };
+enum class CandidateAction : int32_t { Select = 0, PreviousPage = 1, NextPage = 2, Forget = 3 };
 inline constexpr auto CANDIDATE_UI_SERVICE = "org.modernime.UI1";
 inline constexpr auto CANDIDATE_UI_PATH = "/org/modernime/UI1";
 inline constexpr auto CANDIDATE_ACTION_SIGNAL = "CandidateAction";
@@ -65,6 +65,7 @@ enum class CandidateTheme {
 
 struct FuzzyPinyinConfig {
     bool common_typo = true;
+    bool advanced_typo = true;
     bool ve_ue = true;
     bool v_u = false;
     bool z_zh = false;
@@ -150,6 +151,7 @@ struct ConfigSnapshot {
     bool enable_prediction = false;
     bool enable_emoji = true;
     bool enable_quick_expressions = true;
+    bool enable_english_completion = true;
     bool show_segmented_preedit = true;
     CandidateUiMode candidate_ui_mode = CandidateUiMode::Auto;
     // Retain the existing on/off preference when migrating older configs.

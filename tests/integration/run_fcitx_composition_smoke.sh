@@ -392,6 +392,22 @@ xdotool key --window "$window_id" Shift_L
 xdotool type --window "$window_id" --delay 10 shifteng
 xdotool key --window "$window_id" space
 xdotool key --window "$window_id" Shift_L
+xdotool type --window "$window_id" --delay 10 ujinjinjin
+xdotool key --window "$window_id" space
+xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 kuber
+xdotool key --window "$window_id" 2
+xdotool key --window "$window_id" space
+xdotool type --window "$window_id" --delay 10 nihao
+xdotool key --window "$window_id" Tab
+xdotool key --window "$window_id" space
+assert_candidate_status '"preedit":"你hao"'
+xdotool key --window "$window_id" space
+xdotool key --window "$window_id" space
+if [[ $(service_call ReloadDictionaries) != '(true,)' ]]; then
+  printf 'ReloadDictionaries D-Bus call failed.\n' >&2
+  exit 17
+fi
 
 navigation_config='{"protocol_version":1,"next_candidate_hotkey":"Down"}'
 if [[ $(service_call UpdateConfig "$navigation_config") != '(true,)' ]]; then
@@ -428,7 +444,7 @@ client_pid=
 result=$(sed -n 's/^RESULT=//p' "$smoke_root/client.log")
 return_events=$(sed -n '/^RETURN_\(PRESS\|RELEASE\)=/p' "$smoke_root/client.log")
 slash_shortcut_count=$(sed -n 's/^SLASH_SHORTCUT_COUNT=//p' "$smoke_root/client.log")
-expected="$text_after_git ok pr git 你好 git 上少（你好 gitgui key 可以 3.14 你好 7 你好. shifteng EnglishMode"
+expected="$text_after_git ok pr git 你好 git 上少（你好 gitgui key 可以 3.14 你好 7 你好. shifteng 鑫 kubernetes 你好 EnglishMode"
 if [[ $result != "$expected" ]]; then
   printf 'Expected %s, got %s\n' "$expected" "$result" >&2
   cat "$smoke_root/fcitx.log" >&2

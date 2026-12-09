@@ -56,6 +56,31 @@ bool isAsciiAlphaChar(uint32_t ch) {
     return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
 }
 
+std::vector<size_t> syllableBoundaries(std::string_view buffer, std::string_view segmented) {
+    std::vector<size_t> stops{0};
+    size_t bufPos = 0;
+    for (char ch : segmented) {
+        if (ch == '\'' || ch == ' ') {
+            if (bufPos < buffer.size() && buffer[bufPos] == '\'') ++bufPos;
+            if (bufPos > stops.back() && bufPos < buffer.size()) stops.push_back(bufPos);
+            continue;
+        }
+        if (bufPos < buffer.size()) ++bufPos;
+    }
+    if (stops.back() != buffer.size()) stops.push_back(buffer.size());
+    return stops;
+}
+
+bool isNonLearnableAnnotation(std::string_view annotation) {
+    if (annotation.empty()) return false;
+    if (annotation.starts_with("拆字") || annotation.starts_with("U+")) return true;
+    return annotation == "日期" || annotation == "时间" || annotation == "星期" ||
+           annotation == "算式" || annotation == "等式" || annotation == "表情" ||
+           annotation == "短语" || annotation == "定字" || annotation == "箭头" ||
+           annotation == "数学" || annotation == "序号" || annotation == "希腊" ||
+           annotation == "符号" || annotation == "单位";
+}
+
 fcitx::Text buildClientPreedit(const std::string &selectedText, const std::string &displayBuffer, int cursorByte) {
     fcitx::Text preedit;
     if (!selectedText.empty()) {
@@ -84,6 +109,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->selected_segments.clear();
     current->candidates.clear();
     current->prediction_active = false;
+    current->single_char_only = false;
     current->literal_prefix = false;
     current->literal_passthrough = false;
     current->recent_literal.clear();
@@ -115,9 +141,11 @@ void ModernEngine::eraseComposition(fcitx::InputContext *context, bool wholeSyll
 
     if (!current->buffer.empty() && current->buffer_cursor > 0) {
         if (wholeSyllable) {
-            size_t cut = current->buffer_cursor;
-            while (cut > 0 && current->buffer[cut - 1] == '\'') --cut;
-            while (cut > 0 && current->buffer[cut - 1] != '\'') --cut;
+            const auto stops = syllableBoundaries(current->buffer, current->segmented_preedit);
+            size_t cut = 0;
+            for (const size_t stop : stops) {
+                if (stop < current->buffer_cursor) cut = stop;
+            }
             current->buffer.erase(cut, current->buffer_cursor - cut);
             current->buffer_cursor = cut;
         } else {
@@ -148,12 +176,26 @@ void ModernEngine::deleteForward(fcitx::InputContext *context) {
     else clear(context);
 }
 
-bool ModernEngine::movePreeditCursor(fcitx::InputContext *context, int delta, bool toEdge) {
+bool ModernEngine::movePreeditCursor(fcitx::InputContext *context, int delta, bool toEdge, bool bySyllable) {
     auto *current = state(context);
     if (current->buffer.empty()) return false;
     size_t target = current->buffer_cursor;
     if (toEdge) {
         target = delta < 0 ? 0 : current->buffer.size();
+    } else if (bySyllable) {
+        const auto stops = syllableBoundaries(current->buffer, current->segmented_preedit);
+        if (delta < 0) {
+            for (const size_t stop : stops) {
+                if (stop < current->buffer_cursor) target = stop;
+            }
+        } else if (delta > 0) {
+            for (const size_t stop : stops) {
+                if (stop > current->buffer_cursor) {
+                    target = stop;
+                    break;
+                }
+            }
+        }
     } else if (delta < 0 && target > 0) {
         --target;
     } else if (delta > 0 && target < current->buffer.size()) {
@@ -190,7 +232,7 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
     }
 
     const size_t limit = static_cast<size_t>(current->candidate_page_size) * kCandidatePageCount;
-    auto queried = language_.query(current->buffer, limit, features);
+    auto queried = language_.query(current->buffer, limit, features, current->single_char_only);
     if (effectiveTraditional(current) != config_.traditional_chinese && effectiveTraditional(current)) {
         for (auto &candidate : queried.candidates) {
             if (!candidate.literal) candidate.text = language_.convertOutputScript(candidate.text, true);
@@ -264,20 +306,24 @@ void ModernEngine::selectCandidate(fcitx::InputContext *context, Candidate candi
     if (!advance) return;
 
     const auto scope = inputFeatures(context, current).scope;
-    const bool learnable = !candidate.literal && candidate.annotation != "日期" &&
-                           candidate.annotation != "时间" && candidate.annotation != "星期" &&
-                           candidate.annotation != "算式" && candidate.annotation != "等式" &&
-                           candidate.annotation != "表情";
+    const bool learnable = !candidate.literal && !isNonLearnableAnnotation(candidate.annotation);
 
     if (learnable) {
         language_.learnInMemory(advance->selected_reading, candidate.full_pinyin, candidate.text, scope, false,
                                 {candidate.text});
         recordCommitToService(advance->selected_reading, candidate.text, scope, false);
         scheduleUserModelSave();
-    } else {
-        language_.learnInMemory(advance->selected_reading, {}, candidate.text, scope, candidate.literal);
-        recordCommitToService(advance->selected_reading, candidate.text, scope, candidate.literal);
+    } else if (candidate.literal) {
+        // For English prefix completions (e.g. "kuber" -> "kubernetes"), record
+        // preference on the completed word so the incomplete prefix never auto-commits.
+        const std::string &prefToken = (candidate.annotation == "英文" && candidate.text != advance->selected_reading)
+                                           ? candidate.text
+                                           : advance->selected_reading;
+        language_.learnInMemory(prefToken, {}, candidate.text, scope, true);
+        recordCommitToService(prefToken, candidate.text, scope, true);
     }
+
+    current->single_char_only = false;
 
     if (!advance->complete) {
         current->selected_segments.emplace_back(candidate.text.size(), advance->selected_reading.size());
@@ -462,12 +508,12 @@ bool ModernEngine::handleCompositionEditKeys(fcitx::InputContext *context, fcitx
                           event.rawKey().states() == fcitx::KeyState::Ctrl;
 
     if (ctrlOnly && key.sym() == FcitxKey_Left) {
-        movePreeditCursor(context, -1);
+        movePreeditCursor(context, -1, false, true);
         event.filterAndAccept();
         return true;
     }
     if (ctrlOnly && key.sym() == FcitxKey_Right) {
-        movePreeditCursor(context, 1);
+        movePreeditCursor(context, 1, false, true);
         event.filterAndAccept();
         return true;
     }
@@ -494,6 +540,21 @@ bool ModernEngine::handleCompositionEditKeys(fcitx::InputContext *context, fcitx
     return false;
 }
 
+bool ModernEngine::forgetCandidateAt(fcitx::InputContext *context,
+                                     const std::shared_ptr<fcitx::CandidateList> &list,
+                                     int index) {
+    auto *current = state(context);
+    if (!list || index < 0 || index >= list->size() || current->buffer.empty()) return false;
+    const auto *candidate = candidateDataAt(list, index);
+    if (!candidate || candidate->literal) return false;
+
+    language_.forgetInMemory(current->buffer, candidate->full_pinyin, candidate->text);
+    recordForgetToService(current->buffer, candidate->text);
+    scheduleUserModelSave();
+    update(context, false);
+    return true;
+}
+
 bool ModernEngine::handleForgetCandidateKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                                             const std::shared_ptr<fcitx::CandidateList> &list) {
     auto *current = state(context);
@@ -508,14 +569,8 @@ bool ModernEngine::handleForgetCandidateKey(fcitx::InputContext *context, fcitx:
         if (digit >= 0 && digit < list->size()) targetIndex = digit;
     }
     if (targetIndex < 0) return false;
+    if (!forgetCandidateAt(context, list, targetIndex)) return false;
 
-    const auto *candidate = candidateDataAt(list, targetIndex);
-    if (!candidate || candidate->literal) return false;
-
-    language_.forgetInMemory(current->buffer, candidate->full_pinyin, candidate->text);
-    recordForgetToService(current->buffer, candidate->text);
-    scheduleUserModelSave();
-    update(context, false);
     event.filterAndAccept();
     return true;
 }

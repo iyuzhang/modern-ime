@@ -1,0 +1,38 @@
+#pragma once
+
+#include "contracts/contracts.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace modernime {
+
+// Provides fast offline English and developer-vocabulary prefix completion
+// with automatic case preservation and zero external dependencies.
+class EnglishCompleter {
+public:
+    explicit EnglishCompleter(std::filesystem::path systemWordList = "/usr/share/dict/words");
+
+    // Returns up to limit completion candidates for an ASCII letter prefix.
+    std::vector<Candidate> complete(std::string_view prefix, size_t limit, uint16_t minPriority = 0) const;
+
+    // Reports total indexed vocabulary size.
+    size_t wordCount() const;
+
+private:
+    struct WordEntry {
+        std::string word;
+        uint16_t priority = 0;
+    };
+
+    void loadBuiltinVocabulary();
+    void loadSystemWordList(const std::filesystem::path &path);
+    void finalizeIndex();
+
+    std::vector<WordEntry> words_;
+};
+
+} // namespace modernime

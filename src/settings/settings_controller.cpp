@@ -53,6 +53,32 @@ SettingsController::SettingsController(QObject *parent) : QObject(parent) {
                 emit voiceModelInstallChanged();
                 emit notification(voice_model_install_status_);
             });
+    dict_installer_.setProcessChannelMode(QProcess::MergedChannels);
+    connect(&dict_installer_, &QProcess::readyReadStandardOutput, this, [this] {
+        const auto output = QString::fromUtf8(dict_installer_.readAllStandardOutput()).trimmed();
+        if (!output.isEmpty()) {
+            const auto lines = output.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+            dict_install_status_ = lines.isEmpty() ? output : lines.constLast().trimmed();
+            emit dictInstallChanged();
+        }
+    });
+    connect(&dict_installer_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
+        dict_install_status_ = QStringLiteral("无法启动词库安装程序：%1").arg(dict_installer_.errorString());
+        emit dictInstallChanged();
+    });
+    connect(&dict_installer_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+            [this](int exitCode, QProcess::ExitStatus exitStatus) {
+                const bool success = exitStatus == QProcess::NormalExit && exitCode == 0;
+                if (success) {
+                    service().call(QStringLiteral("ReloadDictionaries"));
+                    dict_install_status_ = QStringLiteral("扩展词库安装完成，输入引擎已热重载生效。");
+                } else {
+                    dict_install_status_ = QStringLiteral("词库安装失败（退出码 %1），请检查网络连接后重试。").arg(exitCode);
+                }
+                refresh();
+                emit dictInstallChanged();
+                emit notification(dict_install_status_);
+            });
     refresh();
 }
 
@@ -65,6 +91,8 @@ QVariantList SettingsController::dictionaries() const { return dictionaries_; }
 QString SettingsController::userDictDir() const { return user_dict_dir_; }
 bool SettingsController::voiceModelInstallRunning() const { return voice_model_installer_.state() != QProcess::NotRunning; }
 QString SettingsController::voiceModelInstallStatus() const { return voice_model_install_status_; }
+bool SettingsController::dictInstallRunning() const { return dict_installer_.state() != QProcess::NotRunning; }
+QString SettingsController::dictInstallStatus() const { return dict_install_status_; }
 
 void SettingsController::refresh() {
     auto api = service();
@@ -231,6 +259,42 @@ bool SettingsController::installVoiceModel() {
     emit voiceModelInstallChanged();
     voice_model_installer_.start(installer, {});
     return true;
+}
+
+bool SettingsController::installDictionary(const QString &packId) {
+    if (dict_installer_.state() != QProcess::NotRunning) return false;
+    const auto installer = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                                                  QStringLiteral("modern-ime/install-dictionary.sh"),
+                                                  QStandardPaths::LocateFile);
+    if (installer.isEmpty()) {
+        dict_install_status_ = QStringLiteral("未找到词库安装程序，请重新安装 Modern IME。");
+        emit dictInstallChanged();
+        return false;
+    }
+    dict_install_status_ = QStringLiteral("正在准备下载并校验开源扩展词库 (%1)…").arg(packId);
+    emit dictInstallChanged();
+    dict_installer_.start(installer, {packId});
+    return true;
+}
+
+bool SettingsController::deleteDictionary(const QString &name) {
+    auto reply = service().call(QStringLiteral("DeleteDictionary"), name);
+    const bool result = reply.type() == QDBusMessage::ReplyMessage && reply.arguments().at(0).toBool();
+    if (result) {
+        refresh();
+        emit notification(QStringLiteral("已移除扩展词库 %1，引擎已热重载").arg(name));
+    }
+    return result;
+}
+
+bool SettingsController::reloadDictionaries() {
+    auto reply = service().call(QStringLiteral("ReloadDictionaries"));
+    const bool result = reply.type() == QDBusMessage::ReplyMessage && reply.arguments().at(0).toBool();
+    if (result) {
+        refresh();
+        emit notification(QStringLiteral("已重新扫描并热重载所有扩展词库"));
+    }
+    return result;
 }
 
 } // namespace modernime

@@ -23,11 +23,11 @@ flowchart LR
 | 组件 | 职责 |
 | --- | --- |
 | `libmodernime.so` | Fcitx5 输入法引擎（拆分主编排 `engine.cpp`、组合/编辑/标点 `engine_composition.cpp`、X11/Wayland 候选窗桥接 `engine_ui.cpp` 与语音控制 `engine_voice.cpp`）。 |
-| `language-core` | 编排层 `LanguageCore` 协调 `PinyinEngine`（libime 全拼/7 种双拼、模糊音与纠错、多词库、`UserDict` + `HistoryBigram` 持久学习、`PinyinPrediction` 联想）、`InputClassifier`（中英智能判定）、`PunctuationEngine`（智能标点与成对引号）、`SpecialInputResolver`（`v` 模式/日期时间/Emoji）与 `OpenCCConverter`（动态加载 `libopencc` 简繁转换）。 |
-| `modern-ime-candidate-ui` | 通过 `org.modernime.UI1` 接收完整快照并渲染无焦点候选窗，支持分词预编辑和光标编辑指示；Wayland 前端自动回退到 Fcitx5 原生面板定位。 |
-| `modern-ime-service` | 直接持有轻量 `LexiconStore`（不常驻 libime 语料模型），保存配置与合并提交事务、发现麦克风与扩展词库、管理 voice worker、修复 Fcitx profile。 |
+| `language-core` | 编排层 `LanguageCore` 协调 `PinyinEngine`（libime 全拼/7 种双拼、模糊音与 `CommonTypo`/`AdvancedTypo` 纠错、多词库热重载、`UserDict` + `HistoryBigram` 持久学习、`PinyinPrediction` 联想）、`InputClassifier`（中英智能判定）、`EnglishCompleter`（离线英文与技术词前缀补全）、`PunctuationEngine`（智能标点与成对引号）、`SpecialInputResolver`（`v` 模式/日期时间/Emoji/动态短语模板）、`UModeResolver`（全拼拆字/Unicode/符号）与 `OpenCCConverter`（动态加载 `libopencc` 简繁转换）。 |
+| `modern-ime-candidate-ui` | 通过 `org.modernime.UI1` 接收完整快照并渲染无焦点候选窗，支持分词预编辑、光标编辑指示、鼠标滚轮翻页、右键遗忘词条与胶囊标签；Wayland 前端自动回退到 Fcitx5 原生面板定位。 |
+| `modern-ime-service` | 直接持有轻量 `LexiconStore`（不常驻 libime 语料模型），保存配置与合并提交事务、发现并热重载/删除扩展词库、管理 voice worker、修复 Fcitx profile。 |
 | `modern-ime-voice-worker` | 常驻但暂停指定 PipeWire source，按会话采集音频并执行 VAD、流式 ASR 和标点恢复。 |
-| `modern-ime-settings` | 通过 Service D-Bus 管理输入策略、全拼/双拼、模糊音、标点、词库搜索与备份、外观、快捷键与语音设备。 |
+| `modern-ime-settings` | 通过 Service D-Bus 管理输入策略、全拼/双拼、模糊音与纠错、英文补全、标点、词库搜索/备份/一键安装扩展词库、外观、快捷键与语音设备。 |
 
 键盘链路：`KeyEvent → engine → language-core → Fcitx InputPanel/UI1 → commitString`。
 
@@ -66,6 +66,8 @@ flowchart LR
 18. 引擎在选词提交时即时更新内存 `UserDict`、`HistoryBigram` 和 O(1) 词库索引，并通过合并 D-Bus 调用 `RecordCommit` 落盘，跳过自身回声引起的重复全量重载；`user.dict` / `user.history` 采用延迟防抖原子落盘，按键热路径零磁盘 I/O。
 19. Wayland 前端在默认 `candidate_ui_mode=auto` 下不接管 `customInputPanelCallback`，把渲染与光标跟随交还 Fcitx5 原生 `InputPanel`，避免客户端窗口无法定位；X11 前端保持使用自绘 Qt Quick 候选窗。
 20. `OpenCCConverter` 通过 `dlopen` 按需动态加载系统 `libopencc`，在无 OpenCC 环境下优雅降级为原文，不引入硬性构建依赖。
+21. 扩展词库热重载只卸载 `extra_dict_start_index_` 之后的外部词库槽位（不动 `SystemDict`、`UserDict` 与 `extb.dict`），通过 `DictionariesChanged` 信号通知引擎立即刷新；`DeleteDictionary` 仅允许删除 `$XDG_DATA_HOME/modern-ime/dicts/` 目录下的单级 `.dict`/`.txt` 文件。
+22. `u` 模式（拆字/Unicode/符号）仅在全拼下启用，避免劫持双拼中的 `u`（`sh` 声母），且不覆盖已识别的开发词或英文词；英文前缀补全选中时将偏好记录到补全后的完整英文词而非残缺前缀。
 
 ## 当前候选和提交规则
 

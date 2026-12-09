@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(modern-ime VERSION 0.2.1 LANGUAGES CXX)
+project(modern-ime VERSION 0.3.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CTest)
@@ -62,6 +62,7 @@ target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core)
 modern_ime_target_defaults(modern-ime-contracts)
 
 add_library(modern-ime-language-core
+    src/language-core/english_completer.cpp
     src/language-core/input_classifier.cpp
     src/language-core/language_core.cpp
     src/language-core/lexicon_store.cpp
@@ -69,6 +70,7 @@ add_library(modern-ime-language-core
     src/language-core/pinyin_engine.cpp
     src/language-core/punctuation_engine.cpp
     src/language-core/special_input.cpp
+    src/language-core/u_mode_resolver.cpp
 )
 target_include_directories(modern-ime-language-core PUBLIC src)
 target_link_libraries(modern-ime-language-core PUBLIC modern-ime-contracts SQLite::SQLite3 LibIME::Pinyin ${CMAKE_DL_LIBS})
@@ -139,7 +141,7 @@ install(FILES
     "${MODERN_IME_GENERATED_DATA_DIR}/dbus/org.modernime.UI1.service"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
 install(FILES data/modern-ime-settings.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(PROGRAMS tools/install-voice-model.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/modern-ime)
+install(PROGRAMS tools/install-voice-model.sh tools/install-dictionary.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/modern-ime)
 install(FILES README.md README.en.md CONTRIBUTING.md CHANGELOG.md LICENSE
     DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime)
 install(DIRECTORY docs DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime)

@@ -45,6 +45,7 @@ libime::PinyinFuzzyFlags buildFuzzyFlags(const FuzzyPinyinConfig &fuzzy, bool sh
     };
     if (shuangpin) flags |= PinyinFuzzyFlag::PartialSp;
     if (fuzzy.common_typo) flags |= PinyinFuzzyFlag::CommonTypo;
+    if (fuzzy.advanced_typo) flags |= PinyinFuzzyFlag::AdvancedTypo;
     if (fuzzy.ve_ue) flags |= PinyinFuzzyFlag::VE_UE;
     if (fuzzy.v_u) flags |= PinyinFuzzyFlag::V_U;
     if (fuzzy.z_zh) flags |= PinyinFuzzyFlag::Z_ZH;
@@ -105,7 +106,8 @@ void writeAtomicFile(const std::filesystem::path &target, const auto &writer) {
 PinyinEngine::PinyinEngine(std::filesystem::path systemDictionary,
                            std::filesystem::path persistenceDir,
                            std::vector<std::filesystem::path> extraDictDirs)
-    : persistence_dir_(std::move(persistenceDir)) {
+    : persistence_dir_(std::move(persistenceDir)),
+      extra_dict_dirs_(std::move(extraDictDirs)) {
     auto dictionary = std::make_unique<libime::PinyinDictionary>();
     if (std::filesystem::exists(systemDictionary)) {
         dictionary->load(libime::PinyinDictionary::SystemDict, systemDictionary.c_str(),
@@ -131,7 +133,9 @@ PinyinEngine::PinyinEngine(std::filesystem::path systemDictionary,
         }
     }
 
-    loadExtraDictionaries(extraDictDirs);
+    extra_dict_start_index_ = ime_->dict()->dictSize();
+    base_dictionaries_count_ = loaded_dictionaries_.size();
+    loadExtraDictionaries(extra_dict_dirs_);
     loadUserModel();
 
     prediction_ = std::make_unique<libime::PinyinPrediction>();
@@ -274,6 +278,15 @@ bool PinyinEngine::ready() const { return ime_ != nullptr; }
 bool PinyinEngine::isShuangpin() const { return scheme_ != PinyinScheme::FullPinyin; }
 
 std::vector<std::string> PinyinEngine::loadedDictionaries() const { return loaded_dictionaries_; }
+
+void PinyinEngine::reloadExtraDictionaries() {
+    if (!ime_) return;
+    if (ime_->dict()->dictSize() > extra_dict_start_index_) {
+        ime_->dict()->removeFrom(extra_dict_start_index_);
+    }
+    loaded_dictionaries_.resize(base_dictionaries_count_);
+    loadExtraDictionaries(extra_dict_dirs_);
+}
 
 std::string PinyinEngine::inferFullPinyin(std::string_view reading, std::string_view output) const {
     if (!ime_ || reading.empty() || output.empty() || !isAllHan(output) || !isLowerAsciiPinyin(reading)) return {};

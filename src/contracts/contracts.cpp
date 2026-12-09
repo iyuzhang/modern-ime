@@ -74,6 +74,7 @@ CandidateUiMode parseCandidateUiMode(const QString &value) {
 QJsonObject serializeFuzzyPinyin(const FuzzyPinyinConfig &fuzzy) {
     QJsonObject object;
     object.insert(QStringLiteral("common_typo"), fuzzy.common_typo);
+    object.insert(QStringLiteral("advanced_typo"), fuzzy.advanced_typo);
     object.insert(QStringLiteral("ve_ue"), fuzzy.ve_ue);
     object.insert(QStringLiteral("v_u"), fuzzy.v_u);
     object.insert(QStringLiteral("z_zh"), fuzzy.z_zh);
@@ -93,6 +94,7 @@ FuzzyPinyinConfig parseFuzzyPinyin(const QJsonObject &object) {
     FuzzyPinyinConfig result;
     if (object.isEmpty()) return result;
     result.common_typo = object.value(QStringLiteral("common_typo")).toBool(true);
+    result.advanced_typo = object.value(QStringLiteral("advanced_typo")).toBool(true);
     result.ve_ue = object.value(QStringLiteral("ve_ue")).toBool(true);
     result.v_u = object.value(QStringLiteral("v_u")).toBool(false);
     result.z_zh = object.value(QStringLiteral("z_zh")).toBool(false);
@@ -266,6 +268,7 @@ std::string serialize(const ConfigSnapshot &snapshot) {
     object.insert(QStringLiteral("enable_prediction"), snapshot.enable_prediction);
     object.insert(QStringLiteral("enable_emoji"), snapshot.enable_emoji);
     object.insert(QStringLiteral("enable_quick_expressions"), snapshot.enable_quick_expressions);
+    object.insert(QStringLiteral("enable_english_completion"), snapshot.enable_english_completion);
     object.insert(QStringLiteral("show_segmented_preedit"), snapshot.show_segmented_preedit);
     object.insert(QStringLiteral("candidate_ui_mode"), candidateUiModeName(snapshot.candidate_ui_mode));
     object.insert(QStringLiteral("control_mode_toggle"), snapshot.control_mode_toggle);
@@ -323,6 +326,7 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     result.enable_prediction = object.value(QStringLiteral("enable_prediction")).toBool(false);
     result.enable_emoji = object.value(QStringLiteral("enable_emoji")).toBool(true);
     result.enable_quick_expressions = object.value(QStringLiteral("enable_quick_expressions")).toBool(true);
+    result.enable_english_completion = object.value(QStringLiteral("enable_english_completion")).toBool(true);
     result.show_segmented_preedit = object.value(QStringLiteral("show_segmented_preedit")).toBool(true);
     if (object.contains(QStringLiteral("candidate_ui_mode"))) {
         result.candidate_ui_mode = parseCandidateUiMode(object.value(QStringLiteral("candidate_ui_mode")).toString());

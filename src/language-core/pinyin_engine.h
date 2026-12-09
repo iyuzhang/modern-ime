@@ -68,6 +68,9 @@ public:
     // Returns display names of all loaded system and extra dictionaries.
     std::vector<std::string> loadedDictionaries() const;
 
+    // Reloads extra user and system dictionaries live without restarting the engine.
+    void reloadExtraDictionaries();
+
     // Attempts to segment an unquoted ASCII pinyin reading into quote-separated full pinyin.
     std::string inferFullPinyin(std::string_view reading, std::string_view output) const;
 
@@ -78,6 +81,9 @@ private:
     std::unique_ptr<libime::PinyinIME> ime_;
     std::unique_ptr<libime::PinyinPrediction> prediction_;
     std::filesystem::path persistence_dir_;
+    std::vector<std::filesystem::path> extra_dict_dirs_;
+    size_t extra_dict_start_index_ = 0;
+    size_t base_dictionaries_count_ = 0;
     std::vector<std::string> loaded_dictionaries_;
     PinyinScheme scheme_ = PinyinScheme::FullPinyin;
     FuzzyPinyinConfig fuzzy_{};

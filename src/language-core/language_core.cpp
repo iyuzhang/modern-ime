@@ -96,6 +96,7 @@ void LanguageCore::applyConfig(const ConfigSnapshot &config) {
     traditional_chinese_ = config.traditional_chinese;
     enable_emoji_ = config.enable_emoji;
     enable_quick_expressions_ = config.enable_quick_expressions;
+    enable_english_completion_ = config.enable_english_completion;
     if (pinyin_) pinyin_->configure(config.pinyin_scheme, config.fuzzy_pinyin);
 }
 
@@ -214,8 +215,20 @@ bool LanguageCore::isSpecialInput(std::string_view input) const {
     return enable_quick_expressions_ && SpecialInputResolver::isVModeInput(input);
 }
 
+bool LanguageCore::isUModeCandidate(std::string_view input) const {
+    return enable_quick_expressions_ && !isShuangpin() && UModeResolver::isUModeInput(input);
+}
+
+void LanguageCore::reloadExtraDictionaries() {
+    if (pinyin_) pinyin_->reloadExtraDictionaries();
+}
+
 bool LanguageCore::prefersLiteral(std::string_view input, const InputContextFeatures &features) const {
     if (isSpecialInput(input)) return false;
+    if (isUModeCandidate(input) && input.size() >= 3 && input[1] == 'x' &&
+        std::all_of(input.begin() + 2, input.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
+        return false;
+    }
     return classifier_.prefersLiteral(input, features);
 }
 
@@ -223,6 +236,10 @@ bool LanguageCore::shouldAutoCommitLiteral(std::string_view input,
                                            const InputContextFeatures &features,
                                            const std::vector<Candidate> &) const {
     if (isSpecialInput(input)) return false;
+    if (isUModeCandidate(input) && input.size() >= 2 && input[1] == 'x' &&
+        std::all_of(input.begin() + 2, input.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
+        return false;
+    }
     return classifier_.shouldAutoCommitLiteral(input, features);
 }
 
@@ -232,11 +249,16 @@ bool LanguageCore::knownDeveloperWord(std::string_view input) const {
 
 bool LanguageCore::shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const {
     if (enable_quick_expressions_ && (input == "v" || SpecialInputResolver::isVModeInput(input))) return true;
+    if (enable_quick_expressions_ && !isShuangpin() && input.size() >= 2 && input[0] == 'u' && input[1] == 'x' &&
+        std::all_of(input.begin() + 2, input.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
+        return true;
+    }
     return classifier_.shouldAppendDigit(input, features);
 }
 
 CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
-                                     const InputContextFeatures &features) const {
+                                     const InputContextFeatures &features,
+                                     bool singleCharOnly) const {
     CompositionQuery response;
     if (input.empty() || limit == 0) return response;
 
@@ -261,6 +283,29 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
         return response;
     }
 
+    // Handle full-pinyin u-mode (chaizi decomposition, Unicode hex, symbols) without
+    // interfering with developer/English tokens such as "ubuntu" or "utils".
+    const bool isUnicodeHex = isUModeCandidate(raw) && raw.size() >= 4 && raw[1] == 'x' &&
+                              std::all_of(raw.begin() + 2, raw.end(), [](unsigned char ch) {
+                                  return std::isxdigit(ch) != 0;
+                              });
+    if (features.mode != InputMode::English && isUModeCandidate(raw) &&
+        (isUnicodeHex || !classifier_.prefersLiteral(raw, features))) {
+        auto uCandidates = UModeResolver::resolve(raw, limit);
+        if (!uCandidates.empty()) {
+            response.special_mode = true;
+            for (auto &candidate : uCandidates) {
+                if (response.candidates.size() >= limit) break;
+                if (seen.insert(candidate.text).second) response.candidates.push_back(std::move(candidate));
+            }
+            if (response.candidates.size() < limit && seen.insert(raw).second) {
+                response.candidates.push_back({raw, "原文", false, true, raw.size()});
+            }
+            if (!response.candidates.empty()) response.top_sentence = response.candidates.front().text;
+            return response;
+        }
+    }
+
     bool preferLiteral = includeLiteral && prefersLiteral(raw, features);
     const size_t convertedLimit = includeLiteral && !preferLiteral && limit > 1 ? limit - 1 : limit;
 
@@ -275,59 +320,91 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
         return true;
     };
 
+    const auto appendEnglishCompletions = [&](size_t maxCompletions, uint16_t minPriority = 0) {
+        if (!enable_english_completion_ || singleCharOnly || raw.size() < 3) return;
+        for (auto &item : english_.complete(raw, maxCompletions, minPriority)) {
+            append(std::move(item));
+        }
+    };
+
     if (preferLiteral) {
         const char *tag = InputClassifier::hasDeveloperStructure(raw) ? "代码"
                         : InputClassifier::isDeveloperWord(raw)       ? "开发词"
                                                                       : "个人英文";
         append({raw, tag, false, true, raw.size()});
+        appendEnglishCompletions(3);
     }
 
-    appendUserLexiconMatches(raw, append);
+    appendUserLexiconMatches(raw, singleCharOnly, append);
 
     const bool pinyinEligible = InputClassifier::isPinyinInput(raw) && pinyin_ && pinyin_->ready();
+    bool pinyinMatchedSentence = false;
     if (pinyinEligible) {
         auto decoded = pinyin_->decode(raw);
+        pinyinMatchedSentence = !decoded.sentences.empty();
         if (!decoded.segmented_preedit.empty()) response.segmented_preedit = std::move(decoded.segmented_preedit);
         if (!decoded.top_sentence.empty()) {
             response.top_sentence = traditional_chinese_ ? opencc_.toTraditional(decoded.top_sentence)
                                                          : std::move(decoded.top_sentence);
         }
 
-        if (!preferLiteral && features.mode == InputMode::Auto && decoded.sentences.empty() && includeLiteral) {
+        const bool strongEnglishPrefix = !preferLiteral && features.mode == InputMode::Auto &&
+                                         enable_english_completion_ && !singleCharOnly && raw.size() >= 4 &&
+                                         !user_lexicon_index_.contains(raw) &&
+                                         !classifier_.hasLearnedChinesePreference(raw, features) &&
+                                         !InputClassifier::hasCompletePinyinReading(raw) &&
+                                         !english_.complete(raw, 1, 160).empty();
+
+        if (!preferLiteral && features.mode == InputMode::Auto && includeLiteral &&
+            (decoded.sentences.empty() || strongEnglishPrefix)) {
             preferLiteral = true;
             append({raw, features.terminal ? "终端原文" : "原文", false, true, raw.size()});
+            appendEnglishCompletions(4, decoded.sentences.empty() ? 0 : 160);
         }
 
-        const auto quickExpressions = enable_quick_expressions_ && !preferLiteral
-            ? SpecialInputResolver::resolveQuickExpressions(raw)
-            : std::vector<Candidate>{};
-        const auto emojis = enable_emoji_ && !preferLiteral
-            ? SpecialInputResolver::resolveEmoji(raw)
-            : std::vector<Candidate>{};
+        if (singleCharOnly) {
+            for (const auto &sentence : decoded.sentences) {
+                if (fcitx::utf8::length(sentence.text) == 1) append(sentence);
+            }
+            for (const auto &prefix : decoded.prefixes) {
+                if (fcitx::utf8::length(prefix.text) == 1) append(prefix);
+            }
+        } else {
+            const auto quickExpressions = enable_quick_expressions_ && !preferLiteral
+                ? SpecialInputResolver::resolveQuickExpressions(raw)
+                : std::vector<Candidate>{};
+            const auto emojis = enable_emoji_ && !preferLiteral
+                ? SpecialInputResolver::resolveEmoji(raw)
+                : std::vector<Candidate>{};
 
-        const auto preferredSentences = std::min(kPreferredSentenceCandidates, decoded.sentences.size());
-        const auto preferredPrefixes = std::min(kPreferredPrefixCandidates, decoded.prefixes.size());
+            const auto preferredSentences = std::min(kPreferredSentenceCandidates, decoded.sentences.size());
+            const auto preferredPrefixes = std::min(kPreferredPrefixCandidates, decoded.prefixes.size());
 
-        size_t leadingSentences = 0;
-        if (raw.size() >= kLongPinyinInputLength && !decoded.prefixes.empty()) {
-            // Keep the strongest whole sentences before first-segment correction prefixes.
-            leadingSentences = std::min(kLeadingSentenceCandidates, preferredSentences);
-            for (size_t index = 0; index < leadingSentences; ++index) append(decoded.sentences[index]);
-            appendLeadingPrefixes(decoded.prefixes, append);
-        } else if (!quickExpressions.empty() || !emojis.empty()) {
-            // Keep the primary pinyin match first, then surface dynamic expressions or emojis on page 1.
-            leadingSentences = std::min<size_t>(1, preferredSentences);
-            for (size_t index = 0; index < leadingSentences; ++index) append(decoded.sentences[index]);
-            for (const auto &expr : quickExpressions) append(expr);
-            for (const auto &emoji : emojis) append(emoji);
+            size_t leadingSentences = 0;
+            if (raw.size() >= kLongPinyinInputLength && !decoded.prefixes.empty()) {
+                // Keep the strongest whole sentences before first-segment correction prefixes.
+                leadingSentences = std::min(kLeadingSentenceCandidates, preferredSentences);
+                for (size_t index = 0; index < leadingSentences; ++index) append(decoded.sentences[index]);
+                appendLeadingPrefixes(decoded.prefixes, append);
+            } else if (!quickExpressions.empty() || !emojis.empty()) {
+                // Keep the primary pinyin match first, then surface dynamic expressions or emojis on page 1.
+                leadingSentences = std::min<size_t>(1, preferredSentences);
+                for (size_t index = 0; index < leadingSentences; ++index) append(decoded.sentences[index]);
+                for (const auto &expr : quickExpressions) append(expr);
+                for (const auto &emoji : emojis) append(emoji);
+            }
+
+            for (size_t index = leadingSentences; index < preferredSentences; ++index) append(decoded.sentences[index]);
+            for (size_t index = 0; index < preferredPrefixes; ++index) append(decoded.prefixes[index]);
+            for (size_t index = preferredSentences; index < decoded.sentences.size(); ++index) append(decoded.sentences[index]);
+            for (size_t index = preferredPrefixes; index < decoded.prefixes.size(); ++index) append(decoded.prefixes[index]);
         }
-
-        for (size_t index = leadingSentences; index < preferredSentences; ++index) append(decoded.sentences[index]);
-        for (size_t index = 0; index < preferredPrefixes; ++index) append(decoded.prefixes[index]);
-        for (size_t index = preferredSentences; index < decoded.sentences.size(); ++index) append(decoded.sentences[index]);
-        for (size_t index = preferredPrefixes; index < decoded.prefixes.size(); ++index) append(decoded.prefixes[index]);
     } else if (enable_quick_expressions_ && !preferLiteral) {
         for (const auto &expr : SpecialInputResolver::resolveQuickExpressions(raw)) append(expr);
+    }
+
+    if (!preferLiteral && !pinyinMatchedSentence && includeLiteral) {
+        appendEnglishCompletions(4);
     }
 
     if (includeLiteral && seen.insert(raw).second && response.candidates.size() < limit) {
@@ -388,13 +465,22 @@ bool LanguageCore::isBlocked(std::string_view reading, std::string_view output) 
     return blocked_pairs_.contains(pairKey(reading, output));
 }
 
-void LanguageCore::appendUserLexiconMatches(std::string_view raw, const auto &append) const {
+void LanguageCore::appendUserLexiconMatches(std::string_view raw, bool singleCharOnly, const auto &append) const {
     const auto found = user_lexicon_index_.find(std::string(raw));
     if (found == user_lexicon_index_.end()) return;
     for (const auto &entry : found->second) {
-        const bool isLiteralEntry = entry.output == raw;
-        const char *tag = isLiteralEntry ? "个人英文" : entry.pinned ? "固定词" : "个人词库";
-        append({entry.output, tag, entry.pinned, isLiteralEntry, raw.size()});
+        const bool isPhraseKind = entry.kind == "manual" || entry.kind == "replacement";
+        const std::string output = isPhraseKind ? SpecialInputResolver::expandPhraseMacros(entry.output)
+                                                : entry.output;
+        if (singleCharOnly && fcitx::utf8::length(output) != 1) continue;
+        const bool isDynamicPhrase = isPhraseKind && output != entry.output;
+        const bool isLiteralEntry = output == raw;
+        const char *tag = isDynamicPhrase            ? "短语"
+                        : entry.kind == "replacement" ? "短语"
+                        : isLiteralEntry             ? "个人英文"
+                        : entry.pinned               ? "固定词"
+                                                     : "个人词库";
+        append({output, tag, entry.pinned, isLiteralEntry, raw.size()});
     }
 }
 

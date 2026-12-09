@@ -46,6 +46,7 @@ public:
     std::vector<std::pair<size_t, size_t>> selected_segments;
     std::vector<Candidate> candidates;
     bool prediction_active = false;
+    bool single_char_only = false;
     std::vector<std::string> recent_chinese_words;
     std::optional<RawCommitKey> raw_commit_key;
     uint64_t focus_generation = 0;
@@ -97,7 +98,10 @@ private:
     void clear(fcitx::InputContext *context, bool resetContextMemory = false);
     void eraseComposition(fcitx::InputContext *context, bool wholeSyllable = false);
     void deleteForward(fcitx::InputContext *context);
-    bool movePreeditCursor(fcitx::InputContext *context, int delta, bool toEdge = false);
+    bool movePreeditCursor(fcitx::InputContext *context, int delta, bool toEdge = false, bool bySyllable = false);
+    bool forgetCandidateAt(fcitx::InputContext *context,
+                           const std::shared_ptr<fcitx::CandidateList> &list,
+                           int index);
     void insertIntoBuffer(fcitx::InputContext *context, const fcitx::Key &key, bool uppercaseLetter = false);
     void commitComposition(fcitx::InputContext *context, std::string text, bool isChinese = true);
     void showPredictions(fcitx::InputContext *context);
@@ -157,6 +161,7 @@ private:
     LanguageCore language_;
     fcitx::dbus::ServiceWatcher service_watcher_;
     std::unique_ptr<fcitx::dbus::Slot> lexicon_changed_slot_;
+    std::unique_ptr<fcitx::dbus::Slot> dictionaries_changed_slot_;
     std::unique_ptr<fcitx::dbus::Slot> voice_updated_slot_;
     std::unique_ptr<fcitx::dbus::Slot> candidate_action_slot_;
     std::unique_ptr<fcitx::dbus::ServiceWatcherEntry> candidate_ui_watch_;

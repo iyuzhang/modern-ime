@@ -399,4 +399,35 @@ std::vector<Candidate> SpecialInputResolver::resolveEmoji(std::string_view input
     return result;
 }
 
+std::string SpecialInputResolver::expandPhraseMacros(std::string_view text,
+                                                     std::optional<std::tm> nowOverride) {
+    if (text.find('{') == std::string_view::npos) return std::string(text);
+    const auto local = currentLocalTime(nowOverride);
+    const int year = local.tm_year + 1900;
+    const int month = local.tm_mon + 1;
+    const int day = local.tm_mday;
+    const auto dateIso = std::to_string(year) + "-" + formatTwoDigits(month) + "-" + formatTwoDigits(day);
+    const auto dateCn = std::to_string(year) + "年" + std::to_string(month) + "月" + std::to_string(day) + "日";
+    const auto timeHm = formatTwoDigits(local.tm_hour) + ":" + formatTwoDigits(local.tm_min);
+    const auto dateTime = dateIso + " " + timeHm;
+    static constexpr std::array<const char *, 7> kWeekdayFull{
+        "星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"};
+    const size_t wday = (local.tm_wday >= 0 && local.tm_wday < 7) ? static_cast<size_t>(local.tm_wday) : 0;
+
+    std::string result(text);
+    const auto replaceAll = [&result](std::string_view token, std::string_view replacement) {
+        size_t pos = 0;
+        while ((pos = result.find(token, pos)) != std::string::npos) {
+            result.replace(pos, token.size(), replacement);
+            pos += replacement.size();
+        }
+    };
+    replaceAll("{datetime}", dateTime);
+    replaceAll("{date_cn}", dateCn);
+    replaceAll("{date}", dateIso);
+    replaceAll("{time}", timeHm);
+    replaceAll("{week}", kWeekdayFull[wday]);
+    return result;
+}
+
 } // namespace modernime

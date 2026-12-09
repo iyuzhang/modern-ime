@@ -1,15 +1,19 @@
 #include "contracts/contracts.h"
+#include "language-core/english_completer.h"
 #include "language-core/language_core.h"
 #include "language-core/lexicon_store.h"
 #include "language-core/opencc_converter.h"
 #include "language-core/punctuation_engine.h"
 #include "language-core/special_input.h"
+#include "language-core/u_mode_resolver.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <ctime>
 #include <filesystem>
+#include <fstream>
 
 TEST_CASE("punctuationEngine_mapsChineseAndPairedQuotes") {
     modernime::PunctuationEngine engine;
@@ -215,6 +219,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     input.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
     input.fuzzy_pinyin.z_zh = true;
     input.fuzzy_pinyin.l_n = true;
+    input.fuzzy_pinyin.advanced_typo = false;
     input.punctuation_mode = modernime::PunctuationMode::Chinese;
     input.shift_tap_toggle = false;
     input.traditional_chinese = true;
@@ -223,6 +228,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     input.enable_prediction = true;
     input.enable_emoji = false;
     input.enable_quick_expressions = false;
+    input.enable_english_completion = false;
     input.show_segmented_preedit = false;
     input.candidate_ui_mode = modernime::CandidateUiMode::Native;
     input.punctuation_toggle_hotkey = "Control+comma";
@@ -233,6 +239,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     CHECK(parsed->pinyin_scheme == modernime::PinyinScheme::ShuangpinXiaohe);
     CHECK(parsed->fuzzy_pinyin.z_zh);
     CHECK(parsed->fuzzy_pinyin.l_n);
+    CHECK_FALSE(parsed->fuzzy_pinyin.advanced_typo);
     CHECK(parsed->punctuation_mode == modernime::PunctuationMode::Chinese);
     CHECK_FALSE(parsed->shift_tap_toggle);
     CHECK(parsed->traditional_chinese);
@@ -241,6 +248,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     CHECK(parsed->enable_prediction);
     CHECK_FALSE(parsed->enable_emoji);
     CHECK_FALSE(parsed->enable_quick_expressions);
+    CHECK_FALSE(parsed->enable_english_completion);
     CHECK_FALSE(parsed->show_segmented_preedit);
     CHECK(parsed->candidate_ui_mode == modernime::CandidateUiMode::Native);
     CHECK(parsed->punctuation_toggle_hotkey == "Control+comma");
@@ -252,7 +260,9 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     CHECK(legacy->punctuation_mode == modernime::PunctuationMode::Smart);
     CHECK(legacy->shift_tap_toggle);
     CHECK(legacy->fuzzy_pinyin.common_typo);
+    CHECK(legacy->fuzzy_pinyin.advanced_typo);
     CHECK(legacy->fuzzy_pinyin.ve_ue);
+    CHECK(legacy->enable_english_completion);
 }
 
 TEST_CASE("inputClassifier_pinyinContinuationPrefixNeverAutoCommits") {
@@ -287,4 +297,140 @@ TEST_CASE("inputClassifier_pinyinContinuationPrefixNeverAutoCommits") {
 
     CHECK(core.shouldAutoCommitLiteral("git", features, core.candidates("git", 9, features)));
     CHECK(core.shouldAutoCommitLiteral("agent", features, core.candidates("agent", 9, features)));
+}
+
+TEST_CASE("englishCompleter_completesTechWordsAndPreservesCase") {
+    modernime::EnglishCompleter completer({});
+    const auto lower = completer.complete("kuber", 4);
+    REQUIRE_FALSE(lower.empty());
+    CHECK(lower.front().text == "kubernetes");
+    CHECK(lower.front().literal);
+    CHECK(lower.front().annotation == "英文");
+
+    const auto capitalized = completer.complete("Kuber", 4);
+    REQUIRE_FALSE(capitalized.empty());
+    CHECK(capitalized.front().text == "Kubernetes");
+
+    const auto upper = completer.complete("KUBER", 4);
+    REQUIRE_FALSE(upper.empty());
+    CHECK(upper.front().text == "KUBERNETES");
+
+    CHECK(completer.complete("ku", 4).empty());
+}
+
+TEST_CASE("languageCore_englishCompletionDoesNotClutterNormalChinesePinyin") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+    features.mode = modernime::InputMode::Auto;
+
+    const auto kuber = core.candidates("kuber", 9, features);
+    REQUIRE(kuber.size() >= 2);
+    CHECK(kuber[0].text == "kuber");
+    CHECK(kuber[1].text == "kubernetes");
+    CHECK(kuber[1].annotation == "英文");
+
+    const auto nihao = core.candidates("nihao", 9, features);
+    REQUIRE_FALSE(nihao.empty());
+    CHECK(nihao.front().text == "你好");
+    CHECK(std::none_of(nihao.begin(), nihao.end(), [](const auto &c) { return c.annotation == "英文"; }));
+}
+
+TEST_CASE("uModeResolver_chaiziUnicodeSymbolsAndShuangpinExclusion") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+    features.mode = modernime::InputMode::Auto;
+
+    const auto xin = core.query("ujinjinjin", 9, features);
+    CHECK(xin.special_mode);
+    REQUIRE_FALSE(xin.candidates.empty());
+    CHECK(xin.candidates.front().text == "鑫");
+    CHECK(xin.candidates.front().annotation.find("xīn") != std::string::npos);
+
+    const auto unicode = core.query("ux4e2d", 9, features);
+    CHECK(unicode.special_mode);
+    REQUIRE_FALSE(unicode.candidates.empty());
+    CHECK(unicode.candidates.front().text == "中");
+    CHECK(unicode.candidates.front().annotation == "U+4E2D");
+    CHECK(core.shouldAppendDigit("ux", features));
+    CHECK(core.shouldAppendDigit("ux4e", features));
+
+    const auto arrows = core.query("ujt", 9, features);
+    CHECK(arrows.special_mode);
+    REQUIRE_FALSE(arrows.candidates.empty());
+    CHECK(arrows.candidates.front().text == "→");
+
+    const auto ubuntu = core.query("ubuntu", 9, features);
+    CHECK_FALSE(ubuntu.special_mode);
+    REQUIRE_FALSE(ubuntu.candidates.empty());
+    CHECK(ubuntu.candidates.front().text == "ubuntu");
+    CHECK(ubuntu.candidates.front().literal);
+
+    modernime::ConfigSnapshot shuangpinCfg;
+    shuangpinCfg.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(shuangpinCfg);
+    CHECK_FALSE(core.isUModeCandidate("ujinjinjin"));
+}
+
+TEST_CASE("specialInput_expandsDynamicPhraseMacrosInUserLexicon") {
+    std::tm fixedTime{};
+    fixedTime.tm_year = 2026 - 1900;
+    fixedTime.tm_mon = 11;
+    fixedTime.tm_mday = 9;
+    fixedTime.tm_hour = 21;
+    fixedTime.tm_min = 45;
+    fixedTime.tm_wday = 3;
+
+    const auto expanded = modernime::SpecialInputResolver::expandPhraseMacros(
+        "日报 {date} {date_cn} {time} {week}", fixedTime);
+    CHECK(expanded == "日报 2026-12-09 2026年12月9日 21:45 星期三");
+
+    modernime::LanguageCore core(":memory:");
+    modernime::Lexeme phrase;
+    phrase.reading = "sig";
+    phrase.output = "Signed {date}";
+    phrase.kind = "manual";
+    phrase.pinned = true;
+    REQUIRE(core.lexicon().upsert(phrase));
+    core.refreshUserLexicon();
+
+    const auto results = core.candidates("sig", 9);
+    REQUIRE_FALSE(results.empty());
+    CHECK(results.front().text.starts_with("Signed "));
+    CHECK(results.front().text.find("{date}") == std::string::npos);
+    CHECK(results.front().annotation == "短语");
+}
+
+TEST_CASE("languageCore_singleCharOnlyFiltersToSingleHanCharacters") {
+    modernime::LanguageCore core(":memory:");
+    const auto single = core.query("nihao", 9, {}, true);
+    REQUIRE_FALSE(single.candidates.empty());
+    CHECK(single.candidates.front().text == "你");
+    CHECK(std::none_of(single.candidates.begin(), single.candidates.end(), [](const auto &c) {
+        return c.text == "你好";
+    }));
+}
+
+TEST_CASE("pinyinEngine_reloadExtraDictionariesHotLoadsAndRemovesUserDict") {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto tempDir = std::filesystem::temp_directory_path() / ("modern-ime-dict-test-" + std::to_string(stamp));
+    std::filesystem::create_directories(tempDir);
+
+    modernime::LanguageCore core(":memory:", "/usr/share/libime/sc.dict", {tempDir});
+    const auto beforeCount = core.loadedDictionaries().size();
+
+    const auto dictPath = tempDir / "custom-test.txt";
+    {
+        std::ofstream out(dictPath);
+        out << "星穹铁道 xing'qiong'tie'dao 0.0\n";
+    }
+    core.reloadExtraDictionaries();
+    CHECK(core.loadedDictionaries().size() == beforeCount + 1);
+    const auto loaded = core.candidates("xingqiongtiedao", 9);
+    CHECK(std::any_of(loaded.begin(), loaded.end(), [](const auto &c) { return c.text == "星穹铁道"; }));
+
+    std::filesystem::remove(dictPath);
+    core.reloadExtraDictionaries();
+    CHECK(core.loadedDictionaries().size() == beforeCount);
+
+    std::filesystem::remove_all(tempDir);
 }

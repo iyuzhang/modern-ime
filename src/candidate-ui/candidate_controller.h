@@ -44,6 +44,7 @@ public:
     bool nextPageAvailable() const;
     bool voiceActive() const;
     Q_INVOKABLE void selectCandidate(int index, const QString &token);
+    Q_INVOKABLE void forgetCandidate(int index, const QString &token);
     Q_INVOKABLE void changePage(bool forward, const QString &token);
 public slots:
     void ShowSnapshot(const QString &serialized);

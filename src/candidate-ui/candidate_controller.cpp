@@ -98,6 +98,11 @@ void CandidateController::selectCandidate(int index, const QString &token) {
     sendCandidateAction(CandidateAction::Select, index, token);
 }
 
+void CandidateController::forgetCandidate(int index, const QString &token) {
+    if (index < 0 || static_cast<size_t>(index) >= snapshot_.candidates.size()) return;
+    sendCandidateAction(CandidateAction::Forget, index, token);
+}
+
 void CandidateController::changePage(bool forward, const QString &token) {
     if (forward ? !nextPageAvailable() : !previousPageAvailable()) return;
     sendCandidateAction(forward ? CandidateAction::NextPage : CandidateAction::PreviousPage, 0, token);
@@ -128,7 +133,7 @@ int CandidateController::preferredWindowWidth() const {
     const int indexSize = std::max(11, appearance_.font_size - 2);
     const int candidateSize = appearance_.font_size + 1;
     const int annotationSize = std::max(11, appearance_.font_size - 3);
-    int headerWidth = textWidth(mode(), preeditSize, true) + std::min(240, textWidth(displayPreedit(), preeditSize)) + 16;
+    int headerWidth = textWidth(mode(), preeditSize, true) + 12 + std::min(240, textWidth(displayPreedit(), preeditSize)) + 16;
     const auto page = pageIndicator();
     if (!page.isEmpty()) headerWidth += textWidth(page, annotationSize) + 72;
     int candidatesWidth = 0;
@@ -140,7 +145,7 @@ int CandidateController::preferredWindowWidth() const {
             candidateWidth = std::max(candidateWidth, textWidth(annotation, annotationSize));
         } else {
             candidateWidth += 6 + textWidth(item.value(QStringLiteral("number")).toString(), indexSize);
-            if (!annotation.isEmpty()) candidateWidth += 6 + textWidth(annotation, annotationSize);
+            if (!annotation.isEmpty()) candidateWidth += 16 + textWidth(annotation, annotationSize);
         }
         candidatesWidth += candidateWidth + 6;
     }

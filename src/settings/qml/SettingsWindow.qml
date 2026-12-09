@@ -320,7 +320,8 @@ Rectangle {
                             DarkSwitch { text: "拼音分词预编辑显示"; checked: root.config.show_segmented_preedit !== false; onToggled: root.saveAppearance("show_segmented_preedit", checked) }
                             DarkSwitch { text: "中英文与数字间自动补空格"; checked: root.config.insert_spacing !== false; onToggled: root.saveAppearance("insert_spacing", checked) }
                             DarkSwitch { text: "拼音 Emoji 表情候选"; checked: root.config.enable_emoji !== false; onToggled: root.saveAppearance("enable_emoji", checked) }
-                            DarkSwitch { text: "日期/时间与 v 模式（rq/sj/v123）"; checked: root.config.enable_quick_expressions !== false; onToggled: root.saveAppearance("enable_quick_expressions", checked) }
+                            DarkSwitch { text: "日期/时间与 v/u 特殊模式（rq/v123/ujt）"; checked: root.config.enable_quick_expressions !== false; onToggled: root.saveAppearance("enable_quick_expressions", checked) }
+                            DarkSwitch { text: "英文单词前缀补全（kuber→kubernetes）"; checked: root.config.enable_english_completion !== false; onToggled: root.saveAppearance("enable_english_completion", checked) }
                             DarkSwitch { text: "上屏后显示联想词预测"; checked: root.config.enable_prediction === true; onToggled: root.saveAppearance("enable_prediction", checked) }
                             DarkSwitch { text: "快捷键切换智能混合 / 临时中文"; checked: root.config.control_mode_toggle !== false; onToggled: root.saveAppearance("control_mode_toggle", checked) }
                         }
@@ -330,7 +331,8 @@ Rectangle {
                             columns: 4
                             columnSpacing: 18
                             rowSpacing: 4
-                            DarkCheckBox { text: "智能纠错 (gn/ng)"; checked: root.fuzzyFlag("common_typo", true); onToggled: root.setFuzzyFlag("common_typo", checked) }
+                            DarkCheckBox { text: "常见纠错 (gn/ng)"; checked: root.fuzzyFlag("common_typo", true); onToggled: root.setFuzzyFlag("common_typo", checked) }
+                            DarkCheckBox { text: "高级纠错 (换位/漏打)"; checked: root.fuzzyFlag("advanced_typo", true); onToggled: root.setFuzzyFlag("advanced_typo", checked) }
                             DarkCheckBox { text: "ue = ve (lue→略)"; checked: root.fuzzyFlag("ve_ue", true); onToggled: root.setFuzzyFlag("ve_ue", checked) }
                             DarkCheckBox { text: "v = u (lu↔lü)"; checked: root.fuzzyFlag("v_u", false); onToggled: root.setFuzzyFlag("v_u", checked) }
                             DarkCheckBox { text: "u = ou"; checked: root.fuzzyFlag("u_ou", false); onToggled: root.setFuzzyFlag("u_ou", checked) }
@@ -348,68 +350,118 @@ Rectangle {
                     }
                 }
 
-                Column {
-                    spacing: 12
-                    Text { text: "词库"; color: "white"; font.pixelSize: 28; font.bold: true }
-                    Row {
-                        spacing: 8
-                        TextField { id: reading; width: 170; placeholderText: "读音或触发词"; color: "#f4f7ff"; placeholderTextColor: "#9aa8c2"; background: Rectangle { radius: 7; color: "#10141d"; border.color: reading.activeFocus ? "#7fa9ff" : "#4a5875" } }
-                        TextField { id: output; width: 220; placeholderText: "输出文本，例如 GitHub Actions"; color: "#f4f7ff"; placeholderTextColor: "#9aa8c2"; background: Rectangle { radius: 7; color: "#10141d"; border.color: output.activeFocus ? "#7fa9ff" : "#4a5875" } }
-                        DarkCheckBox { id: pinned; text: "固定" }
-                        DarkButton {
-                            text: "添加"
-                            onClicked: {
-                                if (settings.addLexeme(reading.text, output.text, pinned.checked)) {
-                                    reading.text = ""
-                                    output.text = ""
+                ScrollView {
+                    clip: true
+                    contentWidth: availableWidth
+                    Column {
+                        width: 720
+                        spacing: 12
+                        Text { text: "词库与自定义短语"; color: "white"; font.pixelSize: 28; font.bold: true }
+                        Text { text: "支持静态短语与动态模板变量：{date}、{date_cn}、{time}、{datetime}、{week}。"; color: "#9aa8c2"; font.pixelSize: 12; width: 700; wrapMode: Text.Wrap }
+                        Row {
+                            spacing: 8
+                            TextField { id: reading; width: 170; placeholderText: "读音或触发词，如 sig"; color: "#f4f7ff"; placeholderTextColor: "#9aa8c2"; background: Rectangle { radius: 7; color: "#10141d"; border.color: reading.activeFocus ? "#7fa9ff" : "#4a5875" } }
+                            TextField { id: output; width: 240; placeholderText: "输出文本或模板，如 {date}"; color: "#f4f7ff"; placeholderTextColor: "#9aa8c2"; background: Rectangle { radius: 7; color: "#10141d"; border.color: output.activeFocus ? "#7fa9ff" : "#4a5875" } }
+                            DarkCheckBox { id: pinned; text: "固定" }
+                            DarkButton {
+                                text: "添加"
+                                onClicked: {
+                                    if (settings.addLexeme(reading.text, output.text, pinned.checked)) {
+                                        reading.text = ""
+                                        output.text = ""
+                                    }
                                 }
                             }
                         }
-                    }
-                    Row {
-                        spacing: 8
-                        TextField {
-                            id: lexemeSearch
-                            width: 300
-                            placeholderText: "搜索个人词库（读音或输出文本）"
-                            color: "#f4f7ff"
-                            placeholderTextColor: "#9aa8c2"
-                            background: Rectangle { radius: 7; color: "#10141d"; border.color: lexemeSearch.activeFocus ? "#7fa9ff" : "#4a5875" }
-                            onTextChanged: settings.searchLexemes(text)
+                        Row {
+                            spacing: 8
+                            TextField {
+                                id: lexemeSearch
+                                width: 300
+                                placeholderText: "搜索个人词库（读音或输出文本）"
+                                color: "#f4f7ff"
+                                placeholderTextColor: "#9aa8c2"
+                                background: Rectangle { radius: 7; color: "#10141d"; border.color: lexemeSearch.activeFocus ? "#7fa9ff" : "#4a5875" }
+                                onTextChanged: settings.searchLexemes(text)
+                            }
+                            DarkButton { text: "导出备份"; onClicked: settings.exportLexiconToBackup() }
+                            DarkButton { text: "导入备份"; onClicked: settings.importLexiconFromBackup() }
+                            DarkButton { text: "清空自动学习"; onClicked: settings.clearLearned() }
                         }
-                        DarkButton { text: "导出备份"; onClicked: settings.exportLexiconToBackup() }
-                        DarkButton { text: "导入备份"; onClicked: settings.importLexiconFromBackup() }
-                        DarkButton { text: "清空自动学习"; onClicked: settings.clearLearned() }
-                    }
-                    ListView {
-                        width: 700
-                        height: 310
-                        clip: true
-                        model: settings.lexemes
-                        delegate: Rectangle {
-                            width: 680
-                            height: 44
-                            color: index % 2 ? "#202530" : "#1a1d25"
-                            Row {
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                spacing: 14
-                                Text { text: modelData.reading; width: 170; color: "#cbd6e8"; elide: Text.ElideRight }
-                                Text { text: modelData.output; width: 270; color: "white"; elide: Text.ElideRight }
-                                Text { text: modelData.blocked ? "已屏蔽" : (modelData.pinned ? "固定" : modelData.kind); width: 80; color: modelData.blocked ? "#ffb4ab" : "#8ab4f8" }
-                                DarkButton { text: "删除"; implicitHeight: 28; onClicked: settings.deleteLexeme(modelData.id) }
+                        ListView {
+                            width: 700
+                            height: 220
+                            clip: true
+                            model: settings.lexemes
+                            delegate: Rectangle {
+                                width: 680
+                                height: 42
+                                color: index % 2 ? "#202530" : "#1a1d25"
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.margins: 8
+                                    spacing: 14
+                                    Text { text: modelData.reading; width: 170; color: "#cbd6e8"; elide: Text.ElideRight }
+                                    Text { text: modelData.output; width: 270; color: "white"; elide: Text.ElideRight }
+                                    Text { text: modelData.blocked ? "已屏蔽" : (modelData.pinned ? "固定" : modelData.kind); width: 80; color: modelData.blocked ? "#ffb4ab" : "#8ab4f8" }
+                                    DarkButton { text: "删除"; implicitHeight: 26; onClicked: settings.deleteLexeme(modelData.id) }
+                                }
                             }
                         }
+                        Rectangle { width: 700; height: 1; color: "#323c52" }
+                        Text { text: "开源扩展词库（一键安装 · 零重启热重载）"; color: "#eaf0ff"; font.pixelSize: 16; font.bold: true }
+                        Row {
+                            spacing: 10
+                            DarkButton { enabled: !settings.dictInstallRunning; text: "安装维基百科 (35MB)"; onClicked: settings.installDictionary("zhwiki") }
+                            DarkButton { enabled: !settings.dictInstallRunning; text: "安装网络热词"; onClicked: settings.installDictionary("web-slang") }
+                            DarkButton { enabled: !settings.dictInstallRunning; text: "安装萌娘百科 (2.7MB)"; onClicked: settings.installDictionary("moegirl") }
+                            DarkButton { enabled: !settings.dictInstallRunning; text: "热重载词库"; onClicked: settings.reloadDictionaries() }
+                            BusyIndicator { width: 32; height: 32; running: settings.dictInstallRunning; visible: running }
+                        }
+                        Text {
+                            visible: settings.dictInstallStatus.length > 0
+                            width: 700
+                            wrapMode: Text.Wrap
+                            color: settings.dictInstallRunning ? "#a9c7ff" : "#9fe1b6"
+                            font.pixelSize: 12
+                            text: settings.dictInstallStatus
+                        }
+                        Column {
+                            width: 700
+                            spacing: 6
+                            Repeater {
+                                model: settings.dictionaries
+                                delegate: Rectangle {
+                                    width: 700
+                                    height: 36
+                                    radius: 6
+                                    color: "#202530"
+                                    Row {
+                                        anchors.fill: parent
+                                        anchors.margins: 6
+                                        spacing: 12
+                                        Text { text: modelData.name; width: 280; color: "#f4f7ff"; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
+                                        Text { text: modelData.size_kb + " KB"; width: 90; color: "#9aa8c2"; anchors.verticalCenter: parent.verticalCenter }
+                                        Text { text: modelData.source === "user" ? "用户扩展" : (modelData.source === "fcitx5" ? "Fcitx5 共享" : "系统内置"); width: 110; color: "#8ab4f8"; anchors.verticalCenter: parent.verticalCenter }
+                                        DarkButton {
+                                            visible: modelData.source === "user"
+                                            text: "移除"
+                                            implicitHeight: 24
+                                            onClicked: settings.deleteDictionary(modelData.name)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            width: 700
+                            wrapMode: Text.Wrap
+                            color: "#9aa8c2"
+                            font.pixelSize: 12
+                            text: "扩展词库目录：" + settings.userDictDir + "（放入 .dict 或 .txt 后点击“热重载词库”立即生效，也自动兼容 /usr/share/fcitx5/pinyin/dictionaries）"
+                        }
+                        Text { text: root.captureMessage; visible: root.captureMessage.length > 0; color: "#9fe1b6"; width: 700; wrapMode: Text.Wrap }
                     }
-                    Text {
-                        width: 700
-                        wrapMode: Text.Wrap
-                        color: "#9aa8c2"
-                        font.pixelSize: 12
-                        text: "已发现词库：" + settings.dictionaries.map(function(d) { return d.name + " (" + d.size_kb + " KB)" }).join(" · ")
-                              + "\n扩展词库目录：" + settings.userDictDir + "（放入 .dict 或 .txt 词库后重启 Fcitx5 自动加载；也兼容系统 /usr/share/fcitx5/pinyin/dictionaries）"
-                    }
-                    Text { text: root.captureMessage; visible: root.captureMessage.length > 0; color: "#9fe1b6"; width: 700; wrapMode: Text.Wrap }
                 }
 
                 Column {
@@ -649,7 +701,7 @@ Rectangle {
                         }
                         Text { text: root.captureMessage; color: root.captureField ? "#a9c7ff" : "#9fe1b6"; width: 680; wrapMode: Text.Wrap }
                         Rectangle { width: 680; height: 1; color: "#3b465d" }
-                        Text { text: "内置编辑键：Ctrl+←/→ 移动预编辑光标，Home/End 跳至首尾，Ctrl+BackSpace 删除整段，Ctrl+Delete 或 Ctrl+Shift+1–9 遗忘/屏蔽错误词条，[ / ] 以词定字，单按 Shift 切换中英文。"; color: "#b8c5dc"; width: 680; wrapMode: Text.Wrap }
+                        Text { text: "内置编辑键：Ctrl+←/→ 按音节移动预编辑光标，Ctrl+BackSpace 删除整音节，Home/End 跳至首尾，Tab 切换单字优先过滤，Ctrl+Delete、Ctrl+Shift+1–9 或右键候选词遗忘/屏蔽词条，[ / ] 以词定字，滚轮翻页，单按 Shift 切换中英文。"; color: "#b8c5dc"; width: 680; wrapMode: Text.Wrap }
                     }
                 }
 

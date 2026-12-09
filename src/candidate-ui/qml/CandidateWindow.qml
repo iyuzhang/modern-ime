@@ -78,6 +78,19 @@ Item {
         border.width: 1
         border.color: root.borderColor
 
+        WheelHandler {
+            enabled: controller.actionToken.length > 0 && (controller.previousPageAvailable || controller.nextPageAvailable)
+            onWheel: function(event) {
+                if (event.angleDelta.y < 0 && controller.nextPageAvailable) {
+                    controller.changePage(true, controller.actionToken)
+                    event.accepted = true
+                } else if (event.angleDelta.y > 0 && controller.previousPageAvailable) {
+                    controller.changePage(false, controller.actionToken)
+                    event.accepted = true
+                }
+            }
+        }
+
         Text {
             visible: root.motif.length > 0
             anchors.right: parent.right
@@ -102,12 +115,20 @@ Item {
                 height: Math.max(26, implicitHeight)
                 spacing: 8
 
-                Text {
-                    text: controller.mode
-                    color: root.accentColor
-                    font.pixelSize: Math.max(12, controller.fontSize - 1)
-                    font.bold: true
-                    textFormat: Text.PlainText
+                Rectangle {
+                    radius: 5
+                    color: root.translucent(root.accentColor, 0.15)
+                    implicitWidth: modeLabel.implicitWidth + 10
+                    implicitHeight: Math.max(22, modeLabel.implicitHeight + 4)
+                    Text {
+                        id: modeLabel
+                        anchors.centerIn: parent
+                        text: controller.mode
+                        color: root.accentColor
+                        font.pixelSize: Math.max(12, controller.fontSize - 1)
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
                 }
 
                 Text {

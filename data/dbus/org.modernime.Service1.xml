@@ -13,6 +13,8 @@
     <method name="RecordCommit"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="scope" type="s" direction="in"/><arg name="literal" type="b" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="ForgetCandidate"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="ListDictionaries"><arg name="serialized" type="s" direction="out"/></method>
+    <method name="ReloadDictionaries"><arg name="success" type="b" direction="out"/></method>
+    <method name="DeleteDictionary"><arg name="name" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="ExportLexicon"><arg name="serialized" type="s" direction="out"/></method>
     <method name="ImportLexicon"><arg name="serialized" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="Diagnostics"><arg name="serialized" type="s" direction="out"/></method>
@@ -25,6 +27,7 @@
     <method name="GetVoiceResult"><arg name="session_id" type="s" direction="in"/><arg name="serialized" type="s" direction="out"/></method>
     <signal name="ConfigChanged"><arg name="version" type="t"/><arg name="serialized" type="s"/></signal>
     <signal name="LexiconChanged"/>
+    <signal name="DictionariesChanged"/>
     <signal name="VoiceUpdated"><arg name="serialized" type="s"/></signal>
   </interface>
 </node>

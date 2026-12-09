@@ -37,6 +37,9 @@ public:
     // Reports whether a high-confidence literal token should auto-commit immediately.
     bool shouldAutoCommitLiteral(std::string_view input, const InputContextFeatures &features) const;
 
+    // Reports whether the user has an explicit learned preference for Chinese on this token.
+    bool hasLearnedChinesePreference(std::string_view input, const InputContextFeatures &features) const;
+
     // Reports whether a digit should be appended to the token instead of selecting a candidate.
     bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const;
 
@@ -51,6 +54,9 @@ public:
 
     // Reports whether input consists exclusively of lowercase ASCII letters or apostrophes.
     static bool isPinyinInput(std::string_view input);
+
+    // Reports whether input can be segmented entirely into complete pinyin syllables.
+    static bool hasCompletePinyinReading(std::string_view input);
 
     // Returns a lowercase ASCII copy of input.
     static std::string normalizedToken(std::string_view input);
