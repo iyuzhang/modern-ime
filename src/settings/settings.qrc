@@ -1,1 +1,26 @@
-<RCC><qresource prefix="/"><file>qml/SettingsWindow.qml</file><file alias="themes/anime-mascot.png">../../assets/themes/anime-mascot.png</file><file alias="themes/lunar-rabbit-mascot.png">../../assets/themes/lunar-rabbit-mascot.png</file><file alias="themes/mint-cat-mascot.png">../../assets/themes/mint-cat-mascot.png</file><file alias="themes/strawberry-bear-mascot.png">../../assets/themes/strawberry-bear-mascot.png</file></qresource></RCC>
+<RCC>
+  <qresource prefix="/">
+    <file>qml/AppearancePage.qml</file>
+    <file>qml/DarkButton.qml</file>
+    <file>qml/DarkCheckBox.qml</file>
+    <file>qml/DarkComboBox.qml</file>
+    <file>qml/DarkSpinBox.qml</file>
+    <file>qml/DarkSwitch.qml</file>
+    <file>qml/DarkTextField.qml</file>
+    <file>qml/DiagnosticsPage.qml</file>
+    <file>qml/HotkeysPage.qml</file>
+    <file>qml/InputPage.qml</file>
+    <file>qml/LexiconPage.qml</file>
+    <file>qml/NavIcon.qml</file>
+    <file>qml/OverviewPage.qml</file>
+    <file>qml/PageScroll.qml</file>
+    <file>qml/SectionCard.qml</file>
+    <file>qml/SegmentedControl.qml</file>
+    <file>qml/SettingsWindow.qml</file>
+    <file>qml/VoicePage.qml</file>
+    <file alias="themes/anime-mascot.png">../../assets/themes/anime-mascot.png</file>
+    <file alias="themes/lunar-rabbit-mascot.png">../../assets/themes/lunar-rabbit-mascot.png</file>
+    <file alias="themes/mint-cat-mascot.png">../../assets/themes/mint-cat-mascot.png</file>
+    <file alias="themes/strawberry-bear-mascot.png">../../assets/themes/strawberry-bear-mascot.png</file>
+  </qresource>
+</RCC>

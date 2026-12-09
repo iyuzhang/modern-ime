@@ -1,0 +1,74 @@
+import QtQuick 2.15
+import QtQuick.Controls 2.15
+
+ComboBox {
+    id: control
+    implicitHeight: 36
+    hoverEnabled: true
+
+    contentItem: Text {
+        leftPadding: 12
+        rightPadding: 28
+        text: control.displayText
+        color: control.enabled ? "#eef2fa" : "#6c7a93"
+        font.pixelSize: 13
+        elide: Text.ElideRight
+        verticalAlignment: Text.AlignVCenter
+    }
+
+    indicator: Text {
+        x: control.width - width - 10
+        y: (control.height - height) / 2
+        text: "▾"
+        color: control.enabled ? (control.hovered || control.popup.visible ? "#eef2fa" : "#9fb0cb") : "#59657c"
+        font.pixelSize: 13
+    }
+
+    background: Rectangle {
+        radius: 8
+        color: control.pressed ? "#151c29" : (control.hovered ? "#151b26" : "#10141c")
+        border.color: control.activeFocus || control.popup.visible ? "#6ea1ff" : (control.hovered ? "#445470" : "#323d52")
+        border.width: control.activeFocus || control.popup.visible ? 1.5 : 1
+    }
+
+    delegate: ItemDelegate {
+        width: control.popup.width - 12
+        height: 34
+        highlighted: control.highlightedIndex === index
+        contentItem: Text {
+            text: control.textRole ? (modelData[control.textRole] !== undefined ? modelData[control.textRole] : modelData) : modelData
+            color: parent.highlighted ? "#ffffff" : "#dde5f4"
+            font.pixelSize: 13
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: 6
+            color: parent.highlighted ? "#2d4b7a" : (parent.hovered ? "#232c3d" : "transparent")
+        }
+    }
+
+    popup: Popup {
+        y: control.height + 4
+        width: control.width
+        implicitHeight: Math.min(contentItem.implicitHeight + 12, 260)
+        padding: 6
+        contentItem: ListView {
+            clip: true
+            implicitHeight: contentHeight
+            model: control.popup.visible ? control.delegateModel : null
+            currentIndex: control.highlightedIndex
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AsNeeded
+                contentItem: Rectangle { implicitWidth: 5; radius: 2.5; color: "#4b5a78" }
+                background: Item {}
+            }
+        }
+        background: Rectangle {
+            radius: 10
+            color: "#1b212d"
+            border.color: "#3a4863"
+            border.width: 1
+        }
+    }
+}

@@ -423,10 +423,10 @@ QString Service::ListVoiceModels() {
         QString description = QStringLiteral("本地语音模型");
         if (spec->id == QString::fromLatin1(kDefaultVoiceModel)) {
             label = QStringLiteral("普通话优先（推荐）");
-            description = QStringLiteral("2025 中文模型；短词、专名和普通话准确率优先；权重许可待发布审查");
+            description = QStringLiteral("2025 中文离线模型；短词、专名与普通话识别准确率优先");
         } else if (spec->id == QString::fromLatin1(kLegacyBilingualVoiceModel)) {
             label = QStringLiteral("中英混输（兼容）");
-            description = QStringLiteral("2023 中英模型；英文更好，中文准确率较低");
+            description = QStringLiteral("2023 中英离线模型；英文识别更好，中文准确率略低于推荐模型");
         }
         models.append(QJsonObject{{QStringLiteral("id"), spec->id},
                                   {QStringLiteral("label"), label},

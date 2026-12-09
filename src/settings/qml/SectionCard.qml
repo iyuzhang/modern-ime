@@ -1,0 +1,64 @@
+import QtQuick 2.15
+import QtQuick.Layouts 1.15
+
+Rectangle {
+    id: card
+    property string title: ""
+    property string subtitle: ""
+    default property alias bodyData: bodyColumn.data
+    property alias headerRight: headerRightSlot.data
+
+    Layout.fillWidth: true
+    implicitHeight: cardLayout.implicitHeight + 30
+    radius: 12
+    color: "#1b212d"
+    border.color: "#293244"
+    border.width: 1
+
+    ColumnLayout {
+        id: cardLayout
+        anchors.fill: parent
+        anchors.margins: 15
+        spacing: 12
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: card.title.length > 0 || card.subtitle.length > 0 || headerRightSlot.children.length > 0
+            spacing: 12
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 3
+                Text {
+                    visible: card.title.length > 0
+                    Layout.fillWidth: true
+                    text: card.title
+                    color: "#eef2fa"
+                    font.pixelSize: 15
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    visible: card.subtitle.length > 0
+                    Layout.fillWidth: true
+                    text: card.subtitle
+                    color: "#8f9eb8"
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            RowLayout {
+                id: headerRightSlot
+                spacing: 8
+                Layout.alignment: Qt.AlignVCenter
+            }
+        }
+
+        ColumnLayout {
+            id: bodyColumn
+            Layout.fillWidth: true
+            spacing: 12
+        }
+    }
+}
