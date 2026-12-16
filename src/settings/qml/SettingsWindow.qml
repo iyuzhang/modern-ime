@@ -286,7 +286,7 @@ Rectangle {
                         }
 
                         Text {
-                            text: "v0.3.0"
+                            text: "v0.4.0"
                             color: "#6c7a93"
                             font.pixelSize: 11
                         }

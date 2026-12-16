@@ -6,7 +6,7 @@
 
 **Ubuntu 24.04 x86_64** · 已在 **KDE Plasma 5.27 / X11** 验证 · **Wayland** 自动适配原生面板
 
-[![CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) · [**下载 .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.3.0/modern-ime_0.3.0_amd64.deb) · [发布说明与校验文件](https://github.com/iyuzhang/modern-ime/releases/tag/v0.3.0) · [使用手册](docs/usage.md) · [English](README.en.md)
+[![CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) · [**下载 .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.4.0/modern-ime_0.4.0_amd64.deb) · [发布说明与校验文件](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) · [使用手册](docs/usage.md) · [English](README.en.md)
 
 ![Modern IME 16 套分层琉璃主题实机展示：赛博霓虹、薄荷猫、晚霞流光、黑金流韵、晴空琉璃与浆果熊](docs/images/themes-showcase.png)
 
@@ -46,11 +46,11 @@
 
 其他桌面环境的验证进度见[兼容性记录](docs/status.md)。
 
-1. 从 [Releases](https://github.com/iyuzhang/modern-ime/releases/tag/v0.3.0) 下载 `.deb` 安装包与 `SHA256SUMS`（或按[构建指南](docs/development.md)从 `main` 分支一键打包最新特性）。
+1. 从 [v0.4.0 Release](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) 下载 `modern-ime_0.4.0_amd64.deb` 和 `SHA256SUMS`。
 2. 在下载目录运行：
 
    ```bash
-   sha256sum --check SHA256SUMS && sudo apt install ./modern-ime_0.3.0_amd64.deb
+   sha256sum --check SHA256SUMS && sudo apt install ./modern-ime_0.4.0_amd64.deb
    ```
 
 3. 从应用菜单打开 **Modern 输入法**，点击 **启用 Modern IME**，在 Fcitx 中选中它即可开始输入。

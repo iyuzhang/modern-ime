@@ -6,7 +6,7 @@ Type `git status`, `llm`, or `std::vector` and literal tokens rank first (struct
 
 **Ubuntu 24.04 x86_64** · Verified on **KDE Plasma 5.27 / X11** · Automatic native panel fallback on **Wayland**
 
-[![CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) · [**Download .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.3.0/modern-ime_0.3.0_amd64.deb) · [Release notes and checksum](https://github.com/iyuzhang/modern-ime/releases/tag/v0.3.0) · [Usage guide (Chinese)](docs/usage.md) · [简体中文](README.md)
+[![CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) · [**Download .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.4.0/modern-ime_0.4.0_amd64.deb) · [Release notes and checksum](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) · [Usage guide (Chinese)](docs/usage.md) · [简体中文](README.md)
 
 ![Modern IME 16 layered glass themes showcase: Cyber Neon, Mint Cat, Sunset Glow, Obsidian Gold, Crystal Sky, and Berry Bear](docs/images/themes-showcase.png)
 
@@ -44,11 +44,11 @@ Type `git status`, `llm`, or `std::vector` and literal tokens rank first (struct
 
 See the [compatibility notes](docs/status.md) for other environments.
 
-1. Download the `.deb` package and `SHA256SUMS` from [Releases](https://github.com/iyuzhang/modern-ime/releases/tag/v0.3.0) (or build the latest package directly from `main` via [Build from source](docs/development.md)).
+1. Download `modern-ime_0.4.0_amd64.deb` and `SHA256SUMS` from [v0.4.0](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0).
 2. Install with:
 
    ```bash
-   sha256sum --check SHA256SUMS && sudo apt install ./modern-ime_0.3.0_amd64.deb
+   sha256sum --check SHA256SUMS && sudo apt install ./modern-ime_0.4.0_amd64.deb
    ```
 
 3. Open **Modern IME** from the application menu, click **启用 Modern IME** (Enable Modern IME), and select it in Fcitx. Settings are currently in Simplified Chinese.
