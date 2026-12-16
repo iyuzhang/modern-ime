@@ -1,9 +1,11 @@
 #include "candidate-ui/candidate_controller.h"
 #include "candidate-ui/candidate_geometry.h"
 #include "contracts/contracts.h"
-#include <QGuiApplication>
 #include <QCommandLineParser>
 #include <QDBusConnection>
+#include <QFont>
+#include <QFontDatabase>
+#include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
 #include <QQmlContext>
@@ -13,6 +15,25 @@
 #include <algorithm>
 
 namespace {
+void registerEmojiFontFallback(const QGuiApplication &app) {
+    const QStringList installed = QFontDatabase().families();
+    static const QStringList kPreferredEmojiFonts{
+        QStringLiteral("Noto Color Emoji"),
+        QStringLiteral("Twemoji"),
+        QStringLiteral("Segoe UI Emoji"),
+        QStringLiteral("Apple Color Emoji"),
+        QStringLiteral("EmojiOne Color"),
+        QStringLiteral("Noto Emoji"),
+    };
+    for (const auto &family : kPreferredEmojiFonts) {
+        if (installed.contains(family, Qt::CaseInsensitive)) {
+            QFont::insertSubstitution(app.font().family(), family);
+            QFont::insertSubstitution(QStringLiteral("Sans Serif"), family);
+            return;
+        }
+    }
+}
+
 bool checkSyntheticCandidateGeometry() {
     const QRect leftScreen(-720, -120, 640, 480);
     const QPoint nativeCursor(-570, -30);
@@ -123,6 +144,7 @@ int main(int argc, char **argv) {
     QGuiApplication::setAttribute(Qt::AA_DisableSessionManager);
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("modern-ime-candidate-ui"));
+    registerEmojiFontFallback(app);
     QCommandLineParser parser;
     parser.addOption({QStringLiteral("self-test"), QStringLiteral("Show a sample candidate window for visual verification")});
     parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render one frame, then exit")});

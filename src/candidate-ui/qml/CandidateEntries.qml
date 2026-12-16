@@ -289,7 +289,9 @@ Flickable {
                             Rectangle {
                                 id: inlineHint
                                 visible: !entry.voice && inlineHintText.text.length > 0
-                                width: Math.min(implicitWidth, Math.floor(candidateLine.width * 0.42))
+                                width: entry.fullWidth
+                                       ? Math.min(implicitWidth, Math.floor(candidateLine.width * 0.38))
+                                       : Math.min(implicitWidth, Math.max(64, Math.floor(candidateFlow.width * 0.28)))
                                 implicitWidth: inlineHintText.implicitWidth + 10
                                 implicitHeight: Math.max(18, inlineHintText.implicitHeight + 4)
                                 anchors.verticalCenter: candidateLabel.verticalCenter

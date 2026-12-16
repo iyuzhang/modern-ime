@@ -71,7 +71,7 @@ QVariantList CandidateController::candidates() const {
     for (const auto &candidate : *items) {
         const bool showTag = showingVoice || candidate.literal || candidate.pinned ||
                              (!candidate.annotation.empty() && candidate.annotation != "拼音" &&
-                              candidate.annotation != "个人词库");
+                              candidate.annotation != "个人词库" && candidate.annotation != "表情");
         result.push_back(QVariantMap{
             {QStringLiteral("number"), index++ + 1},
             {QStringLiteral("text"), QString::fromUtf8(candidate.text)},

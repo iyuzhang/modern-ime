@@ -130,6 +130,20 @@ TEST_CASE("specialInput_emojiMatchesPinyin") {
     CHECK(happy.front().text == "😊");
     CHECK(happy.front().annotation == "表情");
     CHECK(modernime::SpecialInputResolver::resolveEmoji("nonexistent").empty());
+
+    modernime::LanguageCore core(":memory:");
+    const auto hua = core.candidates("hua", 9);
+    REQUIRE(hua.size() >= 5);
+    CHECK(hua.at(0).annotation != "表情");
+    CHECK(hua.at(1).annotation != "表情");
+    CHECK(hua.at(2).annotation != "表情");
+    CHECK(hua.at(3).text == "🌸");
+    CHECK(hua.at(4).text == "🌹");
+
+    const auto kaixin = core.candidates("kaixin", 9);
+    REQUIRE(kaixin.size() >= 3);
+    CHECK(kaixin.at(0).text == "开心");
+    CHECK(kaixin.at(1).text == "😊");
 }
 
 TEST_CASE("languageCore_shuangpinXiaoheAndFuzzyPinyinDecodeChinese") {

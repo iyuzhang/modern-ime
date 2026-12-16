@@ -1,6 +1,8 @@
 #include "settings/settings_controller.h"
 
 #include <QCommandLineParser>
+#include <QFont>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QPalette>
 #include <QQmlContext>
@@ -10,6 +12,16 @@
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Modern IME 设置"));
+    const QStringList installedFonts = QFontDatabase().families();
+    for (const auto &family : {QStringLiteral("Noto Color Emoji"), QStringLiteral("Twemoji"),
+                               QStringLiteral("Segoe UI Emoji"), QStringLiteral("Apple Color Emoji"),
+                               QStringLiteral("EmojiOne Color"), QStringLiteral("Noto Emoji")}) {
+        if (installedFonts.contains(family, Qt::CaseInsensitive)) {
+            QFont::insertSubstitution(app.font().family(), family);
+            QFont::insertSubstitution(QStringLiteral("Sans Serif"), family);
+            break;
+        }
+    }
     QCommandLineParser parser;
     parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render the settings window, then exit")});
     parser.addOption({QStringLiteral("smoke-test-model-installer"),

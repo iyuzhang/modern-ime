@@ -537,8 +537,14 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
                 for (size_t index = 0; index < leadingSentences; ++index) append(decoded.sentences[index]);
                 appendLeadingPrefixes(decoded.prefixes, append);
             } else if (!quickExpressions.empty() || !emojis.empty()) {
-                // Keep the primary pinyin match first, then surface dynamic expressions or emojis on page 1.
-                leadingSentences = std::min<size_t>(1, preferredSentences);
+                // Keep top 3 single-character homophones before emojis (e.g. hua -> 花/画/话/🌸/🌹),
+                // while surfacing quick expressions and multi-character emojis right after #1.
+                const bool singleCharEmojiOnly = quickExpressions.empty() && !emojis.empty() &&
+                                                 preferredSentences > 0 &&
+                                                 fcitx::utf8::length(decoded.sentences.front().canonical_text.empty()
+                                                                         ? decoded.sentences.front().text
+                                                                         : decoded.sentences.front().canonical_text) == 1;
+                leadingSentences = std::min<size_t>(singleCharEmojiOnly ? 3 : 1, preferredSentences);
                 for (size_t index = 0; index < leadingSentences; ++index) append(decoded.sentences[index]);
                 for (auto expr : quickExpressions) {
                     expr.canonical_text = expr.text;
