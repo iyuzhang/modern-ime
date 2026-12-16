@@ -7,6 +7,8 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 
+#include <chrono>
+
 namespace modernime {
 namespace {
 QString resolveModelFile(const QString &directory, const QString &relative, bool optional, QString *error) {
@@ -103,7 +105,10 @@ std::optional<VoiceHotword> voiceHotwordForLexeme(const Lexeme &lexeme) {
     phrase.replace(QRegularExpression(QStringLiteral("[\\r\\n]+")), QStringLiteral(" "));
     static const QRegularExpression safePhrase(QStringLiteral("^[\\p{L}\\p{N} _+.-]+$"));
     const bool curated = lexeme.pinned || lexeme.kind == "manual" || lexeme.kind == "replacement";
-    const bool usefulLearnedPhrase = phrase.size() >= 3 || (phrase.size() == 2 && lexeme.select_count >= 2);
+    const int64_t now = std::chrono::duration_cast<std::chrono::seconds>(
+                            std::chrono::system_clock::now().time_since_epoch())
+                            .count();
+    const bool usefulLearnedPhrase = phrase.size() >= 2 && isLearnedLexemePromoted(lexeme, now);
     if ((!curated && !usefulLearnedPhrase) || phrase.isEmpty() || phrase.size() > 64 || !safePhrase.match(phrase).hasMatch()) return std::nullopt;
     return VoiceHotword{phrase, lexeme.pinned ? 3.0F : (curated ? 2.5F : 0.0F)};
 }

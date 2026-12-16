@@ -293,10 +293,19 @@ TEST_CASE("learned composed sentence becomes the first candidate after refresh")
     REQUIRE(core.lexicon().recordSelection("miaokongchumoban", "妙控触摸板"));
     core.refreshUserLexicon();
 
+    const auto probationCandidates = core.candidates("miaokongchumoban", 35);
+    REQUIRE(probationCandidates.size() >= 2);
+    REQUIRE(probationCandidates.at(1).text == "妙控触摸板");
+    REQUIRE(probationCandidates.at(1).source == modernime::CandidateSource::LearnedProbation);
+
+    REQUIRE(core.lexicon().recordSelection("miaokongchumoban", "妙控触摸板"));
+    core.refreshUserLexicon();
+
     const auto candidates = core.candidates("miaokongchumoban", 35);
     REQUIRE_FALSE(candidates.empty());
     REQUIRE(candidates.front().text == "妙控触摸板");
     REQUIRE(candidates.front().annotation == "个人词库");
+    REQUIRE(candidates.front().source == modernime::CandidateSource::LearnedPromoted);
     REQUIRE(candidates.front().consumed_input == std::string("miaokongchumoban").size());
     std::filesystem::remove(database);
 }

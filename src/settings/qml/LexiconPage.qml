@@ -22,14 +22,14 @@ PageScroll {
     function kindLabel(item) {
         if (item.blocked) return "已屏蔽"
         if (item.pinned) return "已固定"
-        if (item.kind === "learned") return "自动学习"
+        if (item.kind === "learned") return item.promoted ? "自动学习" : "学习中"
         if (item.kind === "replacement") return "短语"
         return "自定义"
     }
     function kindColor(item) {
         if (item.blocked) return "#ff9fa4"
         if (item.pinned) return "#8ec2ff"
-        if (item.kind === "learned") return "#98b0cf"
+        if (item.kind === "learned") return item.promoted ? "#98c4f4" : "#7b8ba6"
         return "#7be0ad"
     }
 
@@ -137,7 +137,7 @@ PageScroll {
                 spacing: 10
                 Text {
                     Layout.fillWidth: true
-                    text: "确认清空所有自动学习词条？手动添加的固定词与短语会被保留。"
+                    text: "确认清空所有自动学习词条？手动添加的固定词、短语与已屏蔽项会被保留。"
                     color: "#ffc7cb"
                     font.pixelSize: 12
                     elide: Text.ElideRight

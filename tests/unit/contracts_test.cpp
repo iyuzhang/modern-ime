@@ -62,6 +62,10 @@ TEST_CASE("candidate themes round trip and unknown themes retain the current def
         modernime::CandidateTheme::MoonRabbit,
         modernime::CandidateTheme::MintCat,
         modernime::CandidateTheme::BerryBear,
+        modernime::CandidateTheme::CyberNeon,
+        modernime::CandidateTheme::SunsetGlow,
+        modernime::CandidateTheme::ObsidianGold,
+        modernime::CandidateTheme::CrystalSky,
     };
     for (const auto theme : themes) {
         modernime::ConfigSnapshot input;
@@ -70,9 +74,17 @@ TEST_CASE("candidate themes round trip and unknown themes retain the current def
         REQUIRE(saved);
         REQUIRE(saved->theme == theme);
     }
-    const auto unknown = modernime::parseConfigSnapshot("{\"protocol_version\":1,\"theme\":\"not-a-theme\"}");
+    for (const auto style : {modernime::AnimationStyle::Pop, modernime::AnimationStyle::Soft, modernime::AnimationStyle::Off}) {
+        modernime::ConfigSnapshot input;
+        input.animation_style = style;
+        const auto saved = modernime::parseConfigSnapshot(modernime::serialize(input));
+        REQUIRE(saved);
+        REQUIRE(saved->animation_style == style);
+    }
+    const auto unknown = modernime::parseConfigSnapshot("{\"protocol_version\":1,\"theme\":\"not-a-theme\",\"animation_style\":\"invalid\"}");
     REQUIRE(unknown);
     REQUIRE(unknown->theme == modernime::CandidateTheme::Midnight);
+    REQUIRE(unknown->animation_style == modernime::AnimationStyle::Pop);
 }
 TEST_CASE("hotkey configuration round trips with portable Fcitx names") { modernime::ConfigSnapshot input; input.voice_hotkey = "Control+F8"; input.cancel_hotkey = "Control+Escape"; input.next_page_hotkey = "bracketright"; const auto parsed = modernime::parseConfigSnapshot(modernime::serialize(input)); REQUIRE(parsed); REQUIRE(parsed->voice_hotkey == "Control+F8"); REQUIRE(parsed->cancel_hotkey == "Control+Escape"); REQUIRE(parsed->next_page_hotkey == "bracketright"); }
 TEST_CASE("voice error round trips with a stable error code") { modernime::VoiceEvent input; input.session_id = "voice-1"; input.state = modernime::VoiceState::Error; input.error = modernime::ErrorCode::ModelMissing; const auto parsed = modernime::parseVoiceEvent(modernime::serialize(input)); REQUIRE(parsed); REQUIRE(parsed->error == modernime::ErrorCode::ModelMissing); }
@@ -153,8 +165,14 @@ TEST_CASE("voice hotwords prefer curated and repeated multi-character lexemes") 
     const auto repeated = modernime::voiceHotwordForLexeme(learned);
     REQUIRE(repeated);
     REQUIRE(repeated->score == 0.0F);
+    learned.negative_count = 1;
+    REQUIRE_FALSE(modernime::voiceHotwordForLexeme(learned));
+    learned.negative_count = 0;
     learned.output = "巴拉拉";
-    learned.select_count = 0;
+    learned.select_count = 1;
+    learned.base_weight = 0.0;
+    REQUIRE_FALSE(modernime::voiceHotwordForLexeme(learned));
+    learned.base_weight = 1.0;
     REQUIRE(modernime::voiceHotwordForLexeme(learned));
     modernime::Lexeme pinned;
     pinned.output = "周望君";
@@ -165,4 +183,43 @@ TEST_CASE("voice hotwords prefer curated and repeated multi-character lexemes") 
     REQUIRE(curated->score == 3.0F);
     pinned.output = "bad:100";
     REQUIRE_FALSE(modernime::voiceHotwordForLexeme(pinned));
+}
+
+TEST_CASE("learnedLexemeEffectiveScore_appliesProbationDecayCapAndFreshComposeBoost") {
+    constexpr int64_t kNow = 1'800'000'000;
+    modernime::Lexeme entry;
+    entry.kind = "learned";
+    entry.reading = "denglu";
+    entry.output = "登陆";
+    entry.select_count = 1;
+    entry.last_selected_at = kNow;
+
+    CHECK(modernime::isLearnedLexemeProbation(entry, kNow));
+    CHECK_FALSE(modernime::isLearnedLexemePromoted(entry, kNow));
+
+    entry.select_count = 2;
+    CHECK(modernime::isLearnedLexemePromoted(entry, kNow));
+    CHECK_FALSE(modernime::isLearnedLexemePromoted(entry, kNow + 30 * 86400));
+    CHECK(modernime::isLearnedLexemeProbation(entry, kNow + 30 * 86400));
+    CHECK_FALSE(modernime::isLearnedLexemeProbation(entry, kNow + 90 * 86400));
+
+    entry.select_count = 100;
+    entry.negative_count = 3;
+    CHECK(modernime::isLearnedLexemePromoted(entry, kNow));
+    entry.negative_count = 4;
+    CHECK_FALSE(modernime::isLearnedLexemePromoted(entry, kNow));
+    CHECK_FALSE(modernime::isLearnedLexemeProbation(entry, kNow));
+
+    modernime::Lexeme composed;
+    composed.kind = "learned";
+    composed.reading = "miaokongchumoban";
+    composed.output = "妙控触摸板";
+    composed.select_count = 1;
+    composed.base_weight = 1.0;
+    composed.last_selected_at = kNow;
+    CHECK(modernime::isLearnedLexemePromoted(composed, kNow));
+    CHECK_FALSE(modernime::isLearnedLexemePromoted(composed, kNow + 48 * 3600));
+    CHECK(modernime::isLearnedLexemeProbation(composed, kNow + 48 * 3600));
+    composed.negative_count = 1;
+    CHECK_FALSE(modernime::isLearnedLexemePromoted(composed, kNow));
 }

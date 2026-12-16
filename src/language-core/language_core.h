@@ -90,20 +90,39 @@ public:
     // Reloads immutable user-lexicon and preference snapshots outside the key hot path.
     void refreshUserLexicon();
 
-    // Updates in-memory lexicon, preferences, UserDict, and HistoryBigram immediately on commit.
+    // Updates in-memory preferences, HistoryBigram, and optionally lexicon/UserDict on commit.
     void learnInMemory(std::string_view reading, std::string_view fullPinyin,
                        std::string_view output, std::string_view scope,
-                       bool literal, const std::vector<std::string> &segments = {});
+                       bool literal, const std::vector<std::string> &segments = {},
+                       bool addToUserDict = false, bool recordLexeme = true,
+                       double baseWeight = 0.0);
+
+    // Penalizes an unpinned learned lexeme in memory without erasing HistoryBigram history.
+    void penalizeInMemory(std::string_view reading, std::string_view output);
 
     // Blocks a candidate in memory and forgets it from UserDict and HistoryBigram.
     void forgetInMemory(std::string_view reading, std::string_view fullPinyin,
                         std::string_view output);
 
+    // Explicitly clears libime UserDict and HistoryBigram when learned history is cleared.
+    void clearUserModel();
+
     // Persists UserDict and HistoryBigram atomically when dirty.
     void saveUserModel() const;
 
-    // Predicts likely next Chinese words from recently committed words.
-    std::vector<Candidate> predictNext(const std::vector<std::string> &recentWords, size_t limit) const;
+    // Reports whether reading cleanly matches output without typo correction or half-truncated finals.
+    bool isCleanPinyinMatch(std::string_view reading, std::string_view output,
+                            std::string_view fullPinyin = {}) const;
+
+    // Reports whether reading/output is already tracked as an active learned lexeme.
+    bool hasLearnedLexeme(std::string_view reading, std::string_view output) const;
+
+    // Reports whether reading has a curated or promoted learned user lexeme.
+    bool hasPromotedUserLexeme(std::string_view reading) const;
+
+    // Predicts likely next Chinese words from recently committed word segments and trailing pinyin.
+    std::vector<Candidate> predictNext(const std::vector<std::string> &recentWords, size_t limit,
+                                       std::string_view lastFullPinyin = {}) const;
 
     // Returns names of all loaded system and extra dictionaries.
     std::vector<std::string> loadedDictionaries() const;
@@ -116,8 +135,17 @@ public:
     bool ready() const;
 
 private:
+    struct MatchedUserLexemes {
+        std::vector<Candidate> curated;
+        std::vector<Candidate> promoted_learned;
+        std::optional<Candidate> probation_learned;
+        std::unordered_set<std::string> demoted_outputs;
+    };
+
     bool isBlocked(std::string_view reading, std::string_view output) const;
-    void appendUserLexiconMatches(std::string_view raw, bool singleCharOnly, const auto &append) const;
+    MatchedUserLexemes collectUserLexemes(std::string_view raw, bool singleCharOnly,
+                                          const std::unordered_map<std::string, const Candidate *> &decodedByText,
+                                          int64_t now) const;
     void syncLexemesToPinyinEngine(const std::vector<Lexeme> &entries);
 
     std::unique_ptr<PinyinEngine> pinyin_;

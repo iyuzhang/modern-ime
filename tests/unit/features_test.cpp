@@ -165,7 +165,7 @@ TEST_CASE("languageCore_learnedWordParticipatesInSentenceAndForgetBlocksCandidat
     modernime::LanguageCore core(":memory:");
     modernime::InputContextFeatures features;
 
-    core.learnInMemory("miaokong", "miao'kong", "妙控", "", false, {"妙控"});
+    core.learnInMemory("miaokong", "miao'kong", "妙控", "", false, {"妙控"}, true);
     const auto sentence = core.candidates("miaokongchumoban", 15, features);
     REQUIRE_FALSE(sentence.empty());
     CHECK(std::any_of(sentence.begin(), sentence.end(), [](const modernime::Candidate &c) {
@@ -181,6 +181,29 @@ TEST_CASE("languageCore_learnedWordParticipatesInSentenceAndForgetBlocksCandidat
     const auto afterForget = core.candidates("nihao", 9, features);
     CHECK(std::none_of(afterForget.begin(), afterForget.end(), [](const modernime::Candidate &c) {
         return c.text == "你好";
+    }));
+}
+
+TEST_CASE("languageCore_singleCommitDoesNotPolluteUserDictAndSegmentHistoryImprovesRanking") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+
+    core.learnInMemory("nideshen", "ni'de'shen", "你的身", "", false, {"你的", "身"}, false);
+    const auto shenmei = core.candidates("nideshenmei", 9, features);
+    REQUIRE_FALSE(shenmei.empty());
+    CHECK(shenmei.front().text == "你的审美");
+    CHECK(std::any_of(shenmei.begin(), shenmei.begin() + std::min<size_t>(6, shenmei.size()),
+                      [](const modernime::Candidate &c) { return c.text == "你的"; }));
+
+    core.learnInMemory("dazidakuaile", "da'zi'da'kuai'le", "打字打快了", "", false, {"打字", "打", "快", "了"}, false);
+    const auto dazi = core.candidates("dazidakuaile", 9, features);
+    REQUIRE_FALSE(dazi.empty());
+    CHECK(dazi.front().text == "打字打快了");
+
+    const auto predicted = core.predictNext({"你的", "审美"}, 5, "shen'mei");
+    REQUIRE_FALSE(predicted.empty());
+    CHECK(std::none_of(predicted.begin(), predicted.end(), [](const modernime::Candidate &c) {
+        return c.text == "。" || c.text == "、" || c.text == "，";
     }));
 }
 
@@ -439,4 +462,87 @@ TEST_CASE("pinyinEngine_reloadExtraDictionariesHotLoadsAndRemovesUserDict") {
     CHECK(core.loadedDictionaries().size() == beforeCount);
 
     std::filesystem::remove_all(tempDir);
+}
+
+TEST_CASE("pinyinEngine_isCleanPinyinMatchRejectsTyposAndAcceptsFuzzyJianpinShuangpin") {
+    modernime::LanguageCore core(":memory:");
+    CHECK(core.isCleanPinyinMatch("chonggou", "重构", "chong'gou"));
+    CHECK(core.isCleanPinyinMatch("grck", "个人词库", "ge'ren'ci'ku"));
+    CHECK(core.isCleanPinyinMatch("zhg", "中国", "zhong'guo"));
+    CHECK(core.isCleanPinyinMatch("xi'an", "西安", "xi'an"));
+    CHECK(core.isCleanPinyinMatch("lue", "略", "lve"));
+
+    CHECK_FALSE(core.isCleanPinyinMatch("chongou", "重构", "chong'gou"));
+    CHECK_FALSE(core.isCleanPinyinMatch("chognxin", "重新", "chong'xin"));
+    CHECK_FALSE(core.isCleanPinyinMatch("dengl", "登陆", "deng'lu"));
+    CHECK_FALSE(core.isCleanPinyinMatch("ranh", "然后", "ran'hou"));
+    CHECK_FALSE(core.isCleanPinyinMatch("grenciku", "个人词库", "ge'ren'ci'ku"));
+    CHECK_FALSE(core.isCleanPinyinMatch("foxmail", "佛像买了", "fo'xiang'mai'le"));
+    CHECK_FALSE(core.isCleanPinyinMatch("zongguo", "中国", "zhong'guo"));
+
+    modernime::ConfigSnapshot fuzzyCfg;
+    fuzzyCfg.fuzzy_pinyin.z_zh = true;
+    core.applyConfig(fuzzyCfg);
+    CHECK(core.isCleanPinyinMatch("zongguo", "中国", "zhong'guo"));
+
+    modernime::ConfigSnapshot shuangpinCfg;
+    shuangpinCfg.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(shuangpinCfg);
+    CHECK(core.isCleanPinyinMatch("nihc", "你好", "ni'hao"));
+    CHECK_FALSE(core.isCleanPinyinMatch("nih", "你好", "ni'hao"));
+}
+
+TEST_CASE("languageCore_probationDemotionMetadataAndTraditionalCanonicalLearning") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+
+    const auto baseline = core.candidates("denglu", 9, features);
+    REQUIRE(baseline.size() >= 2);
+    const std::string systemFirst = baseline.front().text;
+    const std::string chosenSecond = baseline.at(1).text;
+    REQUIRE(systemFirst != chosenSecond);
+
+    core.learnInMemory("denglu", "deng'lu", chosenSecond, "kate", false, {chosenSecond}, false, true, 0.0);
+    const auto probation = core.candidates("denglu", 9, features);
+    REQUIRE(probation.size() >= 2);
+    CHECK(probation.front().text == systemFirst);
+    CHECK(probation.at(1).text == chosenSecond);
+    CHECK(probation.at(1).source == modernime::CandidateSource::LearnedProbation);
+
+    core.learnInMemory("denglu", "deng'lu", chosenSecond, "kate", false, {chosenSecond}, false, true, 0.0);
+    const auto promoted = core.candidates("denglu", 9, features);
+    REQUIRE_FALSE(promoted.empty());
+    CHECK(promoted.front().text == chosenSecond);
+    CHECK(promoted.front().source == modernime::CandidateSource::LearnedPromoted);
+    CHECK(promoted.front().full_pinyin == "deng'lu");
+    CHECK_FALSE(promoted.front().word_segments.empty());
+
+    core.penalizeInMemory("denglu", chosenSecond);
+    const auto demoted = core.candidates("denglu", 9, features);
+    REQUIRE_FALSE(demoted.empty());
+    CHECK(demoted.front().text == systemFirst);
+
+    REQUIRE(core.lexicon().recordSelection("kuber", "库博"));
+    core.refreshUserLexicon();
+    const auto kuber = core.candidates("kuber", 9, features);
+    REQUIRE(kuber.size() >= 2);
+    CHECK(kuber.front().text == "kuber");
+    CHECK(kuber.front().literal);
+
+    core.learnInMemory("ba", "ba", "把", "kate", false, {"把"}, false, true, 0.0);
+    core.learnInMemory("ba", "ba", "把", "kate", false, {"把"}, false, true, 0.0);
+    CHECK_FALSE(core.hasPromotedUserLexeme("ba"));
+
+    modernime::OpenCCConverter opencc;
+    if (opencc.available()) {
+        modernime::ConfigSnapshot trad;
+        trad.traditional_chinese = true;
+        core.applyConfig(trad);
+        const auto guojia = core.candidates("guojia", 9, features);
+        const auto match = std::find_if(guojia.begin(), guojia.end(), [](const modernime::Candidate &c) {
+            return c.canonical_text == "国家";
+        });
+        REQUIRE(match != guojia.end());
+        CHECK(match->text == "國家");
+    }
 }

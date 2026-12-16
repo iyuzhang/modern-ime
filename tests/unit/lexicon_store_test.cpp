@@ -1,7 +1,9 @@
 #include "language-core/lexicon_store.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <filesystem>
+#include <limits>
 #include <sqlite3.h>
 TEST_CASE("manual entries rank ahead and export losslessly") { const auto database = std::filesystem::temp_directory_path() / "modern-ime-lexicon-test.db"; std::filesystem::remove(database); modernime::LexiconStore store(database); auto saved = store.upsert({.reading = "github actions", .output = "GitHub Actions", .language_tag = "en", .kind = "manual", .pinned = true}); REQUIRE(saved); const auto matching = store.matching("github actions"); REQUIRE(matching.size() == 1); REQUIRE(matching.front().pinned); const auto document = store.exportJson(); REQUIRE(document.find("GitHub Actions") != std::string::npos); REQUIRE(store.clearLearned()); std::filesystem::remove(database); }
 TEST_CASE("invalid lexicon import is rejected") { const auto database = std::filesystem::temp_directory_path() / "modern-ime-lexicon-import-test.db"; std::filesystem::remove(database); modernime::LexiconStore store(database); REQUIRE_FALSE(store.importJson("{}")); std::filesystem::remove(database); }
@@ -54,5 +56,74 @@ TEST_CASE("version two preference tables gain the last-choice column") {
     const auto preferences = store.inputPreferences();
     REQUIRE(preferences.size() == 2);
     REQUIRE(std::all_of(preferences.begin(), preferences.end(), [](const modernime::InputPreference &preference) { return preference.last_literal; }));
+    std::filesystem::remove(database);
+}
+
+TEST_CASE("lexiconStore_penalizeUpsertsStatAndUpsertPreservesStats") {
+    modernime::LexiconStore store(":memory:");
+    REQUIRE(store.healthy());
+    REQUIRE(store.upsert({.reading = "denglu", .output = "登陆", .kind = "learned"}));
+    REQUIRE(store.penalizeEntry("denglu", "登陆"));
+    auto matched = store.matching("denglu");
+    REQUIRE(matched.size() == 1);
+    CHECK(matched.front().select_count == 0);
+    CHECK(matched.front().negative_count == 1);
+
+    REQUIRE(store.recordCommit("denglu", "登陆", "kate", false, true, 1.0));
+    REQUIRE(store.recordCommit("denglu", "登陆", "kate", false, true, std::numeric_limits<double>::quiet_NaN()));
+    const auto updated = store.upsert({.reading = "denglu", .output = "登陆", .kind = "learned", .base_weight = 1.0});
+    REQUIRE(updated);
+    CHECK(updated->select_count == 2);
+    CHECK(updated->negative_count == 0);
+
+    REQUIRE(store.upsert({.reading = "sig", .output = "签名", .kind = "manual", .pinned = false, .base_weight = 0.1}));
+    REQUIRE(store.recordCommit("sig", "签名", "kate", false, true, 5.0));
+    const auto manualMatched = store.matching("sig");
+    REQUIRE(manualMatched.size() == 1);
+    CHECK(manualMatched.front().base_weight == 0.1);
+
+    REQUIRE(store.recordCommit("nihao", "", "kate", false, false, 0.0));
+    CHECK(store.matching("nihao").empty());
+}
+
+TEST_CASE("lexiconStore_clearLearnedPreservesPinnedAndBlockedAndPrunesStale") {
+    const auto database = std::filesystem::temp_directory_path() / "modern-ime-lexicon-prune-test.db";
+    std::filesystem::remove(database);
+    {
+        modernime::LexiconStore store(database);
+        REQUIRE(store.healthy());
+        REQUIRE(store.upsert({.reading = "pinword", .output = "固定学词", .kind = "learned", .pinned = true}));
+        REQUIRE(store.blockEntry("bad", "坏词"));
+        REQUIRE(store.recordCommit("stale", "过期词", "kate", false, true, 0.0));
+        REQUIRE(store.recordCommit("active", "活跃词", "kate", false, true, 0.0));
+        REQUIRE(store.recordCommit("active", "活跃词", "kate", false, true, 0.0));
+        REQUIRE(store.recordCommit("hated", "拉踩词", "kate", false, true, 0.0));
+        REQUIRE(store.penalizeEntry("hated", "拉踩词"));
+        REQUIRE(store.penalizeEntry("hated", "拉踩词"));
+        REQUIRE(store.penalizeEntry("hated", "拉踩词"));
+    }
+
+    sqlite3 *handle = nullptr;
+    REQUIRE(sqlite3_open(database.c_str(), &handle) == SQLITE_OK);
+    REQUIRE(sqlite3_exec(handle,
+                         "UPDATE selection_stat SET last_selected_at=100 WHERE lexeme_id=(SELECT id FROM lexeme WHERE reading='stale');"
+                         "UPDATE lexeme SET updated_at=100 WHERE reading='stale';",
+                         nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(handle);
+
+    {
+        modernime::LexiconStore store(database);
+        REQUIRE(store.pruneLearned(5000, 90 * 86400));
+        CHECK(store.matching("stale").empty());
+        CHECK(store.matching("hated").empty());
+        CHECK(store.matching("active").size() == 1);
+
+        REQUIRE(store.clearLearned());
+        CHECK(store.matching("active").empty());
+        CHECK(store.matching("pinword").size() == 1);
+        const auto blocked = store.list("bad");
+        REQUIRE(blocked.size() == 1);
+        CHECK(blocked.front().blocked);
+    }
     std::filesystem::remove(database);
 }

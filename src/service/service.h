@@ -27,6 +27,9 @@ public slots:
     bool RecordSelection(const QString &reading, const QString &output);
     bool RecordInputPreference(const QString &token, const QString &scope, bool literal);
     bool RecordCommit(const QString &reading, const QString &output, const QString &scope, bool literal);
+    bool RecordCommitV2(const QString &reading, const QString &output, const QString &scope,
+                        bool literal, bool recordLexeme, double baseWeight);
+    bool PenalizeLexeme(const QString &reading, const QString &output);
     bool ForgetCandidate(const QString &reading, const QString &output);
     QString ListDictionaries();
     bool ReloadDictionaries();
@@ -46,6 +49,7 @@ public slots:
 signals:
     void ConfigChanged(qulonglong version, const QString &serialized);
     void LexiconChanged();
+    void LearnedCleared();
     void DictionariesChanged();
     void VoiceUpdated(const QString &serialized);
 

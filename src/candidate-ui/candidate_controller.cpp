@@ -144,8 +144,8 @@ int CandidateController::preferredWindowWidth() const {
         if (voiceActive()) {
             candidateWidth = std::max(candidateWidth, textWidth(annotation, annotationSize));
         } else {
-            candidateWidth += 6 + textWidth(item.value(QStringLiteral("number")).toString(), indexSize);
-            if (!annotation.isEmpty()) candidateWidth += 16 + textWidth(annotation, annotationSize);
+            candidateWidth += 14 + std::max(18, textWidth(item.value(QStringLiteral("number")).toString(), indexSize) + 8);
+            if (!annotation.isEmpty()) candidateWidth += 18 + textWidth(annotation, annotationSize);
         }
         candidatesWidth += candidateWidth + 6;
     }
@@ -166,7 +166,18 @@ QString CandidateController::theme() const {
     case CandidateTheme::MoonRabbit: return QStringLiteral("moon-rabbit");
     case CandidateTheme::MintCat: return QStringLiteral("mint-cat");
     case CandidateTheme::BerryBear: return QStringLiteral("berry-bear");
+    case CandidateTheme::CyberNeon: return QStringLiteral("cyber-neon");
+    case CandidateTheme::SunsetGlow: return QStringLiteral("sunset-glow");
+    case CandidateTheme::ObsidianGold: return QStringLiteral("obsidian-gold");
+    case CandidateTheme::CrystalSky: return QStringLiteral("crystal-sky");
     default: return QStringLiteral("midnight");
+    }
+}
+QString CandidateController::animationStyle() const {
+    switch (appearance_.animation_style) {
+    case AnimationStyle::Soft: return QStringLiteral("soft");
+    case AnimationStyle::Off: return QStringLiteral("off");
+    default: return QStringLiteral("pop");
     }
 }
 int CandidateController::fontSize() const { return appearance_.font_size; }

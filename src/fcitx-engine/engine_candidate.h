@@ -14,20 +14,23 @@ namespace modernime {
 
 class ModernCandidate final : public fcitx::CandidateWord {
 public:
-    ModernCandidate(ModernEngine *engine, Candidate candidate)
+    ModernCandidate(ModernEngine *engine, Candidate candidate, size_t globalIndex = 0)
         : CandidateWord(fcitx::Text(candidate.text)),
           engine_(engine),
-          candidate_(std::move(candidate)) {}
+          candidate_(std::move(candidate)),
+          global_index_(globalIndex) {}
 
     void select(fcitx::InputContext *context) const override {
-        engine_->selectCandidate(context, candidate_);
+        engine_->selectCandidate(context, candidate_, global_index_);
     }
 
     const Candidate &candidate() const { return candidate_; }
+    size_t globalIndex() const { return global_index_; }
 
 private:
     ModernEngine *engine_;
     Candidate candidate_;
+    size_t global_index_ = 0;
 };
 
 inline const Candidate *candidateDataAt(const std::shared_ptr<fcitx::CandidateList> &list, int index) {

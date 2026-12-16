@@ -11,6 +11,8 @@
     <method name="RecordSelection"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="RecordInputPreference"><arg name="token" type="s" direction="in"/><arg name="scope" type="s" direction="in"/><arg name="literal" type="b" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="RecordCommit"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="scope" type="s" direction="in"/><arg name="literal" type="b" direction="in"/><arg name="success" type="b" direction="out"/></method>
+    <method name="RecordCommitV2"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="scope" type="s" direction="in"/><arg name="literal" type="b" direction="in"/><arg name="record_lexeme" type="b" direction="in"/><arg name="base_weight" type="d" direction="in"/><arg name="success" type="b" direction="out"/></method>
+    <method name="PenalizeLexeme"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="ForgetCandidate"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="ListDictionaries"><arg name="serialized" type="s" direction="out"/></method>
     <method name="ReloadDictionaries"><arg name="success" type="b" direction="out"/></method>
@@ -27,6 +29,7 @@
     <method name="GetVoiceResult"><arg name="session_id" type="s" direction="in"/><arg name="serialized" type="s" direction="out"/></method>
     <signal name="ConfigChanged"><arg name="version" type="t"/><arg name="serialized" type="s"/></signal>
     <signal name="LexiconChanged"/>
+    <signal name="LearnedCleared"/>
     <signal name="DictionariesChanged"/>
     <signal name="VoiceUpdated"><arg name="serialized" type="s"/></signal>
   </interface>

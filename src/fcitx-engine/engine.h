@@ -40,14 +40,44 @@ public:
     size_t buffer_cursor = 0;
     std::string segmented_preedit;
     std::string selected_text;
+    std::string selected_canonical_text;
     std::string selected_reading;
     std::string selected_full_pinyin;
+    struct SelectedSegment {
+        size_t text_size = 0;
+        size_t canonical_size = 0;
+        size_t reading_size = 0;
+        size_t word_count = 0;
+        std::string full_pinyin;
+    };
+    struct PendingCommit {
+        std::string reading;
+        std::string full_pinyin;
+        std::string canonical_text;
+        std::string scope;
+        bool literal = false;
+        std::vector<std::string> word_segments;
+        bool add_to_user_dict = false;
+        bool record_lexeme = false;
+        double base_weight = 0.0;
+        size_t han_chars = 0;
+        bool was_promoted_learned = false;
+        std::string rival_promoted_output;
+        size_t trailing_punc_chars = 0;
+        size_t backspaces_seen = 0;
+        bool cancelled = false;
+        bool penalized = false;
+    };
+
     std::vector<std::string> selected_words;
-    std::vector<std::pair<size_t, size_t>> selected_segments;
+    std::vector<SelectedSegment> selected_segments;
     std::vector<Candidate> candidates;
+    std::optional<PendingCommit> pending_commit;
+    std::unique_ptr<fcitx::EventSourceTime> pending_commit_timer;
     bool prediction_active = false;
     bool single_char_only = false;
     std::vector<std::string> recent_chinese_words;
+    std::string last_chinese_full_pinyin;
     std::optional<RawCommitKey> raw_commit_key;
     uint64_t focus_generation = 0;
     std::string voice_session_id;
@@ -65,6 +95,7 @@ public:
     std::optional<bool> traditional_override;
     bool literal_prefix = false;
     bool literal_passthrough = false;
+    size_t passthrough_length = 0;
     bool last_commit_was_ascii_word = false;
     bool last_commit_was_digit = false;
     PunctuationEngine punctuation;
@@ -91,7 +122,7 @@ public:
     std::string subMode(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
     std::string subModeIconImpl(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
     std::string subModeLabelImpl(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
-    void selectCandidate(fcitx::InputContext *context, Candidate candidate);
+    void selectCandidate(fcitx::InputContext *context, Candidate candidate, size_t globalIndex = 0);
 
 private:
     // Composition and editing helpers (engine_composition.cpp)
@@ -104,7 +135,12 @@ private:
                            const std::shared_ptr<fcitx::CandidateList> &list,
                            int index);
     void insertIntoBuffer(fcitx::InputContext *context, const fcitx::Key &key, bool uppercaseLetter = false);
-    void commitComposition(fcitx::InputContext *context, std::string text, bool isChinese = true);
+    void commitComposition(fcitx::InputContext *context, std::string text, bool isChinese = true,
+                           const std::vector<std::string> &wordSegments = {},
+                           std::string lastFullPinyin = {});
+    void queuePendingCommit(fcitx::InputContext *context, CompositionState::PendingCommit commit);
+    void flushPendingCommit(fcitx::InputContext *context);
+    bool handlePendingCommitKey(fcitx::InputContext *context, const fcitx::KeyEvent &event, bool shortcutModifier);
     void showPredictions(fcitx::InputContext *context);
     void dismissPredictions(fcitx::InputContext *context);
     bool handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEvent &event);
@@ -152,7 +188,9 @@ private:
     void scheduleUserModelSave();
     void scheduleLexiconRefresh();
     void recordCommitToService(const std::string &reading, const std::string &text,
-                               const std::string &scope, bool literal);
+                               const std::string &scope, bool literal,
+                               bool recordLexeme = true, double baseWeight = 0.0);
+    void recordPenalizeToService(const std::string &reading, const std::string &text);
     void recordForgetToService(const std::string &reading, const std::string &text);
     CompositionState *state(fcitx::InputContext *context);
 
@@ -162,6 +200,7 @@ private:
     LanguageCore language_;
     fcitx::dbus::ServiceWatcher service_watcher_;
     std::unique_ptr<fcitx::dbus::Slot> lexicon_changed_slot_;
+    std::unique_ptr<fcitx::dbus::Slot> learned_cleared_slot_;
     std::unique_ptr<fcitx::dbus::Slot> dictionaries_changed_slot_;
     std::unique_ptr<fcitx::dbus::Slot> voice_updated_slot_;
     std::unique_ptr<fcitx::dbus::Slot> candidate_action_slot_;
@@ -179,6 +218,7 @@ private:
     std::unique_ptr<fcitx::HandlerTableEntry<fcitx::EventHandler>> cursor_rect_watcher_;
     std::chrono::steady_clock::time_point last_candidate_ui_start_{};
     std::chrono::steady_clock::time_point last_local_commit_{};
+    size_t pending_local_lexicon_events_ = 0;
 };
 
 class ModernEngineFactory final : public fcitx::AddonFactory {

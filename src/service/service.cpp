@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <set>
 
 namespace modernime {
@@ -161,6 +162,7 @@ bool sourceAppearsAvailable(const QString &source) {
 
 Service::Service(QObject *parent) : QObject(parent), paths_(xdgPaths()), lexicon_(paths_.data / "user.db") {
     ensureXdgDirectories(paths_);
+    lexicon_.pruneLearned();
     if (!loadConfig()) logError("service", "could not load or initialize config.json");
     refreshVoiceHotwords();
     voice_hotword_refresh_timer_.setSingleShot(true);
@@ -230,10 +232,53 @@ bool Service::UpdateConfig(const QString &serialized) {
     QTimer::singleShot(0, this, &Service::prewarmVoiceWorker);
     return true;
 }
-QString Service::lexemeJson(const Lexeme &lexeme) const { QJsonObject object; object.insert(QStringLiteral("id"), static_cast<qint64>(lexeme.id)); object.insert(QStringLiteral("reading"), toQString(lexeme.reading)); object.insert(QStringLiteral("output"), toQString(lexeme.output)); object.insert(QStringLiteral("language_tag"), toQString(lexeme.language_tag)); object.insert(QStringLiteral("kind"), toQString(lexeme.kind)); object.insert(QStringLiteral("pinned"), lexeme.pinned); object.insert(QStringLiteral("blocked"), lexeme.blocked); object.insert(QStringLiteral("base_weight"), lexeme.base_weight); object.insert(QStringLiteral("select_count"), static_cast<qint64>(lexeme.select_count)); object.insert(QStringLiteral("last_selected_at"), static_cast<qint64>(lexeme.last_selected_at)); return QJsonDocument(object).toJson(QJsonDocument::Compact); }
+QString Service::lexemeJson(const Lexeme &lexeme) const {
+    const int64_t now = std::chrono::duration_cast<std::chrono::seconds>(
+                            std::chrono::system_clock::now().time_since_epoch())
+                            .count();
+    const bool promoted = lexeme.kind == "learned" && !lexeme.blocked && !lexeme.pinned &&
+                          isLearnedLexemePromoted(lexeme, now);
+    const bool probation = lexeme.kind == "learned" && !lexeme.blocked && !lexeme.pinned &&
+                           isLearnedLexemeProbation(lexeme, now);
+    QJsonObject object;
+    object.insert(QStringLiteral("id"), static_cast<qint64>(lexeme.id));
+    object.insert(QStringLiteral("reading"), toQString(lexeme.reading));
+    object.insert(QStringLiteral("output"), toQString(lexeme.output));
+    object.insert(QStringLiteral("language_tag"), toQString(lexeme.language_tag));
+    object.insert(QStringLiteral("kind"), toQString(lexeme.kind));
+    object.insert(QStringLiteral("pinned"), lexeme.pinned);
+    object.insert(QStringLiteral("blocked"), lexeme.blocked);
+    object.insert(QStringLiteral("base_weight"), lexeme.base_weight);
+    object.insert(QStringLiteral("select_count"), static_cast<qint64>(lexeme.select_count));
+    object.insert(QStringLiteral("last_selected_at"), static_cast<qint64>(lexeme.last_selected_at));
+    object.insert(QStringLiteral("negative_count"), static_cast<qint64>(lexeme.negative_count));
+    object.insert(QStringLiteral("promoted"), promoted);
+    object.insert(QStringLiteral("probation"), probation);
+    return QJsonDocument(object).toJson(QJsonDocument::Compact);
+}
 QString Service::ListLexemes(const QString &query) {
+    auto list = lexicon_.list(toString(query));
+    const int64_t now = std::chrono::duration_cast<std::chrono::seconds>(
+                            std::chrono::system_clock::now().time_since_epoch())
+                            .count();
+    const auto tier = [now](const Lexeme &item) {
+        if (item.blocked) return 4;
+        if (item.pinned) return 0;
+        if (item.kind == "manual" || item.kind == "replacement") return 1;
+        if (isLearnedLexemePromoted(item, now)) return 2;
+        return 3;
+    };
+    std::stable_sort(list.begin(), list.end(), [&](const Lexeme &left, const Lexeme &right) {
+        const int leftTier = tier(left);
+        const int rightTier = tier(right);
+        if (leftTier != rightTier) return leftTier < rightTier;
+        if (leftTier == 2 || leftTier == 3) {
+            return learnedLexemeEffectiveScore(left, now) > learnedLexemeEffectiveScore(right, now);
+        }
+        return false;
+    });
     QJsonArray entries;
-    for (const auto &lexeme : lexicon_.list(toString(query))) {
+    for (const auto &lexeme : list) {
         entries.append(QJsonDocument::fromJson(lexemeJson(lexeme).toUtf8()).object());
     }
     return QJsonDocument(QJsonObject{{QStringLiteral("format"), QStringLiteral("modern-ime-lexeme-list")},
@@ -273,6 +318,7 @@ bool Service::ClearLearned() {
     if (result) {
         refreshVoiceHotwords();
         restartVoiceWorkerForModelConfig();
+        emit LearnedCleared();
         emit LexiconChanged();
     }
     return result;
@@ -300,13 +346,17 @@ bool Service::RecordInputPreference(const QString &token, const QString &scope, 
     return true;
 }
 bool Service::RecordCommit(const QString &reading, const QString &output, const QString &scope, bool literal) {
+    return RecordCommitV2(reading, output, scope, literal, true, 0.0);
+}
+bool Service::RecordCommitV2(const QString &reading, const QString &output, const QString &scope,
+                             bool literal, bool recordLexeme, double baseWeight) {
     const auto readingValue = toString(reading.trimmed().toLower());
     const auto outputValue = toString(output);
     const auto scopeValue = toString(scope.trimmed().toLower());
-    const bool result = lexicon_.recordCommit(readingValue, outputValue, scopeValue, literal);
+    const bool result = lexicon_.recordCommit(readingValue, outputValue, scopeValue, literal, recordLexeme, baseWeight);
     if (!result) return false;
     emit LexiconChanged();
-    if (!literal) {
+    if (!literal && recordLexeme) {
         const auto entries = lexicon_.matching(readingValue);
         if (std::any_of(entries.cbegin(), entries.cend(), [&outputValue](const Lexeme &entry) {
                 return entry.output == outputValue && voiceHotwordForLexeme(entry).has_value();
@@ -314,6 +364,14 @@ bool Service::RecordCommit(const QString &reading, const QString &output, const 
             voice_hotword_refresh_timer_.start();
         }
     }
+    return true;
+}
+bool Service::PenalizeLexeme(const QString &reading, const QString &output) {
+    const auto readingValue = toString(reading.trimmed().toLower());
+    const auto outputValue = toString(output);
+    const bool result = lexicon_.penalizeEntry(readingValue, outputValue);
+    if (!result) return false;
+    emit LexiconChanged();
     return true;
 }
 bool Service::ForgetCandidate(const QString &reading, const QString &output) {

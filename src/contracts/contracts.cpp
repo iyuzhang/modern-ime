@@ -6,6 +6,7 @@
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <cmath>
 
 namespace modernime {
 namespace {
@@ -123,6 +124,10 @@ QString themeName(CandidateTheme value) {
     case CandidateTheme::MoonRabbit: return QStringLiteral("moon-rabbit");
     case CandidateTheme::MintCat: return QStringLiteral("mint-cat");
     case CandidateTheme::BerryBear: return QStringLiteral("berry-bear");
+    case CandidateTheme::CyberNeon: return QStringLiteral("cyber-neon");
+    case CandidateTheme::SunsetGlow: return QStringLiteral("sunset-glow");
+    case CandidateTheme::ObsidianGold: return QStringLiteral("obsidian-gold");
+    case CandidateTheme::CrystalSky: return QStringLiteral("crystal-sky");
     default: return QStringLiteral("midnight");
     }
 }
@@ -138,7 +143,23 @@ CandidateTheme parseTheme(const QString &value) {
     if (value == QStringLiteral("moon-rabbit")) return CandidateTheme::MoonRabbit;
     if (value == QStringLiteral("mint-cat")) return CandidateTheme::MintCat;
     if (value == QStringLiteral("berry-bear")) return CandidateTheme::BerryBear;
+    if (value == QStringLiteral("cyber-neon")) return CandidateTheme::CyberNeon;
+    if (value == QStringLiteral("sunset-glow")) return CandidateTheme::SunsetGlow;
+    if (value == QStringLiteral("obsidian-gold")) return CandidateTheme::ObsidianGold;
+    if (value == QStringLiteral("crystal-sky")) return CandidateTheme::CrystalSky;
     return CandidateTheme::Midnight;
+}
+QString animationStyleName(AnimationStyle value) {
+    switch (value) {
+    case AnimationStyle::Soft: return QStringLiteral("soft");
+    case AnimationStyle::Off: return QStringLiteral("off");
+    default: return QStringLiteral("pop");
+    }
+}
+AnimationStyle parseAnimationStyle(const QString &value) {
+    if (value == QStringLiteral("soft")) return AnimationStyle::Soft;
+    if (value == QStringLiteral("off")) return AnimationStyle::Off;
+    return AnimationStyle::Pop;
 }
 QString triggerName(VoiceTriggerMode value) { return value == VoiceTriggerMode::Toggle ? QStringLiteral("toggle") : QStringLiteral("push_to_talk"); }
 VoiceTriggerMode parseTrigger(const QString &value) { return value == QStringLiteral("toggle") ? VoiceTriggerMode::Toggle : VoiceTriggerMode::PushToTalk; }
@@ -282,6 +303,7 @@ std::string serialize(const ConfigSnapshot &snapshot) {
     object.insert(QStringLiteral("corner_radius"), snapshot.corner_radius);
     object.insert(QStringLiteral("opacity"), snapshot.opacity);
     object.insert(QStringLiteral("theme"), themeName(snapshot.theme));
+    object.insert(QStringLiteral("animation_style"), animationStyleName(snapshot.animation_style));
     object.insert(QStringLiteral("voice_trigger"), triggerName(snapshot.voice_trigger));
     object.insert(QStringLiteral("voice_auto_commit"), snapshot.voice_auto_commit);
     object.insert(QStringLiteral("voice_hotkey"), qs(snapshot.voice_hotkey));
@@ -352,6 +374,9 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     if (object.contains(QStringLiteral("theme"))) {
         result.theme = parseTheme(object.value(QStringLiteral("theme")).toString());
     }
+    if (object.contains(QStringLiteral("animation_style"))) {
+        result.animation_style = parseAnimationStyle(object.value(QStringLiteral("animation_style")).toString());
+    }
     result.voice_trigger = parseTrigger(object.value(QStringLiteral("voice_trigger")).toString());
     result.voice_auto_commit = object.value(QStringLiteral("voice_auto_commit")).toBool();
     if (object.contains(QStringLiteral("voice_hotkey"))) result.voice_hotkey = ss(object.value(QStringLiteral("voice_hotkey")).toString());
@@ -370,4 +395,45 @@ std::string voiceStateName(VoiceState state) { switch (state) { case VoiceState:
 std::string errorCodeName(ErrorCode code) { switch (code) { case ErrorCode::AudioDeviceMissing: return "AudioDeviceMissing"; case ErrorCode::AudioPermissionDenied: return "AudioPermissionDenied"; case ErrorCode::AudioBufferOverrun: return "AudioBufferOverrun"; case ErrorCode::AudioStreamSilent: return "AudioStreamSilent"; case ErrorCode::ModelMissing: return "ModelMissing"; case ErrorCode::ModelCorrupt: return "ModelCorrupt"; case ErrorCode::ModelLoadFailed: return "ModelLoadFailed"; case ErrorCode::RecognizerTooSlow: return "RecognizerTooSlow"; case ErrorCode::FocusChanged: return "FocusChanged"; case ErrorCode::EmptySpeech: return "EmptySpeech"; case ErrorCode::RecognizerNoResult: return "RecognizerNoResult"; case ErrorCode::StorageFailure: return "StorageFailure"; default: return "InvalidRequest"; } }
 std::string serialize(const VoiceEvent &event) { QJsonObject object; object.insert(QStringLiteral("protocol_version"), static_cast<int>(event.protocol_version)); object.insert(QStringLiteral("session_id"), qs(event.session_id)); object.insert(QStringLiteral("focus_generation"), static_cast<qint64>(event.focus_generation)); object.insert(QStringLiteral("state"), qs(voiceStateName(event.state))); object.insert(QStringLiteral("text"), qs(event.text)); object.insert(QStringLiteral("level"), event.level); object.insert(QStringLiteral("stability"), event.stability); if (event.error) object.insert(QStringLiteral("error"), qs(errorCodeName(*event.error))); return QJsonDocument(object).toJson(QJsonDocument::Compact).toStdString(); }
 std::optional<VoiceEvent> parseVoiceEvent(std::string_view value) { const auto object = objectFrom(value); if (object.isEmpty() || object.value(QStringLiteral("protocol_version")).toInt() != static_cast<int>(kProtocolVersion)) return std::nullopt; VoiceEvent result; result.session_id = ss(object.value(QStringLiteral("session_id")).toString()); result.focus_generation = object.value(QStringLiteral("focus_generation")).toInteger(); result.state = parseVoiceState(object.value(QStringLiteral("state")).toString()); result.text = ss(object.value(QStringLiteral("text")).toString()); result.level = static_cast<float>(object.value(QStringLiteral("level")).toDouble()); result.stability = static_cast<float>(object.value(QStringLiteral("stability")).toDouble()); result.error = parseErrorCode(object.value(QStringLiteral("error")).toString()); return result; }
+
+double learnedLexemeEffectiveScore(const Lexeme &lexeme, int64_t nowSeconds) {
+    if (lexeme.blocked || lexeme.kind != "learned") return 0.0;
+    size_t codePoints = 0;
+    for (unsigned char byte : lexeme.output) {
+        if ((byte & 0xC0) != 0x80) ++codePoints;
+    }
+    if (codePoints < 2) return 0.0;
+    constexpr double kMaxEffectiveSelectCount = 8.0;
+    constexpr double kNegativePenaltyWeight = 2.0;
+    constexpr double kHalfLifeSeconds = 30.0 * 86400.0;
+    constexpr double kFreshComposeSeconds = 72.0 * 3600.0;
+    constexpr double kFreshComposeBoost = 0.8;
+
+    const double positive = std::min<double>(static_cast<double>(lexeme.select_count), kMaxEffectiveSelectCount);
+    const double negative = static_cast<double>(lexeme.negative_count);
+    const double net = std::max(0.0, positive - kNegativePenaltyWeight * negative);
+
+    const double idleSeconds = (lexeme.last_selected_at > 0 && nowSeconds > lexeme.last_selected_at)
+                                   ? static_cast<double>(nowSeconds - lexeme.last_selected_at)
+                                   : 0.0;
+    double score = net * std::pow(0.5, idleSeconds / kHalfLifeSeconds);
+    if (lexeme.base_weight >= 0.5 && lexeme.negative_count == 0 && lexeme.select_count > 0 &&
+        idleSeconds < kFreshComposeSeconds) {
+        score += kFreshComposeBoost * (1.0 - idleSeconds / kFreshComposeSeconds);
+    }
+    return score;
+}
+
+bool isLearnedLexemePromoted(const Lexeme &lexeme, int64_t nowSeconds) {
+    constexpr double kPromoteThreshold = 1.5;
+    return learnedLexemeEffectiveScore(lexeme, nowSeconds) >= kPromoteThreshold;
+}
+
+bool isLearnedLexemeProbation(const Lexeme &lexeme, int64_t nowSeconds) {
+    constexpr double kProbationThreshold = 0.5;
+    constexpr double kPromoteThreshold = 1.5;
+    const double score = learnedLexemeEffectiveScore(lexeme, nowSeconds);
+    return score >= kProbationThreshold && score < kPromoteThreshold;
+}
+
 } // namespace modernime

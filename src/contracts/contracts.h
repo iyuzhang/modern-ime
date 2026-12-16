@@ -45,6 +45,15 @@ enum class PunctuationMode { Smart, Chinese, English };
 enum class CandidateUiMode { Auto, Modern, Native };
 enum class CandidateLayout { Horizontal, Vertical };
 enum class CandidateAction : int32_t { Select = 0, PreviousPage = 1, NextPage = 2, Forget = 3 };
+enum class CandidateSource {
+    Pinyin,
+    UserCurated,
+    LearnedPromoted,
+    LearnedProbation,
+    Literal,
+    Special,
+    Prediction,
+};
 inline constexpr auto CANDIDATE_UI_SERVICE = "org.modernime.UI1";
 inline constexpr auto CANDIDATE_UI_PATH = "/org/modernime/UI1";
 inline constexpr auto CANDIDATE_ACTION_SIGNAL = "CandidateAction";
@@ -61,7 +70,12 @@ enum class CandidateTheme {
     MoonRabbit,
     MintCat,
     BerryBear,
+    CyberNeon,
+    SunsetGlow,
+    ObsidianGold,
+    CrystalSky,
 };
+enum class AnimationStyle { Pop, Soft, Off };
 
 struct FuzzyPinyinConfig {
     bool common_typo = true;
@@ -96,16 +110,29 @@ struct Candidate {
     // Canonical quote-separated full pinyin (e.g. "ni'hao") produced by the
     // decoder. Engine-local metadata used for UserDict and HistoryBigram learning.
     std::string full_pinyin;
+    // Word-level lattice segments (e.g. {"你的", "审美"}) produced by libime.
+    // Engine-local metadata used for bigram learning and next-word prediction.
+    std::vector<std::string> word_segments;
+    // Canonical Simplified Chinese text before optional Traditional conversion.
+    // Engine-local metadata used for learning, deduplication, and dictionary lookup.
+    std::string canonical_text;
+    // Engine-local candidate origin used for promotion, renewal, and competitive demotion.
+    CandidateSource source = CandidateSource::Pinyin;
 
     Candidate() = default;
     Candidate(std::string textValue, std::string annotationValue = {}, bool pinnedValue = false,
-              bool literalValue = false, size_t consumedValue = 0, std::string fullPinyinValue = {})
+              bool literalValue = false, size_t consumedValue = 0, std::string fullPinyinValue = {},
+              std::vector<std::string> wordSegmentsValue = {}, std::string canonicalTextValue = {},
+              CandidateSource sourceValue = CandidateSource::Pinyin)
         : text(std::move(textValue)),
           annotation(std::move(annotationValue)),
           pinned(pinnedValue),
           literal(literalValue),
           consumed_input(consumedValue),
-          full_pinyin(std::move(fullPinyinValue)) {}
+          full_pinyin(std::move(fullPinyinValue)),
+          word_segments(std::move(wordSegmentsValue)),
+          canonical_text(std::move(canonicalTextValue)),
+          source(sourceValue) {}
 
     bool operator==(const Candidate &) const = default;
 };
@@ -170,6 +197,7 @@ struct ConfigSnapshot {
     // installations do not change visual style when the new theme setting is
     // introduced.
     CandidateTheme theme = CandidateTheme::Midnight;
+    AnimationStyle animation_style = AnimationStyle::Pop;
     VoiceTriggerMode voice_trigger = VoiceTriggerMode::PushToTalk;
     bool voice_auto_commit = false;
     // These are portable Fcitx key names (for example "F8" or
@@ -210,7 +238,17 @@ struct Lexeme {
     double base_weight = 0.0;
     uint64_t select_count = 0;
     int64_t last_selected_at = 0;
+    uint64_t negative_count = 0;
 };
+
+// Computes the decayed ranking score for a learned lexeme at the given epoch timestamp.
+double learnedLexemeEffectiveScore(const Lexeme &lexeme, int64_t nowSeconds);
+
+// Reports whether a learned lexeme meets the promotion threshold to rank above system decoding.
+bool isLearnedLexemePromoted(const Lexeme &lexeme, int64_t nowSeconds);
+
+// Reports whether a learned lexeme is in probation (eligible for slot #2 exposure only).
+bool isLearnedLexemeProbation(const Lexeme &lexeme, int64_t nowSeconds);
 
 struct InputPreference {
     std::string token;

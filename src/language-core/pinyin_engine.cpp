@@ -22,6 +22,11 @@ namespace {
 
 constexpr size_t kDefaultNBest = 32;
 constexpr size_t kDefaultBeamSize = 32;
+constexpr size_t kDefaultFrameSize = 500;
+constexpr size_t kMinLearnedUserDictChars = 2;
+constexpr size_t kMaxLearnedUserDictChars = 4;
+constexpr size_t kMaxExplicitUserDictChars = 8;
+constexpr auto kUserModelSchemaMarker = ".model_v2";
 
 std::optional<libime::ShuangpinBuiltinProfile> toBuiltinShuangpin(PinyinScheme scheme) {
     switch (scheme) {
@@ -62,6 +67,119 @@ libime::PinyinFuzzyFlags buildFuzzyFlags(const FuzzyPinyinConfig &fuzzy, bool sh
     return flags;
 }
 
+libime::PinyinFuzzyFlags buildCleanFuzzyFlags(const FuzzyPinyinConfig &fuzzy, bool shuangpin) {
+    using libime::PinyinFuzzyFlag;
+    auto flags = buildFuzzyFlags(fuzzy, shuangpin);
+    flags &= ~libime::PinyinFuzzyFlags{
+        PinyinFuzzyFlag::CommonTypo,
+        PinyinFuzzyFlag::AdvancedTypo,
+        PinyinFuzzyFlag::PartialFinal,
+        PinyinFuzzyFlag::PartialSp,
+    };
+    return flags;
+}
+
+std::vector<std::string_view> splitSyllables(std::string_view fullPinyin) {
+    std::vector<std::string_view> parts;
+    size_t start = 0;
+    while (start <= fullPinyin.size()) {
+        const size_t sep = fullPinyin.find('\'', start);
+        if (sep == std::string_view::npos) {
+            if (start < fullPinyin.size()) parts.push_back(fullPinyin.substr(start));
+            break;
+        }
+        if (sep > start) parts.push_back(fullPinyin.substr(start, sep - start));
+        start = sep + 1;
+    }
+    return parts;
+}
+
+bool matchesFullSyllable(const libime::MatchedPinyinSyllables &matched,
+                         libime::PinyinInitial expectedInitial,
+                         libime::PinyinFinal expectedFinal) {
+    for (const auto &[initial, finals] : matched) {
+        if (initial != expectedInitial) continue;
+        for (const auto &[finalValue, isFuzzy] : finals) {
+            (void)isFuzzy;
+            if (finalValue == expectedFinal) return true;
+        }
+    }
+    return false;
+}
+
+bool initialsMatchFuzzy(libime::PinyinInitial actual, libime::PinyinInitial expected,
+                        libime::PinyinFuzzyFlags flags) {
+    if (actual == expected) return true;
+    using libime::PinyinFuzzyFlag;
+    using libime::PinyinInitial;
+    const auto pairMatches = [&](PinyinInitial a, PinyinInitial b, PinyinFuzzyFlag flag) {
+        return flags.test(flag) && ((actual == a && expected == b) || (actual == b && expected == a));
+    };
+    return pairMatches(PinyinInitial::Z, PinyinInitial::ZH, PinyinFuzzyFlag::Z_ZH) ||
+           pairMatches(PinyinInitial::C, PinyinInitial::CH, PinyinFuzzyFlag::C_CH) ||
+           pairMatches(PinyinInitial::S, PinyinInitial::SH, PinyinFuzzyFlag::S_SH) ||
+           pairMatches(PinyinInitial::L, PinyinInitial::N, PinyinFuzzyFlag::L_N) ||
+           pairMatches(PinyinInitial::F, PinyinInitial::H, PinyinFuzzyFlag::F_H);
+}
+
+bool matchesInitialOnly(std::string_view segment,
+                        libime::PinyinInitial expectedInitial,
+                        std::string_view expectedText,
+                        libime::PinyinFuzzyFlags cleanFlags) {
+    if (segment.empty()) return false;
+    if (expectedInitial == libime::PinyinInitial::Zero) {
+        return segment.size() == 1 && !expectedText.empty() && segment.front() == expectedText.front();
+    }
+    const auto parsed = libime::PinyinEncoder::stringToInitial(std::string(segment));
+    if (parsed == libime::PinyinInitial::Invalid || parsed == libime::PinyinInitial::Zero) return false;
+    return initialsMatchFuzzy(parsed, expectedInitial, cleanFlags);
+}
+
+bool graphMatchesExpected(const libime::SegmentGraph &graph,
+                          const std::vector<char> &encoded,
+                          const std::vector<std::string_view> &expectedTexts,
+                          const libime::ShuangpinProfile *shuangpinProfile,
+                          libime::PinyinFuzzyFlags cleanFlags,
+                          bool jianpinOnly) {
+    const size_t totalLen = graph.size();
+    const size_t syllableCount = expectedTexts.size();
+    if (totalLen == 0 || syllableCount == 0 || encoded.size() != syllableCount * 2) return false;
+
+    std::vector<std::vector<uint8_t>> reachable(totalLen + 1, std::vector<uint8_t>(syllableCount + 1, 0));
+    reachable[0][0] = 1;
+
+    for (size_t pos = 0; pos < totalLen; ++pos) {
+        const auto nodes = graph.nodes(pos);
+        if (nodes.empty()) continue;
+        const auto &node = nodes.front();
+        for (size_t syl = 0; syl <= syllableCount; ++syl) {
+            if (!reachable[pos][syl]) continue;
+            for (const auto &next : node.nexts()) {
+                const size_t nextPos = next.index();
+                const auto seg = graph.segment(pos, nextPos);
+                if (seg == "'") {
+                    reachable[nextPos][syl] = 1;
+                    continue;
+                }
+                if (syl >= syllableCount) continue;
+                const auto expectedInitial = static_cast<libime::PinyinInitial>(encoded[syl * 2]);
+                const auto expectedFinal = static_cast<libime::PinyinFinal>(encoded[syl * 2 + 1]);
+                bool ok = false;
+                if (jianpinOnly) {
+                    ok = matchesInitialOnly(seg, expectedInitial, expectedTexts[syl], cleanFlags);
+                } else {
+                    const auto matched = shuangpinProfile
+                                             ? libime::PinyinEncoder::shuangpinToSyllables(seg, *shuangpinProfile, cleanFlags)
+                                             : libime::PinyinEncoder::stringToSyllables(seg, cleanFlags);
+                    ok = matchesFullSyllable(matched, expectedInitial, expectedFinal);
+                }
+                if (ok) reachable[nextPos][syl + 1] = 1;
+            }
+        }
+    }
+    return reachable[totalLen][syllableCount] != 0;
+}
+
 bool isAllHan(std::string_view text) {
     if (text.empty()) return false;
     for (const auto ch : fcitx::utf8::MakeUTF8CharRange(text)) {
@@ -70,6 +188,16 @@ bool isAllHan(std::string_view text) {
         if (!han) return false;
     }
     return true;
+}
+
+bool isHanWordForPrediction(std::string_view word) {
+    if (word.empty()) return false;
+    for (const auto ch : fcitx::utf8::MakeUTF8CharRange(word)) {
+        const bool han = (ch >= 0x3400 && ch <= 0x9FFF) || (ch >= 0xF900 && ch <= 0xFAFF) ||
+                         (ch >= 0x20000 && ch <= 0x323AF);
+        if (han) return true;
+    }
+    return false;
 }
 
 bool isLowerAsciiPinyin(std::string_view text) {
@@ -120,6 +248,7 @@ PinyinEngine::PinyinEngine(std::filesystem::path systemDictionary,
     ime_ = std::make_unique<libime::PinyinIME>(std::move(dictionary), std::move(model));
     ime_->setNBest(kDefaultNBest);
     ime_->setBeamSize(kDefaultBeamSize);
+    ime_->setFrameSize(kDefaultFrameSize);
 
     // Load CJK Extension B when installed alongside sc.dict.
     const auto extb = systemDictionary.parent_path() / "extb.dict";
@@ -187,28 +316,46 @@ PinyinDecodeResult PinyinEngine::decode(std::string_view input) const {
             fullPinyin = context.candidateFullPinyin(candidate);
         } catch (...) {
         }
+        std::vector<std::string> wordSegments;
+        wordSegments.reserve(candidate.sentence().size());
+        for (const auto *node : candidate.sentence()) {
+            if (node && !node->word().empty()) {
+                wordSegments.emplace_back(node->word());
+            }
+        }
         auto &bucket = (consumed == input.size()) ? result.sentences : result.prefixes;
-        bucket.push_back({output, "拼音", false, false, consumed, std::move(fullPinyin)});
+        bucket.push_back({output, "拼音", false, false, consumed, std::move(fullPinyin),
+                          std::move(wordSegments), output, CandidateSource::Pinyin});
     }
     return result;
 }
 
 void PinyinEngine::learnWord(std::string_view fullPinyin, std::string_view output,
-                             const std::vector<std::string> &segments) {
+                             const std::vector<std::string> &segments,
+                             bool addToUserDict) {
     if (!ime_ || output.empty()) return;
 
-    if (!fullPinyin.empty() && isAllHan(output)) {
-        try {
-            if (countSyllables(fullPinyin) == fcitx::utf8::length(output)) {
+    if (addToUserDict && !fullPinyin.empty() && isAllHan(output)) {
+        const size_t charCount = fcitx::utf8::length(output);
+        if (charCount >= kMinLearnedUserDictChars && charCount <= kMaxLearnedUserDictChars &&
+            countSyllables(fullPinyin) == charCount && !isKnownWord(fullPinyin, output)) {
+            try {
                 ime_->dict()->addWord(libime::PinyinDictionary::UserDict, fullPinyin, output);
                 dirty_ = true;
+            } catch (...) {
             }
-        } catch (...) {
         }
     }
 
-    if (!segments.empty()) {
-        ime_->model()->history().add(segments);
+    std::vector<std::string> cleanSegments;
+    cleanSegments.reserve(segments.size());
+    for (const auto &segment : segments) {
+        if (!segment.empty() && isAllHan(segment)) {
+            cleanSegments.push_back(segment);
+        }
+    }
+    if (!cleanSegments.empty()) {
+        ime_->model()->history().add(cleanSegments);
         dirty_ = true;
     } else if (isAllHan(output)) {
         ime_->model()->history().add(std::vector<std::string>{std::string(output)});
@@ -216,13 +363,55 @@ void PinyinEngine::learnWord(std::string_view fullPinyin, std::string_view outpu
     }
 }
 
-void PinyinEngine::syncUserLexeme(std::string_view reading, std::string_view output) {
+void PinyinEngine::syncUserLexeme(std::string_view reading, std::string_view output,
+                                  bool explicitUserWord, bool promoted) {
     if (!ime_ || reading.empty() || output.empty() || !isAllHan(output) || !isLowerAsciiPinyin(reading)) return;
+    const size_t charCount = fcitx::utf8::length(output);
+    const size_t maxChars = explicitUserWord ? kMaxExplicitUserDictChars : kMaxLearnedUserDictChars;
+    if (charCount < kMinLearnedUserDictChars || charCount > maxChars) return;
+    if (!explicitUserWord && !promoted) return;
+
     const auto fullPinyin = inferFullPinyin(reading, output);
     if (fullPinyin.empty()) return;
+    if (!explicitUserWord && isKnownWord(fullPinyin, output)) return;
     try {
         ime_->dict()->addWord(libime::PinyinDictionary::UserDict, fullPinyin, output);
     } catch (...) {
+    }
+}
+
+bool PinyinEngine::isCleanPinyinMatch(std::string_view reading, std::string_view output,
+                                      std::string_view fullPinyin) const {
+    if (!ime_ || reading.empty() || output.empty() || !isAllHan(output) || !isLowerAsciiPinyin(reading)) {
+        return false;
+    }
+    const size_t charCount = fcitx::utf8::length(output);
+    if (charCount == 0 || charCount > 16) return false;
+
+    std::string resolved(fullPinyin);
+    if (resolved.empty()) resolved = inferFullPinyin(reading, output);
+    if (resolved.empty()) return false;
+
+    const auto expectedTexts = splitSyllables(resolved);
+    if (expectedTexts.size() != charCount) return false;
+
+    try {
+        const auto encoded = libime::PinyinEncoder::encodeFullPinyin(resolved);
+        if (encoded.size() != charCount * 2) return false;
+
+        const bool shuangpin = isShuangpin() && ime_->shuangpinProfile() != nullptr;
+        const auto cleanFlags = buildCleanFuzzyFlags(fuzzy_, shuangpin);
+        if (shuangpin) {
+            const auto &profile = *ime_->shuangpinProfile();
+            const auto graph = libime::PinyinEncoder::parseUserShuangpin(std::string(reading), profile, cleanFlags);
+            return graphMatchesExpected(graph, encoded, expectedTexts, &profile, cleanFlags, false);
+        }
+
+        const auto graph = libime::PinyinEncoder::parseUserPinyin(std::string(reading), cleanFlags);
+        if (graphMatchesExpected(graph, encoded, expectedTexts, nullptr, cleanFlags, false)) return true;
+        return graphMatchesExpected(graph, encoded, expectedTexts, nullptr, cleanFlags, true);
+    } catch (...) {
+        return false;
     }
 }
 
@@ -256,22 +445,50 @@ void PinyinEngine::saveUserModel() const {
     writeAtomicFile(persistence_dir_ / "user.history", [this](std::ostream &out) {
         ime_->model()->save(out);
     });
+    writeAtomicFile(persistence_dir_ / kUserModelSchemaMarker, [](std::ostream &out) {
+        out << "2\n";
+    });
     dirty_ = false;
 }
 
-std::vector<Candidate> PinyinEngine::predict(const std::vector<std::string> &recentWords, size_t limit) const {
+std::vector<Candidate> PinyinEngine::predict(const std::vector<std::string> &recentWords,
+                                             std::string_view lastFullPinyin,
+                                             size_t limit) const {
     std::vector<Candidate> result;
     if (!prediction_ || recentWords.empty() || limit == 0) return result;
+    const size_t queryLimit = std::max<size_t>(limit * 3, 12);
+    const auto appendWord = [&](const std::string &word) {
+        if (result.size() >= limit || !isHanWordForPrediction(word)) return;
+        for (const auto &existing : result) {
+            if (existing.text == word) return;
+        }
+        result.push_back({word, "联想", false, false, 0, {}, {}, word, CandidateSource::Prediction});
+    };
+
     try {
-        const auto predicted = prediction_->predict(recentWords, limit);
-        result.reserve(predicted.size());
-        for (const auto &word : predicted) {
-            if (!word.empty()) result.push_back({word, "联想", false, false, 0, {}});
+        if (!lastFullPinyin.empty()) {
+            const auto encoded = libime::PinyinEncoder::encodeFullPinyin(lastFullPinyin);
+            if (!encoded.empty()) {
+                const std::string_view encodedView(encoded.data(), encoded.size());
+                const auto predicted = prediction_->predict(ime_->model()->beginState(), recentWords, encodedView, queryLimit);
+                for (const auto &[word, source] : predicted) {
+                    (void)source;
+                    appendWord(word);
+                }
+            }
+        }
+        if (result.size() < limit) {
+            const auto predicted = prediction_->predict(recentWords, queryLimit);
+            for (const auto &word : predicted) {
+                appendWord(word);
+            }
         }
     } catch (...) {
     }
     return result;
 }
+
+bool PinyinEngine::needsMigrationSave() const { return migrated_from_legacy_; }
 
 bool PinyinEngine::ready() const { return ime_ != nullptr; }
 
@@ -317,6 +534,26 @@ std::string PinyinEngine::inferFullPinyin(std::string_view reading, std::string_
     return {};
 }
 
+bool PinyinEngine::isKnownWord(std::string_view fullPinyin, std::string_view output) const {
+    if (!ime_ || fullPinyin.empty() || output.empty()) return false;
+    try {
+        const auto encoded = libime::PinyinEncoder::encodeFullPinyin(fullPinyin);
+        if (encoded.empty()) return false;
+        bool found = false;
+        ime_->dict()->matchWords(encoded.data(), encoded.size(),
+                                 [&](std::string_view, std::string_view hanzi, float) {
+                                     if (hanzi == output) {
+                                         found = true;
+                                         return false;
+                                     }
+                                     return true;
+                                 });
+        return found;
+    } catch (...) {
+        return false;
+    }
+}
+
 void PinyinEngine::loadExtraDictionaries(const std::vector<std::filesystem::path> &extraDictDirs) {
     std::set<std::filesystem::path> seenFiles;
     for (const auto &dir : extraDictDirs) {
@@ -351,7 +588,18 @@ void PinyinEngine::loadExtraDictionaries(const std::vector<std::filesystem::path
 
 void PinyinEngine::loadUserModel() {
     if (!ime_ || persistence_dir_.empty()) return;
+    const auto marker = persistence_dir_ / kUserModelSchemaMarker;
     const auto userDict = persistence_dir_ / "user.dict";
+    const auto userHistory = persistence_dir_ / "user.history";
+    if (!std::filesystem::exists(marker)) {
+        // Skip loading legacy v1 user.dict/user.history that stored unsegmented sentences
+        // and single characters in UserDict; refreshUserLexicon rebuilds clean entries from user.db.
+        if (std::filesystem::exists(userDict) || std::filesystem::exists(userHistory)) {
+            dirty_ = true;
+            migrated_from_legacy_ = true;
+        }
+        return;
+    }
     if (std::filesystem::exists(userDict)) {
         try {
             ime_->dict()->load(libime::PinyinDictionary::UserDict, userDict.c_str(),
@@ -359,7 +607,6 @@ void PinyinEngine::loadUserModel() {
         } catch (...) {
         }
     }
-    const auto userHistory = persistence_dir_ / "user.history";
     if (std::filesystem::exists(userHistory)) {
         try {
             std::ifstream in(userHistory, std::ios::binary);

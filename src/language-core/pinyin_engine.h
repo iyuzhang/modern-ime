@@ -40,12 +40,18 @@ public:
     // Decodes an ASCII pinyin or Shuangpin buffer into sentences, prefixes, and segmented preedit.
     PinyinDecodeResult decode(std::string_view input) const;
 
-    // Teaches UserDict and HistoryBigram immediately after a Chinese commit.
+    // Teaches HistoryBigram with word segments and optionally adds a new custom word to UserDict.
     void learnWord(std::string_view fullPinyin, std::string_view output,
-                   const std::vector<std::string> &segments = {});
+                   const std::vector<std::string> &segments = {},
+                   bool addToUserDict = false);
 
-    // Injects a user lexeme into UserDict when its reading can be segmented into full pinyin.
-    void syncUserLexeme(std::string_view reading, std::string_view output);
+    // Injects a qualifying user lexeme into UserDict when its reading can be segmented into full pinyin.
+    void syncUserLexeme(std::string_view reading, std::string_view output,
+                        bool explicitUserWord = false, bool promoted = false);
+
+    // Reports whether reading cleanly matches output without typo correction or half-truncated finals.
+    bool isCleanPinyinMatch(std::string_view reading, std::string_view output,
+                            std::string_view fullPinyin = {}) const;
 
     // Removes a word from UserDict and forgets it from HistoryBigram.
     void forgetWord(std::string_view fullPinyin, std::string_view output);
@@ -56,8 +62,13 @@ public:
     // Persists UserDict and HistoryBigram atomically if modified since last save.
     void saveUserModel() const;
 
-    // Predicts likely next words from recent committed Chinese words.
-    std::vector<Candidate> predict(const std::vector<std::string> &recentWords, size_t limit) const;
+    // Predicts likely next words from recent committed Chinese word segments and last word pinyin.
+    std::vector<Candidate> predict(const std::vector<std::string> &recentWords,
+                                   std::string_view lastFullPinyin,
+                                   size_t limit) const;
+
+    // Reports whether a legacy user model migration requires saving clean model files.
+    bool needsMigrationSave() const;
 
     // Reports whether the underlying libime engine is initialized.
     bool ready() const;
@@ -75,6 +86,7 @@ public:
     std::string inferFullPinyin(std::string_view reading, std::string_view output) const;
 
 private:
+    bool isKnownWord(std::string_view fullPinyin, std::string_view output) const;
     void loadExtraDictionaries(const std::vector<std::filesystem::path> &extraDictDirs);
     void loadUserModel();
 
@@ -88,6 +100,7 @@ private:
     PinyinScheme scheme_ = PinyinScheme::FullPinyin;
     FuzzyPinyinConfig fuzzy_{};
     mutable bool dirty_ = false;
+    bool migrated_from_legacy_ = false;
 };
 
 } // namespace modernime

@@ -17,7 +17,33 @@ namespace {
 
 constexpr size_t kCandidatePageCount = 5;
 constexpr size_t kMaxRecentChineseWords = 3;
+constexpr size_t kMinLearnedHanChars = 2;
+constexpr size_t kMaxLearnedHanChars = 8;
+constexpr size_t kMaxAutoUserDictChars = 4;
+constexpr uint64_t kPendingCommitFlushDelayUs = 1'500'000;
 constexpr auto kShiftTapMaxDuration = std::chrono::milliseconds(300);
+
+std::string canonicalTextOf(const Candidate &candidate) {
+    return candidate.canonical_text.empty() ? candidate.text : candidate.canonical_text;
+}
+
+bool isAllHanText(std::string_view text) {
+    if (text.empty()) return false;
+    for (const auto ch : fcitx::utf8::MakeUTF8CharRange(text)) {
+        if (!isHanChar(ch)) return false;
+    }
+    return true;
+}
+
+std::string joinFullPinyin(const std::vector<CompositionState::SelectedSegment> &segments) {
+    std::string result;
+    for (const auto &segment : segments) {
+        if (segment.full_pinyin.empty()) continue;
+        if (!result.empty()) result.push_back('\'');
+        result += segment.full_pinyin;
+    }
+    return result;
+}
 
 std::string withContextSpacing(fcitx::InputContext *context, std::string text, bool enabled) {
     if (!enabled || text.empty()) return text;
@@ -81,6 +107,24 @@ bool isNonLearnableAnnotation(std::string_view annotation) {
            annotation == "符号" || annotation == "单位";
 }
 
+std::string trailingWordFullPinyin(std::string_view fullPinyin, std::string_view tailWord) {
+    if (fullPinyin.empty() || tailWord.empty()) return {};
+    const size_t tailSyllables = fcitx::utf8::length(tailWord);
+    if (tailSyllables == 0) return {};
+    size_t count = 1;
+    size_t pos = fullPinyin.size();
+    while (pos > 0) {
+        const size_t sep = fullPinyin.rfind('\'', pos - 1);
+        if (count == tailSyllables) {
+            return std::string(sep == std::string_view::npos ? fullPinyin : fullPinyin.substr(sep + 1));
+        }
+        if (sep == std::string_view::npos) break;
+        ++count;
+        pos = sep;
+    }
+    return count == tailSyllables ? std::string(fullPinyin) : std::string{};
+}
+
 fcitx::Text buildClientPreedit(const std::string &selectedText, const std::string &displayBuffer, int cursorByte) {
     fcitx::Text preedit;
     if (!selectedText.empty()) {
@@ -103,6 +147,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->buffer_cursor = 0;
     current->segmented_preedit.clear();
     current->selected_text.clear();
+    current->selected_canonical_text.clear();
     current->selected_reading.clear();
     current->selected_full_pinyin.clear();
     current->selected_words.clear();
@@ -112,6 +157,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->single_char_only = false;
     current->literal_prefix = false;
     current->literal_passthrough = false;
+    current->passthrough_length = 0;
     if (resetContextMemory) {
         current->last_commit_was_ascii_word = false;
         current->last_commit_was_digit = false;
@@ -152,15 +198,17 @@ void ModernEngine::eraseComposition(fcitx::InputContext *context, bool wholeSyll
             --current->buffer_cursor;
         }
     } else if (current->buffer.empty() && !current->selected_segments.empty()) {
-        const auto [textSize, readingSize] = current->selected_segments.back();
-        const auto readingStart = current->selected_reading.size() - readingSize;
+        const auto segment = current->selected_segments.back();
+        const auto readingStart = current->selected_reading.size() - segment.reading_size;
         current->buffer = current->selected_reading.substr(readingStart);
         current->buffer_cursor = current->buffer.size();
         current->selected_reading.resize(readingStart);
-        current->selected_text.resize(current->selected_text.size() - textSize);
+        current->selected_text.resize(current->selected_text.size() - segment.text_size);
+        current->selected_canonical_text.resize(current->selected_canonical_text.size() - segment.canonical_size);
         current->selected_segments.pop_back();
-        if (!current->selected_words.empty()) current->selected_words.pop_back();
-        current->selected_full_pinyin.clear();
+        const size_t popCount = std::min(segment.word_count, current->selected_words.size());
+        current->selected_words.resize(current->selected_words.size() - popCount);
+        current->selected_full_pinyin = joinFullPinyin(current->selected_segments);
     }
 
     if (current->hasComposition()) update(context);
@@ -226,11 +274,13 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
 
     if (allowAutoCommit && current->selected_text.empty() &&
         language_.shouldAutoCommitLiteral(current->buffer, features, current->candidates)) {
+        const size_t committedLength = current->buffer.size();
         const auto text = withContextSpacing(context, language_.normalizeForCommit(current->buffer), config_.insert_spacing);
         context->commitString(text);
         clear(context);
         auto *after = state(context);
         after->literal_passthrough = true;
+        after->passthrough_length = std::max<size_t>(1, committedLength);
         after->last_commit_was_ascii_word = true;
         after->last_commit_was_digit = false;
         return;
@@ -242,8 +292,8 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
     list->setLayoutHint(current->candidate_layout == CandidateLayout::Vertical
                             ? fcitx::CandidateLayoutHint::Vertical
                             : fcitx::CandidateLayoutHint::Horizontal);
-    for (const auto &candidate : current->candidates) {
-        list->append<ModernCandidate>(this, candidate);
+    for (size_t idx = 0; idx < current->candidates.size(); ++idx) {
+        list->append<ModernCandidate>(this, current->candidates[idx], idx);
     }
 
     const auto &displayBuffer = config_.show_segmented_preedit ? current->segmented_preedit : current->buffer;
@@ -268,11 +318,12 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
     if (shouldUseModernUi(context)) publish(context, true);
 }
 
-void ModernEngine::selectCandidate(fcitx::InputContext *context, Candidate candidate) {
+void ModernEngine::selectCandidate(fcitx::InputContext *context, Candidate candidate, size_t globalIndex) {
     auto *current = state(context);
 
     // Handle prediction selection cleanly without touching pinyin composition state.
     if (current->prediction_active && !current->hasComposition()) {
+        flushPendingCommit(context);
         const auto chosen = candidate.text;
         commitComposition(context, chosen, true);
         if (config_.enable_prediction) showPredictions(context);
@@ -283,71 +334,213 @@ void ModernEngine::selectCandidate(fcitx::InputContext *context, Candidate candi
     if (!advance) return;
 
     const auto scope = inputFeatures(context, current).scope;
-    const bool learnable = !candidate.literal && !isNonLearnableAnnotation(candidate.annotation);
-
-    if (learnable) {
-        language_.learnInMemory(advance->selected_reading, candidate.full_pinyin, candidate.text, scope, false,
-                                {candidate.text});
-        recordCommitToService(advance->selected_reading, candidate.text, scope, false);
-        scheduleUserModelSave();
-    } else if (candidate.literal) {
-        // For English prefix completions (e.g. "kuber" -> "kubernetes"), record
-        // preference on the completed word so the incomplete prefix never auto-commits.
-        const std::string &prefToken = (candidate.annotation == "英文" && candidate.text != advance->selected_reading)
-                                           ? candidate.text
-                                           : advance->selected_reading;
-        language_.learnInMemory(prefToken, {}, candidate.text, scope, true);
-        recordCommitToService(prefToken, candidate.text, scope, true);
-    }
+    const std::string canonicalCandidate = canonicalTextOf(candidate);
+    const bool learnable = !candidate.literal && candidate.source != CandidateSource::Special &&
+                           !isNonLearnableAnnotation(candidate.annotation);
+    const std::vector<std::string> candidateSegments =
+        candidate.word_segments.empty() ? std::vector<std::string>{canonicalCandidate} : candidate.word_segments;
 
     current->single_char_only = false;
 
     if (!advance->complete) {
-        current->selected_segments.emplace_back(candidate.text.size(), advance->selected_reading.size());
+        // Defer all persistence until the full composition completes so Escape or
+        // BackSpace during multi-segment editing never pollutes learned history.
+        current->selected_segments.push_back({
+            candidate.text.size(),
+            canonicalCandidate.size(),
+            advance->selected_reading.size(),
+            candidateSegments.size(),
+            candidate.full_pinyin,
+        });
         current->selected_text = advance->composed_text;
+        current->selected_canonical_text += canonicalCandidate;
         current->selected_reading += advance->selected_reading;
-        if (!candidate.full_pinyin.empty()) {
-            if (!current->selected_full_pinyin.empty()) current->selected_full_pinyin.push_back('\'');
-            current->selected_full_pinyin += candidate.full_pinyin;
-        }
-        current->selected_words.push_back(candidate.text);
+        current->selected_full_pinyin = joinFullPinyin(current->selected_segments);
+        for (const auto &segment : candidateSegments) current->selected_words.push_back(segment);
         current->buffer = advance->remaining_input;
         current->buffer_cursor = current->buffer.size();
         update(context);
         return;
     }
 
-    if (!current->selected_text.empty() && learnable) {
-        const auto fullReading = current->selected_reading + advance->selected_reading;
-        std::string fullPinyin = current->selected_full_pinyin;
-        if (!candidate.full_pinyin.empty()) {
-            if (!fullPinyin.empty()) fullPinyin.push_back('\'');
-            fullPinyin += candidate.full_pinyin;
+    std::vector<std::string> committedSegments = current->selected_words;
+    for (const auto &segment : candidateSegments) committedSegments.push_back(segment);
+
+    std::optional<CompositionState::PendingCommit> deferred;
+    if (learnable) {
+        const bool multiSegment = !current->selected_text.empty();
+        CompositionState::PendingCommit pending;
+        pending.scope = scope;
+        pending.literal = false;
+        pending.word_segments = committedSegments;
+
+        if (multiSegment) {
+            pending.reading = current->selected_reading + advance->selected_reading;
+            pending.canonical_text = current->selected_canonical_text + canonicalCandidate;
+            pending.full_pinyin = current->selected_full_pinyin;
+            if (!candidate.full_pinyin.empty()) {
+                if (!pending.full_pinyin.empty()) pending.full_pinyin.push_back('\'');
+                pending.full_pinyin += candidate.full_pinyin;
+            }
+            const size_t charCount = fcitx::utf8::length(pending.canonical_text);
+            const bool cleanMatch = isAllHanText(pending.canonical_text) &&
+                                    charCount >= kMinLearnedHanChars && charCount <= kMaxLearnedHanChars &&
+                                    language_.isCleanPinyinMatch(pending.reading, pending.canonical_text, pending.full_pinyin);
+            pending.record_lexeme = cleanMatch;
+            pending.base_weight = cleanMatch ? 1.0 : 0.0;
+            pending.add_to_user_dict = cleanMatch && charCount <= kMaxAutoUserDictChars;
+            pending.han_chars = charCount;
+        } else {
+            pending.reading = advance->selected_reading;
+            pending.canonical_text = canonicalCandidate;
+            pending.full_pinyin = candidate.full_pinyin;
+            const size_t charCount = fcitx::utf8::length(pending.canonical_text);
+            const bool alreadyTracked = candidate.source == CandidateSource::LearnedPromoted ||
+                                        candidate.source == CandidateSource::LearnedProbation ||
+                                        language_.hasLearnedLexeme(pending.reading, pending.canonical_text);
+            const bool cleanMatch = isAllHanText(pending.canonical_text) &&
+                                    charCount >= kMinLearnedHanChars && charCount <= kMaxLearnedHanChars &&
+                                    language_.isCleanPinyinMatch(pending.reading, pending.canonical_text, pending.full_pinyin);
+            pending.record_lexeme = charCount >= kMinLearnedHanChars && charCount <= kMaxLearnedHanChars &&
+                                    isAllHanText(pending.canonical_text) &&
+                                    (alreadyTracked || (globalIndex > 0 && cleanMatch));
+            pending.was_promoted_learned = candidate.source == CandidateSource::LearnedPromoted;
+            pending.han_chars = charCount;
+            if (globalIndex > 0 && !current->candidates.empty() &&
+                current->candidates.front().source == CandidateSource::LearnedPromoted) {
+                const std::string topCanonical = canonicalTextOf(current->candidates.front());
+                if (topCanonical != pending.canonical_text) {
+                    pending.rival_promoted_output = topCanonical;
+                }
+            }
         }
-        auto words = current->selected_words;
-        words.push_back(candidate.text);
-        language_.learnInMemory(fullReading, fullPinyin, advance->composed_text, scope, false, words);
-        recordCommitToService(fullReading, advance->composed_text, scope, false);
-        scheduleUserModelSave();
+        deferred = std::move(pending);
+    } else if (candidate.literal) {
+        // For English prefix completions (e.g. "kuber" -> "kubernetes"), record
+        // preference on the completed word so the incomplete prefix never auto-commits.
+        const std::string &prefToken = (candidate.annotation == "英文" && candidate.text != advance->selected_reading)
+                                           ? candidate.text
+                                           : advance->selected_reading;
+        CompositionState::PendingCommit pending;
+        pending.reading = prefToken;
+        pending.canonical_text = candidate.text;
+        pending.scope = scope;
+        pending.literal = true;
+        pending.han_chars = fcitx::utf8::length(candidate.text);
+        deferred = std::move(pending);
     }
 
-    commitComposition(context, advance->composed_text, !candidate.literal);
+    const std::string lastWordPinyin =
+        (!candidate.literal && !committedSegments.empty())
+            ? trailingWordFullPinyin(candidate.full_pinyin, committedSegments.back())
+            : std::string{};
+    commitComposition(context, advance->composed_text, !candidate.literal, committedSegments, lastWordPinyin);
+    if (deferred) queuePendingCommit(context, std::move(*deferred));
     if (!candidate.literal && config_.enable_prediction) showPredictions(context);
 }
 
-void ModernEngine::commitComposition(fcitx::InputContext *context, std::string text, bool isChinese) {
+void ModernEngine::queuePendingCommit(fcitx::InputContext *context, CompositionState::PendingCommit commit) {
+    flushPendingCommit(context);
+    auto *current = state(context);
+    current->pending_commit = std::move(commit);
+    auto contextRef = context->watch();
+    current->pending_commit_timer = instance_->eventLoop().addTimeEvent(
+        CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + kPendingCommitFlushDelayUs, 0,
+        [this, contextRef](fcitx::EventSourceTime *, uint64_t) {
+            if (auto *live = contextRef.get()) flushPendingCommit(live);
+            return true;
+        });
+    current->pending_commit_timer->setOneShot();
+}
+
+void ModernEngine::flushPendingCommit(fcitx::InputContext *context) {
+    auto *current = state(context);
+    current->pending_commit_timer.reset();
+    if (!current->pending_commit) return;
+    auto pending = std::move(*current->pending_commit);
+    current->pending_commit.reset();
+    if (pending.cancelled) return;
+
+    if (!pending.rival_promoted_output.empty()) {
+        language_.penalizeInMemory(pending.reading, pending.rival_promoted_output);
+        recordPenalizeToService(pending.reading, pending.rival_promoted_output);
+    }
+    language_.learnInMemory(pending.reading, pending.full_pinyin, pending.canonical_text, pending.scope,
+                            pending.literal, pending.word_segments, pending.add_to_user_dict,
+                            pending.record_lexeme, pending.base_weight);
+    recordCommitToService(pending.reading, pending.canonical_text, pending.scope, pending.literal,
+                          pending.record_lexeme, pending.base_weight);
+    if (!pending.literal) scheduleUserModelSave();
+}
+
+bool ModernEngine::handlePendingCommitKey(fcitx::InputContext *context, const fcitx::KeyEvent &event,
+                                          bool shortcutModifier) {
+    auto *current = state(context);
+    if (!current->pending_commit || current->hasComposition()) return false;
+    const auto key = event.key();
+    if (key.isModifier()) return false;
+
+    if (!shortcutModifier && key.check(FcitxKey_BackSpace)) {
+        auto &pending = *current->pending_commit;
+        ++pending.backspaces_seen;
+        if (pending.backspaces_seen > pending.trailing_punc_chars) {
+            pending.cancelled = true;
+            current->pending_commit_timer.reset();
+        }
+        if (pending.was_promoted_learned && !pending.penalized && pending.han_chars > 0 &&
+            pending.backspaces_seen >= pending.trailing_punc_chars + pending.han_chars) {
+            language_.penalizeInMemory(pending.reading, pending.canonical_text);
+            recordPenalizeToService(pending.reading, pending.canonical_text);
+            pending.penalized = true;
+            current->pending_commit.reset();
+        }
+        return false;
+    }
+
+    const bool undoShortcut = shortcutModifier && (key.sym() == FcitxKey_BackSpace || key.sym() == FcitxKey_z || key.sym() == FcitxKey_Z);
+    if (undoShortcut) {
+        current->pending_commit->cancelled = true;
+        current->pending_commit_timer.reset();
+        current->pending_commit.reset();
+        return false;
+    }
+
+    // Allow immediate trailing punctuation right after a commit without prematurely flushing.
+    const auto utf8 = fcitx::Key::keySymToUTF8(key.sym());
+    const bool isStandalonePunctuation = !shortcutModifier && utf8.size() == 1 &&
+                                         std::ispunct(static_cast<unsigned char>(utf8.front()));
+    if (isStandalonePunctuation && current->pending_commit->trailing_punc_chars < 2) {
+        ++current->pending_commit->trailing_punc_chars;
+        return false;
+    }
+
+    flushPendingCommit(context);
+    return false;
+}
+
+void ModernEngine::commitComposition(fcitx::InputContext *context, std::string text, bool isChinese,
+                                     const std::vector<std::string> &wordSegments,
+                                     std::string lastFullPinyin) {
     auto *current = state(context);
     text = language_.normalizeForCommit(text);
     text = withContextSpacing(context, std::move(text), config_.insert_spacing);
     context->commitString(text);
 
     if (isChinese && !text.empty()) {
-        current->recent_chinese_words.push_back(text);
+        if (!wordSegments.empty()) {
+            for (const auto &segment : wordSegments) {
+                if (!segment.empty()) current->recent_chinese_words.push_back(segment);
+            }
+        } else {
+            current->recent_chinese_words.push_back(text);
+        }
         while (current->recent_chinese_words.size() > kMaxRecentChineseWords) {
             current->recent_chinese_words.erase(current->recent_chinese_words.begin());
         }
+        current->last_chinese_full_pinyin = std::move(lastFullPinyin);
     } else {
         current->recent_chinese_words.clear();
+        current->last_chinese_full_pinyin.clear();
     }
 
     const bool endedAsciiWord = !isChinese && !text.empty() && std::isalpha(static_cast<unsigned char>(text.back()));
@@ -360,7 +553,9 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
 void ModernEngine::showPredictions(fcitx::InputContext *context) {
     auto *current = state(context);
     if (current->recent_chinese_words.empty()) return;
-    auto predicted = language_.predictNext(current->recent_chinese_words, static_cast<size_t>(current->candidate_page_size));
+    auto predicted = language_.predictNext(current->recent_chinese_words,
+                                           static_cast<size_t>(current->candidate_page_size),
+                                           current->last_chinese_full_pinyin);
     if (predicted.empty()) return;
 
     current->prediction_active = true;
@@ -371,8 +566,8 @@ void ModernEngine::showPredictions(fcitx::InputContext *context) {
     list->setLayoutHint(current->candidate_layout == CandidateLayout::Vertical
                             ? fcitx::CandidateLayoutHint::Vertical
                             : fcitx::CandidateLayoutHint::Horizontal);
-    for (const auto &candidate : current->candidates) {
-        list->append<ModernCandidate>(this, candidate);
+    for (size_t idx = 0; idx < current->candidates.size(); ++idx) {
+        list->append<ModernCandidate>(this, current->candidates[idx], idx);
     }
     context->inputPanel().setPreedit(fcitx::Text{});
     context->inputPanel().setClientPreedit(fcitx::Text{});
@@ -422,6 +617,7 @@ bool ModernEngine::handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEve
     current->manual_chinese = false;
     current->literal_prefix = false;
     current->literal_passthrough = false;
+    current->passthrough_length = 0;
     context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
     instance_->showInputMethodInformation(context);
     return true;
@@ -439,6 +635,7 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
             current->manual_chinese = !current->manual_chinese;
             current->literal_prefix = false;
             current->literal_passthrough = false;
+            current->passthrough_length = 0;
             if (!current->voice_session_id.empty()) cancelVoice(context);
             if (current->hasComposition()) update(context);
             else clear(context);
@@ -524,8 +721,9 @@ bool ModernEngine::forgetCandidateAt(fcitx::InputContext *context,
     const auto *candidate = candidateDataAt(list, index);
     if (!candidate || candidate->literal) return false;
 
-    language_.forgetInMemory(current->buffer, candidate->full_pinyin, candidate->text);
-    recordForgetToService(current->buffer, candidate->text);
+    const std::string canonical = canonicalTextOf(*candidate);
+    language_.forgetInMemory(current->buffer, candidate->full_pinyin, canonical);
+    recordForgetToService(current->buffer, canonical);
     scheduleUserModelSave();
     update(context, false);
     return true;
@@ -573,9 +771,11 @@ bool ModernEngine::handleBracketCharSelection(fcitx::InputContext *context, fcit
 
     Candidate singleChar = *choice;
     singleChar.text = selectFirst ? firstUtf8Char(choice->text) : lastUtf8Char(choice->text);
+    singleChar.canonical_text = singleChar.text;
     singleChar.full_pinyin.clear();
     singleChar.annotation = "定字";
-    selectCandidate(context, std::move(singleChar));
+    singleChar.source = CandidateSource::Special;
+    selectCandidate(context, std::move(singleChar), static_cast<size_t>(selected));
     event.filterAndAccept();
     return true;
 }
@@ -652,6 +852,9 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
             // Commit ASCII punctuation on the same FIFO channel as the preceding
             // candidate text to prevent X11 out-of-order character delivery.
             context->commitString(std::string(1, ascii));
+        }
+        if (current->pending_commit) {
+            ++current->pending_commit->trailing_punc_chars;
         }
         current->last_commit_was_ascii_word = false;
         current->last_commit_was_digit = false;

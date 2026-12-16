@@ -90,11 +90,21 @@ ModernEngine::ModernEngine(fcitx::Instance *instance)
     lexicon_changed_slot_ = bus_.addMatch(
         fcitx::dbus::MatchRule(std::string{}, kServicePath, kServiceName, "LexiconChanged"),
         [this](fcitx::dbus::Message &) {
-            // Skip redundant full SQLite reload triggered by our own local commit echo.
+            // Skip redundant full SQLite reloads triggered by our own local D-Bus writes.
             const auto elapsed = std::chrono::steady_clock::now() - last_local_commit_;
-            if (last_local_commit_.time_since_epoch().count() != 0 && elapsed < std::chrono::milliseconds(150)) {
+            if (pending_local_lexicon_events_ > 0 && elapsed < std::chrono::milliseconds(500)) {
+                --pending_local_lexicon_events_;
                 return true;
             }
+            pending_local_lexicon_events_ = 0;
+            scheduleLexiconRefresh();
+            return true;
+        });
+    learned_cleared_slot_ = bus_.addMatch(
+        fcitx::dbus::MatchRule(std::string{}, kServicePath, kServiceName, "LearnedCleared"),
+        [this](fcitx::dbus::Message &) {
+            pending_local_lexicon_events_ = 0;
+            language_.clearUserModel();
             scheduleLexiconRefresh();
             return true;
         });
@@ -117,6 +127,10 @@ ModernEngine::ModernEngine(fcitx::Instance *instance)
 }
 
 ModernEngine::~ModernEngine() {
+    instance_->inputContextManager().foreach([this](fcitx::InputContext *ic) {
+        flushPendingCommit(ic);
+        return true;
+    });
     language_.saveUserModel();
 }
 
@@ -130,6 +144,7 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
     current->focus_generation++;
     current->literal_prefix = false;
     current->literal_passthrough = false;
+    current->passthrough_length = 0;
     current->last_commit_was_ascii_word = false;
     current->last_commit_was_digit = false;
     if (config_.input_mode != InputMode::Auto) current->manual_chinese = false;
@@ -139,6 +154,7 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
 
 void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *context = event.inputContext();
+    flushPendingCommit(context);
     auto *current = state(context);
     current->raw_commit_key.reset();
     current->voice_pressed_key.reset();
@@ -149,6 +165,7 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
     current->pending_voice_commit.reset();
     current->punctuation.resetQuotes();
     current->recent_chinese_words.clear();
+    current->last_chinese_full_pinyin.clear();
     cancelVoice(context);
     clear(context, true);
 }
@@ -250,14 +267,24 @@ void ModernEngine::scheduleLexiconRefresh() {
 }
 
 void ModernEngine::recordCommitToService(const std::string &reading, const std::string &text,
-                                         const std::string &scope, bool literal) {
+                                         const std::string &scope, bool literal,
+                                         bool recordLexeme, double baseWeight) {
     last_local_commit_ = std::chrono::steady_clock::now();
-    auto message = bus_.createMethodCall(kServiceName, kServicePath, kServiceName, "RecordCommit");
-    (message << reading << text << scope << literal).send();
+    ++pending_local_lexicon_events_;
+    auto message = bus_.createMethodCall(kServiceName, kServicePath, kServiceName, "RecordCommitV2");
+    (message << reading << text << scope << literal << recordLexeme << baseWeight).send();
+}
+
+void ModernEngine::recordPenalizeToService(const std::string &reading, const std::string &text) {
+    last_local_commit_ = std::chrono::steady_clock::now();
+    ++pending_local_lexicon_events_;
+    auto message = bus_.createMethodCall(kServiceName, kServicePath, kServiceName, "PenalizeLexeme");
+    (message << reading << text).send();
 }
 
 void ModernEngine::recordForgetToService(const std::string &reading, const std::string &text) {
     last_local_commit_ = std::chrono::steady_clock::now();
+    ++pending_local_lexicon_events_;
     auto message = bus_.createMethodCall(kServiceName, kServicePath, kServiceName, "ForgetCandidate");
     (message << reading << text).send();
 }
@@ -332,6 +359,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if (event.isRelease()) return;
 
     const bool shortcutModifier = hasShortcutModifier(event);
+    handlePendingCommitKey(context, event, shortcutModifier);
     const bool shiftedLetter = (current->shift_pressed || event.rawKey().states().test(fcitx::KeyState::Shift) ||
                                 event.origKey().states().test(fcitx::KeyState::Shift) || key.isUAZ()) &&
                                (key.isLAZ() || key.isUAZ());
@@ -341,18 +369,34 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
             // Terminal or editor shortcuts (e.g. Ctrl+C, Ctrl+U, Alt+T) end the
             // active code-token passthrough so subsequent input starts fresh.
             current->literal_passthrough = false;
+            current->passthrough_length = 0;
             current->literal_prefix = false;
             current->last_commit_was_ascii_word = false;
             current->last_commit_was_digit = false;
             return;
         }
         if (!shortcutModifier && !key.isModifier()) {
+            if (key.check(FcitxKey_BackSpace)) {
+                if (current->passthrough_length > 0) --current->passthrough_length;
+                if (current->passthrough_length == 0) {
+                    current->literal_passthrough = false;
+                    current->literal_prefix = false;
+                    current->last_commit_was_ascii_word = false;
+                    current->last_commit_was_digit = false;
+                }
+                return;
+            }
             const auto text = fcitx::Key::keySymToUTF8(key.sym());
             const bool wordCharacter = key.isLAZ() || key.isUAZ() || key.digitSelection() >= 0 ||
-                                       key.check(FcitxKey_BackSpace) ||
                                        (text.size() == 1 && std::string_view("._-/@:+#>\\").find(text.front()) != std::string_view::npos);
-            if (!wordCharacter) current->literal_passthrough = false;
-            else {
+            if (!wordCharacter) {
+                current->literal_passthrough = false;
+                current->passthrough_length = 0;
+                current->literal_prefix = false;
+                current->last_commit_was_ascii_word = false;
+                current->last_commit_was_digit = false;
+            } else {
+                ++current->passthrough_length;
                 current->last_commit_was_ascii_word = key.isLAZ() || key.isUAZ();
                 current->last_commit_was_digit = key.digitSelection() >= 0;
             }
@@ -377,13 +421,19 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
             return;
         }
         if (current->hasComposition()) {
+            std::optional<CompositionState::PendingCommit> deferred;
             if (!current->buffer.empty()) {
-                const auto scope = inputFeatures(context, current).scope;
-                language_.learnInMemory(current->buffer, {}, current->buffer, scope, true);
-                recordCommitToService(current->buffer, current->buffer, scope, true);
+                CompositionState::PendingCommit pending;
+                pending.reading = current->buffer;
+                pending.canonical_text = current->buffer;
+                pending.scope = inputFeatures(context, current).scope;
+                pending.literal = true;
+                pending.han_chars = fcitx::utf8::length(current->buffer);
+                deferred = std::move(pending);
             }
             const auto text = language_.normalizeForCommit(current->selected_text + current->buffer);
             commitComposition(context, text, false);
+            if (deferred) queuePendingCommit(context, std::move(*deferred));
             current->raw_commit_key = CompositionState::RawCommitKey{event.origKey()};
             event.filterAndAccept();
             return;
@@ -422,6 +472,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         if (shortcutModifier && !key.isModifier()) {
             current->literal_prefix = false;
             current->literal_passthrough = false;
+            current->passthrough_length = 0;
             current->last_commit_was_ascii_word = false;
             current->last_commit_was_digit = false;
         }
@@ -490,7 +541,9 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if (isLiteralWordCharacter(key)) {
         const bool letter = key.isLAZ() || key.isUAZ();
         if (current->buffer.empty() && !letter) {
-            const bool literalStart = effectiveInputMode(current) == InputMode::Auto && startsLiteralPrefix(key);
+            const bool afterHan = isHanChar(characterBeforeCursor(context->surroundingText()));
+            const bool literalStart = effectiveInputMode(current) == InputMode::Auto &&
+                                      !afterHan && startsLiteralPrefix(key);
             if (literalStart) {
                 current->literal_prefix = true;
                 current->last_commit_was_ascii_word = false;
@@ -498,11 +551,12 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
                 return;
             }
             if (handlePunctuationKey(context, event, nullptr)) return;
-            // Keep code-token passthrough active across operators like "::", "://", or ".".
-            // Passing subsequent word characters directly preserves strict X11/Qt key ordering.
+            // Keep code-token passthrough active across operators like "::", "://", or "."
+            // following an English word or code prefix, but never after standalone digits.
             if (effectiveInputMode(current) == InputMode::Auto &&
                 (current->last_commit_was_ascii_word || current->literal_prefix)) {
                 current->literal_passthrough = true;
+                current->passthrough_length = 1;
                 current->literal_prefix = false;
             } else {
                 current->last_commit_was_ascii_word = false;
@@ -525,12 +579,15 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
 
     if (current->buffer.empty()) {
         if (key.digitSelection() >= 0) {
-            current->literal_prefix = effectiveInputMode(current) == InputMode::Auto;
+            // Standalone digits keep decimal-point punctuation context without locking
+            // subsequent Chinese input (e.g. "3个", "2026年", "1.一些") into code mode.
+            current->literal_prefix = false;
             current->last_commit_was_digit = true;
             current->last_commit_was_ascii_word = false;
             return;
         }
-        if (effectiveInputMode(current) == InputMode::Auto && startsLiteralPrefix(key)) {
+        const bool afterHan = isHanChar(characterBeforeCursor(context->surroundingText()));
+        if (effectiveInputMode(current) == InputMode::Auto && !afterHan && startsLiteralPrefix(key)) {
             current->literal_prefix = true;
             current->last_commit_was_ascii_word = false;
             current->last_commit_was_digit = false;
@@ -538,10 +595,8 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         }
         if (isAsciiPunctuationKey(key) && handlePunctuationKey(context, event, nullptr)) return;
         current->literal_prefix = false;
-        if (key.check(FcitxKey_space)) {
-            current->last_commit_was_ascii_word = false;
-            current->last_commit_was_digit = false;
-        }
+        current->last_commit_was_ascii_word = false;
+        current->last_commit_was_digit = false;
         return;
     }
 

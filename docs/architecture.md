@@ -57,13 +57,13 @@ flowchart LR
 9. 所选麦克风在线时，worker 必须先建立暂停的 PipeWire 流并后台预热模型；设备离线时不得无意义常驻大模型。冷启动会话需先激活采集再等待模型，保证首句音频进入环形缓冲。暂停状态不得接收或保存采样。
 10. ASR 模型通过受限的 `model.json` manifest 解析。只有 transducer + `modified_beam_search` 可启用热词；`cjkchar+bpe` 模型必须同时提供 `bpe_vocab`。
 11. 个人词条的选择计数必须和词条 upsert 在同一 SQLite 事务中分别执行；`sqlite3_prepare_v2` 不会自动执行同一字符串中的后续 SQL。分段组句结束时必须额外记录完整读音和完整输出。Service 成功修改词库后发出 `LexiconChanged`；引擎通过挂接到 Fcitx 事件循环的原生 D-Bus 监听刷新不可变词库快照，不能依赖未运行的 Qt 事件循环，也不能在按键热路径查询 SQLite。
-12. 语音热词最多 256 条，必须去重并按词条类型/选择次数筛选；`cjkchar` 模型还要逐字符校验 `tokens.txt`，不能把 OOV 字符交给解码器。
+12. 语音热词最多 256 条，必须去重并按词条类型/晋升状态筛选（仅人工词条、固定词或达到晋升门槛且未衰减的自动学习多字词进入热词）；`cjkchar` 模型还要逐字符校验 `tokens.txt`，不能把 OOV 字符交给解码器。
 13. 中英文偏好使用独立的 `input_preference` 表，按全局和应用作用域同时计数，最近一次选择用于平局裁决。原文选择不得写成拼音词条或进入语音热词。引擎只读取 `LexiconChanged` 后刷新的不可变偏好快照，不得在按键热路径查询 SQLite，也不得持久化光标周边文本。
 14. 用户级桌面启动器不能依赖交互式 shell 的 `PATH`。安装脚本必须把 `modern-ime-settings.desktop` 的 `Exec` 改写为当前用户前缀下的绝对路径，并刷新桌面应用数据库。
 15. 流式 ASR 的中间假设不得送入离线标点模型；只在会话最终化时对完整文本恢复标点。标点推理异常必须降级为原始识别文本，不能越过动态加载的 C API 导致 worker 退出。
 16. 麦克风收到持续数字零不等于用户静音。达到 500 ms 时销毁并重建 PipeWire 流一次；重连后仍为数字零则以 `AudioStreamSilent` 结束会话，不要把蓝牙 SCO 假在线误报为 `EmptySpeech`。
 17. 候选窗把鼠标动作定向发回快照的 D-Bus 发送方。引擎校验候选 UI 的当前总线所有者、producer、候选页版本、焦点和当前 Fcitx 候选列表，再复用正常的选择或翻页流程。候选列表、页码或输入上下文切换会使旧版本失效，光标位置刷新仍可使用同一版本。
-18. 引擎在选词提交时即时更新内存 `UserDict`、`HistoryBigram` 和 O(1) 词库索引，并通过合并 D-Bus 调用 `RecordCommit` 落盘，跳过自身回声引起的重复全量重载；`user.dict` / `user.history` 采用延迟防抖原子落盘，按键热路径零磁盘 I/O。
+18. 引擎在中文上屏后使用 1.5s 延迟学习缓冲（`pending_commit`）：紧跟退格反悔直接零写入丢弃，对已晋升词条退格删光或改选竞争词则记负反馈降权（不破坏性清空全局 `HistoryBigram`）；仅非默认选词、多段组句或续命已有词条且通过无纠错拼音校验的多字纯汉字才写入 `user.db`，单次选词进试用期第 2 位，确认 2 次或 72 小时内新造词才晋升首位，按 30 天半衰期自然衰减；通过 `RecordCommitV2`/`PenalizeLexeme` 落盘，清空学习通过 `LearnedCleared` 显式清空 `libime` 用户模型；`user.dict` / `user.history` 采用延迟防抖原子落盘，按键热路径零磁盘 I/O。
 19. Wayland 前端在默认 `candidate_ui_mode=auto` 下不接管 `customInputPanelCallback`，把渲染与光标跟随交还 Fcitx5 原生 `InputPanel`，避免客户端窗口无法定位；X11 前端保持使用自绘 Qt Quick 候选窗。
 20. `OpenCCConverter` 通过 `dlopen` 按需动态加载系统 `libopencc`，在无 OpenCC 环境下优雅降级为原文，不引入硬性构建依赖。
 21. 扩展词库热重载只卸载 `extra_dict_start_index_` 之后的外部词库槽位（不动 `SystemDict`、`UserDict` 与 `extb.dict`），通过 `DictionariesChanged` 信号通知引擎立即刷新；`DeleteDictionary` 仅允许删除 `$XDG_DATA_HOME/modern-ime/dicts/` 目录下的单级 `.dict`/`.txt` 文件。
