@@ -1,58 +1,77 @@
 # Modern IME
 
-**An Fcitx5 Chinese input method for Ubuntu / Linux with layered glass themes, spring candidate animations, an anti-pollution personal lexicon, smart Chinese-English mixing, Full Pinyin & Shuangpin, one-click open-source dictionaries, and offline voice dictation.**
+**Type Chinese and code without constantly switching modes.** A Chinese input method for Fcitx5 on Linux with full Pinyin, Shuangpin and offline dictation.
 
-Type `git status`, `llm`, or `std::vector` and literal tokens rank first (structural code tokens pass straight through, while pure-lowercase words never truncate mid-word) with ASCII punctuation; keep typing `nihao,shijie.` or `3个` / `1.一些说明` and Chinese sentences with full-width punctuation flow naturally. Backspace an accidental commit immediately and Modern IME cancels its learning with zero lexicon pollution. Hold `F8` to dictate offline and release to commit punctuated text.
+[**Download for Ubuntu 24.04 (amd64)**](https://github.com/iyuzhang/modern-ime/releases/download/v0.4.0/modern-ime_0.4.0_amd64.deb) · [Checksum and release notes](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) · [Usage guide in Chinese](docs/usage.md) · [简体中文](README.md)
 
-**Ubuntu 24.04 x86_64** · Verified on **KDE Plasma 5.27 / X11** · Automatic native panel fallback on **Wayland**
+![Typing git status, 可以使用 std::vector and Chinese punctuation in one Qt text field, with keystrokes shown below](docs/images/mixed-input.gif)
 
-[![CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) · [**Download .deb**](https://github.com/iyuzhang/modern-ime/releases/download/v0.4.0/modern-ime_0.4.0_amd64.deb) · [Release notes and checksum](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) · [Usage guide (Chinese)](docs/usage.md) · [简体中文](README.md)
+*Recorded in smart mode on Ubuntu 24.04 using X11 (Xvfb). Watch the second line. Adding `i` to `key` brings up 可以 (“can”).*
 
-![Modern IME 16 layered glass themes showcase: Cyber Neon, Mint Cat, Sunset Glow, Obsidian Gold, Crystal Sky, and Berry Bear](docs/images/themes-showcase.png)
+## Try these in one text field
 
-*Live-rendered candidate windows showcasing layered glass gradients, full-color emojis, interactive mascots, offline tech completion, `v`-mode math, and `u`-mode chaizi decomposition.*
-
-![Live recording of spring pop-out candidate motion, gliding neon selection pill, color emojis, and mascot bounce](docs/images/candidate-motion.gif)
-
-*Staggered spring pop-out entrance, liquid gliding selection capsule, full-color emoji rendering, and reactive typing mascot (configurable between Pop / Soft / Off in Settings).*
-
-## Highlights
-
-| Area | Capabilities |
+| To write | What to type |
 | --- | --- |
-| **16 Glass Themes & Spring Motion** | **4 gradient aurora themes** (Cyber Neon, Sunset Glow, Obsidian Gold, Crystal Sky), **4 interactive mascot themes** (Mint Cat, Berry Bear, Moon Rabbit, Starlight that bounce as you type), and **8 classic light/dark themes**; `OutBack` spring pop-out animations, gliding selection pill, automatic color emoji font fallback, mouse-wheel paging, right-click forget, and HiDPI scaling. |
-| **Personal Lexicon & Sentence Learning** | A **1.5s deferred commit buffer** silently cancels learning when you immediately BackSpace a commit; typo-free pinyin validation filters misspelled/truncated keys while honoring fuzzy pinyin, Shuangpin, and initial jianpin; single picks enter slot #2 probation, 2nd pick promotes to #1, multi-segment phrases get a 72h fresh boost, plus 30-day half-life decay and competitive demotion. |
-| **Smart Mixed Input & Completion** | Structural code tokens (uppercase/CamelCase, digits, operators, paths) auto-passthrough and cleanly exit passthrough on full BackSpace; standalone digits and `/` or `-` after Chinese no longer trap English mode; pure-lowercase developer & English words rank first without mid-word truncation (`ll`/`llm`, `tr`/`true`, `key`/`keyi`). Built-in offline tech prefix completion and smart Chinese/ASCII punctuation. |
-| **Full Pinyin, Shuangpin & Dicts** | Full Pinyin plus **7 built-in Shuangpin schemes**, 14 fuzzy pinyin pairs, and common/advanced typo correction; **one-click SHA-256 verified community dictionary packs** (`zhwiki`, `web-slang`, `moegirl`) with zero-restart hot reload, plus custom `.dict`/`.txt` loading and JSON backup export/import. |
-| **Fast Editing, Chaizi & Macros** | Syllable-level cursor editing, **`Tab` single-character filter**, bracket character picking (`[`/`]`), one-key or right-click candidate forgetting, Simplified/Traditional toggle, optional next-word prediction, `rq`/`sj`/`xq` date/time, full-color pinyin emojis (preserving top 3 single-char homophones), `v`-mode math/currency, full-pinyin `u`-mode (chaizi with tone pinyin, `ux` Unicode hex, symbols), and `{date}`/`{time}` macros. |
-| **Offline Voice & Dark Settings UI** | Local streaming dictation (`F8` push-to-talk, punctuation restored on release, audio kept strictly in memory, promoted-only ASR hotwords); modern dark settings app with live pop-out preview, promoted vs. probation lexicon badges, and structured diagnostics. |
+| `git status` | Type `git`, press Space, type `status`, then press Enter to commit it as typed. |
+| `key` or 可以 | After `key`, press Enter for the English word or keep typing `i` to see candidates for `keyi`. |
+| 可以使用 `std::vector` | Select the Chinese words, then type the code. Both colons stay ASCII. |
+| `3.14` and 中文，英文。 | The decimal point stays ASCII. After selecting Chinese words, `,` and `.` produce Chinese punctuation. |
 
-![Modern IME dark appearance settings showing live pop-out candidate preview and 16 layered glass themes](docs/images/appearance.png)
+**Picked the wrong word?** Press Backspace immediately, within 1.5 seconds, to cancel learning from that selection. Picking a word once won't put it first next time.
 
-## Everyday Shortcuts
+**Hold `F8` to dictate.** Download the model once from the 语音 (Voice) settings page. After that, recognition runs offline. Release the key to insert punctuated text or press `Esc` before releasing to cancel.
 
-| Action | Default Key |
-| --- | --- |
-| Tap to toggle Chinese / English · Temporary Chinese | Single-tap `Shift` · `Ctrl+Alt+Space` |
-| Toggle Chinese / ASCII punctuation · Simplified / Traditional | `Ctrl+.` · `Ctrl+Shift+F` |
-| Page candidates · Pick first / last char · Single-char filter | `-` `=` (or wheel, `PgUp`/`PgDn`) · `[` `]` · `Tab` |
-| Move preedit cursor by syllable / delete syllable | `Ctrl+←/→`, `Home`/`End`, `Delete` · `Ctrl+BackSpace` |
-| Forget / block unwanted candidate | `Ctrl+Delete`, `Ctrl+Shift+1–9`, or right-click candidate |
-| Offline push-to-talk · Commit raw · Cancel | `F8` / `Enter` / `Esc` |
+## Install and enable
 
-## Install
+This is an early preview tested on Ubuntu 24.04 x86_64 with KDE Plasma 5.27 and X11. Wayland uses the native Fcitx5 candidate panel, so it looks different from the recording. See the [compatibility notes](docs/status.md) for other environments.
 
-See the [compatibility notes](docs/status.md) for other environments.
-
-1. Download `modern-ime_0.4.0_amd64.deb` and `SHA256SUMS` from [v0.4.0](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0).
-2. Install with:
+1. Download `modern-ime_0.4.0_amd64.deb` and `SHA256SUMS` from [v0.4.0](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) into the same directory.
+2. In that directory, verify the package before installing it.
 
    ```bash
    sha256sum --check SHA256SUMS && sudo apt install ./modern-ime_0.4.0_amd64.deb
    ```
 
-3. Open **Modern IME** from the application menu, click **启用 Modern IME** (Enable Modern IME), and select it in Fcitx. Settings are currently in Simplified Chinese.
+3. Open **Modern IME** from the application menu, click **启用 Modern IME** (Enable Modern IME), then select it in Fcitx5. Settings are currently in Simplified Chinese.
 
-## Development & Docs
+[Build and upgrade](docs/development.md) · [Usage and troubleshooting](docs/usage.md) (in Chinese)
 
-[Build from source](docs/development.md) · [Usage guide](docs/usage.md) · [Architecture](docs/architecture.md) · [Compatibility](docs/status.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+## Choose a candidate window
+
+On X11, preview 16 themes in Settings. Choose a spring animation, a gentle fade or no animation.
+
+![Six candidate window themes showing technical completions, character lookup and arithmetic](docs/images/themes-showcase.png)
+
+<details>
+<summary>Watch the animations and preview the appearance settings</summary>
+
+![Candidate entry, selection highlight and mascot animations](docs/images/candidate-motion.gif)
+
+![Theme picker and live preview](docs/images/appearance.png)
+
+</details>
+
+<details>
+<summary>More input options and keyboard shortcuts</summary>
+
+- Use full Pinyin or one of seven Shuangpin layouts, with fuzzy matching, typo correction and simplified or traditional output.
+- Install optional dictionaries for Chinese Wikipedia, web slang and Moegirlpedia. Technical terms in English have offline completion.
+- In full Pinyin, type `ujinjinjin` to find 鑫 by its components or `ux4e2d` for 中. Use `v` for arithmetic, or `rq`, `sj` and `xq` for the date, time and day of the week.
+
+| Action | Default shortcut |
+| --- | --- |
+| Toggle Chinese and English / temporarily prefer Chinese | Tap `Shift` / `Ctrl+Alt+Space` |
+| Toggle punctuation style / simplified and traditional Chinese | `Ctrl+.` / `Ctrl+Shift+F` |
+| Change pages / prioritize single characters | `-`, `=` or the mouse wheel / `Tab` |
+| Move by syllable / delete a syllable | `Ctrl+←`, `Ctrl+→` / `Ctrl+Backspace` |
+| Forget the highlighted candidate / forget by number | `Ctrl+Delete` / `Ctrl+Shift+1–9` |
+
+</details>
+
+## Further testing and feedback
+
+If the input method guesses the wrong language, please [open an issue](https://github.com/iyuzhang/modern-ime/issues) with the application, input mode, anonymized keystrokes, expected text and actual output. Feedback on multiple displays, scaling changes and Wayland is especially useful.
+
+If Modern IME makes typing Chinese on Linux easier for you, consider starring the project.
+
+[![CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
