@@ -104,7 +104,8 @@ void resolveUnicodeHex(std::string_view hex, size_t consumed, std::vector<Candid
         else if (ch >= 'a' && ch <= 'f') codepoint |= static_cast<uint32_t>(ch - 'a' + 10);
         else if (ch >= 'A' && ch <= 'F') codepoint |= static_cast<uint32_t>(ch - 'A' + 10);
     }
-    if (codepoint < 0x20 || codepoint > 0x10FFFF || (codepoint >= 0xD800 && codepoint <= 0xDFFF)) {
+    if (codepoint < 0x20 || (codepoint >= 0x7F && codepoint < 0xA0) ||
+        codepoint > 0x10FFFF || (codepoint >= 0xD800 && codepoint <= 0xDFFF)) {
         return;
     }
     const std::string utf8 = fcitx::utf8::UCS4ToUTF8(codepoint);
@@ -154,8 +155,9 @@ void resolveChaizi(std::string_view query, size_t consumed, size_t limit,
 
 bool UModeResolver::isUModeInput(std::string_view input) {
     if (input.size() < 2 || input.front() != 'u') return false;
+    if (input.starts_with("ux") && isHexString(input.substr(2))) return true;
     return std::all_of(input.begin() + 1, input.end(), [](unsigned char ch) {
-        return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9');
+        return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '\'';
     });
 }
 

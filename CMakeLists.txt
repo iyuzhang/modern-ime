@@ -38,10 +38,14 @@ find_package(SQLite3 REQUIRED)
 find_package(Fcitx5Utils CONFIG REQUIRED)
 find_package(Fcitx5Config CONFIG REQUIRED)
 find_package(Fcitx5Core CONFIG REQUIRED)
+if(POLICY CMP0167)
+    cmake_policy(SET CMP0167 NEW)
+endif()
 find_package(LibIMECore CONFIG REQUIRED)
 find_package(LibIMEPinyin CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+pkg_check_modules(OPENCC REQUIRED IMPORTED_TARGET opencc)
 
 function(modern_ime_target_defaults target)
     target_compile_features(${target} PRIVATE cxx_std_20)
@@ -75,10 +79,11 @@ add_library(modern-ime-language-core
     src/language-core/punctuation_engine.cpp
     src/language-core/special_input.cpp
     src/language-core/u_mode_resolver.cpp
+    src/language-core/user_dictionary.cpp
 )
 set_target_properties(modern-ime-contracts modern-ime-language-core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(modern-ime-language-core PUBLIC src)
-target_link_libraries(modern-ime-language-core PUBLIC modern-ime-contracts SQLite::SQLite3 LibIME::Pinyin ${CMAKE_DL_LIBS})
+target_link_libraries(modern-ime-language-core PUBLIC modern-ime-contracts SQLite::SQLite3 LibIME::Pinyin PRIVATE PkgConfig::OPENCC)
 modern_ime_target_defaults(modern-ime-language-core)
 
 add_executable(modern-ime-service

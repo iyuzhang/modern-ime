@@ -3,10 +3,11 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <iomanip>
-#include <sstream>
+#include <limits>
 #include <string>
 #include <unordered_map>
 
@@ -52,11 +53,9 @@ std::string integerToChinese(uint64_t number, bool uppercase) {
             if (!result.empty()) needZero = true;
             continue;
         }
-        if (needZero) {
+        if (needZero || (!result.empty() && section < 1'000)) {
             result += digits[0];
             needZero = false;
-        } else if (!result.empty() && section < 1'000) {
-            result += digits[0];
         }
 
         std::array<uint32_t, 4> d{
@@ -65,10 +64,11 @@ std::string integerToChinese(uint64_t number, bool uppercase) {
             (section / 10) % 10,
             section % 10,
         };
+        const auto sectionStart = result.size();
         bool sectionZero = false;
         for (size_t pos = 0; pos < 4; ++pos) {
             if (d[pos] == 0) {
-                if (!result.empty()) sectionZero = true;
+                if (result.size() > sectionStart) sectionZero = true;
                 continue;
             }
             if (sectionZero) {
@@ -142,19 +142,21 @@ std::string yearToChinese(int year) {
 }
 
 std::optional<std::vector<Candidate>> tryParseVDate(std::string_view expr, size_t consumed) {
-    int year = 0;
-    int month = 0;
-    int day = 0;
-    char sep1 = 0;
-    char sep2 = 0;
-    std::string copy(expr);
-    if (std::sscanf(copy.c_str(), "%d%c%d%c%d", &year, &sep1, &month, &sep2, &day) != 5) return std::nullopt;
-    if ((sep1 != '.' && sep1 != '-' && sep1 != '/') || sep1 != sep2) return std::nullopt;
-    if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return std::nullopt;
-    // Verify entire expression was consumed by the date.
-    std::string reconstructed = std::to_string(year) + sep1 + std::to_string(month) + sep2 + std::to_string(day);
-    std::string padded = std::to_string(year) + sep1 + formatTwoDigits(month) + sep2 + formatTwoDigits(day);
-    if (copy != reconstructed && copy != padded) return std::nullopt;
+    if (expr.size() < 8 || expr.size() > 10 || expr.find_first_of(".-/") != 4) return std::nullopt;
+    const auto separator = expr.find(expr[4], 5);
+    if (separator != 6 && separator != 7) return std::nullopt;
+    if (expr.size() - separator > 3) return std::nullopt;
+
+    const auto parseField = [](std::string_view field) {
+        unsigned value = 0;
+        const auto end = field.data() + field.size();
+        auto [ptr, error] = std::from_chars(field.data(), end, value);
+        return error == std::errc{} && ptr == end ? value : 0U;
+    };
+    const int year = static_cast<int>(parseField(expr.substr(0, 4)));
+    const auto month = parseField(expr.substr(5, separator - 5));
+    const auto day = parseField(expr.substr(separator + 1));
+    if (year < 1000 || !(std::chrono::year(year) / month / day).ok()) return std::nullopt;
 
     std::vector<Candidate> result;
     result.push_back({std::to_string(year) + "年" + std::to_string(month) + "月" + std::to_string(day) + "日", "日期", false, false, consumed});
@@ -169,6 +171,8 @@ public:
     explicit ArithmeticParser(std::string_view input) : input_(input) {}
 
     std::optional<double> parse() {
+        // Bound recursive nesting of parentheses and unary minus in untrusted input.
+        if (input_.size() > 512) return std::nullopt;
         auto value = parseExpression();
         if (!value || pos_ != input_.size() || !std::isfinite(*value)) return std::nullopt;
         return value;
@@ -195,7 +199,7 @@ private:
             auto right = parseFactor();
             if (!right) return std::nullopt;
             if (op == '/') {
-                if (std::abs(*right) < 1e-12) return std::nullopt;
+                if (*right == 0) return std::nullopt;
                 left = *left / *right;
             } else {
                 left = *left * *right;
@@ -222,27 +226,12 @@ private:
     }
 
     std::optional<double> parseNumber() {
-        const size_t start = pos_;
-        bool hasDigit = false;
-        bool hasDot = false;
-        while (pos_ < input_.size()) {
-            const char ch = input_[pos_];
-            if (std::isdigit(static_cast<unsigned char>(ch))) {
-                hasDigit = true;
-                ++pos_;
-            } else if (ch == '.' && !hasDot) {
-                hasDot = true;
-                ++pos_;
-            } else {
-                break;
-            }
-        }
-        if (!hasDigit) return std::nullopt;
-        try {
-            return std::stod(std::string(input_.substr(start, pos_ - start)));
-        } catch (...) {
-            return std::nullopt;
-        }
+        double value = 0;
+        const auto [ptr, error] = std::from_chars(input_.data() + pos_, input_.data() + input_.size(),
+                                                   value, std::chars_format::fixed);
+        if (error != std::errc{} || !std::isfinite(value)) return std::nullopt;
+        pos_ = static_cast<size_t>(ptr - input_.data());
+        return value;
     }
 
     std::string_view input_;
@@ -250,15 +239,13 @@ private:
 };
 
 std::string formatDouble(double value) {
-    if (std::abs(value - std::round(value)) < 1e-9 && std::abs(value) < 1e15) {
-        return std::to_string(static_cast<int64_t>(std::llround(value)));
+    if (std::trunc(value) == value && std::abs(value) < (1ULL << std::numeric_limits<double>::digits)) {
+        return std::to_string(static_cast<int64_t>(value));
     }
-    std::ostringstream stream;
-    stream << std::fixed << std::setprecision(6) << value;
-    std::string text = stream.str();
-    while (!text.empty() && text.back() == '0') text.pop_back();
-    if (!text.empty() && text.back() == '.') text.pop_back();
-    return text;
+    std::array<char, 64> buffer{};
+    const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value,
+                                      std::chars_format::general, std::numeric_limits<double>::digits10);
+    return std::string(buffer.data(), result.ptr);
 }
 
 const std::unordered_map<std::string_view, std::vector<std::string_view>> &emojiTable() {

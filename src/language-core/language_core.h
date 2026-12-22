@@ -32,6 +32,7 @@ struct CompositionAdvance {
 struct CompositionQuery {
     std::vector<Candidate> candidates;
     std::string segmented_preedit;
+    std::vector<size_t> syllable_boundaries;
     std::string top_sentence;
     bool special_mode = false;
 };
@@ -56,7 +57,7 @@ public:
     // Queries candidates together with segmented preedit and top sentence preview.
     CompositionQuery query(std::string_view input, size_t limit,
                            const InputContextFeatures &features = {},
-                           bool singleCharOnly = false) const;
+                           bool singleCharOnly = false, PinyinSession *session = nullptr) const;
 
     // Generates ranked candidates for the given input buffer.
     std::vector<Candidate> candidates(std::string_view input, size_t limit,
@@ -83,9 +84,6 @@ public:
 
     // Normalizes whitespace before committing text to an application.
     std::string normalizeForCommit(std::string_view text) const;
-
-    // Converts text to Traditional Chinese when traditional output is enabled.
-    std::string convertOutputScript(std::string_view text, bool forceTraditional = false) const;
 
     // Reloads immutable user-lexicon and preference snapshots outside the key hot path.
     void refreshUserLexicon();
@@ -122,13 +120,17 @@ public:
 
     // Predicts likely next Chinese words from recently committed word segments and trailing pinyin.
     std::vector<Candidate> predictNext(const std::vector<std::string> &recentWords, size_t limit,
-                                       std::string_view lastFullPinyin = {}) const;
+                                       std::string_view lastFullPinyin = {},
+                                       std::optional<bool> traditional = std::nullopt) const;
 
     // Returns names of all loaded system and extra dictionaries.
     std::vector<std::string> loadedDictionaries() const;
 
     // Reports whether Shuangpin mode is active.
     bool isShuangpin() const;
+
+    // Checks whether punctuation completes a Shuangpin syllable at the cursor.
+    bool acceptsShuangpinFinal(std::string_view prefix, char key) const;
 
     LexiconStore &lexicon();
     const LexiconStore &lexicon() const;
@@ -156,7 +158,7 @@ private:
     std::unordered_map<std::string, std::vector<Lexeme>> user_lexicon_index_;
     std::unordered_set<std::string> blocked_pairs_;
     std::unordered_set<std::string> synced_user_dict_pairs_;
-    size_t last_learned_count_ = 0;
+    bool user_dictionary_checked_ = false;
     bool traditional_chinese_ = false;
     bool enable_emoji_ = true;
     bool enable_quick_expressions_ = true;

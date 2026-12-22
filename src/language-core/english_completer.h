@@ -19,6 +19,12 @@ public:
     // Returns up to limit completion candidates for an ASCII letter prefix.
     std::vector<Candidate> complete(std::string_view prefix, size_t limit, uint16_t minPriority = 0) const;
 
+    // Checks for a built-in word or strong prefix without promoting arbitrary system dictionary entries.
+    bool hasBuiltinMatch(std::string_view token) const;
+
+    // Limits literal preferences to short lowercase words that can compete with pinyin.
+    static bool isLearnableWord(std::string_view token);
+
     // Reports total indexed vocabulary size.
     size_t wordCount() const;
 

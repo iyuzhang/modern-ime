@@ -2,15 +2,26 @@
 #include "language-core/lexicon_store.h"
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
-#include <filesystem>
-TEST_CASE("language core keeps raw English candidate") { const auto database = std::filesystem::temp_directory_path() / "modern-ime-language-test.db"; std::filesystem::remove(database); modernime::LanguageCore core(database); const auto candidates = core.candidates("GitHub", 5); REQUIRE_FALSE(candidates.empty()); REQUIRE(candidates.front().text == "GitHub"); std::filesystem::remove(database); }
-TEST_CASE("language core keeps literal English tokens with separators") { const auto database = std::filesystem::temp_directory_path() / "modern-ime-language-separator-test.db"; std::filesystem::remove(database); modernime::LanguageCore core(database); const auto candidates = core.candidates("music_version", 5); REQUIRE_FALSE(candidates.empty()); REQUIRE(candidates.front().text == "music_version"); std::filesystem::remove(database); }
-TEST_CASE("language core generates Chinese candidates") { const auto database = std::filesystem::temp_directory_path() / "modern-ime-pinyin-test.db"; std::filesystem::remove(database); modernime::LanguageCore core(database); const auto candidates = core.candidates("nihao", 9); REQUIRE_FALSE(candidates.empty()); bool hasChinese = false; for (const auto &candidate : candidates) if (candidate.text.find("你好") != std::string::npos) hasChinese = true; REQUIRE(hasChinese); std::filesystem::remove(database); }
+
+TEST_CASE("candidates_keepsRawEnglishTokens") {
+    modernime::LanguageCore core(":memory:");
+    for (const auto word : {"GitHub", "music_version"}) {
+        const auto candidates = core.candidates(word, 5);
+        REQUIRE_FALSE(candidates.empty());
+        CHECK(candidates.front().text == word);
+        CHECK(candidates.front().literal);
+    }
+}
+
+TEST_CASE("candidates_generatesChineseCandidates") {
+    modernime::LanguageCore core(":memory:");
+    const auto candidates = core.candidates("nihao", 9);
+    REQUIRE_FALSE(candidates.empty());
+    CHECK(candidates.front().text == "你好");
+}
 
 TEST_CASE("automatic mixed input promotes developer words without hiding Chinese") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-developer-word-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+    modernime::LanguageCore core(":memory:");
     const auto candidates = core.candidates("main", 9);
     REQUIRE_FALSE(candidates.empty());
     REQUIRE(candidates.front().text == "main");
@@ -22,13 +33,10 @@ TEST_CASE("automatic mixed input promotes developer words without hiding Chinese
     REQUIRE_FALSE(chineseCandidates.empty());
     REQUIRE_FALSE(chineseCandidates.front().literal);
     REQUIRE(chineseCandidates.back().literal);
-    std::filesystem::remove(database);
 }
 
 TEST_CASE("automatic mixed input recognizes common shell commands and aliases") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-shell-command-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+    modernime::LanguageCore core(":memory:");
     modernime::InputContextFeatures features;
     for (const auto token : {"ls", "ll", "cd", "pwd", "rg", "rm", "grep", "docker", "kubectl", "systemctl"}) {
         const auto candidates = core.candidates(token, 9, features);
@@ -46,26 +54,147 @@ TEST_CASE("automatic mixed input recognizes common shell commands and aliases") 
     REQUIRE(bash.front().text == "bash");
     REQUIRE(bash.front().literal);
     REQUIRE_FALSE(core.shouldAutoCommitLiteral("bash", features, bash));
-    std::filesystem::remove(database);
 }
 
 TEST_CASE("automatic mixed input preserves case and code structure") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-code-token-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+    modernime::LanguageCore core(":memory:");
     for (const auto token : {"React", "useEffect", "std::vector", "sha256", "user_id"}) {
         const auto candidates = core.candidates(token, 7);
         REQUIRE_FALSE(candidates.empty());
         REQUIRE(candidates.front().text == token);
         REQUIRE(candidates.front().literal);
     }
-    std::filesystem::remove(database);
+}
+
+TEST_CASE("candidates_keepsRecognizedTechnicalWordsEditableThroughTheirLastLetter") {
+    modernime::LanguageCore core(":memory:");
+    for (const auto token : {"add", "checkout", "log", "compose", "example", "freeze", "kernel", "project",
+                             "reset", "search", "show", "stop", "switch", "template", "hello", "world"}) {
+        CAPTURE(token);
+        const auto candidates = core.candidates(token, 9);
+        REQUIRE_FALSE(candidates.empty());
+        CHECK(candidates.front().text == token);
+        CHECK(candidates.front().literal);
+        CHECK_FALSE(core.shouldAutoCommitLiteral(token, {}, candidates));
+    }
+    for (const auto token : {"an", "can", "cache", "data", "keyi", "nihao", "run", "shang"}) {
+        CAPTURE(token);
+        const auto candidates = core.candidates(token, 9);
+        REQUIRE_FALSE(candidates.empty());
+        CHECK_FALSE(candidates.front().literal);
+    }
+    REQUIRE(core.lexicon().recordInputPreference("checkout", "editor", false));
+    core.refreshUserLexicon();
+    modernime::InputContextFeatures features;
+    features.scope = "editor";
+    CHECK_FALSE(core.candidates("checkout", 9, features).front().literal);
+}
+
+TEST_CASE("candidates_onlyPrefersAmbiguousSubcommandsAfterTheirOwnCommand") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+    features.scope = "editor";
+    features.subcommands = modernime::SubcommandHints("npm");
+    for (const auto token : {"run", "ci"}) {
+        CAPTURE(token);
+        const auto candidates = core.candidates(token, 9, features);
+        REQUIRE_FALSE(candidates.empty());
+        CHECK(candidates.front().text == token);
+        CHECK(candidates.front().literal);
+        CHECK_FALSE(core.shouldAutoCommitLiteral(token, features, candidates));
+        CHECK_FALSE(core.candidates(token, 9).front().literal);
+    }
+    for (const auto token : {"an", "can", "gui", "nihao", "runhua"}) {
+        CAPTURE(token);
+        CHECK_FALSE(core.candidates(token, 9, features).front().literal);
+    }
+    features.subcommands = modernime::SubcommandHints("git");
+    CHECK(core.candidates("gui", 9, features).front().literal);
+    CHECK_FALSE(core.candidates("run", 9, features).front().literal);
+    features.subcommands = modernime::SubcommandHints("docker");
+    CHECK(core.candidates("run", 9, features).front().literal);
+    features.mode = modernime::InputMode::Chinese;
+    CHECK_FALSE(core.candidates("run", 9, features).front().literal);
+    features.mode = modernime::InputMode::Auto;
+    REQUIRE(core.lexicon().recordInputPreference("run", "editor", false));
+    REQUIRE(core.lexicon().upsert({.reading = "ci", .output = "自定义", .pinned = true}));
+    core.refreshUserLexicon();
+    features.subcommands = modernime::SubcommandHints("npm");
+    CHECK_FALSE(core.candidates("run", 9, features).front().literal);
+    CHECK(core.candidates("ci", 9, features).front().text == "自定义");
+}
+
+TEST_CASE("advanceComposition_rejectsIncompleteLiteralCandidates") {
+    const modernime::Candidate truncated{"key", "原文", false, true, 3};
+    CHECK_FALSE(modernime::advanceComposition({}, "keyi", truncated));
+    const auto complete = modernime::advanceComposition({}, "key", truncated);
+    REQUIRE(complete);
+    CHECK(complete->complete);
+    CHECK(complete->composed_text == "key");
+}
+
+TEST_CASE("query_preservesUnconvertedInputAcrossDecoderWindows") {
+    modernime::LanguageCore core(":memory:");
+    modernime::PinyinSession session;
+    modernime::InputContextFeatures features;
+    features.mode = modernime::InputMode::Chinese;
+    std::string sentence;
+    for (int repeat = 0; repeat < 32; ++repeat) sentence += "zhongguoren";
+    auto remaining = sentence;
+    std::string converted;
+    std::string reading;
+    while (!remaining.empty()) {
+        const auto response = core.query(remaining, 9, features, false, &session);
+        REQUIRE_FALSE(response.candidates.empty());
+        const auto &choice = response.candidates.front();
+        REQUIRE_FALSE(choice.literal);
+        REQUIRE(choice.consumed_input <= 48);
+        const auto next = modernime::advanceComposition(converted, remaining, choice);
+        REQUIRE(next);
+        REQUIRE(next->remaining_input.size() < remaining.size());
+        CHECK(next->complete == next->remaining_input.empty());
+        reading += next->selected_reading;
+        remaining = next->remaining_input;
+        converted = next->composed_text;
+        CHECK(reading + remaining == sentence);
+    }
+    std::string expected;
+    for (int repeat = 0; repeat < 32; ++repeat) expected += "中国人";
+    CHECK(converted == expected);
+}
+
+TEST_CASE("query_incrementalSessionsTrackEditsAndDictionaryChanges") {
+    modernime::LanguageCore core(":memory:");
+    modernime::PinyinSession first, second;
+    const auto check = [&](modernime::PinyinSession &session, std::string_view input) {
+        CAPTURE(input);
+        const auto incremental = core.query(input, 9, {}, false, &session);
+        const auto fresh = core.query(input, 9);
+        REQUIRE_FALSE(incremental.candidates.empty());
+        REQUIRE_FALSE(fresh.candidates.empty());
+        CHECK(incremental.candidates.front() == fresh.candidates.front());
+        CHECK(incremental.syllable_boundaries == fresh.syllable_boundaries);
+    };
+    for (const auto token : {"n", "ni", "nih", "niha", "nihao", "nih", "nihao", "xian", "xi'an"}) {
+        check(first, token);
+        check(second, "zhongguo");
+    }
+    first.reset();
+    check(first, "nihao");
+    core.forgetInMemory("nihao", "ni'hao", "你好");
+    check(first, "nihao");
+    core.clearUserModel();
+    core.reloadExtraDictionaries();
+    check(second, "zhongguo");
+    modernime::ConfigSnapshot config;
+    config.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(config);
+    check(first, "nihc");
+    check(second, "vsgo");
 }
 
 TEST_CASE("mixed input learns literal versus Chinese choice with application scope") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-input-choice-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+    modernime::LanguageCore core(":memory:");
     REQUIRE(core.lexicon().recordInputPreference("main", "writer", false));
     REQUIRE(core.lexicon().recordInputPreference("main", "code", true));
     core.refreshUserLexicon();
@@ -78,26 +207,20 @@ TEST_CASE("mixed input learns literal versus Chinese choice with application sco
     REQUIRE(core.lexicon().recordInputPreference("main", "code", false));
     core.refreshUserLexicon();
     REQUIRE_FALSE(core.candidates("main", 9, code).front().literal);
-    std::filesystem::remove(database);
 }
 
 TEST_CASE("a code delimiter in surrounding context promotes the literal token") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-code-context-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+    modernime::LanguageCore core(":memory:");
     modernime::InputContextFeatures features;
     features.code_context = true;
     const auto candidates = core.candidates("shi", 7, features);
     REQUIRE_FALSE(candidates.empty());
     REQUIRE(candidates.front().text == "shi");
     REQUIRE(candidates.front().literal);
-    std::filesystem::remove(database);
 }
 
 TEST_CASE("only unambiguous developer prefixes absorb candidate-selection digits") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-digit-boundary-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+    modernime::LanguageCore core(":memory:");
     REQUIRE(core.shouldAppendDigit("sha"));
     REQUIRE(core.shouldAppendDigit("utf"));
     REQUIRE_FALSE(core.shouldAppendDigit("main"));
@@ -105,7 +228,6 @@ TEST_CASE("only unambiguous developer prefixes absorb candidate-selection digits
     modernime::InputContextFeatures code;
     code.code_context = true;
     REQUIRE(core.shouldAppendDigit("a", code));
-    std::filesystem::remove(database);
 }
 
 TEST_CASE("shouldAutoCommitLiteral_completePinyinDeveloperWordsStayEditable") {
@@ -185,9 +307,7 @@ TEST_CASE("shouldAutoCommitLiteral_learnedPinyinCollisionStillAwaitsConfirmation
 }
 
 TEST_CASE("high confidence literals auto commit while ambiguous pinyin stays editable") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-auto-literal-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+    modernime::LanguageCore core(":memory:");
     modernime::InputContextFeatures features;
     const auto git = core.candidates("git", 9, features);
     const auto main = core.candidates("main", 9, features);
@@ -228,13 +348,10 @@ TEST_CASE("high confidence literals auto commit while ambiguous pinyin stays edi
     REQUIRE_FALSE(core.shouldAutoCommitLiteral("nihao", terminal, repeatedlyRawNihao));
     features.mode = modernime::InputMode::Chinese;
     REQUIRE_FALSE(core.shouldAutoCommitLiteral("React", features, react));
-    std::filesystem::remove(database);
 }
 
 TEST_CASE("pinyin prefix candidates preserve the unconsumed sentence suffix") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-pinyin-prefix-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+    modernime::LanguageCore core(":memory:");
     const auto candidates = core.candidates("miaokongchumoban", 35);
     const auto prefix = std::find_if(candidates.begin(), candidates.end(), [](const modernime::Candidate &candidate) {
         return candidate.text == "妙";
@@ -264,7 +381,6 @@ TEST_CASE("pinyin prefix candidates preserve the unconsumed sentence suffix") {
         return candidate.text == "妙控触摸板";
     });
     REQUIRE(direct != candidates.end());
-    std::filesystem::remove(database);
 }
 
 TEST_CASE("candidates_longPinyinKeepsWholeSentencesAndShortPrefixesOnFirstPage") {
@@ -286,28 +402,35 @@ TEST_CASE("candidates_longPinyinKeepsWholeSentencesAndShortPrefixesOnFirstPage")
     }));
 }
 
-TEST_CASE("learned composed sentence becomes the first candidate after refresh") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-composed-sentence-learning-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
-    REQUIRE(core.lexicon().recordSelection("miaokongchumoban", "妙控触摸板"));
+TEST_CASE("refreshUserLexicon_promotesARepeatedNonDefaultSentence") {
+    modernime::LanguageCore core(":memory:");
+    const std::string reading = "miaokongchumoban";
+    const auto fresh = core.candidates(reading, 35);
+    REQUIRE(fresh.size() >= 3);
+    const auto choice = std::find_if(fresh.begin() + 2, fresh.end(), [&](const modernime::Candidate &candidate) {
+        return !candidate.literal && candidate.consumed_input == reading.size() &&
+               core.isCleanPinyinMatch(reading, candidate.text, candidate.full_pinyin);
+    });
+    REQUIRE(choice != fresh.end());
+    REQUIRE(choice->text != fresh.front().text);
+    REQUIRE(core.lexicon().recordSelection(reading, choice->text));
     core.refreshUserLexicon();
 
-    const auto probationCandidates = core.candidates("miaokongchumoban", 35);
+    const auto probationCandidates = core.candidates(reading, 35);
     REQUIRE(probationCandidates.size() >= 2);
-    REQUIRE(probationCandidates.at(1).text == "妙控触摸板");
+    REQUIRE(probationCandidates.front().text == fresh.front().text);
+    REQUIRE(probationCandidates.at(1).text == choice->text);
     REQUIRE(probationCandidates.at(1).source == modernime::CandidateSource::LearnedProbation);
 
-    REQUIRE(core.lexicon().recordSelection("miaokongchumoban", "妙控触摸板"));
+    REQUIRE(core.lexicon().recordSelection(reading, choice->text));
     core.refreshUserLexicon();
 
-    const auto candidates = core.candidates("miaokongchumoban", 35);
+    const auto candidates = core.candidates(reading, 35);
     REQUIRE_FALSE(candidates.empty());
-    REQUIRE(candidates.front().text == "妙控触摸板");
+    REQUIRE(candidates.front().text == choice->text);
     REQUIRE(candidates.front().annotation == "个人词库");
     REQUIRE(candidates.front().source == modernime::CandidateSource::LearnedPromoted);
-    REQUIRE(candidates.front().consumed_input == std::string("miaokongchumoban").size());
-    std::filesystem::remove(database);
+    REQUIRE(candidates.front().consumed_input == reading.size());
 }
 
 TEST_CASE("composition learning preserves explicit pinyin separators") {
@@ -319,12 +442,9 @@ TEST_CASE("composition learning preserves explicit pinyin separators") {
 }
 
 TEST_CASE("pinyin conversion keeps raw input as the final fallback candidate") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-pinyin-raw-test.db";
-    std::filesystem::remove(database);
-    modernime::LanguageCore core(database);
+    modernime::LanguageCore core(":memory:");
     const auto candidates = core.candidates("nihao", 9);
     REQUIRE(candidates.size() == 9);
     REQUIRE(candidates.back().text == "nihao");
     REQUIRE(candidates.back().literal);
-    std::filesystem::remove(database);
 }

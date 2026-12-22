@@ -124,6 +124,37 @@ TEST_CASE("specialInput_quickExpressionsResolveDateTimeWeekday") {
     CHECK(week.at(1).text == "周二");
 }
 
+TEST_CASE("specialInput_vModePreservesZerosAndChecksCalendarDates") {
+    using modernime::SpecialInputResolver;
+    const auto amount = SpecialInputResolver::resolveVMode("v10001.02");
+    REQUIRE(amount.size() == 3);
+    CHECK(amount.front().text == "一万零一点零二");
+    CHECK(amount.back().text == "壹万零壹元零贰分");
+    const auto large = SpecialInputResolver::resolveVMode("v100000001");
+    REQUIRE_FALSE(large.empty());
+    CHECK(large.front().text == "一亿零一");
+
+    const auto leapDay = SpecialInputResolver::resolveVMode("v2024.02.29");
+    REQUIRE_FALSE(leapDay.empty());
+    CHECK(leapDay.front().text == "2024年2月29日");
+    CHECK(SpecialInputResolver::resolveVMode("v2025.2.29").empty());
+    CHECK(SpecialInputResolver::resolveVMode("v2026.4.31").empty());
+    CHECK(SpecialInputResolver::resolveVMode("v2026.5.31.1").empty());
+}
+
+TEST_CASE("specialInput_vModeHandlesSmallValuesAndInvalidExpressions") {
+    using modernime::SpecialInputResolver;
+    const auto fraction = SpecialInputResolver::resolveVMode("v1/10000000");
+    REQUIRE_FALSE(fraction.empty());
+    CHECK(fraction.front().text == "1e-07");
+    const auto decimal = SpecialInputResolver::resolveVMode("v0.1+0.2");
+    REQUIRE_FALSE(decimal.empty());
+    CHECK(decimal.front().text == "0.3");
+    CHECK(SpecialInputResolver::resolveVMode("v1/(3-3)").empty());
+    CHECK(SpecialInputResolver::resolveVMode("v(2+1").empty());
+    CHECK(SpecialInputResolver::resolveVMode("v1" + std::string(4096, '-') + "1").empty());
+}
+
 TEST_CASE("specialInput_emojiMatchesPinyin") {
     const auto happy = modernime::SpecialInputResolver::resolveEmoji("kaixin");
     REQUIRE_FALSE(happy.empty());
@@ -175,6 +206,32 @@ TEST_CASE("languageCore_shuangpinXiaoheAndFuzzyPinyinDecodeChinese") {
     CHECK(std::any_of(veUe.begin(), veUe.end(), [](const modernime::Candidate &c) { return c.text == "略"; }));
 }
 
+TEST_CASE("languageCore_usesRawKeyOffsetsAndSchemeSpecificPunctuation") {
+    modernime::LanguageCore core(":memory:");
+    modernime::ConfigSnapshot config;
+    modernime::InputContextFeatures chinese;
+    chinese.mode = modernime::InputMode::Chinese;
+    CHECK_FALSE(core.acceptsShuangpinFinal("m", ';'));
+    CHECK(core.query("xi'an", 9, chinese).syllable_boundaries == std::vector<size_t>{0, 3, 5});
+    config.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(config);
+    CHECK_FALSE(core.acceptsShuangpinFinal("m", ';'));
+    CHECK(core.query("vsgo", 9, chinese).syllable_boundaries == std::vector<size_t>{0, 2, 4});
+    for (const auto scheme : {modernime::PinyinScheme::ShuangpinMS, modernime::PinyinScheme::ShuangpinZiguang}) {
+        config.pinyin_scheme = scheme;
+        core.applyConfig(config);
+        CHECK(core.acceptsShuangpinFinal("m", ';'));
+        CHECK(core.acceptsShuangpinFinal("ni'm", ';'));
+        CHECK_FALSE(core.acceptsShuangpinFinal("m;", ';'));
+        const auto result = core.query("m;", 9, chinese);
+        CHECK(result.segmented_preedit == "ming");
+        CHECK(core.isCleanPinyinMatch("m;", "明", "ming"));
+        CHECK(std::any_of(result.candidates.begin(), result.candidates.end(), [](const auto &item) {
+            return item.text == "明" && item.full_pinyin == "ming";
+        }));
+    }
+}
+
 TEST_CASE("languageCore_learnedWordParticipatesInSentenceAndForgetBlocksCandidate") {
     modernime::LanguageCore core(":memory:");
     modernime::InputContextFeatures features;
@@ -223,7 +280,8 @@ TEST_CASE("languageCore_singleCommitDoesNotPolluteUserDictAndSegmentHistoryImpro
 
 TEST_CASE("languageCore_openccConvertsSimplifiedToTraditionalWhenEnabled") {
     modernime::OpenCCConverter converter;
-    if (!converter.available()) return;
+    REQUIRE(converter.available());
+    const auto traditional = "國家";
     CHECK(converter.toTraditional("现代输入法") == "現代輸入法");
     CHECK(converter.toTraditional("GitHub") == "GitHub");
 
@@ -231,8 +289,19 @@ TEST_CASE("languageCore_openccConvertsSimplifiedToTraditionalWhenEnabled") {
     modernime::ConfigSnapshot config;
     config.traditional_chinese = true;
     core.applyConfig(config);
-    const auto candidates = core.candidates("guojia", 9);
-    CHECK(std::any_of(candidates.begin(), candidates.end(), [](const modernime::Candidate &c) { return c.text == "國家"; }));
+    modernime::InputContextFeatures features;
+    const auto checkOutput = [&](std::string_view expected) {
+        const auto response = core.query("guojia", 9, features);
+        REQUIRE_FALSE(response.candidates.empty());
+        CHECK(response.candidates.front().text == expected);
+        CHECK(response.candidates.front().canonical_text == "国家");
+        CHECK(response.top_sentence == expected);
+    };
+    checkOutput(traditional);
+    features.traditional_chinese = false;
+    checkOutput("国家");
+    features.traditional_chinese = true;
+    checkOutput(traditional);
 }
 
 TEST_CASE("lexiconStore_recordCommitAndBlockEntryPersist") {
@@ -342,6 +411,19 @@ TEST_CASE("inputClassifier_pinyinContinuationPrefixNeverAutoCommits") {
     CHECK(core.shouldAutoCommitLiteral("std::vector", features, core.candidates("std::vector", 9, features)));
 }
 
+TEST_CASE("isLearnableWord_onlyAcceptsShortLowercaseAsciiWords") {
+    for (const auto word : {"i", "key", "keyi", "git", "abcdefghijklmnopqrstuvwxyzab"}) {
+        CAPTURE(word);
+        CHECK(modernime::EnglishCompleter::isLearnableWord(word));
+    }
+    for (const auto word : {"", "GitHub", "foo_bar", "hello.world", "file.txt", "home/file", "user@example",
+                            "12345678901234567890", "ux4E2D", "v10001", "ni'hao", "m;", "中文",
+                            "abcdefghijklmnopqrstuvwxyzabc"}) {
+        CAPTURE(word);
+        CHECK_FALSE(modernime::EnglishCompleter::isLearnableWord(word));
+    }
+}
+
 TEST_CASE("englishCompleter_completesTechWordsAndPreservesCase") {
     modernime::EnglishCompleter completer({});
     const auto lower = completer.complete("kuber", 4);
@@ -396,6 +478,15 @@ TEST_CASE("uModeResolver_chaiziUnicodeSymbolsAndShuangpinExclusion") {
     CHECK(unicode.candidates.front().annotation == "U+4E2D");
     CHECK(core.shouldAppendDigit("ux", features));
     CHECK(core.shouldAppendDigit("ux4e", features));
+    const auto upper = core.query("ux4E2D", 9, features);
+    REQUIRE(upper.special_mode);
+    REQUIRE_FALSE(upper.candidates.empty());
+    CHECK(upper.candidates.front().text == "中");
+    CHECK_FALSE(core.shouldAutoCommitLiteral("ux4E", features, {}));
+    CHECK(modernime::UModeResolver::resolve("ux7F", 9).empty());
+    CHECK(modernime::UModeResolver::resolve("ux80", 9).empty());
+    CHECK(modernime::UModeResolver::resolve("uxD800", 9).empty());
+    CHECK(modernime::UModeResolver::resolve("ux110000", 9).empty());
 
     const auto arrows = core.query("ujt", 9, features);
     CHECK(arrows.special_mode);

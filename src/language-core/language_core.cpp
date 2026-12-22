@@ -1,5 +1,6 @@
 #include "language-core/language_core.h"
 
+#include "language-core/han.h"
 #include "language-core/lexicon_store.h"
 
 #include <fcitx-utils/utf8.h>
@@ -17,8 +18,6 @@ constexpr size_t kLongPinyinInputLength = 8;
 constexpr size_t kLeadingSentenceCandidates = 3;
 constexpr size_t kPreferredSentenceCandidates = 12;
 constexpr size_t kPreferredPrefixCandidates = 6;
-constexpr size_t kMinLearnedHanChars = 2;
-constexpr size_t kMaxLearnedHanChars = 8;
 
 int64_t nowSeconds() {
     return std::chrono::duration_cast<std::chrono::seconds>(
@@ -36,16 +35,6 @@ std::string normalizeReading(std::string_view reading) {
         return static_cast<char>(std::tolower(ch));
     });
     return result;
-}
-
-bool isAllHan(std::string_view text) {
-    if (text.empty()) return false;
-    for (const auto ch : fcitx::utf8::MakeUTF8CharRange(text)) {
-        const bool han = (ch >= 0x3400 && ch <= 0x9FFF) || (ch >= 0xF900 && ch <= 0xFAFF) ||
-                         (ch >= 0x20000 && ch <= 0x323AF);
-        if (!han) return false;
-    }
-    return true;
 }
 
 bool isEligibleLearnedOutput(std::string_view text) {
@@ -82,14 +71,24 @@ bool lexemeBetter(const Lexeme &left, const Lexeme &right, int64_t now) {
     return left.output < right.output;
 }
 
-void appendLeadingPrefixes(const std::vector<Candidate> &prefixes, const auto &append) {
-    append(prefixes.front());
-    const auto firstSingle = std::find_if(prefixes.begin(), prefixes.end(), [](const Candidate &candidate) {
-        const std::string_view canonical = candidate.canonical_text.empty() ? candidate.text : candidate.canonical_text;
-        return fcitx::utf8::length(canonical) == 1;
+void appendLeadingPrefixes(const std::vector<Candidate> &prefixes, std::string_view sentence, const auto &append) {
+    // A prefix scored in isolation may disagree with the best complete sentence.
+    // Keep both a matching word and a single-character correction within reach.
+    const auto single = [](const Candidate &candidate) { return fcitx::utf8::length(candidate.text) == 1; };
+    const auto word = std::find_if(prefixes.begin(), prefixes.end(), [&](const Candidate &candidate) {
+        return !single(candidate) && sentence.starts_with(candidate.text);
     });
-    if (firstSingle != prefixes.begin() && firstSingle != prefixes.end()) append(*firstSingle);
-    else if (prefixes.size() > 1) append(prefixes[1]);
+    const auto head = word == prefixes.end() ? prefixes.begin() : word;
+    append(*head);
+    if (single(*head)) {
+        if (prefixes.size() > 1) append(prefixes[1]);
+        return;
+    }
+    auto first = std::find_if(prefixes.begin(), prefixes.end(), [&](const Candidate &candidate) {
+        return single(candidate) && sentence.starts_with(candidate.text);
+    });
+    if (first == prefixes.end()) first = std::find_if(prefixes.begin(), prefixes.end(), single);
+    if (first != prefixes.end()) append(*first);
 }
 
 std::filesystem::path persistenceDirectoryFor(const std::filesystem::path &database) {
@@ -128,9 +127,6 @@ LanguageCore::LanguageCore(std::filesystem::path database,
                                              resolveExtraDictDirs(database, std::move(extraDictDirs)))),
       lexicon_(std::make_unique<LexiconStore>(std::move(database))) {
     refreshUserLexicon();
-    if (pinyin_ && pinyin_->needsMigrationSave()) {
-        pinyin_->saveUserModel();
-    }
 }
 
 LanguageCore::~LanguageCore() = default;
@@ -148,15 +144,15 @@ LexiconStore &LanguageCore::lexicon() { return *lexicon_; }
 const LexiconStore &LanguageCore::lexicon() const { return *lexicon_; }
 
 void LanguageCore::refreshUserLexicon() {
-    auto entries = lexicon_->list();
+    auto snapshot = lexicon_->snapshot();
+    pinyin_->setPersistenceEnabled(snapshot.has_value());
+    if (!snapshot) return;
     user_lexicon_index_.clear();
     blocked_pairs_.clear();
 
     const int64_t now = nowSeconds();
-    size_t learnedCount = 0;
-    for (auto &entry : entries) {
+    for (auto &entry : snapshot->entries) {
         entry.reading = normalizeReading(entry.reading);
-        if (entry.kind == "learned" && !entry.blocked) ++learnedCount;
         if (entry.blocked) {
             blocked_pairs_.insert(pairKey(entry.reading, entry.output));
             continue;
@@ -169,13 +165,9 @@ void LanguageCore::refreshUserLexicon() {
         });
     }
 
-    if (last_learned_count_ > 0 && learnedCount == 0 && pinyin_) {
-        clearUserModel();
-    }
-    last_learned_count_ = learnedCount;
-    syncLexemesToPinyinEngine(entries);
-
-    classifier_.setPreferences(lexicon_->inputPreferences());
+    syncLexemesToPinyinEngine(snapshot->entries);
+    classifier_.setPreferences(snapshot->preferences);
+    if (pinyin_->needsMigrationSave()) pinyin_->saveUserModel();
 }
 
 void LanguageCore::learnInMemory(std::string_view reading, std::string_view fullPinyin,
@@ -215,7 +207,6 @@ void LanguageCore::learnInMemory(std::string_view reading, std::string_view full
             added.last_selected_at = now;
             entryPromoted = isLearnedLexemePromoted(added, now);
             bucket.push_back(std::move(added));
-            ++last_learned_count_;
         }
         std::sort(bucket.begin(), bucket.end(), [now](const Lexeme &left, const Lexeme &right) {
             return lexemeBetter(left, right, now);
@@ -262,6 +253,7 @@ void LanguageCore::forgetInMemory(std::string_view reading, std::string_view ful
     const auto key = pairKey(normReading, output);
     blocked_pairs_.insert(key);
     synced_user_dict_pairs_.erase(key);
+    user_dictionary_checked_ = false;
 
     if (const auto found = user_lexicon_index_.find(normReading); found != user_lexicon_index_.end()) {
         auto &bucket = found->second;
@@ -315,10 +307,11 @@ bool LanguageCore::hasPromotedUserLexeme(std::string_view reading) const {
 }
 
 std::vector<Candidate> LanguageCore::predictNext(const std::vector<std::string> &recentWords, size_t limit,
-                                                 std::string_view lastFullPinyin) const {
+                                                 std::string_view lastFullPinyin,
+                                                 std::optional<bool> traditional) const {
     if (!pinyin_) return {};
     auto predicted = pinyin_->predict(recentWords, lastFullPinyin, limit);
-    if (traditional_chinese_) {
+    if (traditional.value_or(traditional_chinese_)) {
         for (auto &candidate : predicted) {
             if (candidate.canonical_text.empty()) candidate.canonical_text = candidate.text;
             candidate.text = opencc_.toTraditional(candidate.canonical_text);
@@ -332,6 +325,13 @@ std::vector<std::string> LanguageCore::loadedDictionaries() const {
 }
 
 bool LanguageCore::isShuangpin() const { return pinyin_ && pinyin_->isShuangpin(); }
+
+bool LanguageCore::acceptsShuangpinFinal(std::string_view prefix, char key) const {
+    if (!isShuangpin() || prefix.empty()) return false;
+    const auto separator = prefix.rfind('\'');
+    if (separator != std::string_view::npos) prefix.remove_prefix(separator + 1);
+    return prefix.size() % 2 == 1 && pinyin_->acceptsShuangpinFinal(prefix.back(), key);
+}
 
 bool LanguageCore::isSpecialInput(std::string_view input) const {
     return enable_quick_expressions_ && SpecialInputResolver::isVModeInput(input);
@@ -376,12 +376,13 @@ bool LanguageCore::shouldAppendDigit(std::string_view input, const InputContextF
 
 CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
                                      const InputContextFeatures &features,
-                                     bool singleCharOnly) const {
+                                     bool singleCharOnly, PinyinSession *session) const {
     CompositionQuery response;
     if (input.empty() || limit == 0) return response;
 
     const std::string raw(input);
     const std::string normRaw = normalizeReading(raw);
+    const bool traditional = features.traditional_chinese.value_or(traditional_chinese_);
     response.segmented_preedit = raw;
 
     std::unordered_set<std::string> seen;
@@ -433,18 +434,20 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     const size_t convertedLimit = includeLiteral && !preferLiteral && limit > 1 ? limit - 1 : limit;
 
     // Decode pinyin first so user lexicon entries inherit full_pinyin and word_segments.
-    const bool pinyinEligible = InputClassifier::isPinyinInput(raw) && pinyin_ && pinyin_->ready();
+    const bool pinyinEligible = pinyin_ && pinyin_->ready() && pinyin_->acceptsInput(raw);
     PinyinDecodeResult decoded;
     std::unordered_map<std::string, const Candidate *> decodedByText;
     if (pinyinEligible) {
-        decoded = pinyin_->decode(raw);
+        decoded = pinyin_->decode(raw, session);
+        response.syllable_boundaries = std::move(decoded.syllable_boundaries);
         if (!decoded.segmented_preedit.empty()) response.segmented_preedit = std::move(decoded.segmented_preedit);
         if (!decoded.top_sentence.empty()) {
-            response.top_sentence = traditional_chinese_ ? opencc_.toTraditional(decoded.top_sentence)
-                                                         : std::move(decoded.top_sentence);
+            response.top_sentence = traditional ? opencc_.toTraditional(decoded.top_sentence)
+                                                : std::move(decoded.top_sentence);
         }
         decodedByText.reserve(decoded.sentences.size());
         for (const auto &sentence : decoded.sentences) {
+            if (sentence.consumed_input != raw.size()) continue;
             const std::string &canonical = sentence.canonical_text.empty() ? sentence.text : sentence.canonical_text;
             decodedByText.try_emplace(canonical, &sentence);
         }
@@ -467,7 +470,7 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
         if (!candidate.literal && isBlocked(normRaw, canonical)) return false;
         if (!seen.insert(canonical).second) return false;
         candidate.canonical_text = canonical;
-        if (!candidate.literal && traditional_chinese_) {
+        if (!candidate.literal && traditional) {
             candidate.text = opencc_.toTraditional(canonical);
         }
         response.candidates.push_back(std::move(candidate));
@@ -496,15 +499,15 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
 
     const bool pinyinMatchedSentence = pinyinEligible && !decoded.sentences.empty();
     if (pinyinEligible) {
-        const bool strongEnglishPrefix = !preferLiteral && features.mode == InputMode::Auto &&
-                                         enable_english_completion_ && !singleCharOnly && raw.size() >= 4 &&
-                                         !hasPromotedUserLexeme(raw) &&
-                                         !classifier_.hasLearnedChinesePreference(raw, features) &&
-                                         !InputClassifier::hasCompletePinyinReading(raw) &&
-                                         !english_.complete(raw, 1, 160).empty();
+        const bool strongEnglishMatch = !preferLiteral && features.mode == InputMode::Auto &&
+                                        enable_english_completion_ && !singleCharOnly && !isShuangpin() &&
+                                        (features.subcommands.contains(raw) ||
+                                         (english_.hasBuiltinMatch(raw) && !InputClassifier::hasCompletePinyinReading(raw))) &&
+                                        !hasPromotedUserLexeme(raw) &&
+                                        !classifier_.hasLearnedChinesePreference(raw, features);
 
         if (!preferLiteral && features.mode == InputMode::Auto && includeLiteral &&
-            (decoded.sentences.empty() || strongEnglishPrefix)) {
+            (decoded.sentences.empty() || strongEnglishMatch)) {
             preferLiteral = true;
             append({raw, features.terminal ? "终端原文" : "原文", false, true, raw.size(), {}, {}, raw, CandidateSource::Literal});
             appendEnglishCompletions(4, decoded.sentences.empty() ? 0 : 160);
@@ -535,7 +538,8 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
                 // Keep the strongest whole sentences before first-segment correction prefixes.
                 leadingSentences = std::min(kLeadingSentenceCandidates, preferredSentences);
                 for (size_t index = 0; index < leadingSentences; ++index) append(decoded.sentences[index]);
-                appendLeadingPrefixes(decoded.prefixes, append);
+                const std::string_view top = decoded.sentences.empty() ? std::string_view{} : decoded.sentences.front().text;
+                appendLeadingPrefixes(decoded.prefixes, top, append);
             } else if (!quickExpressions.empty() || !emojis.empty()) {
                 // Keep top 3 single-character homophones before emojis (e.g. hua -> 花/画/话/🌸/🌹),
                 // while surfacing quick expressions and multi-character emojis right after #1.
@@ -590,7 +594,7 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
                 }
             } else if (!response.candidates.empty()) {
                 probation.canonical_text = canonical;
-                if (traditional_chinese_) probation.text = opencc_.toTraditional(canonical);
+                if (traditional) probation.text = opencc_.toTraditional(canonical);
                 if (response.candidates.size() >= convertedLimit) response.candidates.pop_back();
                 response.candidates.insert(response.candidates.begin() + 1, std::move(probation));
                 seen.insert(canonical);
@@ -620,17 +624,14 @@ std::optional<CompositionAdvance> advanceComposition(std::string_view composedTe
                                                      std::string_view input,
                                                      const Candidate &candidate) {
     if (candidate.consumed_input == 0 || candidate.consumed_input > input.size()) return std::nullopt;
+    if (candidate.literal && candidate.consumed_input != input.size()) return std::nullopt;
     CompositionAdvance result;
     result.composed_text = std::string(composedText) + candidate.text;
-    result.selected_reading = std::string(input.substr(0, candidate.consumed_input));
-    result.remaining_input = input.substr(candidate.consumed_input);
-    while (!result.remaining_input.empty() && result.remaining_input.front() == '\'') {
-        // Keep explicit syllable separators in the learned full reading even
-        // though the next candidate round must not start with one.
-        result.selected_reading.push_back('\'');
-        result.remaining_input.erase(0, 1);
-    }
-    result.complete = candidate.literal || result.remaining_input.empty();
+    // Keep explicit separators with the selected reading so undo recovers them.
+    const auto remainder = input.find_first_not_of('\'', candidate.consumed_input);
+    result.selected_reading = std::string(input.substr(0, remainder));
+    if (remainder != std::string_view::npos) result.remaining_input = input.substr(remainder);
+    result.complete = result.remaining_input.empty();
     return result;
 }
 
@@ -649,11 +650,6 @@ std::string LanguageCore::normalizeForCommit(std::string_view text) const {
     }
     while (!result.empty() && result.back() == ' ') result.pop_back();
     return result;
-}
-
-std::string LanguageCore::convertOutputScript(std::string_view text, bool forceTraditional) const {
-    if (!forceTraditional && !traditional_chinese_) return std::string(text);
-    return opencc_.toTraditional(text);
 }
 
 bool LanguageCore::isBlocked(std::string_view reading, std::string_view output) const {
@@ -718,25 +714,20 @@ LanguageCore::MatchedUserLexemes LanguageCore::collectUserLexemes(
 }
 
 void LanguageCore::syncLexemesToPinyinEngine(const std::vector<Lexeme> &entries) {
-    if (!pinyin_) return;
     const int64_t now = nowSeconds();
+    std::unordered_set<std::string> eligible;
+    std::vector<PinyinUserWord> words;
     for (const auto &entry : entries) {
-        const auto normReading = normalizeReading(entry.reading);
-        const auto key = pairKey(normReading, entry.output);
-        if (entry.blocked) {
-            if (synced_user_dict_pairs_.erase(key) > 0) {
-                pinyin_->forgetWord(pinyin_->inferFullPinyin(normReading, entry.output), entry.output);
-            }
-            continue;
-        }
-        if (entry.output == normReading) continue;
-        const bool explicitUserWord = isCuratedLexeme(entry);
-        const bool promoted = !explicitUserWord && isEligibleLearnedOutput(entry.output) &&
-                              isLearnedLexemePromoted(entry, now);
-        if (!explicitUserWord && !promoted) continue;
-        if (!synced_user_dict_pairs_.insert(key).second) continue;
-        pinyin_->syncUserLexeme(normReading, entry.output, explicitUserWord, promoted);
+        if (entry.blocked || entry.output == entry.reading) continue;
+        const bool curated = isCuratedLexeme(entry);
+        if (!curated && (!isEligibleLearnedOutput(entry.output) || !isLearnedLexemePromoted(entry, now))) continue;
+        words.push_back({entry.reading, entry.output, curated});
+        eligible.insert(pairKey(entry.reading, entry.output));
     }
+    if (user_dictionary_checked_ && eligible == synced_user_dict_pairs_) return;
+    pinyin_->reconcileUserDictionary(words);
+    user_dictionary_checked_ = true;
+    synced_user_dict_pairs_ = std::move(eligible);
 }
 
 } // namespace modernime

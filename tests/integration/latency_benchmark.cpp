@@ -38,6 +38,9 @@ bool populateLexicon(modernime::LanguageCore &core) {
     constexpr std::array<std::string_view, 10> SYLLABLES{
         "jin", "tian", "ke", "yi", "qi", "chi", "fan", "xiang", "zhen", "zhu",
     };
+    constexpr std::array<std::string_view, 10> CHARACTERS{
+        "今", "天", "可", "以", "起", "吃", "饭", "想", "珍", "珠",
+    };
     modernime::Lexeme matchingEntry;
     matchingEntry.reading = LONG_INPUTS.front();
     matchingEntry.output = "妙控触摸板";
@@ -48,12 +51,11 @@ bool populateLexicon(modernime::LanguageCore &core) {
         auto combination = index;
         for (size_t position = 0; position < 4; ++position) {
             entry.reading += SYLLABLES[combination % SYLLABLES.size()];
+            entry.output += CHARACTERS[combination % SYLLABLES.size()];
             combination /= SYLLABLES.size();
         }
-        entry.output = "测试词" + std::to_string(index);
         if (!core.lexicon().upsert(std::move(entry))) return false;
     }
-    core.refreshUserLexicon();
     return true;
 }
 } // namespace
@@ -63,11 +65,15 @@ int main() {
     const auto shortP95 = candidateP95(core, SHORT_INPUTS, 9);
     const auto longP95 = candidateP95(core, LONG_INPUTS, 35);
     if (!shortP95 || !longP95 || !populateLexicon(core)) return 2;
+    const auto start = std::chrono::steady_clock::now();
+    core.refreshUserLexicon();
+    const auto refreshMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     const auto populatedP95 = candidateP95(core, LONG_INPUTS, 35);
     if (!populatedP95) return 2;
 
     std::cout << "keyboard_candidate_model_p95_ms=" << *shortP95 << '\n';
     std::cout << "keyboard_long_candidate_model_p95_ms=" << *longP95 << '\n';
     std::cout << "keyboard_populated_lexicon_candidate_model_p95_ms=" << *populatedP95 << '\n';
-    return *shortP95 <= 20.0 ? 0 : 3;
+    std::cout << "keyboard_10k_han_lexicon_refresh_ms=" << refreshMs << '\n';
+    return *shortP95 <= 20.0 && refreshMs <= 5000.0 ? 0 : 3;
 }

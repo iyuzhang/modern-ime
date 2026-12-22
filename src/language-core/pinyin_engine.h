@@ -9,16 +9,41 @@
 #include <vector>
 
 namespace libime {
+class PinyinContext;
 class PinyinIME;
 class PinyinPrediction;
 } // namespace libime
 
 namespace modernime {
 
+// Keeps an incremental decoder for one active composition. Discard it when the
+// composition ends so an input field never inherits another field's keystrokes.
+class PinyinSession {
+public:
+    PinyinSession();
+    ~PinyinSession();
+    PinyinSession(const PinyinSession &) = delete;
+    PinyinSession &operator=(const PinyinSession &) = delete;
+
+    void reset();
+
+private:
+    friend class PinyinEngine;
+    std::unique_ptr<libime::PinyinContext> context_;
+    uint64_t revision_ = 0;
+};
+
+struct PinyinUserWord {
+    std::string_view reading;
+    std::string_view output;
+    bool curated;
+};
+
 struct PinyinDecodeResult {
     std::vector<Candidate> sentences;
     std::vector<Candidate> prefixes;
     std::string segmented_preedit;
+    std::vector<size_t> syllable_boundaries;
     std::string top_sentence;
 };
 
@@ -38,16 +63,15 @@ public:
     void configure(PinyinScheme scheme, const FuzzyPinyinConfig &fuzzy);
 
     // Decodes an ASCII pinyin or Shuangpin buffer into sentences, prefixes, and segmented preedit.
-    PinyinDecodeResult decode(std::string_view input) const;
+    PinyinDecodeResult decode(std::string_view input, PinyinSession *session = nullptr) const;
 
     // Teaches HistoryBigram with word segments and optionally adds a new custom word to UserDict.
     void learnWord(std::string_view fullPinyin, std::string_view output,
                    const std::vector<std::string> &segments = {},
                    bool addToUserDict = false);
 
-    // Injects a qualifying user lexeme into UserDict when its reading can be segmented into full pinyin.
-    void syncUserLexeme(std::string_view reading, std::string_view output,
-                        bool explicitUserWord = false, bool promoted = false);
+    // Reconcile the libime dictionary with an authoritative SQLite snapshot.
+    void reconcileUserDictionary(const std::vector<PinyinUserWord> &entries);
 
     // Reports whether reading cleanly matches output without typo correction or half-truncated finals.
     bool isCleanPinyinMatch(std::string_view reading, std::string_view output,
@@ -55,6 +79,9 @@ public:
 
     // Removes a word from UserDict and forgets it from HistoryBigram.
     void forgetWord(std::string_view fullPinyin, std::string_view output);
+
+    // Suspend all writes, including destructor saves, until the lexicon is readable.
+    void setPersistenceEnabled(bool enabled);
 
     // Clears UserDict and HistoryBigram (e.g. after ClearLearned).
     void clearUserModel();
@@ -76,6 +103,12 @@ public:
     // Reports whether Shuangpin mode is currently active.
     bool isShuangpin() const;
 
+    // Checks whether the current scheme can decode all input characters.
+    bool acceptsInput(std::string_view input) const;
+
+    // Checks whether a key completes a valid syllable in the current Shuangpin profile.
+    bool acceptsShuangpinFinal(char initial, char key) const;
+
     // Returns display names of all loaded system and extra dictionaries.
     std::vector<std::string> loadedDictionaries() const;
 
@@ -86,6 +119,7 @@ public:
     std::string inferFullPinyin(std::string_view reading, std::string_view output) const;
 
 private:
+    std::string_view decodeWindow(std::string_view input) const;
     bool isKnownWord(std::string_view fullPinyin, std::string_view output) const;
     void loadExtraDictionaries(const std::vector<std::filesystem::path> &extraDictDirs);
     void loadUserModel();
@@ -99,8 +133,10 @@ private:
     std::vector<std::string> loaded_dictionaries_;
     PinyinScheme scheme_ = PinyinScheme::FullPinyin;
     FuzzyPinyinConfig fuzzy_{};
+    uint64_t revision_ = 0;
     mutable bool dirty_ = false;
-    bool migrated_from_legacy_ = false;
+    bool persistence_enabled_ = true;
+    mutable bool migrated_from_legacy_ = false;
 };
 
 } // namespace modernime

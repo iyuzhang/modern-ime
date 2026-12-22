@@ -72,6 +72,23 @@ int64_t nowSeconds() {
 
 } // namespace
 
+SubcommandHints::SubcommandHints(std::string_view command) {
+    // Limit hints to exact subcommands that otherwise collide with Chinese readings.
+    static constexpr std::string_view kRun[]{"run"};
+    static constexpr std::string_view kNpm[]{"ci", "run"};
+    static constexpr std::string_view kGit[]{"gui"};
+    if (command == "git") words_ = kGit;
+    else if (command == "npm") words_ = kNpm;
+    else if (command == "cargo" || command == "docker" || command == "dotnet" || command == "go" ||
+             command == "kubectl" || command == "pnpm" || command == "podman" || command == "yarn") {
+        words_ = kRun;
+    }
+}
+
+bool SubcommandHints::contains(std::string_view token) const {
+    return std::ranges::find(words_, token) != words_.end();
+}
+
 void InputClassifier::setPreferences(const std::vector<InputPreference> &preferences) {
     input_preferences_.clear();
     input_preferences_.reserve(preferences.size());
@@ -139,10 +156,10 @@ bool InputClassifier::isDeveloperWord(std::string_view value) {
         // pinyin readings. Ambiguous commands such as "su" and "du" stay out
         // of this direct set so normal Chinese input remains reachable.
         "alias", "apt", "awk", "bash", "bg", "brew", "cat", "cd", "chmod", "chown", "clear", "cmake", "code", "cp",
-        "curl", "cut", "df", "dig", "docker", "egrep", "env", "exit", "export", "fg", "fgrep", "find", "flatpak",
+        "curl", "cut", "df", "dig", "docker", "dotnet", "egrep", "env", "exit", "export", "fg", "fgrep", "find", "flatpak",
         "free", "gcc", "gdb", "git", "grep", "gunzip", "gzip", "head", "history", "htop", "jobs", "journalctl",
         "kill", "kubectl", "less", "ll", "ln", "ls", "lsblk", "lsof", "mkdir", "more", "mv", "nano", "netstat", "ninja", "nohup",
-        "npm", "nvim", "pacman", "pgrep", "pip", "pkill", "pnpm", "printenv", "ps", "psql", "pwd", "rg", "rm", "rmdir",
+        "npm", "nvim", "pacman", "pgrep", "pip", "pkill", "pnpm", "podman", "printenv", "ps", "psql", "pwd", "rg", "rm", "rmdir",
         "rsync", "scp", "screen", "sed", "snap", "sort", "source", "ssh", "stat", "sudo", "systemctl", "tail", "tar",
         "tee", "tmux", "top", "touch", "tr", "unalias", "uniq", "unzip", "vim", "wc", "wget", "whereis", "which",
         "xargs", "yarn", "zip", "zsh",

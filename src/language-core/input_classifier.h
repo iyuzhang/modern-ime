@@ -3,12 +3,25 @@
 #include "contracts/contracts.h"
 
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
 namespace modernime {
+
+// Carries only known subcommands for the next word without retaining user text.
+class SubcommandHints {
+public:
+    SubcommandHints() = default;
+    explicit SubcommandHints(std::string_view command);
+
+    bool contains(std::string_view token) const;
+
+private:
+    std::span<const std::string_view> words_;
+};
 
 struct InputContextFeatures {
     InputMode mode = InputMode::Auto;
@@ -17,6 +30,8 @@ struct InputContextFeatures {
     bool url = false;
     bool email = false;
     bool code_context = false;
+    std::optional<bool> traditional_chinese;
+    SubcommandHints subcommands{};
 };
 
 // Classifies tokens between Chinese composition and literal English/code input
