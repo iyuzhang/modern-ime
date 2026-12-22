@@ -45,7 +45,7 @@ Vcs-Browser: https://github.com/iyuzhang/modern-ime
 Vcs-Git: https://github.com/iyuzhang/modern-ime.git
 
 Package: modern-ime
-Architecture: amd64
+Architecture: linux-any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},

@@ -24,13 +24,17 @@ env:
 
 jobs:
   build:
-    name: Build on ${{ matrix.suite }}
-    runs-on: ubuntu-24.04
+    name: Build on ${{ matrix.suite }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
+        suite: [ubuntu-24.04, ubuntu-26.04, debian-13]
+        arch: [amd64, arm64]
         include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
           - {suite: ubuntu-24.04, image: 'ubuntu:24.04'}
           - {suite: ubuntu-26.04, image: 'ubuntu:26.04'}
           - {suite: debian-13, image: 'debian:trixie-slim'}
@@ -51,13 +55,14 @@ jobs:
           install -d -o builder -g builder /build "$PWD/dist"
       - name: Build and test as an ordinary user
         run: |
+          test "$(dpkg --print-architecture)" = "${{ matrix.arch }}"
           runuser -u builder -- env CMAKE_BUILD_PARALLEL_LEVEL=3 \
             "$PWD/tools/build-deb.sh" /build/package "$PWD/dist"
           cd dist
           sha256sum --strict --check SHA256SUMS
-          runuser -u builder -- lintian --fail-on error,warning ./modern-ime_*_amd64.deb
+          runuser -u builder -- lintian --fail-on error,warning ./modern-ime_*_${{ matrix.arch }}.deb
           if [[ $GITHUB_REF_TYPE == tag ]]; then
-            version=$(dpkg-deb -f modern-ime_*_amd64.deb Version)
+            version=$(dpkg-deb -f modern-ime_*_${{ matrix.arch }}.deb Version)
             upstream=${version%-*}
             [[ "v${upstream/\~/-}" == "$GITHUB_REF_NAME" ]]
           fi
@@ -66,20 +71,24 @@ jobs:
         run: runuser -u builder -- bash tests/integration/run_qml_upgrade_smoke.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: modern-ime-${{ matrix.suite }}-amd64
+          name: modern-ime-${{ matrix.suite }}-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
           compression-level: 0
 
   installed:
-    name: Install on ${{ matrix.suite }}
+    name: Install on ${{ matrix.suite }} (${{ matrix.arch }})
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        suite: [ubuntu-24.04, ubuntu-26.04, debian-13]
+        arch: [amd64, arm64]
         include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
           - {suite: ubuntu-24.04, image: 'ubuntu:24.04'}
           - {suite: ubuntu-26.04, image: 'ubuntu:26.04'}
           - {suite: debian-13, image: 'debian:trixie-slim'}
@@ -94,7 +103,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: modern-ime-${{ matrix.suite }}-amd64
+          name: modern-ime-${{ matrix.suite }}-${{ matrix.arch }}
           path: dist
       - name: Install with required dependencies only
         run: |
@@ -102,11 +111,12 @@ jobs:
           apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
             -o 'Dpkg::Options::=--path-include=/usr/share/doc/modern-ime/*' \
             -o 'Dpkg::Options::=--path-include=/usr/share/man/man1/modern-ime*' \
-            ./dist/modern-ime_*_amd64.deb
+            ./dist/modern-ime_*_${{ matrix.arch }}.deb
           test -z "$(dpkg --verify modern-ime)"
           test ! -e /etc/systemd/user/default.target.wants/modern-ime-service.service
           test ! -e /etc/systemd/user/graphical-session.target.wants/modern-ime-ui.service
-          version=$(dpkg-deb -f dist/modern-ime_*_amd64.deb Version)
+          test "$(dpkg-query -W -f='${Architecture}' modern-ime)" = "${{ matrix.arch }}"
+          version=$(dpkg-deb -f dist/modern-ime_*_${{ matrix.arch }}.deb Version)
           upstream=${version%-*}
           modern-ime-service --version | grep -Fx "modern-ime-service ${upstream/\~/-}"
       - name: Verify desktop metadata, both windows and live Fcitx setup
@@ -167,7 +177,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: modern-ime-*-amd64
+          pattern: modern-ime-*
           path: packages
       - name: Require identical upstream source and unique platform packages
         run: |
@@ -177,7 +187,7 @@ jobs:
             for asset in "$dir"/modern-ime_*; do
               target="release/${asset##*/}"
               if [[ -f $target ]]; then
-                [[ $asset == *.orig.tar.xz ]]
+                [[ $asset == *.orig.tar.xz || $asset == *.debian.tar.xz || $asset == *.dsc ]]
                 cmp "$asset" "$target"
               else
                 cp "$asset" "$target"
@@ -185,9 +195,15 @@ jobs:
             done
           done
           cd release
-          packages=(modern-ime_*_amd64.deb)
           sources=(modern-ime_*.orig.tar.xz)
-          [[ ${#packages[@]} == 3 && ${#sources[@]} == 1 ]]
+          descriptors=(modern-ime_*.dsc)
+          [[ ${#sources[@]} == 1 && ${#descriptors[@]} == 3 ]]
+          for arch in amd64 arm64; do
+            for dsc in "${descriptors[@]}"; do
+              test -s "${dsc%.dsc}_${arch}.deb"
+              test -s "${dsc%.dsc}_${arch}.buildinfo"
+            done
+          done
           for dsc in *.dsc; do
             dpkg-source -x --no-check "$dsc" "$RUNNER_TEMP/${dsc%.dsc}"
           done

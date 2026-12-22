@@ -4,10 +4,7 @@ set -euo pipefail
 project_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 build_dir=${1:-"$project_root/build-package"}
 output_dir=${2:-"$project_root/dist"}
-if [[ $(dpkg --print-architecture) != amd64 ]]; then
-  printf 'Modern IME packages currently target amd64.\n' >&2
-  exit 2
-fi
+arch=$(dpkg --print-architecture)
 
 mkdir -p -- "$build_dir" "$output_dir"
 sandbox=$(mktemp -d "$(realpath "$build_dir")/deb.XXXXXXXX")
@@ -67,9 +64,9 @@ sed -i "1s/([^)]*)/($version)/" debian/changelog
 [[ $(dpkg-parsechangelog -SVersion) == "$version" ]]
 dpkg-buildpackage --no-sign --build=full --jobs="$jobs"
 cd "$sandbox"
-files=("modern-ime_${version}_amd64.deb" "modern-ime_${upstream}.orig.tar.xz"
+files=("modern-ime_${version}_${arch}.deb" "modern-ime_${upstream}.orig.tar.xz"
        "modern-ime_${version}.debian.tar.xz" "modern-ime_${version}.dsc"
-       "modern-ime_${version}_amd64.buildinfo")
+       "modern-ime_${version}_${arch}.buildinfo")
 install -m 0644 "${files[@]}" "$output_dir/"
 cd "$output_dir"
 sha256sum "${files[@]}" > SHA256SUMS
