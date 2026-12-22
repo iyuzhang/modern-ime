@@ -33,47 +33,79 @@ bool hasCaret(const fcitx::InputContext *context) {
            surrounding.text().size() <= kMaxSurroundingBytes;
 }
 
-bool matchesContinuation(const fcitx::InputContext *context, const CompositionState::InterruptedLiteral &hint) {
-    if (std::chrono::steady_clock::now() > hint.expires || !hasCaret(context)) return false;
-    const auto &surrounding = context->surroundingText();
-    const auto length = hint.token.length;
-    if (surrounding.cursor() != hint.expected_cursor || surrounding.cursor() < length) return false;
+void confirmCommit(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
+    if (!token.unconfirmed_commit || !token.start_cursor || !hasCaret(context)) return;
+    if (context->surroundingText().cursor() >= *token.start_cursor + token.unconfirmed_commit) {
+        token.unconfirmed_commit = 0;
+        token.starts_line = false;
+    }
+}
 
-    // Fcitx uses character offsets. Only inspect the ASCII suffix adjacent to the caret.
+bool matchesContinuation(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
+    if (!token.start_cursor || !hasCaret(context)) return false;
+    const auto &surrounding = context->surroundingText();
+    // Rebase only a token typed immediately after a newline when the client
+    // switches from reporting the previous line to reporting just this token.
+    if (token.starts_line && surrounding.cursor() == token.length && surrounding.text().size() == token.length) {
+        token.start_cursor = 0;
+    }
+    if (surrounding.cursor() <= *token.start_cursor) return false;
+    const auto length = surrounding.cursor() - *token.start_cursor;
+    // Allow just the first direct keystroke to overlap an unacknowledged
+    // CommitString. Reject a move back into already confirmed text.
+    const bool delayed = length != token.length;
+    if (delayed && (length != token.unconfirmed_commit || token.length != length + 1)) return false;
+
+    // Convert Fcitx character offsets to locate the ASCII suffix at the caret.
     const std::string_view text = surrounding.text();
     const auto end = static_cast<size_t>(fcitx::utf8::ncharByteLength(text.begin(), surrounding.cursor()));
-    if (end < length || end > text.size()) return false;
-    auto token = text.substr(end - length, length);
-    const bool variable = token.starts_with('$');
-    if (variable) token.remove_prefix(1);
-    return (variable || InputClassifier::hasDeveloperStructure(token)) &&
-           std::ranges::all_of(token, [&](char ch) { return isTokenByte(ch, hint.token.isUrl()); });
+    if (end < length || end > text.size() || (delayed && end != text.size())) return false;
+    auto suffix = text.substr(end - length, length);
+    if (token.colon && suffix[std::min(token.colon, length) - 1] != ':') return false;
+    if (token.isUrl() && suffix.substr(token.colon, 2) != "//") return false;
+    const bool variable = suffix.starts_with('$');
+    if (variable) suffix.remove_prefix(1);
+    return (variable || InputClassifier::hasDeveloperStructure(suffix)) &&
+           std::ranges::all_of(suffix, [&](char ch) { return isTokenByte(ch, token.isUrl()); });
 }
 
 } // namespace
 
-std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLiteral(fcitx::InputContextEvent &event) {
-    auto *context = event.inputContext();
-    const auto *current = state(context);
-    if (event.type() != fcitx::EventType::InputContextReset ||
-        current->literal.length == 0 || !hasCaret(context)) return std::nullopt;
-
-    // GTK can reset on a direct insertion or deletion before reporting the new caret.
-    // Retain only offsets and token structure, never document content.
-    const auto cursor = context->surroundingText().cursor();
-    if (current->literal.erased && cursor == 0) return std::nullopt;
-    return CompositionState::InterruptedLiteral{current->literal,
-                                                 current->literal.erased ? cursor - 1 : cursor + 1,
-                                                 std::chrono::steady_clock::now() + kContinuationTimeout};
+void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view text) {
+    // Anchor the token before committing. A client may report several edits at once,
+    // and the optional space between Chinese and ASCII belongs outside the token.
+    auto &token = state(context)->literal;
+    token = {};
+    const size_t spacing = text.starts_with(' ') ? 1 : 0;
+    token.length = text.size() - spacing;
+    token.colon = text.ends_with(':') ? token.length : 0;
+    if (hasCaret(context)) {
+        const auto &surrounding = context->surroundingText();
+        token.start_cursor = surrounding.cursor() + spacing;
+        token.starts_line = surrounding.text().ends_with('\n') && characterBeforeCursor(context) == '\n';
+    }
 }
 
-void ModernEngine::confirmLiteralContinuation(fcitx::InputContext *context) {
-    auto &hint = state(context)->interrupted_literal;
+std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLiteral(fcitx::InputContextEvent &event) {
+    auto *context = event.inputContext();
+    const auto &token = state(context)->literal;
+    if (event.type() != fcitx::EventType::InputContextReset || !token.start_cursor ||
+        !context->hasFocus() || isPrivateInput(context)) return std::nullopt;
+    if (context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) && !hasCaret(context)) {
+        return std::nullopt;
+    }
+    return CompositionState::InterruptedLiteral{token, std::chrono::steady_clock::now() + kContinuationTimeout};
+}
+
+void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
+    auto *current = state(context);
+    confirmCommit(context, current->literal);
+    auto &hint = current->interrupted_literal;
     if (!hint) return;
-    // Bound the client's response time independently of the user's typing speed.
-    // A second change before typing indicates another edit or a cursor move.
-    if (hint->confirmed || !matchesContinuation(context, *hint)) hint.reset();
-    else hint->confirmed = true;
+    // Wait until the next key to read the text, as Firefox may briefly disable
+    // surrounding text while reporting it. Reject late replies or additional edits.
+    if (hint->received_update || std::chrono::steady_clock::now() > hint->expires) hint.reset();
+    else hint->received_update = true;
 }
 
 void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyEvent &event) {
@@ -101,7 +133,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
         if (!prefix && !pathStart && handlePunctuationKey(context, event, nullptr)) return;
         if (prefix || pathStart || (automatic && current->last_commit_was_ascii_word &&
                        kCodeSymbols.find(ch) != std::string_view::npos)) {
-            current->literal = {1, ch == ':' ? 1U : 0U};
+            beginLiteral(context, text);
         }
     }
     current->last_commit_was_ascii_word = false;
@@ -115,28 +147,37 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     auto &token = current->literal;
     if (key.isModifier()) return token.length != 0;
 
-    if (const auto hint = std::exchange(current->interrupted_literal, std::nullopt);
-        hint && hint->confirmed && !shortcutModifier && effectiveInputMode(current) == InputMode::Auto &&
-        hasCaret(context) && context->surroundingText().cursor() == hint->expected_cursor) {
+    if (auto hint = std::exchange(current->interrupted_literal, std::nullopt);
+        hint && hint->received_update && !shortcutModifier && effectiveInputMode(current) == InputMode::Auto &&
+        matchesContinuation(context, hint->token)) {
         token = hint->token;
+        token.unconfirmed_commit = 0;
+        token.starts_line = false;
     }
     if (!token.length) return false;
+
+    if (!token.start_cursor && hasCaret(context) && context->surroundingText().cursor() >= token.length) {
+        token.start_cursor = context->surroundingText().cursor() - token.length;
+    }
 
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     const bool url = token.isUrl() || context->capabilityFlags().test(fcitx::CapabilityFlag::Url);
     if (!shortcutModifier && text.size() == 1 && isTokenByte(text.front(), url)) {
+        confirmCommit(context, token);
+        if (token.unconfirmed_commit && (token.length != token.unconfirmed_commit || !hasCaret(context))) {
+            token.unconfirmed_commit = 0;
+        }
         // Recognize :// across direct key events without storing the address.
         if (!url && text.front() != '/') token.colon = text.front() == ':' ? token.length + 1 : 0;
         ++token.length;
-        token.erased = false;
         current->last_commit_was_ascii_word = key.isLAZ() || key.isUAZ();
         current->last_commit_was_digit = key.digitSelection() >= 0;
         return true;
     }
     if (!shortcutModifier && key.check(FcitxKey_BackSpace) && token.length > 1) {
         --token.length;
+        token.unconfirmed_commit = 0;
         if (token.colon > token.length) token.colon = 0;
-        token.erased = true;
         return true;
     }
 

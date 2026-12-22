@@ -100,7 +100,7 @@ ModernEngine::ModernEngine(fcitx::Instance *instance)
         fcitx::EventType::InputContextSurroundingTextUpdated, fcitx::EventWatcherPhase::Default,
         [this](fcitx::Event &event) {
             auto *context = static_cast<fcitx::InputContextEvent &>(event).inputContext();
-            if (context && context->hasFocus()) confirmLiteralContinuation(context);
+            if (context && context->hasFocus()) noteSurroundingTextUpdate(context);
         });
     cursor_rect_watcher_ = instance_->watchEvent(
         fcitx::EventType::InputContextCursorRectChanged,

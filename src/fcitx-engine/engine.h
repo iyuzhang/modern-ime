@@ -35,15 +35,16 @@ public:
     struct LiteralToken {
         size_t length = 0;
         size_t colon = 0;
-        bool erased = false;
+        std::optional<size_t> start_cursor;
+        size_t unconfirmed_commit = 0;
+        bool starts_line = false;
 
         bool isUrl() const { return colon && length >= colon + 2; }
     };
     struct InterruptedLiteral {
         LiteralToken token;
-        size_t expected_cursor;
         std::chrono::steady_clock::time_point expires;
-        bool confirmed = false;
+        bool received_update = false;
     };
 
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }
@@ -174,8 +175,9 @@ private:
                            int index);
 
     // Tracks direct ASCII typing across client resets (engine_passthrough.cpp).
+    void beginLiteral(fcitx::InputContext *context, std::string_view text);
     std::optional<CompositionState::InterruptedLiteral> interruptedLiteral(fcitx::InputContextEvent &event);
-    void confirmLiteralContinuation(fcitx::InputContext *context);
+    void noteSurroundingTextUpdate(fcitx::InputContext *context);
     void handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyEvent &event);
     bool handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event, bool shortcutModifier);
 

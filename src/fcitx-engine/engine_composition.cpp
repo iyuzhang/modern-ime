@@ -204,14 +204,12 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
 
     if (allowAutoCommit && current->selected_text.empty() &&
         language_.shouldAutoCommitLiteral(current->buffer, features, current->candidates)) {
-        const size_t length = current->buffer.size();
-        const size_t colon = current->buffer.ends_with(':') ? length : 0;
         const auto text = withContextSpacing(context, language_.normalizeForCommit(current->buffer), config_.insert_spacing);
         clear(context);
-        auto *after = state(context);
-        after->literal = {length, colon};
-        after->last_commit_was_ascii_word = true;
-        after->last_commit_was_digit = false;
+        beginLiteral(context, text);
+        if (current->literal.start_cursor) current->literal.unconfirmed_commit = current->literal.length;
+        current->last_commit_was_ascii_word = true;
+        current->last_commit_was_digit = false;
         context->commitString(text);
         return;
     }

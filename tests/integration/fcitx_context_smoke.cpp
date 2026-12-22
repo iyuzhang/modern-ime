@@ -40,6 +40,8 @@ public:
         checkFocusAndModeChanges();
         checkMixedCommands();
         checkClientReset();
+        checkBatchedClientEdits();
+        checkLineBoundaries();
         checkPathsAndUrls();
         checkTerminalPunctuation();
         checkShuangpin();
@@ -312,9 +314,15 @@ private:
         key(FcitxKey_space, KeyState::Ctrl_Alt);
     }
 
+    void direct(std::string_view text) {
+        for (const auto ch : text) {
+            if (key(ch)) throw std::runtime_error("Unexpected conversion while typing " + std::string(text));
+        }
+    }
+
     void checkClientReset() {
         const auto interrupt = [&] {
-            context("SetSurroundingText", {"", 0u, 0u});
+            context("SetSurroundingText", {"中 ", 2u, 2u});
             type("helloW");
             expectCommit("helloW");
             context("SetSurroundingText", {"中 helloW", 8u, 8u});
@@ -328,18 +336,14 @@ private:
         interrupt();
         context("SetSurroundingText", {"中 helloWo", 9u, 9u});
         QThread::msleep(900);
-        for (const auto ch : std::string_view("rld ")) {
-            require(!key(ch), "Client reset split an ASCII token");
-        }
+        direct("rld ");
         expectFresh();
         interrupt();
         context("SetSurroundingText", {"中 helloWo", 9u, 9u});
         require(!key(FcitxKey_BackSpace), "Direct input swallowed Backspace");
         context("Reset");
         context("SetSurroundingText", {"中 helloW", 8u, 8u});
-        for (const auto ch : std::string_view("orld ")) {
-            require(!key(ch), "A direct correction split an ASCII token");
-        }
+        direct("orld ");
         interrupt();
         context("SetSurroundingText", {"中 helloWo", 9u, 8u});
         expectFresh();
@@ -366,11 +370,24 @@ private:
         context("FocusIn");
         context("SetSurroundingText", {"中 helloWo", 9u, 9u});
         expectFresh();
+        for (const auto privacy : {CapabilityFlag::Sensitive, CapabilityFlag::Password}) {
+            interrupt();
+            capabilities(privacy);
+            capabilities();
+            context("SetSurroundingText", {"中 helloWo", 9u, 9u});
+            expectFresh();
+        }
         interrupt();
-        capabilities(CapabilityFlag::Sensitive);
-        capabilities();
+        capabilities(CapabilityFlag::NoFlag, false);
         context("SetSurroundingText", {"中 helloWo", 9u, 9u});
         expectFresh();
+        capabilities();
+        for (const auto move : {FcitxKey_Home, FcitxKey_End, FcitxKey_Left, FcitxKey_Right, FcitxKey_Delete}) {
+            interrupt();
+            context("SetSurroundingText", {"中 helloWo", 9u, 9u});
+            require(!key(move), "A direct input token intercepted navigation or deletion");
+            expectFresh();
+        }
         interrupt();
         QThread::msleep(600);
         context("SetSurroundingText", {"中 helloWo", 9u, 9u});
@@ -378,10 +395,99 @@ private:
         context("SetSurroundingText", {"", 0u, 0u});
     }
 
-    void checkPathsAndUrls() {
-        const auto direct = [&](std::string_view text) {
-            for (const auto ch : text) require(!key(ch), "A path, option or URL was converted");
+    void checkBatchedClientEdits() {
+        type("https:");
+        expectCommit("https:");
+        context("SetSurroundingText", {"https:", 6u, 6u});
+        direct("//example.or");
+        context("SetSurroundingText", {"https://example.or", 18u, 18u});
+        direct("g/docs?");
+        context("Reset");
+        context("SetSurroundingText", {"https://example.org/docs?", 25u, 25u});
+        direct("q=1&b=a%20b ");
+        const auto delayedSlash = [&](bool acknowledged) {
+            context("SetSurroundingText", {"", 0u, 0u});
+            type("https:");
+            expectCommit("https:");
+            if (acknowledged) context("SetSurroundingText", {"https:", 6u, 6u});
+            direct("/");
+            context("Reset");
         };
+        const auto expectFresh = [&] {
+            require(key(FcitxKey_n), "An unrelated client update turned normal text into a URL");
+            key(FcitxKey_Escape);
+        };
+        delayedSlash(false);
+        context("SetSurroundingText", {"https:", 6u, 6u});
+        direct("/");
+        context("Reset");
+        context("SetSurroundingText", {"https://", 8u, 8u});
+        direct("example.org?q=1 ");
+        delayedSlash(true);
+        context("SetSurroundingText", {"https:", 6u, 6u});
+        expectFresh();
+        delayedSlash(false);
+        context("SetSurroundingText", {"https:/", 6u, 6u});
+        expectFresh();
+        delayedSlash(false);
+        context("SetSurroundingText", {"https:", 6u, 6u});
+        context("SetSurroundingText", {"httpS:", 6u, 6u});
+        expectFresh();
+        context("SetSurroundingText", {"可以使用", 4u, 4u});
+        type("std:");
+        expectCommit(" std:");
+        capabilities(CapabilityFlag::NoFlag, false);
+        context("SetSurroundingText", {"可以使用std", 7u, 7u});
+        capabilities();
+        direct(":");
+        context("Reset");
+        context("SetSurroundingText", {"可以使用 std:", 9u, 9u});
+        direct("vector ");
+        context("SetSurroundingText", {"可以使用", 4u, 4u});
+        type("std:");
+        expectCommit(" std:");
+        capabilities(CapabilityFlag::NoFlag, false);
+        direct(":");
+        context("Reset");
+        context("SetSurroundingText", {"可以使用 std::", 10u, 10u});
+        capabilities();
+        direct("vector ");
+        context("SetSurroundingText", {"", 0u, 0u});
+        type("hello@");
+        expectCommit("hello@");
+        capabilities(CapabilityFlag::NoFlag, false);
+        context("SetSurroundingText", {"hello", 5u, 5u});
+        capabilities();
+        direct("e");
+        context("Reset");
+        context("SetSurroundingText", {"hello@e", 7u, 7u});
+        direct("xampl");
+        require(!key(FcitxKey_BackSpace) && !key(FcitxKey_BackSpace), "Batched corrections were swallowed");
+        context("Reset");
+        context("SetSurroundingText", {"hello@exam", 10u, 10u});
+        direct("ple.org ");
+        context("SetSurroundingText", {"", 0u, 0u});
+    }
+
+    void checkLineBoundaries() {
+        for (const bool currentLineOnly : {true, false}) {
+            context("SetSurroundingText", {"你好\n", 3u, 3u});
+            type("helloW");
+            expectCommit("helloW");
+            capabilities(CapabilityFlag::NoFlag, false);
+            const auto prefix = currentLineOnly ? QString{} : QStringLiteral("你好\n");
+            const auto offset = static_cast<uint>(prefix.size());
+            context("SetSurroundingText", {prefix + "helloW", offset + 6u, offset + 6u});
+            capabilities();
+            direct("o");
+            context("Reset");
+            context("SetSurroundingText", {prefix + "helloWo", offset + 7u, offset + 7u});
+            direct("rld ");
+        }
+        context("SetSurroundingText", {"", 0u, 0u});
+    }
+
+    void checkPathsAndUrls() {
         context("Reset");
         direct("./build/app ");
         direct("../src/main.cpp ");
