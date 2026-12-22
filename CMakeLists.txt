@@ -90,6 +90,7 @@ target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core PRIVATE Fcitx5::Util
 modern_ime_target_defaults(modern-ime-contracts)
 
 add_library(modern-ime-language-core
+    src/language-core/dictionary_files.cpp
     src/language-core/english_completer.cpp
     src/language-core/input_classifier.cpp
     src/language-core/language_core.cpp
@@ -110,6 +111,7 @@ modern_ime_target_defaults(modern-ime-language-core)
 add_executable(modern-ime-service
     src/service/main.cpp
     src/service/config.cpp
+    src/service/dictionaries.cpp
     src/service/fcitx_controller.cpp
     src/service/service.cpp
     src/service/voice_session.cpp

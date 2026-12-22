@@ -1,5 +1,6 @@
 #include "language-core/pinyin_engine.h"
 
+#include "language-core/dictionary_files.h"
 #include "language-core/han.h"
 
 #include <fcitx-utils/utf8.h>
@@ -628,32 +629,19 @@ bool PinyinEngine::isKnownWord(std::string_view fullPinyin, std::string_view out
 }
 
 void PinyinEngine::loadExtraDictionaries(const std::vector<std::filesystem::path> &extraDictDirs) {
-    std::set<std::filesystem::path> seenFiles;
+    std::set<std::string> seenFiles;
     for (const auto &dir : extraDictDirs) {
-        std::error_code ec;
-        if (!std::filesystem::exists(dir, ec) || !std::filesystem::is_directory(dir, ec)) continue;
-        std::vector<std::filesystem::path> files;
-        for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
-            if (!entry.is_regular_file(ec)) continue;
-            const auto ext = entry.path().extension().string();
-            if (ext == ".dict" || ext == ".txt") files.push_back(entry.path());
-        }
-        std::sort(files.begin(), files.end());
-        for (const auto &file : files) {
-            const auto canonical = std::filesystem::weakly_canonical(file, ec);
-            if (!seenFiles.insert(canonical.empty() ? file : canonical).second) continue;
-            const auto format = (file.extension() == ".txt") ? libime::PinyinDictFormat::Text
-                                                             : libime::PinyinDictFormat::Binary;
+        for (const auto &file : dictionaryFiles(dir)) {
+            if (!file.bytes || !seenFiles.insert(file.id).second) continue;
+            const auto format = file.path.extension() == ".txt" ? libime::PinyinDictFormat::Text
+                                                                 : libime::PinyinDictFormat::Binary;
+            const auto index = ime_->dict()->dictSize();
             try {
-                const size_t idx = ime_->dict()->dictSize();
                 ime_->dict()->addEmptyDict();
-                ime_->dict()->load(idx, file.c_str(), format);
-                loaded_dictionaries_.push_back(file.filename().string());
-            } catch (...) {
-                // Remove the empty slot if loading a malformed user dictionary failed.
-                if (ime_->dict()->dictSize() > libime::PinyinDictionary::UserDict + 1) {
-                    ime_->dict()->removeFrom(ime_->dict()->dictSize() - 1);
-                }
+                ime_->dict()->load(index, file.path.c_str(), format);
+                loaded_dictionaries_.push_back(file.path.filename().string());
+            } catch (const std::exception &) {
+                if (ime_->dict()->dictSize() > index) ime_->dict()->removeFrom(index);
             }
         }
     }

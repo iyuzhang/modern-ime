@@ -82,6 +82,37 @@ config="$XDG_CONFIG_HOME/modern-ime/config.json"
 data="$XDG_DATA_HOME/modern-ime"
 [[ $(stat -c %a "$data") == 700 && $(stat -c %a "$data/user.db") == 600 ]]
 [[ $(stat -c %a "$config") == 600 ]]
+
+dicts="$data/dicts"
+mkdir -p "$root/elsewhere"
+printf '星穹铁道 xing\x27qiong\x27tie\x27dao 0.0\n' > "$root/elsewhere/test.txt"
+ln -s "$root/elsewhere" "$dicts"
+[[ $(service ListDictionaries) != *test.txt* ]]
+[[ $(service DeleteDictionary test.txt) == '(false,)' && -f $root/elsewhere/test.txt ]]
+unlink "$dicts"
+mkdir "$dicts"
+ln -s "$root/elsewhere/test.txt" "$dicts/link.txt"
+[[ $(service DeleteDictionary link.txt) == '(false,)' && -L $dicts/link.txt ]]
+[[ $(service DeleteDictionary ../test.txt) == '(false,)' ]]
+cp "$root/elsewhere/test.txt" "$dicts/test.txt"
+dictionary_id() {
+    service ListDictionaries | sed -n 's/.*"file_id":"\([0-9-]*\)".*/\1/p'
+}
+file_id=$(dictionary_id)
+[[ -n $file_id && $(service ListDictionaries) != *link.txt* ]]
+printf 'replacement\n' > "$dicts/test.txt"
+[[ $(service DeleteDictionaryIfMatches test.txt "$file_id") == '(false,)' ]]
+file_id=$(dictionary_id)
+[[ -n $file_id && $(cat "$dicts/test.txt") == replacement ]]
+exec 8<"$dicts"
+flock -n 8
+[[ $(service DeleteDictionaryIfMatches test.txt "$file_id") == '(false,)' ]]
+flock -u 8
+exec 8<&-
+[[ $(service DeleteDictionaryIfMatches test.txt "$file_id") == '(true,)' && ! -e $dicts/test.txt ]]
+[[ -L $dicts/link.txt && -f $root/elsewhere/test.txt ]]
+printf 'Verified replacement, installer locking and deletion of extension dictionaries.\n'
+
 [[ $(service Diagnostics) == *'"config_healthy":true'* ]]
 [[ $(service ReloadVoiceModels) == '(true,)' ]]
 [[ $(service UpdateConfig '{"protocol_version":1,"input_mode":"english","fuzzy_pinyin":{"an_ang":true}}') == '(true,)' ]]

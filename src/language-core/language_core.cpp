@@ -1,5 +1,6 @@
 #include "language-core/language_core.h"
 
+#include "language-core/dictionary_files.h"
 #include "language-core/han.h"
 #include "language-core/lexicon_store.h"
 
@@ -112,7 +113,7 @@ std::vector<std::filesystem::path> resolveExtraDictDirs(const std::filesystem::p
     const auto persistDir = persistenceDirectoryFor(database);
     if (!persistDir.empty()) {
         dirs.push_back(persistDir.parent_path() / "dicts");
-        dirs.push_back("/usr/share/fcitx5/pinyin/dictionaries");
+        dirs.push_back(kSharedPinyinDirectory);
     }
     return dirs;
 }

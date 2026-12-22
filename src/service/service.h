@@ -38,6 +38,7 @@ public slots:
     QString ListDictionaries();
     bool ReloadDictionaries();
     bool DeleteDictionary(const QString &name);
+    bool DeleteDictionaryIfMatches(const QString &name, const QString &fileId);
     QString ExportLexicon();
     bool ImportLexicon(const QString &serialized);
     QString Diagnostics();

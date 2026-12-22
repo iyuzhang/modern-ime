@@ -7,6 +7,8 @@
 #include "language-core/special_input.h"
 #include "language-core/u_mode_resolver.h"
 
+#include <QTemporaryDir>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -567,6 +569,37 @@ TEST_CASE("pinyinEngine_reloadExtraDictionariesHotLoadsAndRemovesUserDict") {
     CHECK(core.loadedDictionaries().size() == beforeCount);
 
     std::filesystem::remove_all(tempDir);
+}
+
+TEST_CASE("pinyinEngine_keepsValidDictionariesAcrossBrokenFilesAndDeduplicatesAliases") {
+    QTemporaryDir temporary;
+    REQUIRE(temporary.isValid());
+    const auto directory = std::filesystem::path(temporary.path().toStdString());
+    const auto regular = directory / "a.txt";
+    const auto second = directory / "c.txt";
+    std::ofstream(regular) << "星穹铁道 xing'qiong'tie'dao 0.0\n";
+    std::ofstream(directory / "b.dict") << "invalid\n";
+    std::ofstream(second) << "词条测试 ci'tiao'ce'shi 0.0\n";
+    std::ofstream(directory / "empty.txt");
+    std::ofstream(directory / ".hidden.txt") << "词条测试 ci'tiao'ce'shi 0.0\n";
+    std::filesystem::create_symlink(regular, directory / "link.txt");
+    std::filesystem::create_hard_link(regular, directory / "copy.txt");
+    std::filesystem::create_directory(directory / "not-a-file.dict");
+
+    modernime::LanguageCore core(":memory:", "/usr/share/libime/sc.dict", {directory, directory});
+    const auto names = core.loadedDictionaries();
+    CHECK(std::count(names.begin(), names.end(), "a.txt") == 1);
+    CHECK(std::count(names.begin(), names.end(), "c.txt") == 1);
+    for (const auto *name : {"b.dict", "empty.txt", ".hidden.txt", "link.txt", "copy.txt", "not-a-file.dict"}) {
+        CHECK(std::find(names.begin(), names.end(), name) == names.end());
+    }
+
+    std::filesystem::remove(regular);
+    core.reloadExtraDictionaries();
+    const auto reloaded = core.loadedDictionaries();
+    CHECK(std::find(reloaded.begin(), reloaded.end(), "a.txt") == reloaded.end());
+    CHECK(std::count(reloaded.begin(), reloaded.end(), "copy.txt") == 1);
+    CHECK(std::count(reloaded.begin(), reloaded.end(), "c.txt") == 1);
 }
 
 TEST_CASE("pinyinEngine_isCleanPinyinMatchRejectsTyposAndAcceptsFuzzyJianpinShuangpin") {

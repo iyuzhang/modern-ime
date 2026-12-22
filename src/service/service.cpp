@@ -248,48 +248,6 @@ bool Service::ForgetCandidate(const QString &reading, const QString &output) {
     emit LexiconChanged();
     return true;
 }
-QString Service::ListDictionaries() {
-    QJsonArray dicts;
-    const auto appendFile = [&](const QString &path, const QString &source) {
-        QFileInfo info(path);
-        if (!info.exists() || !info.isFile()) return;
-        dicts.append(QJsonObject{{QStringLiteral("name"), info.fileName()},
-                                 {QStringLiteral("path"), info.absoluteFilePath()},
-                                 {QStringLiteral("source"), source},
-                                 {QStringLiteral("size_kb"), static_cast<qint64>((info.size() + 1023) / 1024)}});
-    };
-    appendFile(QStringLiteral("/usr/share/libime/sc.dict"), QStringLiteral("system"));
-    appendFile(QStringLiteral("/usr/share/libime/extb.dict"), QStringLiteral("system"));
-    const auto scanDir = [&](const QString &dirPath, const QString &source) {
-        QDir dir(dirPath);
-        if (!dir.exists()) return;
-        for (const auto &entry : dir.entryInfoList({QStringLiteral("*.dict"), QStringLiteral("*.txt")}, QDir::Files, QDir::Name)) {
-            appendFile(entry.absoluteFilePath(), source);
-        }
-    };
-    const auto userDictDir = pathString(paths_.data / "dicts");
-    scanDir(userDictDir, QStringLiteral("user"));
-    scanDir(QStringLiteral("/usr/share/fcitx5/pinyin/dictionaries"), QStringLiteral("fcitx5"));
-    QJsonObject result;
-    result.insert(QStringLiteral("user_dict_dir"), userDictDir);
-    result.insert(QStringLiteral("dictionaries"), dicts);
-    return QJsonDocument(result).toJson(QJsonDocument::Compact);
-}
-bool Service::ReloadDictionaries() {
-    emit DictionariesChanged();
-    return true;
-}
-bool Service::DeleteDictionary(const QString &name) {
-    if (name.isEmpty() || name.contains(QLatin1Char('/')) || name.contains(QLatin1Char('\\')) ||
-        name == QStringLiteral(".") || name == QStringLiteral("..") ||
-        (!name.endsWith(QStringLiteral(".dict")) && !name.endsWith(QStringLiteral(".txt")))) {
-        return false;
-    }
-    const auto target = pathString(paths_.data / "dicts" / toString(name));
-    if (!QFile::exists(target) || !QFile::remove(target)) return false;
-    emit DictionariesChanged();
-    return true;
-}
 QString Service::ExportLexicon() { return toQString(lexicon_.exportJson()); }
 bool Service::ImportLexicon(const QString &serialized) {
     std::string reason;

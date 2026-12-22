@@ -23,6 +23,11 @@
     <method name="ListDictionaries"><arg name="serialized" type="s" direction="out"/></method>
     <method name="ReloadDictionaries"><arg name="success" type="b" direction="out"/></method>
     <method name="DeleteDictionary"><arg name="name" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
+    <method name="DeleteDictionaryIfMatches">
+      <arg name="name" type="s" direction="in"/>
+      <arg name="file_id" type="s" direction="in"/>
+      <arg name="success" type="b" direction="out"/>
+    </method>
     <method name="ExportLexicon"><arg name="serialized" type="s" direction="out"/></method>
     <method name="ImportLexicon"><arg name="serialized" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="Diagnostics"><arg name="serialized" type="s" direction="out"/></method>
