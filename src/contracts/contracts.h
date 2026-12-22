@@ -11,6 +11,7 @@ namespace modernime {
 
 inline constexpr uint32_t kProtocolVersion = 1;
 inline constexpr uint32_t kLexiconFormatVersion = 1;
+inline constexpr size_t kMaxLexiconBackupBytes = 32 * 1024 * 1024;
 
 enum class ErrorCode {
     AudioDeviceMissing,

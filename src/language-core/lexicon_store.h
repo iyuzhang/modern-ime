@@ -13,6 +13,11 @@ struct sqlite3;
 
 namespace modernime {
 
+struct LexiconSnapshot {
+    std::vector<Lexeme> entries;
+    std::vector<InputPreference> preferences;
+};
+
 // Persists personal lexemes, selection statistics, and mixed-input preferences in SQLite.
 class LexiconStore {
 public:
@@ -24,6 +29,9 @@ public:
     // Reports whether the database opened and completed schema migration cleanly.
     bool healthy() const;
     std::string lastError() const;
+
+    // Reads both parts of the index from one SQLite snapshot, or neither on failure.
+    std::optional<LexiconSnapshot> snapshot() const;
 
     // Lists all lexemes matching an optional reading/output substring filter.
     std::vector<Lexeme> list(std::string_view query = {}) const;
@@ -66,6 +74,9 @@ public:
     bool importJson(std::string_view document, std::string *reason = nullptr);
 
 private:
+    std::optional<std::vector<Lexeme>> listLocked(std::string_view query) const;
+    std::optional<std::vector<InputPreference>> inputPreferencesLocked() const;
+    bool importEntriesLocked(const std::vector<Lexeme> &entries);
     bool execute(const char *sql) const;
     bool executeQuiet(const char *sql) const;
     bool migrate();

@@ -65,6 +65,7 @@ add_library(modern-ime-language-core
     src/language-core/english_completer.cpp
     src/language-core/input_classifier.cpp
     src/language-core/language_core.cpp
+    src/language-core/lexicon_backup.cpp
     src/language-core/lexicon_store.cpp
     src/language-core/opencc_converter.cpp
     src/language-core/pinyin_engine.cpp
@@ -159,6 +160,7 @@ if(BUILD_TESTING)
         tests/unit/candidate_list_test.cpp
         tests/unit/features_test.cpp
         tests/unit/language_core_test.cpp
+        tests/unit/lexicon_backup_test.cpp
         tests/unit/lexicon_store_test.cpp
     )
     target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)
