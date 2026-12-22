@@ -19,10 +19,18 @@ constexpr auto kContinuationTimeout = std::chrono::milliseconds(500);
 constexpr std::string_view kCodeSymbols = "._-/@:+#>=\\";
 constexpr std::string_view kUrlSymbols = "?&=%~!$'()*,;[]";
 
-bool echoesInlineCommit(const fcitx::InputContext *context, const CompositionState::InlineCommit &commit) {
+bool matchesInlineCommit(const fcitx::InputContext *context, CompositionState::InlineCommit &commit) {
     if (!hasCaret(context)) return false;
     const auto &surrounding = context->surroundingText();
     const std::string_view text = surrounding.text();
+    // Accept a switch to line-local coordinates only when the entire reported
+    // line is our previous preedit and the new caret matches the full commit.
+    if (text == commit.preedit && surrounding.cursor() == commit.cursor - commit.origin.cursor) {
+        commit.cursor = surrounding.cursor();
+        commit.byte_offset = 0;
+        commit.origin = {};
+        return true;
+    }
     if (surrounding.cursor() != commit.cursor) return false;
     const auto start = caretPosition(context, kMaxContextScanBytes, commit.origin.cursor);
     return start && start->byte_offset == commit.byte_offset &&
@@ -112,7 +120,7 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
     if (!current->hasComposition()) {
-        if (auto &commit = current->inline_commit; commit && echoesInlineCommit(context, *commit)) {
+        if (auto &commit = current->inline_commit; commit && matchesInlineCommit(context, *commit)) {
             // A replaced selection or an omitted line suffix can change the reported
             // document size. Keep the prefix position and rebase only the byte count.
             commit->origin.document_bytes = context->surroundingText().text().size() - commit->preedit.size();
@@ -170,6 +178,13 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     auto &token = current->literal;
     if (key.isModifier()) return token.length != 0;
     if (shortcutModifier) current->inline_commit.reset();
+    // Stop inferring a Chinese sentence across explicit whitespace in clients
+    // that expose only the current line or omit surrounding text entirely.
+    if (!shortcutModifier && !current->hasComposition() && current->voice_session_id.empty() &&
+        (key.check(FcitxKey_space) || key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter))) {
+        current->recent_chinese_words.clear();
+        current->last_chinese_full_pinyin.clear();
+    }
     if (shortcutModifier || (!current->hasComposition() && !key.isLAZ() && !key.isUAZ())) {
         current->unconfirmed_chinese_bytes = 0;
     }

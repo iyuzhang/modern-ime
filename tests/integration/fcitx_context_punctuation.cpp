@@ -67,6 +67,15 @@ void FcitxContextClient::checkInlineCommitEcho() {
     context("SetSurroundingText", {"xnihao", 3u, 3u});
     require(!key(FcitxKey_comma), "A different insertion offset matched an echoed preedit");
 
+    context("SetSurroundingText", {"git status\n", 11u, 11u});
+    type("nihao ");
+    expectSingleCommit("你好");
+    context("SetSurroundingText", {"nihao", 2u, 2u});
+    type("g");
+    context("SetSurroundingText", {"你好", 2u, 2u});
+    type("it ");
+    expectSingleCommit(" git ");
+
     echo("nikey", 2, 2);
     require(!key(FcitxKey_comma), "Unrelated ASCII text was treated as an echoed preedit");
     echo("nihao", 3, 3);

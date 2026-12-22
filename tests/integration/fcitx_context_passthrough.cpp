@@ -287,6 +287,21 @@ void FcitxContextClient::checkPathsAndUrls() {
     direct("../src/main.cpp ");
     direct("~/src/app ");
     direct("--output=tmp ");
+    for (const bool surrounding : {true, false}) {
+        capabilities(CapabilityFlag::NoFlag, surrounding);
+        for (const auto separator : {FcitxKey_space, FcitxKey_Return, FcitxKey_KP_Enter}) {
+            context("SetSurroundingText", {"", 0u, 0u});
+            type("nihao ");
+            expectCommit("你好");
+            require(!key(separator), "A word boundary was not passed through");
+            direct("./src/main.cpp ");
+            type("nihao ");
+            expectCommit("你好");
+            require(key(FcitxKey_period), "A period after Chinese started a file path");
+            expectCommit("。");
+        }
+    }
+    capabilities();
     context("SetSurroundingText", {"git commit ", 11u, 11u});
     direct("-");
     context("Reset");
