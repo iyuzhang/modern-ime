@@ -52,16 +52,72 @@ modern_ime_refresh_desktop() {
   fi
 }
 
+modern_ime_lock_deployment() {
+  local state="$state_home/modern-ime"
+  if [[ -L $state ]] || ! mkdir -p -- "$state" || [[ ! -O $state ]]; then
+    printf 'Cannot open the Modern IME user state directory.\n' >&2
+    return 1
+  fi
+  chmod 700 -- "$state"
+  exec 8<"$state"
+  if ! flock -n 8; then
+    printf 'Another Modern IME installation is using this account.\n' >&2
+    return 1
+  fi
+}
+
+# Reconstructs the 0.4 unit so customized per-user overrides survive migration.
+modern_ime_legacy_unit() {
+  case "$1" in
+    modern-ime-service.service)
+      cat <<UNIT
+[Unit]
+Description=Modern IME control service
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=$prefix/bin/modern-ime-service
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=default.target
+UNIT
+      ;;
+    modern-ime-ui.service)
+      cat <<UNIT
+[Unit]
+Description=Modern IME candidate window
+After=graphical-session.target modern-ime-service.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=$prefix/bin/modern-ime-candidate-ui
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=graphical-session.target
+UNIT
+      ;;
+  esac
+}
+
+modern_ime_legacy_environment() {
+  printf '%s\n' '# Allow the per-user Fcitx5 addon and input-method metadata installed by Modern IME.' \
+    "XDG_DATA_DIRS=$HOME/.local/share:/usr/share/plasma:/usr/share/gnome:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share:/var/lib/snapd/desktop"
+}
+
 modern_ime_cleanup_legacy() {
-  local environment="$HOME/.config/environment.d/90-modern-ime.conf" unit link
-  if [[ -f $environment && ! -L $environment ]] &&
-     grep -Fxq '# Allow the per-user Fcitx5 addon and input-method metadata installed by Modern IME.' "$environment" &&
-     [[ $(wc -l < "$environment") == 2 ]] && grep -q '^XDG_DATA_DIRS=' "$environment"; then
+  local environment="$HOME/.config/environment.d/90-modern-ime.conf" unit file link
+  if [[ -f $environment && ! -L $environment ]] && cmp -s -- "$environment" <(modern_ime_legacy_environment); then
     rm -f -- "$environment"
   fi
   for unit in modern-ime-service.service modern-ime-ui.service; do
-    local file="$HOME/.config/systemd/user/$unit"
-    if [[ -f $file && ! -L $file ]] && grep -Fq "ExecStart=$prefix/bin/modern-ime-" "$file"; then
+    file="$HOME/.config/systemd/user/$unit"
+    if [[ -f $file && ! -L $file ]] && cmp -s -- "$file" <(modern_ime_legacy_unit "$unit"); then
       for link in "$HOME/.config/systemd/user/"{default,graphical-session}".target.wants/$unit"; do
         if [[ -L $link && $link -ef $file ]]; then rm -f -- "$link"; fi
       done

@@ -13,6 +13,7 @@ changed=()
 main() {
   modern_ime_user_paths
   check_package
+  modern_ime_lock_deployment
   build_and_test
   staging=$(mktemp -d)
   trap cleanup EXIT
@@ -23,6 +24,7 @@ main() {
   changed=()
   modern_ime_cleanup_legacy
   modern_ime_refresh_desktop
+  exec 8<&-
   printf 'Installed Modern IME for this user. Sign out and back in, then open Modern IME settings.\n'
   if [[ -n $backup ]]; then printf 'Previous program files are in %s.\n' "$backup"; fi
   if [[ ${MODERN_IME_INSTALL_MODEL:-0} == 1 ]]; then "$project_root/tools/install-voice-model.sh"; fi
@@ -44,7 +46,7 @@ build_and_test() {
     -DMODERN_IME_USER_INSTALL=ON -DMODERN_IME_INSTALL_DOCS=OFF \
     -DMODERN_IME_INSTALL_TEST_TOOLS=OFF -DBUILD_TESTING=ON
   cmake --build "$build_dir" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-$(nproc)}"
-  ctest --test-dir "$build_dir" --output-on-failure
+  ctest --test-dir "$build_dir" --output-on-failure --no-tests=error
 }
 
 deploy() {
@@ -58,9 +60,8 @@ deploy() {
     fi
   done
   umask 077
-  for dir in "$state_home/modern-ime" "$data_home/modern-ime"; do
-    [[ ! -L $dir ]] && mkdir -p -- "$dir" && [[ -O $dir ]] && chmod 700 -- "$dir" || exit 1
-  done
+  dir="$data_home/modern-ime"
+  [[ ! -L $dir ]] && mkdir -p -- "$dir" && [[ -O $dir ]] && chmod 700 -- "$dir" || exit 1
   for target in "${files[@]}"; do
     dir=$(dirname "$target")
     mkdir -p -- "$dir"

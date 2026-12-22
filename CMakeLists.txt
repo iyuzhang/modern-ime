@@ -259,6 +259,9 @@ if(BUILD_TESTING)
     set_tests_properties(modern-ime-settings-smoke PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 10)
+    add_test(NAME modern-ime-user-deployment-smoke
+        COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/run_user_deployment_smoke.sh)
+    set_tests_properties(modern-ime-user-deployment-smoke PROPERTIES TIMEOUT 20)
     add_test(NAME modern-ime-dictionary-installer-smoke
         COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/run_dictionary_installer_smoke.sh
             ${CMAKE_SOURCE_DIR}/tools/install-dictionary.sh)
