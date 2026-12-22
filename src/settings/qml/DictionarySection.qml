@@ -17,13 +17,13 @@ SectionCard {
         }
         return false
     }
-    title: "扩展词库"
-    subtitle: "点击安装后从 GitHub 下载并校验 SHA-256。安装或移除后会通知输入法重新加载。"
+    title: qsTr("扩展词库")
+    subtitle: qsTr("点击安装后从 GitHub 下载并校验 SHA-256。安装或移除后会通知输入法重新加载。")
 
     headerRight: [
         DarkButton {
             enabled: !settings.dictInstallRunning && !settings.saving
-            text: "重新加载"
+            text: qsTr("重新加载")
             implicitHeight: 32
             onClicked: settings.reloadDictionaries()
         }
@@ -36,13 +36,16 @@ SectionCard {
         rowSpacing: 12
 
         Repeater {
-            model: [
-                { id: "zhwiki", prefix: "zhwiki", name: "中文维基百科", size: "~35 MB", desc: "百科词条、科技术语、地名与专名" },
-                { id: "web-slang", prefix: "web-slang", name: "中文网络热词", size: "~10 KB", desc: "现代互联网高频流行词与新词" },
-                { id: "moegirl", prefix: "moegirl", name: "萌娘百科词库", size: "~2.7 MB", desc: "ACG、游戏、影视与次文化词汇" }
+            id: packs
+            readonly property var entries: [
+                { id: "zhwiki", prefix: "zhwiki", name: qsTr("中文维基百科"), size: "~35 MB", desc: qsTr("百科词条、科技术语、地名与专名") },
+                { id: "web-slang", prefix: "web-slang", name: qsTr("中文网络热词"), size: "~10 KB", desc: qsTr("现代互联网高频流行词与新词") },
+                { id: "moegirl", prefix: "moegirl", name: qsTr("萌娘百科词库"), size: "~2.7 MB", desc: qsTr("ACG、游戏、影视与次文化词汇") }
             ]
+            model: entries.length
             delegate: Rectangle {
-                readonly property bool installed: section.isDictInstalled(modelData.prefix)
+                readonly property var pack: packs.entries[index]
+                readonly property bool installed: section.isDictInstalled(pack.prefix)
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 implicitHeight: 124
@@ -59,7 +62,7 @@ SectionCard {
                         Layout.fillWidth: true
                         Text {
                             Layout.fillWidth: true
-                            text: modelData.name
+                            text: pack.name
                             textFormat: Text.PlainText
                             color: "#eef2fa"
                             font.pixelSize: 14
@@ -67,7 +70,7 @@ SectionCard {
                             elide: Text.ElideRight
                         }
                         Text {
-                            text: modelData.size
+                            text: pack.size
                             color: "#a2b1cc"
                             font.pixelSize: 12
                         }
@@ -75,7 +78,7 @@ SectionCard {
 
                     Text {
                         Layout.fillWidth: true
-                        text: modelData.desc
+                        text: pack.desc
                         color: "#9aa7be"
                         font.pixelSize: 12
                         wrapMode: Text.Wrap
@@ -96,7 +99,7 @@ SectionCard {
                             Text {
                                 id: installedText
                                 anchors.centerIn: parent
-                                text: "✓ 已安装"
+                                text: qsTr("✓ 已安装")
                                 color: "#5fd19d"
                                 font.pixelSize: 12
                                 font.weight: Font.Medium
@@ -109,8 +112,8 @@ SectionCard {
                             leftPadding: 12
                             rightPadding: 12
                             variant: installed ? "ghost" : "primary"
-                            text: installed ? "校验与更新" : "安装"
-                            onClicked: settings.installDictionary(modelData.id)
+                            text: installed ? qsTr("校验与更新") : qsTr("安装")
+                            onClicked: settings.installDictionary(pack.id)
                         }
                     }
                 }
@@ -166,14 +169,14 @@ SectionCard {
                         color: "#1e2738"
                         Text {
                             anchors.centerIn: parent
-                            text: modelData.source === "user" ? "用户扩展" : (modelData.source === "fcitx5" ? "Fcitx5 共享" : "系统内置")
+                            text: modelData.source === "user" ? qsTr("用户扩展") : (modelData.source === "fcitx5" ? qsTr("Fcitx5 共享") : qsTr("系统内置"))
                             color: modelData.source === "user" ? "#7be0ad" : "#8eb4ed"
                             font.pixelSize: 12
                         }
                     }
                     DarkButton {
                         visible: modelData.source === "user"
-                        text: "移除"
+                        text: qsTr("移除")
                         variant: "danger"
                         implicitHeight: 28
                         leftPadding: 12
@@ -196,6 +199,6 @@ SectionCard {
         color: "#a2b1cc"
         font.pixelSize: 12
         textFormat: Text.PlainText
-        text: "手动将 .dict 或 .txt 放到以下目录后，点击「重新加载」。\n" + settings.userDictDir
+        text: qsTr("手动将 .dict 或 .txt 放到以下目录后，点击「重新加载」。\n") + settings.userDictDir
     }
 }

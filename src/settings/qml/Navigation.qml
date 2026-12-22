@@ -12,13 +12,13 @@ Rectangle {
     color: "#181e2a"
     readonly property bool shortWindow: height < 490
     readonly property var entries: [
-        { icon: "overview", label: "概览" },
-        { icon: "input", label: "输入" },
-        { icon: "lexicon", label: "词库" },
-        { icon: "voice", label: "语音" },
-        { icon: "appearance", label: "外观" },
-        { icon: "hotkeys", label: "快捷键" },
-        { icon: "diagnostics", label: "诊断" }
+        { icon: "overview", label: qsTr("概览") },
+        { icon: "input", label: qsTr("输入") },
+        { icon: "lexicon", label: qsTr("词库") },
+        { icon: "voice", label: qsTr("语音") },
+        { icon: "appearance", label: qsTr("外观") },
+        { icon: "hotkeys", label: qsTr("快捷键") },
+        { icon: "diagnostics", label: qsTr("诊断") }
     ]
 
     function focusCurrent(keyboard) {
@@ -90,7 +90,7 @@ Rectangle {
 
         Repeater {
             id: tabs
-            model: rail.entries
+            model: rail.entries.length
             delegate: Button {
                 id: tab
                 readonly property bool current: index === rail.currentPage
@@ -101,13 +101,15 @@ Rectangle {
                 enabled: settings.connected || index === 0 || index === 6
                 opacity: enabled ? 1 : 0.54
                 activeFocusOnTab: current || activeFocus
-                text: modelData.label
+                text: rail.entries[index].label
                 Accessible.role: Accessible.PageTab
                 Accessible.name: text
                 Accessible.selected: current
-                ToolTip.visible: hovered && rail.compact
-                ToolTip.text: text + "  Alt+" + (index + 1)
-                ToolTip.delay: 300
+                DarkToolTip {
+                    visible: tab.hovered && rail.compact
+                    text: tab.text + "  Alt+" + (index + 1)
+                    delay: 300
+                }
                 onClicked: rail.navigate(index, visualFocus)
                 Keys.onUpPressed: rail.step(-1)
                 Keys.onDownPressed: rail.step(1)
@@ -134,7 +136,7 @@ Rectangle {
                         Layout.alignment: Qt.AlignCenter
                         Layout.preferredWidth: 16
                         Layout.preferredHeight: 16
-                        name: modelData.icon
+                        name: rail.entries[index].icon
                         strokeColor: tab.current ? "#9dc6ff" : "#a1b1cb"
                     }
                     Text {
@@ -164,7 +166,7 @@ Rectangle {
                 color: settings.connected ? "#5cdca8" : (settings.refreshing ? "#8cb7ff" : "#ff929a")
             }
             Text {
-                text: settings.connected ? "本地服务在线" : (settings.refreshing ? "正在连接…" : "服务未连接")
+                text: settings.connected ? qsTr("本地服务在线") : (settings.refreshing ? qsTr("正在连接…") : qsTr("服务未连接"))
                 color: settings.connected || settings.refreshing ? "#b2c2dc" : "#ffb4ab"
                 font.pixelSize: 12
             }

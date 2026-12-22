@@ -31,6 +31,20 @@ Rectangle {
         settings.saveConfig({fuzzy_pinyin: fuzzy})
     }
 
+    function notify(message, error) {
+        const focusItem = root.Window.window && root.Window.window.activeFocusItem
+        toast.above = !!focusItem && focusItem.mapToItem(root, 0, focusItem.height).y > root.height - 80
+        toast.label = message
+        toast.error = error
+        toastTimer.restart()
+    }
+
+    Connections {
+        target: uiLanguage
+        function onSaveFailed(message) { root.notify(message, true) }
+        function onChanged() { toastTimer.stop() }
+    }
+
     Connections {
         target: settings
         function onStatusChanged() {
@@ -42,16 +56,12 @@ Rectangle {
         function onDictInstallChanged() {
             if (root.page === 2 && settings.dictInstallRunning) toastTimer.stop()
         }
-        function onNotification(message, error) {
-            toast.label = message
-            toast.error = error
-            toastTimer.restart()
-        }
+        function onNotification(message, error) { root.notify(message, error) }
     }
 
     ConfirmationDialog {
         id: closePrompt
-        cancelLabel: "继续安装"
+        cancelLabel: qsTr("继续安装")
     }
     Connections {
         target: root.Window.window
@@ -59,8 +69,8 @@ Rectangle {
             if (root.closingConfirmed || (!settings.voiceModelInstallRunning && !settings.dictInstallRunning)) return
             event.accepted = false
             if (closePrompt.visible) return
-            closePrompt.ask("安装尚未完成", "关闭窗口会中断当前安装。未完成的组件需要重新下载。",
-                            "中断并关闭", true, function() {
+            closePrompt.ask(qsTr("安装尚未完成"), qsTr("关闭窗口会中断当前安装。未完成的组件需要重新下载。"),
+                            qsTr("中断并关闭"), true, function() {
                                 root.closingConfirmed = true
                                 root.Window.window.close()
                             })
@@ -95,7 +105,7 @@ Rectangle {
 
                 OverviewPage {
                     id: overview
-                    themeName: appearance.activeTheme.name
+                    themeName: qsTranslate("CandidateThemes", appearance.activeTheme.name)
                     onNavigate: function(index) { root.navigate(index) }
                 }
 
@@ -141,7 +151,7 @@ Rectangle {
                 anchors.rightMargin: root.small ? 20 : 28
                 anchors.topMargin: 10
                 variant: "danger"
-                text: "设置文件不可用，已暂停保存。点击查看诊断"
+                text: qsTr("设置文件不可用，已暂停保存。点击查看诊断")
                 onClicked: root.navigate(6)
             }
 
@@ -149,10 +159,10 @@ Rectangle {
                 id: toast
                 property string label: ""
                 property bool error: false
+                property bool above: false
                 visible: toastTimer.running
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 16
+                y: above ? 16 : parent.height - height - 16
                 width: Math.min(parent.width - 40, toastLabel.implicitWidth + 36)
                 height: toastLabel.implicitHeight + 20
                 radius: 9

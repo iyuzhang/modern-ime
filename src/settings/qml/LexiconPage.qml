@@ -4,12 +4,14 @@ import QtQuick.Layouts 1.15
 
 PageScroll {
     id: page
-    pageTitle: "词库"
-    pageSubtitle: "自定义短语、管理个人词条，或按需安装扩展词库。"
+    pageTitle: qsTr("词库")
+    pageSubtitle: qsTr("自定义短语、管理个人词条，或按需安装扩展词库。")
+
+    readonly property string learningHint: qsTr("关闭后不再自动记住新词和中英文选择，已有词条仍参与排序。如需删除历史，请用「清空学习」。")
 
     function confirmDeletion(entryId, reading, output, blocked) {
-        const detail = blocked ? "删除屏蔽记录后，输入法可再次推荐这个词。" : "将从个人词库中移除此项，系统词典不受影响。"
-        dialog.ask("删除这条记录？", detail, "确认删除", true, function() { settings.deleteLexeme(entryId, reading, output) })
+        const detail = blocked ? qsTr("删除屏蔽记录后，输入法可再次推荐这个词。") : qsTr("将从个人词库中移除此项，系统词典不受影响。")
+        dialog.ask(qsTr("删除这条记录？"), detail, qsTr("确认删除"), true, function() { settings.deleteLexeme(entryId, reading, output) })
     }
 
     function addEntry() {
@@ -58,8 +60,8 @@ PageScroll {
     }
 
     SectionCard {
-        title: "个人词库与短语"
-        subtitle: "输入读音或字母缩写来触发短语。点击日期或时间变量可将它们插入输出文本。"
+        title: qsTr("个人词库与短语")
+        subtitle: qsTr("输入读音或字母缩写来触发短语。点击日期或时间变量可将它们插入输出文本。")
 
         GridLayout {
             Layout.fillWidth: true
@@ -71,24 +73,24 @@ PageScroll {
             DarkTextField {
                 id: readingInput
                 Layout.preferredWidth: page.narrow ? 140 : 174
-                placeholderText: "读音或缩写，如 sig"
+                placeholderText: qsTr("读音或缩写，如 sig")
                 onAccepted: outputInput.forceActiveFocus()
             }
             DarkTextField {
                 id: outputInput
                 Layout.fillWidth: true
-                placeholderText: "输出文本，如 {date} {week}"
+                placeholderText: qsTr("输出文本，如 {date} {week}")
                 onAccepted: page.addEntry()
             }
             DarkCheckBox {
                 id: pinnedCheck
-                text: "固定"
+                text: qsTr("固定")
             }
             DarkButton {
                 id: addButton
                 Layout.alignment: Qt.AlignRight
                 enabled: readingInput.text.trim().length > 0 && outputInput.text.trim().length > 0
-                text: "添加"
+                text: qsTr("添加")
                 variant: "primary"
                 onClicked: page.addEntry()
             }
@@ -104,7 +106,7 @@ PageScroll {
                     leftPadding: 9
                     rightPadding: 9
                     text: modelData
-                    Accessible.name: "插入变量 " + modelData
+                    Accessible.name: qsTr("插入变量 %1").arg(modelData)
                     enabled: !settings.saving
                     onClicked: {
                         const position = outputInput.selectionStart
@@ -125,11 +127,11 @@ PageScroll {
             DarkTextField {
                 id: searchInput
                 Layout.fillWidth: true
-                placeholderText: "搜索读音或输出文本"
+                placeholderText: qsTr("搜索读音或输出文本")
                 onTextChanged: filterDelay.restart()
             }
             Text {
-                text: settings.lexemes.length + " 条"
+                text: qsTr("%1 条").arg(settings.lexemes.length)
                 color: "#a2b1cc"
                 font.pixelSize: 13
             }
@@ -143,41 +145,75 @@ PageScroll {
             }
         }
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 8
+            columns: page.availableWidth < 560 ? 1 : 2
+            rowSpacing: 8
+            columnSpacing: 8
             enabled: !settings.saving
 
-            DarkButton {
-                text: "导出备份"
-                accelerator: "Alt+E"
-                onClicked: if (!dialog.visible) dialog.ask("导出个人词库？",
-                    "将以明文保存所有个人词条，包括读音、短语和学习统计。文件仅限当前用户读写。导出会覆盖同名备份。\n\n" + settings.backupPath,
-                    "确认导出", false, function() { settings.exportLexiconToBackup() })
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                DarkButton {
+                    text: qsTr("导出备份")
+                    accelerator: "Alt+E"
+                    onClicked: if (!dialog.visible) dialog.ask(qsTr("导出个人词库？"),
+                        qsTr("将以明文保存所有个人词条，包括读音、短语和学习统计。文件仅限当前用户读写。导出会覆盖同名备份。\n\n") + settings.backupPath,
+                        qsTr("确认导出"), false, function() { settings.exportLexiconToBackup() })
+                }
+                DarkButton {
+                    text: qsTr("导入备份")
+                    accelerator: "Alt+I"
+                    onClicked: if (!dialog.visible) dialog.ask(qsTr("合并备份中的词条？"),
+                        qsTr("只添加本地没有的词条。读音和输出都相同的记录会跳过，保留本地的固定、屏蔽和学习状态。请仅导入可信备份。\n\n") + settings.backupPath,
+                        qsTr("确认合并"), false, function() { settings.importLexiconFromBackup() })
+                }
+                Item { Layout.fillWidth: true }
             }
-            DarkButton {
-                text: "导入备份"
-                accelerator: "Alt+I"
-                onClicked: if (!dialog.visible) dialog.ask("合并备份中的词条？",
-                    "只添加本地没有的词条。读音和输出都相同的记录会跳过，保留本地的固定、屏蔽和学习状态。请仅导入可信备份。\n\n" + settings.backupPath,
-                    "确认合并", false, function() { settings.importLexiconFromBackup() })
+
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: 12
+
+                DarkSwitch {
+                    id: learning
+                    text: qsTr("自动学习")
+                    checked: settings.config.learn_from_input !== false
+                    Accessible.description: page.learningHint
+                    onToggled: settings.saveConfig({learn_from_input: checked})
+
+                    DarkToolTip {
+                        visible: learning.hovered && learning.checked
+                        delay: 450
+                        text: page.learningHint
+                    }
+                }
+                DarkButton {
+                    text: qsTr("清空学习")
+                    variant: "danger"
+                    onClicked: dialog.ask(qsTr("清空学习记录？"),
+                        qsTr("将清除自动学习的词条、选词历史和中英文偏好。手动词条、固定词、短语、屏蔽项和已有备份会保留。此操作无法撤销。"),
+                        qsTr("确认清空"), true, function() { settings.clearLearned() })
+                }
             }
-            Item { Layout.fillWidth: true }
-            DarkButton {
-                text: "清空学习"
-                variant: "danger"
-                onClicked: dialog.ask("清空学习记录？",
-                    "将清除自动学习的词条、选词历史和中英文偏好。手动词条、固定词、短语、屏蔽项和已有备份会保留。此操作无法撤销。",
-                    "确认清空", true, function() { settings.clearLearned() })
-            }
+        }
+
+        Text {
+            visible: settings.config.learn_from_input === false
+            Layout.fillWidth: true
+            text: page.learningHint
+            color: "#b9c9e4"
+            font.pixelSize: 12
+            wrapMode: Text.Wrap
         }
     }
 
     DictionarySection {
         narrow: page.narrow
         onRemoveDictionary: function(name) {
-            dialog.ask("移除扩展词库？", "将删除词库文件「" + name + "」。个人词条不受影响。",
-                       "确认移除", true, function() { settings.deleteDictionary(name) })
+            dialog.ask(qsTr("移除扩展词库？"), qsTr("将删除词库文件「%1」。个人词条不受影响。").arg(name),
+                       qsTr("确认移除"), true, function() { settings.deleteDictionary(name) })
         }
     }
 }

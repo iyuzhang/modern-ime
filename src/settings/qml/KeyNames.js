@@ -1,7 +1,7 @@
 .pragma library
 
 function format(value) {
-    if (!value) return "未设置"
+    if (!value) return qsTr("未设置")
     const labels = {
         "Control": "Ctrl", "space": "Space", "Return": "Enter", "KP_Enter": "NumEnter",
         "Escape": "Esc", "Left": "←", "Right": "→", "Up": "↑", "Down": "↓",

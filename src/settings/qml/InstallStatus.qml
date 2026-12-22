@@ -40,7 +40,7 @@ Rectangle {
         DarkButton {
             visible: status.running
             implicitHeight: 28
-            text: "停止安装"
+            text: qsTr("停止安装")
             onClicked: status.stopRequested()
         }
     }

@@ -9,13 +9,14 @@ SectionCard {
     property bool mixedSample: false
 
     title: themeName
-    subtitle: (controller.vertical ? "纵向" : "横向") + " · " + controller.fontSize + " px · 圆角 "
-              + controller.cornerRadius + " px · 不透明度 " + controller.backgroundOpacity + "%"
-              + (popup.scale < 0.995 ? " · 预览缩放 " + Math.round(popup.scale * 100) + "%" : "")
+    subtitle: qsTr("%1 · %2 px · 圆角 %3 px · 不透明度 %4%")
+              .arg(controller.vertical ? qsTr("纵向") : qsTr("横向")).arg(controller.fontSize)
+              .arg(controller.cornerRadius).arg(controller.backgroundOpacity)
+              + (popup.scale < 0.995 ? qsTr(" · 预览缩放 %1%").arg(Math.round(popup.scale * 100)) : "")
 
     headerRight: [
         DarkButton {
-            text: preview.mixedSample ? "看拼音示例" : "看混输示例"
+            text: preview.mixedSample ? qsTr("看拼音示例") : qsTr("看混输示例")
             variant: "ghost"
             onClicked: {
                 preview.mixedSample = !preview.mixedSample
@@ -24,7 +25,7 @@ SectionCard {
             }
         },
         DarkButton {
-            text: controller.animationStyle === "off" ? "切换高亮" : "预览动效"
+            text: controller.animationStyle === "off" ? qsTr("切换高亮") : qsTr("预览动效")
             onClicked: {
                 controller.selected = (controller.selected + 1) % controller.candidates.length
                 popup.triggerPopIn()
@@ -46,7 +47,8 @@ SectionCard {
         readonly property string animationStyle: preview.config.animation_style || "pop"
         readonly property bool vertical: preview.config.layout === "vertical"
         readonly property string mode: "智能"
-        readonly property string displayPreedit: preview.mixedSample ? "git" : "ke yi"
+        readonly property string displayPreedit: preview.mixedSample ? "git"
+                                                 : (preview.config.show_segmented_preedit === false ? "keyi" : "ke yi")
         readonly property string preedit: displayPreedit
         readonly property string pageIndicator: ""
         readonly property bool previousPageAvailable: false

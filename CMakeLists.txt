@@ -125,6 +125,7 @@ add_executable(modern-ime-settings
 )
 target_link_libraries(modern-ime-settings PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 modern_ime_target_defaults(modern-ime-settings)
+include(cmake/SettingsTranslations.cmake)
 
 add_library(modern-ime-engine-addon MODULE
     src/fcitx-engine/engine.cpp
@@ -217,9 +218,10 @@ if(BUILD_TESTING)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 10)
     add_test(NAME modern-ime-model-installer-smoke
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-settings> --smoke-test-model-installer)
+        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-settings> --smoke-test-model-installer
+            ${CMAKE_SOURCE_DIR}/tests/fixtures/model-installer/modern-ime/install-voice-model.sh)
     set_tests_properties(modern-ime-model-installer-smoke PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XDG_DATA_DIRS=${CMAKE_SOURCE_DIR}/tests/fixtures/model-installer:/usr/local/share:/usr/share"
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 10)
     find_program(XVFB_RUN_EXECUTABLE xvfb-run)
     find_program(XAUTH_EXECUTABLE xauth)
@@ -269,6 +271,14 @@ if(BUILD_TESTING)
                     $<TARGET_FILE:modern-ime-service>
                     $<TARGET_FILE:modern-ime-candidate-ui>)
         set_tests_properties(modern-ime-settings-x11-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 30)
+        if(MODERN_IME_SETTINGS_ENGLISH_AVAILABLE)
+            add_test(NAME modern-ime-settings-english-smoke
+                COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1366x768x24"
+                        ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+                        bash ${CMAKE_SOURCE_DIR}/tests/integration/run_settings_english_smoke.sh
+                        $<TARGET_FILE:modern-ime-settings> $<TARGET_FILE:modern-ime-service>)
+            set_tests_properties(modern-ime-settings-english-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 35)
+        endif()
         set_tests_properties(modern-ime-fcitx-composition-smoke modern-ime-fcitx-voice-session-smoke PROPERTIES
             ENVIRONMENT "LC_ALL=C.UTF-8"
             TIMEOUT 20)

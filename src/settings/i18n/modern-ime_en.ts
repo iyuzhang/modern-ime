@@ -1,0 +1,1913 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="en" sourcelanguage="zh_CN">
+<context>
+    <name>AppearancePage</name>
+    <message>
+        <source>外观</source>
+        <translation>Appearance</translation>
+    </message>
+    <message>
+        <source>候选窗主题</source>
+        <translation>Themes</translation>
+    </message>
+    <message>
+        <source>布局与动效</source>
+        <translation>Layout &amp; motion</translation>
+    </message>
+    <message>
+        <source>当前为 Fcitx5 原生面板。以下主题仅用于 Modern 候选窗，Wayland 默认使用原生面板。</source>
+        <translation>Fcitx 5 is using its native panel, the default on Wayland. These themes apply only to the Modern candidate window.</translation>
+    </message>
+    <message>
+        <source>排列方向</source>
+        <translation>Orientation</translation>
+    </message>
+    <message>
+        <source>横向候选</source>
+        <translation>Horizontal</translation>
+    </message>
+    <message>
+        <source>纵向候选</source>
+        <translation>Vertical</translation>
+    </message>
+    <message>
+        <source>候选动效</source>
+        <translation>Animation</translation>
+    </message>
+    <message>
+        <source>灵动弹出</source>
+        <translation>Pop</translation>
+    </message>
+    <message>
+        <source>轻柔渐显</source>
+        <translation>Fade</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <source>候选字号</source>
+        <translation>Text size</translation>
+    </message>
+    <message>
+        <source>窗口圆角</source>
+        <translation>Corner radius</translation>
+    </message>
+    <message>
+        <source>背景不透明度</source>
+        <translation>Opacity</translation>
+    </message>
+</context>
+<context>
+    <name>CandidatePreview</name>
+    <message>
+        <source>%1 · %2 px · 圆角 %3 px · 不透明度 %4%</source>
+        <translation>%1 · %2 px · %3 px corners · %4% opacity</translation>
+    </message>
+    <message>
+        <source>纵向</source>
+        <translation>Vertical</translation>
+    </message>
+    <message>
+        <source>横向</source>
+        <translation>Horizontal</translation>
+    </message>
+    <message>
+        <source> · 预览缩放 %1%</source>
+        <translation> · Preview at %1%</translation>
+    </message>
+    <message>
+        <source>看拼音示例</source>
+        <translation>Show Pinyin</translation>
+    </message>
+    <message>
+        <source>看混输示例</source>
+        <translation>Show mixed</translation>
+    </message>
+    <message>
+        <source>切换高亮</source>
+        <translation>Next highlight</translation>
+    </message>
+    <message>
+        <source>预览动效</source>
+        <translation>Play animation</translation>
+    </message>
+</context>
+<context>
+    <name>CandidateThemes</name>
+    <message>
+        <source>午夜蓝</source>
+        <translation>Midnight</translation>
+    </message>
+    <message>
+        <source>深邃琉璃</source>
+        <translation>Deep midnight blue</translation>
+    </message>
+    <message>
+        <source>极光绿</source>
+        <translation>Aurora</translation>
+    </message>
+    <message>
+        <source>清透极光</source>
+        <translation>Cool green light</translation>
+    </message>
+    <message>
+        <source>赛博霓虹</source>
+        <translation>Cyber Neon</translation>
+    </message>
+    <message>
+        <source>青粉流光</source>
+        <translation>Cyan and pink highlights</translation>
+    </message>
+    <message>
+        <source>晚霞流光</source>
+        <translation>Sunset</translation>
+    </message>
+    <message>
+        <source>暖橘暮紫</source>
+        <translation>Warm orange and violet</translation>
+    </message>
+    <message>
+        <source>黑金流韵</source>
+        <translation>Black Gold</translation>
+    </message>
+    <message>
+        <source>沉稳鎏金</source>
+        <translation>Gold on charcoal</translation>
+    </message>
+    <message>
+        <source>墨韵</source>
+        <translation>Ink</translation>
+    </message>
+    <message>
+        <source>温润雅致</source>
+        <translation>Warm ink tones</translation>
+    </message>
+    <message>
+        <source>云雾白</source>
+        <translation>Cloud White</translation>
+    </message>
+    <message>
+        <source>明亮专注</source>
+        <translation>Bright, clear contrast</translation>
+    </message>
+    <message>
+        <source>晴空琉璃</source>
+        <translation>Crystal Sky</translation>
+    </message>
+    <message>
+        <source>冰蓝清透</source>
+        <translation>Icy blue tones</translation>
+    </message>
+    <message>
+        <source>樱花奶霜</source>
+        <translation>Cherry Cream</translation>
+    </message>
+    <message>
+        <source>柔粉甜美</source>
+        <translation>Soft cherry pink</translation>
+    </message>
+    <message>
+        <source>抹茶团子</source>
+        <translation>Matcha</translation>
+    </message>
+    <message>
+        <source>清新软糯</source>
+        <translation>Pale tea green</translation>
+    </message>
+    <message>
+        <source>葡萄苏打</source>
+        <translation>Grape Soda</translation>
+    </message>
+    <message>
+        <source>梦幻轻盈</source>
+        <translation>Light lavender</translation>
+    </message>
+    <message>
+        <source>蜜桃汽水</source>
+        <translation>Peach Soda</translation>
+    </message>
+    <message>
+        <source>透亮元气</source>
+        <translation>Fresh peach tones</translation>
+    </message>
+    <message>
+        <source>星愿少女</source>
+        <translation>Starlight</translation>
+    </message>
+    <message>
+        <source>动态角色·星光</source>
+        <translation>Animated character in starlight</translation>
+    </message>
+    <message>
+        <source>月兔少女</source>
+        <translation>Moon Rabbit</translation>
+    </message>
+    <message>
+        <source>动态角色·月光</source>
+        <translation>Animated character in moonlight</translation>
+    </message>
+    <message>
+        <source>薄荷猫咪</source>
+        <translation>Mint Cat</translation>
+    </message>
+    <message>
+        <source>动态角色·抹茶</source>
+        <translation>Animated character in mint green</translation>
+    </message>
+    <message>
+        <source>莓果小熊</source>
+        <translation>Berry Bear</translation>
+    </message>
+    <message>
+        <source>动态角色·甜心</source>
+        <translation>Animated character in berry pink</translation>
+    </message>
+</context>
+<context>
+    <name>ConfirmationDialog</name>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>查看模型来源 ↗</source>
+        <translation>Model source ↗</translation>
+    </message>
+</context>
+<context>
+    <name>DiagnosticsPage</name>
+    <message>
+        <source>诊断</source>
+        <translation>Diagnostics</translation>
+    </message>
+    <message>
+        <source>复制的摘要只包含版本、显示平台和状态，不含路径、设备名和输入内容。</source>
+        <translation>The summary includes versions, display platform and status. It excludes paths, device names and typed text.</translation>
+    </message>
+    <message>
+        <source>请先在「概览」中重新连接后台服务。</source>
+        <translation>Reconnect to the local service in Overview first.</translation>
+    </message>
+    <message>
+        <source>复制诊断摘要</source>
+        <translation>Copy summary</translation>
+    </message>
+    <message>
+        <source>检查中…</source>
+        <translation>Checking…</translation>
+    </message>
+    <message>
+        <source>刷新</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>输入环境</source>
+        <translation>Input environment</translation>
+    </message>
+    <message>
+        <source>设置版本</source>
+        <translation>Settings version</translation>
+    </message>
+    <message>
+        <source>本地服务</source>
+        <translation>Local service</translation>
+    </message>
+    <message>
+        <source>运行中</source>
+        <translation>Running</translation>
+    </message>
+    <message>
+        <source>正在连接…</source>
+        <translation>Connecting…</translation>
+    </message>
+    <message>
+        <source>未连接</source>
+        <translation>Disconnected</translation>
+    </message>
+    <message>
+        <source>Fcitx5 插件</source>
+        <translation>Fcitx 5 add-on</translation>
+    </message>
+    <message>
+        <source>Fcitx5 未运行</source>
+        <translation>Fcitx 5 is not running</translation>
+    </message>
+    <message>
+        <source>已加载</source>
+        <translation>Loaded</translation>
+    </message>
+    <message>
+        <source>未加载，请在 Fcitx5 配置中检查附加组件</source>
+        <translation>Check that Modern IME is enabled in Fcitx 5 Add-ons.</translation>
+    </message>
+    <message>
+        <source>当前输入法组</source>
+        <translation>Current group</translation>
+    </message>
+    <message>
+        <source>无法读取当前分组</source>
+        <translation>Cannot read this group</translation>
+    </message>
+    <message>
+        <source>已包含 Modern IME</source>
+        <translation>Includes Modern IME</translation>
+    </message>
+    <message>
+        <source>尚未添加，请在「概览」中启用</source>
+        <translation>Enable Modern IME in Overview.</translation>
+    </message>
+    <message>
+        <source>检查时的输入法</source>
+        <translation>Active at last check</translation>
+    </message>
+    <message>
+        <source>正在使用 Modern IME</source>
+        <translation>Modern IME is active</translation>
+    </message>
+    <message>
+        <source>其他输入法或键盘布局</source>
+        <translation>Another input method or keyboard layout</translation>
+    </message>
+    <message>
+        <source>设置文件</source>
+        <translation>Settings file</translation>
+    </message>
+    <message>
+        <source>可用</source>
+        <translation>Available</translation>
+    </message>
+    <message>
+        <source>config.json 已被修改、无法读取或版本不兼容。已保留原文件并暂停写入。请先备份，核对权限、内容和版本，修复后重启本地服务。</source>
+        <translation>Saving is paused because config.json has changed, is unreadable or is incompatible. The original is intact. Back it up, check its permissions, contents and version, then restart the local service.</translation>
+    </message>
+    <message>
+        <source>个人词库</source>
+        <translation>Personal dictionary</translation>
+    </message>
+    <message>
+        <source>词库异常，请先保留原文件并检查下方详细信息。</source>
+        <translation>Keep the original file and check the local details below.</translation>
+    </message>
+    <message>
+        <source>离线听写</source>
+        <translation>Offline dictation</translation>
+    </message>
+    <message>
+        <source>听写需要模型和麦克风。未配置时仍可正常使用键盘输入。</source>
+        <translation>Dictation needs a model and a microphone. You can type without either.</translation>
+    </message>
+    <message>
+        <source>识别模型</source>
+        <translation>Speech model</translation>
+    </message>
+    <message>
+        <source>所选模型已安装</source>
+        <translation>Selected model installed</translation>
+    </message>
+    <message>
+        <source>所选模型不可用</source>
+        <translation>Selected model unavailable</translation>
+    </message>
+    <message>
+        <source>麦克风</source>
+        <translation>Microphone</translation>
+    </message>
+    <message>
+        <source>未选择</source>
+        <translation>None selected</translation>
+    </message>
+    <message>
+        <source>在线</source>
+        <translation>Connected</translation>
+    </message>
+    <message>
+        <source>所选设备离线</source>
+        <translation>Selected device offline</translation>
+    </message>
+    <message>
+        <source>语音进程</source>
+        <translation>Speech process</translation>
+    </message>
+    <message>
+        <source>未运行</source>
+        <translation>Not running</translation>
+    </message>
+    <message>
+        <source>本地详细信息</source>
+        <translation>Local details</translation>
+    </message>
+    <message>
+        <source>包含个人路径和设备标识。仅供本机排查，请勿将完整内容或截图公开。</source>
+        <translation>Contains personal paths and device identifiers. Keep these details and screenshots private.</translation>
+    </message>
+    <message>
+        <source>收起</source>
+        <translation>Hide</translation>
+    </message>
+    <message>
+        <source>查看详情</source>
+        <translation>Show details</translation>
+    </message>
+    <message>
+        <source>本地详细诊断信息</source>
+        <translation>Local diagnostic details</translation>
+    </message>
+</context>
+<context>
+    <name>DictionarySection</name>
+    <message>
+        <source>扩展词库</source>
+        <translation>Extra dictionaries</translation>
+    </message>
+    <message>
+        <source>点击安装后从 GitHub 下载并校验 SHA-256。安装或移除后会通知输入法重新加载。</source>
+        <translation>Downloads come from GitHub and are verified with SHA-256. Changes apply automatically.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>Reload</translation>
+    </message>
+    <message>
+        <source>中文维基百科</source>
+        <translation>Chinese Wikipedia</translation>
+    </message>
+    <message>
+        <source>百科词条、科技术语、地名与专名</source>
+        <translation>Names, places and technical terms</translation>
+    </message>
+    <message>
+        <source>中文网络热词</source>
+        <translation>Internet slang</translation>
+    </message>
+    <message>
+        <source>现代互联网高频流行词与新词</source>
+        <translation>New words and popular phrases</translation>
+    </message>
+    <message>
+        <source>萌娘百科词库</source>
+        <translation>Moegirlpedia</translation>
+    </message>
+    <message>
+        <source>ACG、游戏、影视与次文化词汇</source>
+        <translation>Anime, games, film and pop culture</translation>
+    </message>
+    <message>
+        <source>✓ 已安装</source>
+        <translation>✓ Installed</translation>
+    </message>
+    <message>
+        <source>校验与更新</source>
+        <translation>Verify &amp; update</translation>
+    </message>
+    <message>
+        <source>安装</source>
+        <translation>Install</translation>
+    </message>
+    <message>
+        <source>用户扩展</source>
+        <translation>User</translation>
+    </message>
+    <message>
+        <source>Fcitx5 共享</source>
+        <translation>Fcitx 5</translation>
+    </message>
+    <message>
+        <source>系统内置</source>
+        <translation>Built-in</translation>
+    </message>
+    <message>
+        <source>移除</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>手动将 .dict 或 .txt 放到以下目录后，点击「重新加载」。
+</source>
+        <translation>To add a .dict or .txt file, place it in this folder and click Reload.
+</translation>
+    </message>
+</context>
+<context>
+    <name>HotkeyCapture</name>
+    <message>
+        <source>这个按键暂不支持，请换一个组合键。</source>
+        <translation>That key is unsupported. Try a different shortcut.</translation>
+    </message>
+    <message>
+        <source>为避免打字时误触，请搭配 Ctrl、Alt 或 Super 使用。</source>
+        <translation>Include Ctrl, Alt or Super to avoid triggering this shortcut while typing.</translation>
+    </message>
+    <message>
+        <source>切换临时中文需要搭配 Ctrl、Shift、Alt 或 Super。</source>
+        <translation>Temporary Chinese mode requires Ctrl, Shift, Alt or Super.</translation>
+    </message>
+    <message>
+        <source>未能保存，请检查快捷键冲突或配置文件权限。</source>
+        <translation>Could not save. Check for shortcut conflicts or file permission issues.</translation>
+    </message>
+    <message>
+        <source>直接按下新组合键即可保存。按 Esc 取消录入。</source>
+        <translation>Press a new shortcut to save it. Press Esc to cancel.</translation>
+    </message>
+    <message>
+        <source>取消录入</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>为避免打字时误触，请使用 F1 至 F35，或搭配 Ctrl、Alt 或 Super。</source>
+        <translation>Use F1 through F35 or include Ctrl, Alt or Super to avoid triggering this shortcut while typing.</translation>
+    </message>
+</context>
+<context>
+    <name>HotkeysPage</name>
+    <message>
+        <source>快捷键</source>
+        <translation>Shortcuts</translation>
+    </message>
+    <message>
+        <source>选择一个按键来更改绑定，按 Esc 取消录入。</source>
+        <translation>Select a shortcut to change it. Press Esc to cancel.</translation>
+    </message>
+    <message>
+        <source>全部恢复默认</source>
+        <translation>Reset all</translation>
+    </message>
+    <message>
+        <source>恢复默认快捷键？</source>
+        <translation>Reset all shortcuts?</translation>
+    </message>
+    <message>
+        <source>这会替换全部自定义快捷键。</source>
+        <translation>This will replace all custom shortcuts.</translation>
+    </message>
+    <message>
+        <source>确认恢复</source>
+        <translation>Reset all</translation>
+    </message>
+    <message>
+        <source>智能混合 / 临时中文</source>
+        <translation>Temporary Chinese mode</translation>
+    </message>
+    <message>
+        <source>仅智能混合模式生效，需包含修饰键</source>
+        <translation>Requires a modifier in Smart Mix mode</translation>
+    </message>
+    <message>
+        <source>切换中英文标点</source>
+        <translation>Switch punctuation</translation>
+    </message>
+    <message>
+        <source>实时在全角中文标点与半角标点间切换</source>
+        <translation>Switch between Chinese and English punctuation</translation>
+    </message>
+    <message>
+        <source>切换简体 / 繁体中文</source>
+        <translation>Simplified / Traditional</translation>
+    </message>
+    <message>
+        <source>通过本地 OpenCC 即时切换简繁输出</source>
+        <translation>Convert Chinese text locally with OpenCC</translation>
+    </message>
+    <message>
+        <source>语音输入</source>
+        <translation>Dictation</translation>
+    </message>
+    <message>
+        <source>按住说话或点击切换（在语音页配置）</source>
+        <translation>Set hold or toggle mode in Dictation</translation>
+    </message>
+    <message>
+        <source>取消组合 / 取消语音</source>
+        <translation>Cancel input or dictation</translation>
+    </message>
+    <message>
+        <source>清空当前拼音预编辑或放弃本次语音</source>
+        <translation>Discard the current composition or recording</translation>
+    </message>
+    <message>
+        <source>提交原文</source>
+        <translation>Commit as typed</translation>
+    </message>
+    <message>
+        <source>有预编辑时直接原样输出已敲字符</source>
+        <translation>Insert exactly what you typed</translation>
+    </message>
+    <message>
+        <source>上一页候选</source>
+        <translation>Previous page</translation>
+    </message>
+    <message>
+        <source>同时支持 - 键与候选窗滚轮上滚</source>
+        <translation>You can also press - or scroll up</translation>
+    </message>
+    <message>
+        <source>下一页候选</source>
+        <translation>Next page</translation>
+    </message>
+    <message>
+        <source>同时支持 = 键与候选窗滚轮下滚</source>
+        <translation>You can also press = or scroll down</translation>
+    </message>
+    <message>
+        <source>上一个候选</source>
+        <translation>Previous candidate</translation>
+    </message>
+    <message>
+        <source>在候选页内向前移动高亮</source>
+        <translation>Highlight the previous candidate</translation>
+    </message>
+    <message>
+        <source>下一个候选</source>
+        <translation>Next candidate</translation>
+    </message>
+    <message>
+        <source>在候选页内向后移动高亮</source>
+        <translation>Highlight the next candidate</translation>
+    </message>
+    <message>
+        <source>自定义快捷键</source>
+        <translation>Custom shortcuts</translation>
+    </message>
+    <message>
+        <source>%1（默认 %2）</source>
+        <translation>%1 (default %2)</translation>
+    </message>
+    <message>
+        <source>恢复默认</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
+        <source>恢复%1的默认快捷键</source>
+        <translation>Reset the shortcut for %1</translation>
+    </message>
+    <message>
+        <source>%1，%2</source>
+        <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>请按下新组合键…</source>
+        <translation>Press a shortcut…</translation>
+    </message>
+    <message>
+        <source>内置编辑与鼠标快捷键</source>
+        <translation>Editing and mouse shortcuts</translation>
+    </message>
+    <message>
+        <source>Shift、方括号与翻页键可在「输入」页关闭。鼠标操作仅适用于 Modern 候选窗。</source>
+        <translation>You can disable Shift, bracket and paging shortcuts in Input. Mouse actions require the Modern candidate window.</translation>
+    </message>
+    <message>
+        <source>单按 Shift</source>
+        <translation>Tap Shift</translation>
+    </message>
+    <message>
+        <source>快速切换中英文输入</source>
+        <translation>Switch between Chinese and English</translation>
+    </message>
+    <message>
+        <source>组合期间切换「单字优先」过滤</source>
+        <translation>Toggle single-character priority</translation>
+    </message>
+    <message>
+        <source>以词定字（取高亮多字词首/尾字）</source>
+        <translation>Take the first or last character of a word</translation>
+    </message>
+    <message>
+        <source>中文候选翻页（代码上下文自动避让）</source>
+        <translation>Page through Chinese candidates outside code</translation>
+    </message>
+    <message>
+        <source>在预编辑区按拼音音节跳转光标</source>
+        <translation>Move by Pinyin syllable</translation>
+    </message>
+    <message>
+        <source>按拼音音节向后删除</source>
+        <translation>Delete the preceding syllable</translation>
+    </message>
+    <message>
+        <source>预编辑光标跳至首尾</source>
+        <translation>Go to the start or end of a composition</translation>
+    </message>
+    <message>
+        <source>遗忘/屏蔽当前高亮候选词</source>
+        <translation>Forget and block the highlighted candidate</translation>
+    </message>
+    <message>
+        <source>鼠标滚轮</source>
+        <translation>Mouse wheel</translation>
+    </message>
+    <message>
+        <source>悬停候选窗上下翻页</source>
+        <translation>Scroll over the window to change pages</translation>
+    </message>
+    <message>
+        <source>右键候选词</source>
+        <translation>Right-click</translation>
+    </message>
+    <message>
+        <source>直接遗忘并屏蔽误学词条</source>
+        <translation>Forget and block a candidate</translation>
+    </message>
+    <message>
+        <source>旧快捷键可能影响正常输入，已恢复默认值。请核对下方设置。</source>
+        <translation>Previous shortcuts could interfere with typing and were reset to their defaults. Review your shortcuts below.</translation>
+    </message>
+</context>
+<context>
+    <name>InputPage</name>
+    <message>
+        <source>输入</source>
+        <translation>Input</translation>
+    </message>
+    <message>
+        <source>配置拼音方案、标点、候选窗与模糊音纠错。</source>
+        <translation>Choose how to type, display candidates and handle spelling variations.</translation>
+    </message>
+    <message>
+        <source>核心输入方式</source>
+        <translation>Typing</translation>
+    </message>
+    <message>
+        <source>智能标点会保留小数点、时间与代码中的半角符号。按 %1 可切换中英文标点。</source>
+        <translation>Smart punctuation keeps decimals, times and code intact. Press %1 to switch punctuation.</translation>
+    </message>
+    <message>
+        <source>输入策略</source>
+        <translation>Input mode</translation>
+    </message>
+    <message>
+        <source>智能混合（推荐）</source>
+        <translation>Smart Mix (default)</translation>
+    </message>
+    <message>
+        <source>中文优先</source>
+        <translation>Chinese first</translation>
+    </message>
+    <message>
+        <source>英文直输</source>
+        <translation>Direct English</translation>
+    </message>
+    <message>
+        <source>拼音方案</source>
+        <translation>Pinyin scheme</translation>
+    </message>
+    <message>
+        <source>全拼</source>
+        <translation>Full Pinyin</translation>
+    </message>
+    <message>
+        <source>小鹤双拼</source>
+        <translation>Xiaohe Shuangpin</translation>
+    </message>
+    <message>
+        <source>自然码双拼</source>
+        <translation>Ziranma Shuangpin</translation>
+    </message>
+    <message>
+        <source>微软双拼</source>
+        <translation>Microsoft Shuangpin</translation>
+    </message>
+    <message>
+        <source>紫光双拼</source>
+        <translation>Ziguang Shuangpin</translation>
+    </message>
+    <message>
+        <source>智能ABC双拼</source>
+        <translation>Smart ABC Shuangpin</translation>
+    </message>
+    <message>
+        <source>中文之星双拼</source>
+        <translation>Chinese Star Shuangpin</translation>
+    </message>
+    <message>
+        <source>拼音加加双拼</source>
+        <translation>Pinyin Jiajia Shuangpin</translation>
+    </message>
+    <message>
+        <source>标点符号</source>
+        <translation>Punctuation</translation>
+    </message>
+    <message>
+        <source>智能中英标点</source>
+        <translation>Smart punctuation</translation>
+    </message>
+    <message>
+        <source>中文全角标点</source>
+        <translation>Chinese punctuation</translation>
+    </message>
+    <message>
+        <source>英文半角标点</source>
+        <translation>English punctuation</translation>
+    </message>
+    <message>
+        <source>候选窗与显示</source>
+        <translation>Candidate window</translation>
+    </message>
+    <message>
+        <source>每页候选数</source>
+        <translation>Candidates per page</translation>
+    </message>
+    <message>
+        <source>个</source>
+        <translation>items</translation>
+    </message>
+    <message>
+        <source>候选窗渲染方式</source>
+        <translation>Display mode</translation>
+    </message>
+    <message>
+        <source>自动（X11 自绘 / Wayland 原生）</source>
+        <translation>Auto (Modern on X11, native on Wayland)</translation>
+    </message>
+    <message>
+        <source>始终使用现代悬浮窗</source>
+        <translation>Always use Modern</translation>
+    </message>
+    <message>
+        <source>始终使用 Fcitx 原生面板</source>
+        <translation>Always use native Fcitx</translation>
+    </message>
+    <message>
+        <source>按键习惯与智能辅助</source>
+        <translation>Typing shortcuts and suggestions</translation>
+    </message>
+    <message>
+        <source>单按 Shift 切换中英文</source>
+        <translation>Tap Shift to switch languages</translation>
+    </message>
+    <message>
+        <source>松开即切，Shift+字母等组合键不误触</source>
+        <translation>Switch on release. Shift combinations still work.</translation>
+    </message>
+    <message>
+        <source>英文单词前缀补全</source>
+        <translation>Complete English words</translation>
+    </message>
+    <message>
+        <source>如输入 kuber 自动提示 kubernetes</source>
+        <translation>Type kuber to suggest kubernetes.</translation>
+    </message>
+    <message>
+        <source>- / = 键快捷翻页</source>
+        <translation>Turn pages with - and =</translation>
+    </message>
+    <message>
+        <source>中文候选激活时生效，代码上下文自动避让</source>
+        <translation>Page through Chinese candidates outside code.</translation>
+    </message>
+    <message>
+        <source>日期 / 时间与 v / u 特殊模式</source>
+        <translation>Date, time and special input</translation>
+    </message>
+    <message>
+        <source>支持 rq、sj、v123 算式与全拼 u 拆字/符号</source>
+        <translation>Try rq, sj, v1+2 or u shortcuts in Full Pinyin.</translation>
+    </message>
+    <message>
+        <source>[ / ] 键以词定字</source>
+        <translation>Pick a character with [ or ]</translation>
+    </message>
+    <message>
+        <source>快速选取当前高亮多字词的首字或尾字</source>
+        <translation>Take the first or last character of a word.</translation>
+    </message>
+    <message>
+        <source>拼音 Emoji 表情候选</source>
+        <translation>Suggest emoji from Pinyin</translation>
+    </message>
+    <message>
+        <source>如 kaixin、huojian 等自动附带表情</source>
+        <translation>Try kaixin or huojian to see emoji.</translation>
+    </message>
+    <message>
+        <source>中英文与数字间自动补空格</source>
+        <translation>Insert spaces automatically</translation>
+    </message>
+    <message>
+        <source>中英混排时自动保持清晰排版间距</source>
+        <translation>Separate Chinese from English and numbers.</translation>
+    </message>
+    <message>
+        <source>拼音分词预编辑显示</source>
+        <translation>Group Pinyin syllables</translation>
+    </message>
+    <message>
+        <source>在候选窗中分隔音节，输入框保留原始拼音</source>
+        <translation>Show syllables in the candidate window. Keep the original spelling in the editor.</translation>
+    </message>
+    <message>
+        <source>繁体中文输出</source>
+        <translation>Traditional Chinese</translation>
+    </message>
+    <message>
+        <source>需安装 OpenCC，可按 %1 切换</source>
+        <translation>Requires OpenCC. Press %1 to switch.</translation>
+    </message>
+    <message>
+        <source>上屏后显示联想词预测</source>
+        <translation>Suggest the next word</translation>
+    </message>
+    <message>
+        <source>提交中文词后自动预测下一常见词</source>
+        <translation>Show suggestions after entering a Chinese word.</translation>
+    </message>
+    <message>
+        <source>快捷键切换临时中文</source>
+        <translation>Temporary Chinese shortcut</translation>
+    </message>
+    <message>
+        <source>在智能混合模式中按 %1 切换</source>
+        <translation>Press %1 while using Smart Mix.</translation>
+    </message>
+    <message>
+        <source>智能纠错与模糊音</source>
+        <translation>Typo correction and fuzzy Pinyin</translation>
+    </message>
+    <message>
+        <source>可分别开启纠错，并按发音习惯选择模糊音。</source>
+        <translation>Choose which typos to correct and which sounds to treat as equivalent.</translation>
+    </message>
+    <message>
+        <source>常见纠错 (gn / ng)</source>
+        <translation>Common typos (gn / ng)</translation>
+    </message>
+    <message>
+        <source>高级纠错 (换位 / 漏打)</source>
+        <translation>Swapped or missing letters</translation>
+    </message>
+    <message>
+        <source>ue = ve (lue → 略)</source>
+        <translation>ue = ve (lue → 略)</translation>
+    </message>
+</context>
+<context>
+    <name>InstallStatus</name>
+    <message>
+        <source>停止安装</source>
+        <translation>Stop</translation>
+    </message>
+</context>
+<context>
+    <name>KeyNames</name>
+    <message>
+        <source>未设置</source>
+        <translation>Unassigned</translation>
+    </message>
+</context>
+<context>
+    <name>LexiconList</name>
+    <message>
+        <source>已屏蔽</source>
+        <translation>Blocked</translation>
+    </message>
+    <message>
+        <source>已固定</source>
+        <translation>Pinned</translation>
+    </message>
+    <message>
+        <source>自动学习</source>
+        <translation>Learned</translation>
+    </message>
+    <message>
+        <source>学习中</source>
+        <translation>Learning</translation>
+    </message>
+    <message>
+        <source>短语</source>
+        <translation>Phrase</translation>
+    </message>
+    <message>
+        <source>自定义</source>
+        <translation>Custom</translation>
+    </message>
+    <message>
+        <source>读音 / 触发词</source>
+        <translation>Trigger</translation>
+    </message>
+    <message>
+        <source>输出文本</source>
+        <translation>Output</translation>
+    </message>
+    <message>
+        <source>类型</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>操作</source>
+        <translation>Action</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>删除第 %1 条词条</source>
+        <translation>Delete entry %1</translation>
+    </message>
+    <message>
+        <source>没有匹配的词条</source>
+        <translation>No matching entries</translation>
+    </message>
+    <message>
+        <source>在上方添加词条，或继续打字让输入法学习。</source>
+        <translation>Add an entry above or keep typing to teach Modern IME.</translation>
+    </message>
+    <message>
+        <source>可在上方手动添加词条。</source>
+        <translation>You can add entries manually above.</translation>
+    </message>
+</context>
+<context>
+    <name>LexiconPage</name>
+    <message>
+        <source>词库</source>
+        <translation>Dictionary</translation>
+    </message>
+    <message>
+        <source>自定义短语、管理个人词条，或按需安装扩展词库。</source>
+        <translation>Add phrases, manage personal entries and install extra dictionaries.</translation>
+    </message>
+    <message>
+        <source>删除屏蔽记录后，输入法可再次推荐这个词。</source>
+        <translation>Removing this block allows Modern IME to suggest the word again.</translation>
+    </message>
+    <message>
+        <source>将从个人词库中移除此项，系统词典不受影响。</source>
+        <translation>This removes the entry from your personal dictionary. The system dictionary stays intact.</translation>
+    </message>
+    <message>
+        <source>删除这条记录？</source>
+        <translation>Delete this entry?</translation>
+    </message>
+    <message>
+        <source>确认删除</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>个人词库与短语</source>
+        <translation>Personal dictionary and phrases</translation>
+    </message>
+    <message>
+        <source>输入读音或字母缩写来触发短语。点击日期或时间变量可将它们插入输出文本。</source>
+        <translation>Use Pinyin or an abbreviation as a trigger. Select a date or time variable to add it to the output.</translation>
+    </message>
+    <message>
+        <source>读音或缩写，如 sig</source>
+        <translation>Trigger, e.g. sig</translation>
+    </message>
+    <message>
+        <source>输出文本，如 {date} {week}</source>
+        <translation>Output, e.g. {date} {week}</translation>
+    </message>
+    <message>
+        <source>固定</source>
+        <translation>Pin</translation>
+    </message>
+    <message>
+        <source>添加</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>插入变量 %1</source>
+        <translation>Insert variable %1</translation>
+    </message>
+    <message>
+        <source>搜索读音或输出文本</source>
+        <translation>Search triggers or output</translation>
+    </message>
+    <message>
+        <source>%1 条</source>
+        <translation>%1 total</translation>
+    </message>
+    <message>
+        <source>导出备份</source>
+        <translation>Export</translation>
+    </message>
+    <message>
+        <source>导出个人词库？</source>
+        <translation>Export your personal dictionary?</translation>
+    </message>
+    <message>
+        <source>将以明文保存所有个人词条，包括读音、短语和学习统计。文件仅限当前用户读写。导出会覆盖同名备份。
+
+</source>
+        <translation>This overwrites the previous backup. Readings, phrases and learning statistics are stored as plain text. Only your account can read and write the file.
+
+</translation>
+    </message>
+    <message>
+        <source>确认导出</source>
+        <translation>Export</translation>
+    </message>
+    <message>
+        <source>导入备份</source>
+        <translation>Import</translation>
+    </message>
+    <message>
+        <source>合并备份中的词条？</source>
+        <translation>Merge the backup?</translation>
+    </message>
+    <message>
+        <source>只添加本地没有的词条。读音和输出都相同的记录会跳过，保留本地的固定、屏蔽和学习状态。请仅导入可信备份。
+
+</source>
+        <translation>Only new entries are added. Matching triggers and outputs keep their local pins, blocks and learning history. Import only trusted backups.
+
+</translation>
+    </message>
+    <message>
+        <source>确认合并</source>
+        <translation>Merge</translation>
+    </message>
+    <message>
+        <source>清空学习</source>
+        <translation>Clear learning</translation>
+    </message>
+    <message>
+        <source>清空学习记录？</source>
+        <translation>Clear learning history?</translation>
+    </message>
+    <message>
+        <source>将清除自动学习的词条、选词历史和中英文偏好。手动词条、固定词、短语、屏蔽项和已有备份会保留。此操作无法撤销。</source>
+        <translation>This permanently clears learned entries, selections and language preferences. Custom entries, pins, phrases, blocks and backups are kept.</translation>
+    </message>
+    <message>
+        <source>确认清空</source>
+        <translation>Clear history</translation>
+    </message>
+    <message>
+        <source>移除扩展词库？</source>
+        <translation>Remove this dictionary?</translation>
+    </message>
+    <message>
+        <source>将删除词库文件「%1」。个人词条不受影响。</source>
+        <translation>This deletes the file “%1”. Your personal dictionary stays intact.</translation>
+    </message>
+    <message>
+        <source>确认移除</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>关闭后不再自动记住新词和中英文选择，已有词条仍参与排序。如需删除历史，请用「清空学习」。</source>
+        <translation>When off, Modern IME stops learning new words and language choices. Existing entries still affect ranking. Use Clear learning to delete history.</translation>
+    </message>
+    <message>
+        <source>自动学习</source>
+        <translation>Learn as I type</translation>
+    </message>
+</context>
+<context>
+    <name>Navigation</name>
+    <message>
+        <source>概览</source>
+        <translation>Overview</translation>
+    </message>
+    <message>
+        <source>输入</source>
+        <translation>Input</translation>
+    </message>
+    <message>
+        <source>词库</source>
+        <translation>Dictionary</translation>
+    </message>
+    <message>
+        <source>语音</source>
+        <translation>Dictation</translation>
+    </message>
+    <message>
+        <source>外观</source>
+        <translation>Appearance</translation>
+    </message>
+    <message>
+        <source>快捷键</source>
+        <translation>Shortcuts</translation>
+    </message>
+    <message>
+        <source>诊断</source>
+        <translation>Diagnostics</translation>
+    </message>
+    <message>
+        <source>本地服务在线</source>
+        <translation>Service online</translation>
+    </message>
+    <message>
+        <source>正在连接…</source>
+        <translation>Connecting…</translation>
+    </message>
+    <message>
+        <source>服务未连接</source>
+        <translation>Service offline</translation>
+    </message>
+</context>
+<context>
+    <name>OverviewPage</name>
+    <message>
+        <source>概览</source>
+        <translation>Overview</translation>
+    </message>
+    <message>
+        <source>正在检查…</source>
+        <translation>Checking…</translation>
+    </message>
+    <message>
+        <source>刷新状态</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>切换界面语言</source>
+        <translation>Switch interface language</translation>
+    </message>
+    <message>
+        <source>正在连接本地服务…</source>
+        <translation>Connecting to the local service…</translation>
+    </message>
+    <message>
+        <source>未连接到 Modern IME 服务</source>
+        <translation>Modern IME service unavailable</translation>
+    </message>
+    <message>
+        <source>Fcitx5 尚未运行</source>
+        <translation>Fcitx 5 is not running</translation>
+    </message>
+    <message>
+        <source>Fcitx5 尚未加载 Modern IME</source>
+        <translation>Modern IME is not loaded</translation>
+    </message>
+    <message>
+        <source>无法读取当前输入法组</source>
+        <translation>Cannot read the current input group</translation>
+    </message>
+    <message>
+        <source>将 Modern IME 加入 Fcitx5</source>
+        <translation>Add Modern IME to Fcitx 5</translation>
+    </message>
+    <message>
+        <source>正在使用 Modern IME</source>
+        <translation>Modern IME is active</translation>
+    </message>
+    <message>
+        <source>已加入当前输入法组</source>
+        <translation>Modern IME is in your input group</translation>
+    </message>
+    <message>
+        <source>正在检查 Fcitx5、个人词库和语音配置。</source>
+        <translation>Checking Fcitx 5, your dictionary and dictation settings.</translation>
+    </message>
+    <message>
+        <source>请先重新连接。若仍无法使用，可按下方步骤检查服务。</source>
+        <translation>Try reconnecting. If that fails, follow the steps below.</translation>
+    </message>
+    <message>
+        <source>从应用菜单启动 Fcitx5，随后点击「刷新状态」。</source>
+        <translation>Start Fcitx 5 from the application menu, then click Refresh.</translation>
+    </message>
+    <message>
+        <source>初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。</source>
+        <translation>After installing or updating, sign out and back in so Fcitx 5 can load the add-on.</translation>
+    </message>
+    <message>
+        <source>请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。</source>
+        <translation>Check your current group in Fcitx 5 Configuration, then click Refresh.</translation>
+    </message>
+    <message>
+        <source>启用后即可在下方试打。已有输入法和排列顺序都会保留。</source>
+        <translation>Your input methods will stay in the same order. Try typing below once enabled.</translation>
+    </message>
+    <message>
+        <source>在下方输入拼音或代码，试试常用的输入方式。</source>
+        <translation>Try typing Pinyin or code using the examples below.</translation>
+    </message>
+    <message>
+        <source>点击「切换并试打」，或从 Fcitx5 菜单选择 Modern 输入法。</source>
+        <translation>Click Switch &amp; try, or select Modern IME from the Fcitx 5 menu.</translation>
+    </message>
+    <message>
+        <source>重新连接</source>
+        <translation>Reconnect</translation>
+    </message>
+    <message>
+        <source>查看诊断</source>
+        <translation>Diagnostics</translation>
+    </message>
+    <message>
+        <source>启用中…</source>
+        <translation>Enabling…</translation>
+    </message>
+    <message>
+        <source>启用 Modern IME</source>
+        <translation>Enable Modern IME</translation>
+    </message>
+    <message>
+        <source>开始试打</source>
+        <translation>Try typing</translation>
+    </message>
+    <message>
+        <source>切换并试打</source>
+        <translation>Switch &amp; try</translation>
+    </message>
+    <message>
+        <source>检查输入法环境</source>
+        <translation>Check your input setup</translation>
+    </message>
+    <message>
+        <source>重新连接本地服务</source>
+        <translation>Reconnect to the local service</translation>
+    </message>
+    <message>
+        <source>在终端中执行下方命令，再点击「重新连接」。若服务无法启动，请确认安装已完成，并检查用户会话是否支持 systemd。</source>
+        <translation>Run the command below in a terminal, then click Reconnect. If it fails, check that Modern IME is installed and your session supports systemd user services.</translation>
+    </message>
+    <message>
+        <source>请将 Fcitx 5 设为桌面输入法框架，然后注销并重新登录。KDE Wayland 用户还需在系统设置的「虚拟键盘」中选择 Fcitx 5。</source>
+        <translation>Set Fcitx 5 as your input framework, then sign out and back in. On KDE Wayland, also select Fcitx 5 under Virtual Keyboard in System Settings.</translation>
+    </message>
+    <message>
+        <source>打开 Fcitx5 配置，在「附加组件」中确认已启用 Modern IME。若列表中找不到它，请检查安装包和 Fcitx5 的版本。</source>
+        <translation>In Fcitx 5 Configuration, check that Modern IME is enabled under Add-ons. If it is missing, check the installed package and your Fcitx 5 version.</translation>
+    </message>
+    <message>
+        <source>系统暂时无法读取输入法组。为保护已有配置，Modern IME 会等待当前组可用后再启用。</source>
+        <translation>Modern IME is waiting for your current input group to become available before making any changes.</translation>
+    </message>
+    <message>
+        <source>启动本地服务的命令</source>
+        <translation>Command to start the local service</translation>
+    </message>
+    <message>
+        <source>个人词库异常，点击查看诊断</source>
+        <translation>Personal dictionary unavailable. Open diagnostics</translation>
+    </message>
+    <message>
+        <source>输入方式</source>
+        <translation>Input mode</translation>
+    </message>
+    <message>
+        <source>中文优先</source>
+        <translation>Chinese first</translation>
+    </message>
+    <message>
+        <source>英文直输</source>
+        <translation>Direct English</translation>
+    </message>
+    <message>
+        <source>智能混合</source>
+        <translation>Smart Mix</translation>
+    </message>
+    <message>
+        <source>候选窗</source>
+        <translation>Candidates</translation>
+    </message>
+    <message>
+        <source>原生面板</source>
+        <translation>Native panel</translation>
+    </message>
+    <message>
+        <source>离线听写</source>
+        <translation>Offline dictation</translation>
+    </message>
+    <message>
+        <source>选装模型</source>
+        <translation>Add model</translation>
+    </message>
+    <message>
+        <source>检查麦克风</source>
+        <translation>Check mic</translation>
+    </message>
+    <message>
+        <source>已配置</source>
+        <translation>Ready</translation>
+    </message>
+    <message>
+        <source>%1，%2</source>
+        <translation>%1, %2</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsWindow</name>
+    <message>
+        <source>继续安装</source>
+        <translation>Keep installing</translation>
+    </message>
+    <message>
+        <source>安装尚未完成</source>
+        <translation>Installation in progress</translation>
+    </message>
+    <message>
+        <source>关闭窗口会中断当前安装。未完成的组件需要重新下载。</source>
+        <translation>Closing this window will stop installation. Unfinished components will need to be downloaded again.</translation>
+    </message>
+    <message>
+        <source>中断并关闭</source>
+        <translation>Stop and close</translation>
+    </message>
+    <message>
+        <source>设置文件不可用，已暂停保存。点击查看诊断</source>
+        <translation>Saving paused. Check the settings file in Diagnostics</translation>
+    </message>
+</context>
+<context>
+    <name>ThemePicker</name>
+    <message>
+        <source>✓ 已选</source>
+        <translation>✓ Active</translation>
+    </message>
+</context>
+<context>
+    <name>TypingPractice</name>
+    <message>
+        <source>试打区</source>
+        <translation>Try it out</translation>
+    </message>
+    <message>
+        <source>试打和日常输入共用本机的学习记录。</source>
+        <translation>Practice and everyday typing share the same local learning history.</translation>
+    </message>
+    <message>
+        <source>清空</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>拼音</source>
+        <translation>Pinyin</translation>
+    </message>
+    <message>
+        <source>输入 nihao，按空格选择「你好」。</source>
+        <translation>Type nihao and press Space to choose 你好 (hello).</translation>
+    </message>
+    <message>
+        <source>中英混输</source>
+        <translation>Mixed</translation>
+    </message>
+    <message>
+        <source>输入 key，按 %1 保留英文。再输入 keyi，按空格选择「可以」。</source>
+        <translation>Type key and press %1 to keep it in English. Then type keyi and press Space to choose 可以.</translation>
+    </message>
+    <message>
+        <source>双拼</source>
+        <translation>Shuangpin</translation>
+    </message>
+    <message>
+        <source>使用当前双拼方案输入「你好」，按空格选择候选词。</source>
+        <translation>Use your Shuangpin scheme to type 你好 and press Space to choose it.</translation>
+    </message>
+    <message>
+        <source>命令</source>
+        <translation>Commands</translation>
+    </message>
+    <message>
+        <source>当前为英文直输。输入 git status，或在「输入」页切换到智能混合。</source>
+        <translation>Direct English is on. Type git status or switch to Smart Mix in Input.</translation>
+    </message>
+    <message>
+        <source>输入 git，按空格。再输入 status，按 %1 提交原文。</source>
+        <translation>Type git and press Space. Then type status and press %1 to insert it as typed.</translation>
+    </message>
+    <message>
+        <source>英文补全</source>
+        <translation>Completion</translation>
+    </message>
+    <message>
+        <source>输入 kuber，按候选词对应的数字键选择 kubernetes。</source>
+        <translation>Type kuber and press the number next to kubernetes.</translation>
+    </message>
+    <message>
+        <source>算式</source>
+        <translation>Math</translation>
+    </message>
+    <message>
+        <source>输入 v1+2*3，按空格提交计算结果 7。</source>
+        <translation>Type v1+2*3 and press Space to enter the result, 7.</translation>
+    </message>
+    <message>
+        <source>日期</source>
+        <translation>Date</translation>
+    </message>
+    <message>
+        <source>输入 rq，从候选词中选出需要的日期格式。</source>
+        <translation>Type rq and choose a date format from the candidates.</translation>
+    </message>
+    <message>
+        <source>拆字</source>
+        <translation>Components</translation>
+    </message>
+    <message>
+        <source>「鑫」由三个「金」组成。输入 ujinjinjin，选择「鑫」。</source>
+        <translation>鑫 consists of three 金 characters. Type ujinjinjin and choose 鑫.</translation>
+    </message>
+    <message>
+        <source>符号</source>
+        <translation>Symbols</translation>
+    </message>
+    <message>
+        <source>输入 ujt 选择箭头符号，或输入 usx 选择数学符号。</source>
+        <translation>Type ujt for arrows or usx for math symbols.</translation>
+    </message>
+    <message>
+        <source>已完成</source>
+        <translation>Done</translation>
+    </message>
+    <message>
+        <source>在这里试打，切换示例会保留已输入的文字。</source>
+        <translation>Type here. Your text stays when you switch examples.</translation>
+    </message>
+    <message>
+        <source>启用后，请先切换到 Modern 输入法。</source>
+        <translation>Enable Modern IME and switch to it before typing.</translation>
+    </message>
+    <message>
+        <source>自动学习已关闭，试打不会记住新词或中英文选择。</source>
+        <translation>Learning is off. Practice will not save new words or language choices.</translation>
+    </message>
+</context>
+<context>
+    <name>VoicePage</name>
+    <message>
+        <source>离线听写</source>
+        <translation>Offline dictation</translation>
+    </message>
+    <message>
+        <source>在本机识别语音。音频只在内存中处理，听写时无需联网。</source>
+        <translation>Speech recognition runs locally. Audio stays in memory and dictation works offline.</translation>
+    </message>
+    <message>
+        <source>校验与修复</source>
+        <translation>Verify &amp; repair</translation>
+    </message>
+    <message>
+        <source>确认下载</source>
+        <translation>Download</translation>
+    </message>
+    <message>
+        <source>校验并修复语音组件？</source>
+        <translation>Verify and repair speech files?</translation>
+    </message>
+    <message>
+        <source>下载离线语音模型？</source>
+        <translation>Download the offline speech model?</translation>
+    </message>
+    <message>
+        <source>将从 GitHub 下载并校验缺失或损坏的模型和运行时。首次约 207 MB，建议预留 600 MB。
+
+普通话模型由第三方提供，权重许可尚未核实。请先查阅上游说明，确认适用于你的用途。</source>
+        <translation>Missing or damaged files will be downloaded from GitHub and verified. The first download is about 207 MB. Allow 600 MB of free space.
+
+The license for the third-party Mandarin model weights is unverified. Check the source before use.</translation>
+    </message>
+    <message>
+        <source>麦克风</source>
+        <translation>Microphone</translation>
+    </message>
+    <message>
+        <source>只使用你指定的输入设备。取消选择后，听写将停用。</source>
+        <translation>Only the selected input device is used. Clear the selection to disable dictation.</translation>
+    </message>
+    <message>
+        <source>输入麦克风</source>
+        <translation>Input device</translation>
+    </message>
+    <message>
+        <source>所选设备离线</source>
+        <translation>Selected device offline</translation>
+    </message>
+    <message>
+        <source>未选择麦克风</source>
+        <translation>No microphone selected</translation>
+    </message>
+    <message>
+        <source>取消选择</source>
+        <translation>Deselect</translation>
+    </message>
+    <message>
+        <source>检查中…</source>
+        <translation>Checking…</translation>
+    </message>
+    <message>
+        <source>刷新设备</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>蓝牙耳机若未出现，可在系统声音设置中切换到通话模式（HFP）。</source>
+        <translation>For a missing Bluetooth headset, try hands-free mode (HFP) in Sound Settings.</translation>
+    </message>
+    <message>
+        <source>未检测到麦克风。请先在系统声音设置中启用设备，确认 pactl 可用后刷新。</source>
+        <translation>No microphone detected. Enable one in Sound Settings, make sure pactl is available, then click Refresh.</translation>
+    </message>
+    <message>
+        <source>普通话识别模型</source>
+        <translation>Mandarin speech model</translation>
+    </message>
+    <message>
+        <source>首次从 GitHub 下载约 207 MB，包含运行时和标点模型。请预留 600 MB 空间。</source>
+        <translation>The first GitHub download is about 207 MB, including the runtime and punctuation model. Allow 600 MB of free space.</translation>
+    </message>
+    <message>
+        <source>识别模型</source>
+        <translation>Speech model</translation>
+    </message>
+    <message>
+        <source>请选择已安装的模型</source>
+        <translation>Choose an installed model</translation>
+    </message>
+    <message>
+        <source>正在安装…</source>
+        <translation>Installing…</translation>
+    </message>
+    <message>
+        <source>下载离线语音模型</source>
+        <translation>Download model</translation>
+    </message>
+    <message>
+        <source>下载后校验 SHA-256。第三方普通话模型的权重许可尚未核实。</source>
+        <translation>Downloads are checked with SHA-256. The license for these model weights is unverified.</translation>
+    </message>
+    <message>
+        <source>听写快捷键</source>
+        <translation>Dictation shortcut</translation>
+    </message>
+    <message>
+        <source>按 %1 开始，再按一次结束。识别后自动提交。按 %2 取消。</source>
+        <translation>Press %1 to start and again to stop. Recognized text is inserted automatically. Press %2 to cancel.</translation>
+    </message>
+    <message>
+        <source>按 %1 开始，再按一次结束。识别后按 %2 确认。按 %3 取消。</source>
+        <translation>Press %1 to start and again to stop. Press %2 to confirm the text or %3 to cancel.</translation>
+    </message>
+    <message>
+        <source>按住 %1 说话，松开自动提交。松开前按 %2 取消。</source>
+        <translation>Hold %1 to speak and release to insert the text. Press %2 before releasing to cancel.</translation>
+    </message>
+    <message>
+        <source>按住说话</source>
+        <translation>Hold to talk</translation>
+    </message>
+    <message>
+        <source>按键切换</source>
+        <translation>Press to toggle</translation>
+    </message>
+    <message>
+        <source>焦点未变化时自动提交</source>
+        <translation>Insert if focus stays in the same field</translation>
+    </message>
+</context>
+<context>
+    <name>modernime::SettingsController</name>
+    <message>
+        <source>普通话优先（推荐）</source>
+        <translation>Mandarin (recommended)</translation>
+    </message>
+    <message>
+        <source>2025 中文离线模型，适合普通话、短词与专名。</source>
+        <translation>A 2025 offline model for Mandarin, short phrases and names.</translation>
+    </message>
+    <message>
+        <source>中英混输（兼容）</source>
+        <translation>Chinese and English (legacy)</translation>
+    </message>
+    <message>
+        <source>2023 中英离线模型，适合夹杂英文的听写。</source>
+        <translation>A 2023 offline model for mixed Chinese and English dictation.</translation>
+    </message>
+    <message>
+        <source>本地语音模型</source>
+        <translation>Local speech model</translation>
+    </message>
+    <message>
+        <source>设置已保存</source>
+        <translation>Settings saved</translation>
+    </message>
+    <message>
+        <source>未保存，已请求刷新。请核对最新设置、快捷键冲突和写入权限。</source>
+        <translation>Changes were not saved. Refreshing settings. Check for shortcut conflicts and file permissions.</translation>
+    </message>
+    <message>
+        <source>已加入当前输入法组。现在可以切换并试打。</source>
+        <translation>Added to your current group. You can now switch and try typing.</translation>
+    </message>
+    <message>
+        <source>启用失败。请在「诊断」检查 Fcitx5 和当前输入法组。</source>
+        <translation>Could not enable Modern IME. Check Fcitx 5 and the current group in Diagnostics.</translation>
+    </message>
+    <message>
+        <source>未能自动切换，请在 Fcitx5 菜单中选择 Modern 输入法。</source>
+        <translation>Could not switch automatically. Select Modern IME from the Fcitx 5 menu.</translation>
+    </message>
+    <message>
+        <source>已复制诊断摘要，不含路径、设备名或输入内容。</source>
+        <translation>Summary copied without paths, device names or typed text.</translation>
+    </message>
+    <message>
+        <source>服务已断开，请重新连接后核对修改是否生效。</source>
+        <translation>Service disconnected. Reconnect and check whether your changes took effect.</translation>
+    </message>
+    <message>
+        <source>服务没有响应，请刷新后核对修改是否生效。</source>
+        <translation>The service did not respond. Refresh and check whether your changes took effect.</translation>
+    </message>
+    <message>
+        <source>正在停止安装…</source>
+        <translation>Stopping installation…</translation>
+    </message>
+    <message>
+        <source>语音模型安装完成。请选择识别模型和麦克风。</source>
+        <translation>Speech model installed. Choose a model and microphone.</translation>
+    </message>
+    <message>
+        <source>扩展词库安装完成。</source>
+        <translation>Dictionary installed.</translation>
+    </message>
+    <message>
+        <source>未找到安装程序，请重新安装 Modern IME。</source>
+        <translation>Installer missing. Reinstall Modern IME.</translation>
+    </message>
+    <message>
+        <source>无法启动安装程序，请检查文件权限或重新安装 Modern IME。</source>
+        <translation>Could not start the installer. Check file permissions or reinstall Modern IME.</translation>
+    </message>
+    <message>
+        <source>模型已安装，但未能通知服务。请重启本地服务后刷新。</source>
+        <translation>Model installed. Restart the local service and refresh to load the new files.</translation>
+    </message>
+    <message>
+        <source>词库已安装，但未能通知输入法。请点击「重新加载」。</source>
+        <translation>Dictionary installed. Click Reload to make it available.</translation>
+    </message>
+    <message>
+        <source>语音模型</source>
+        <translation>Speech model</translation>
+    </message>
+    <message>
+        <source>扩展词库</source>
+        <translation>Dictionary</translation>
+    </message>
+    <message>
+        <source>语音模型安装失败。当前运行时需要 x86_64 系统。</source>
+        <translation>The speech runtime requires an x86_64 system.</translation>
+    </message>
+    <message>
+        <source>%1正在其他窗口中安装，请稍后再试。</source>
+        <translation>%1 installation is already in progress. Try again later.</translation>
+    </message>
+    <message>
+        <source>%1未通过完整性校验，未启用本次下载。请重新下载。</source>
+        <translation>%1 verification failed. The download was not activated. Try downloading again.</translation>
+    </message>
+    <message>
+        <source>%1写入失败，请检查磁盘空间和目录权限。</source>
+        <translation>%1 could not be saved. Check free space and folder permissions.</translation>
+    </message>
+    <message>
+        <source>%1下载失败，请检查网络和 GitHub 连接后重试。</source>
+        <translation>%1 download failed. Check your network and access to GitHub, then try again.</translation>
+    </message>
+    <message>
+        <source>%1安装失败（退出码 %2）。请检查网络、磁盘空间及文件校验结果。</source>
+        <translation>%1 installation failed (exit code %2). Check the connection, free space and file integrity.</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>Downloading and verifying…</translation>
+    </message>
+    <message>
+        <source>1/4 语音运行时</source>
+        <translation>1/4 Speech runtime</translation>
+    </message>
+    <message>
+        <source>2/4 普通话识别模型</source>
+        <translation>2/4 Mandarin speech model</translation>
+    </message>
+    <message>
+        <source>3/4 语音活动检测模型</source>
+        <translation>3/4 Voice activity detector</translation>
+    </message>
+    <message>
+        <source>4/4 中英文标点模型</source>
+        <translation>4/4 Chinese and English punctuation</translation>
+    </message>
+    <message>
+        <source>中文维基百科</source>
+        <translation>Chinese Wikipedia</translation>
+    </message>
+    <message>
+        <source>中文网络热词</source>
+        <translation>Internet slang</translation>
+    </message>
+    <message>
+        <source>萌娘百科词库</source>
+        <translation>Moegirlpedia</translation>
+    </message>
+    <message>
+        <source>%1 · 正在校验本地文件…</source>
+        <translation>%1 · Checking local files…</translation>
+    </message>
+    <message>
+        <source>%1 · 正在校验下载内容…</source>
+        <translation>%1 · Verifying download…</translation>
+    </message>
+    <message>
+        <source>%1 · 正在解压…</source>
+        <translation>%1 · Extracting…</translation>
+    </message>
+    <message>
+        <source>%1 · 正在下载 %2%</source>
+        <translation>%1 · Downloading %2%</translation>
+    </message>
+    <message>
+        <source>%1 · 正在下载…</source>
+        <translation>%1 · Downloading…</translation>
+    </message>
+    <message>
+        <source>已停止安装语音模型。</source>
+        <translation>Speech model installation stopped.</translation>
+    </message>
+    <message>
+        <source>已停止安装扩展词库。</source>
+        <translation>Dictionary installation stopped.</translation>
+    </message>
+    <message>
+        <source>无法读取个人词库，未更新列表。请检查服务和词库状态。</source>
+        <translation>Could not refresh the list. Check the service and your personal dictionary.</translation>
+    </message>
+    <message>
+        <source>未能添加词条，请检查读音、输出长度和词库状态。</source>
+        <translation>Could not add this entry. Check the trigger, output length and dictionary status.</translation>
+    </message>
+    <message>
+        <source>已保存个人词条。</source>
+        <translation>Entry saved.</translation>
+    </message>
+    <message>
+        <source>已删除个人词条。</source>
+        <translation>Entry deleted.</translation>
+    </message>
+    <message>
+        <source>未删除。词条可能已变化，请核对最新列表和词库状态。</source>
+        <translation>Entry not deleted. It may have changed. Check the current list and dictionary status.</translation>
+    </message>
+    <message>
+        <source>已清空学习记录和中英文偏好。</source>
+        <translation>Learning history and language preferences cleared.</translation>
+    </message>
+    <message>
+        <source>未能读取完整词库，未写入备份。请检查词库状态和文件大小。</source>
+        <translation>Could not read the full dictionary. No backup was written. Check its status and size.</translation>
+    </message>
+    <message>
+        <source>个人词库为空，未写入备份。</source>
+        <translation>Your personal dictionary is empty. No backup was written.</translation>
+    </message>
+    <message>
+        <source>备份写入失败，请检查目录权限和磁盘空间。</source>
+        <translation>Could not save the backup. Check folder permissions and free disk space.</translation>
+    </message>
+    <message>
+        <source>已备份 %1 条个人词条。</source>
+        <translation>Backup complete (%1 saved).</translation>
+    </message>
+    <message>
+        <source>无法读取 lexicon-backup.json，请将可信的备份文件放入数据目录。</source>
+        <translation>Cannot read lexicon-backup.json. Place a trusted backup in the data folder.</translation>
+    </message>
+    <message>
+        <source>未导入。请检查备份格式，文件应不超过 %1 MiB。</source>
+        <translation>Import skipped. Check the backup format and make sure it is no larger than %1 MiB.</translation>
+    </message>
+    <message>
+        <source>已合并备份，原有词条保持不变。</source>
+        <translation>Backup merged. Existing entries were preserved.</translation>
+    </message>
+    <message>
+        <source>导入失败，请检查备份内容和个人词库状态。</source>
+        <translation>Import failed. Check the backup and your personal dictionary.</translation>
+    </message>
+    <message>
+        <source>无法读取扩展词库列表，请稍后重试。</source>
+        <translation>Could not load extra dictionaries. Try again later.</translation>
+    </message>
+    <message>
+        <source>已移除扩展词库。</source>
+        <translation>Dictionary removed.</translation>
+    </message>
+    <message>
+        <source>已通知输入法重新加载词库。</source>
+        <translation>Requested a dictionary reload.</translation>
+    </message>
+    <message>
+        <source>操作失败，请检查词库状态和文件权限。</source>
+        <translation>Could not complete the action. Check the dictionary and file permissions.</translation>
+    </message>
+</context>
+<context>
+    <name>modernime::SettingsLanguage</name>
+    <message>
+        <source>Modern IME 设置</source>
+        <translation>Modern IME Settings</translation>
+    </message>
+    <message>
+        <source>已切换界面语言，但无法保存选择。请检查设置目录权限。</source>
+        <translation>Language changed for this session only. Check your settings folder permissions.</translation>
+    </message>
+</context>
+</TS>

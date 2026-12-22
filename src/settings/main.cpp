@@ -1,4 +1,5 @@
 #include "settings/settings_controller.h"
+#include "settings/settings_language.h"
 
 #include <QCommandLineParser>
 #include <QGuiApplication>
@@ -40,7 +41,8 @@ void applyPalette(QGuiApplication &app) {
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("modern-ime-settings"));
-    app.setApplicationDisplayName(QStringLiteral("Modern IME 设置"));
+    modernime::SettingsLanguage language;
+    app.setApplicationDisplayName(language.windowTitle());
     app.setApplicationVersion(QStringLiteral(MODERN_IME_VERSION));
     app.setDesktopFileName(QStringLiteral("modern-ime-settings"));
     app.setWindowIcon(QIcon(QStringLiteral(":/icons/modern-ime.svg")));
@@ -51,7 +53,8 @@ int main(int argc, char **argv) {
     parser.addVersionOption();
     parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render the settings window, then exit")});
     parser.addOption({QStringLiteral("smoke-test-model-installer"),
-                      QStringLiteral("Run the configured model installer and verify asynchronous completion")});
+                      QStringLiteral("Test asynchronous model installation with an explicit offline fixture"),
+                      QStringLiteral("fixture")});
     parser.process(app);
 
     modernime::SettingsController controller;
@@ -59,24 +62,28 @@ int main(int argc, char **argv) {
     QQuickView view;
     QObject::connect(view.engine(), &QQmlEngine::quit, &app, &QCoreApplication::quit);
     QObject::connect(view.engine(), &QQmlEngine::warnings, &view, [&] { qmlWarnings = true; });
+    QObject::connect(&language, &modernime::SettingsLanguage::changed, &view, [&] {
+        app.setApplicationDisplayName(language.windowTitle());
+        view.setTitle(app.applicationDisplayName());
+        view.engine()->retranslate();
+        controller.retranslate();
+    });
     view.setTitle(app.applicationDisplayName());
     view.setResizeMode(QQuickView::SizeRootObjectToView);
     const QSize initialSize = sizeForScreen(view.screen());
     view.setMinimumSize(QSize(620, 360).boundedTo(initialSize));
     view.resize(initialSize);
     view.rootContext()->setContextProperty(QStringLiteral("settings"), &controller);
+    view.rootContext()->setContextProperty(QStringLiteral("uiLanguage"), &language);
     view.setSource(QUrl(QStringLiteral("qrc:/qml/SettingsWindow.qml")));
     if (view.status() == QQuickView::Error || !view.rootObject()) return 2;
     view.show();
 
     if (parser.isSet(QStringLiteral("smoke-test-model-installer"))) {
-        QObject::connect(&controller, &modernime::SettingsController::voiceModelInstallChanged, &app, [&] {
-            if (!controller.voiceModelInstallRunning() &&
-                controller.voiceModelInstallStatus().contains(QStringLiteral("安装完成"))) {
-                app.exit(qmlWarnings ? 3 : 0);
-            }
+        QObject::connect(&controller, &modernime::SettingsController::voiceModelInstallFinished, &app, [&](bool ok) {
+            app.exit(!ok ? 5 : (qmlWarnings ? 3 : 0));
         });
-        if (!controller.installVoiceModel()) return 4;
+        if (!controller.testModelInstaller(parser.value(QStringLiteral("smoke-test-model-installer")))) return 4;
         QTimer::singleShot(3'000, &app, [&] { app.exit(5); });
     } else if (parser.isSet(QStringLiteral("smoke-test"))) {
         QTimer::singleShot(50, &app, [&] {

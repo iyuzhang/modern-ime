@@ -13,6 +13,7 @@
     <file>qml/DarkSpinBox.qml</file>
     <file>qml/DarkSwitch.qml</file>
     <file>qml/DarkTextField.qml</file>
+    <file>qml/DarkToolTip.qml</file>
     <file>qml/DiagnosticsPage.qml</file>
     <file>qml/DictionarySection.qml</file>
     <file>qml/HotkeyCapture.qml</file>

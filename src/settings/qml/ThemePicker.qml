@@ -24,13 +24,15 @@ GridLayout {
             implicitHeight: 80
             padding: 9
             hoverEnabled: true
-            text: themeData.name
+            text: qsTranslate("CandidateThemes", themeData.name)
             Accessible.role: Accessible.RadioButton
             Accessible.checked: selected
-            Accessible.description: themeData.subtitle
-            ToolTip.text: themeData.subtitle
-            ToolTip.visible: hovered
-            ToolTip.delay: 750
+            Accessible.description: qsTranslate("CandidateThemes", themeData.subtitle)
+            DarkToolTip {
+                visible: button.hovered
+                text: button.Accessible.description
+                delay: 750
+            }
             onClicked: if (!selected) picker.select(themeData.id)
 
             background: Rectangle {
@@ -57,7 +59,7 @@ GridLayout {
                     }
                     Text {
                         visible: button.selected
-                        text: "✓ 已选"
+                        text: qsTr("✓ 已选")
                         font.pixelSize: 12
                         color: "#aaceff"
                     }

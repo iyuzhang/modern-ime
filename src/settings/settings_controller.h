@@ -14,6 +14,7 @@ class SettingsController final : public QObject {
     Q_PROPERTY(QVariantMap config READ config NOTIFY configChanged)
     Q_PROPERTY(QVariantMap diagnostics READ diagnostics NOTIFY statusChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
+    Q_PROPERTY(bool wayland READ wayland CONSTANT)
     Q_PROPERTY(bool refreshing READ refreshing NOTIFY statusChanged)
     Q_PROPERTY(bool saving READ saving NOTIFY savingChanged)
     Q_PROPERTY(QVariantList lexemes READ lexemes NOTIFY lexemesChanged)
@@ -35,6 +36,9 @@ public:
     QVariantMap config() const;
     QVariantMap diagnostics() const;
     bool connected() const;
+    bool wayland() const;
+    void retranslate();
+    bool testModelInstaller(const QString &fixture);
     bool refreshing() const;
     bool saving() const;
     QVariantList lexemes() const;
@@ -83,6 +87,7 @@ signals:
     void dictionariesChanged();
     void notification(const QString &message, bool error = false);
     void voiceModelInstallChanged();
+    void voiceModelInstallFinished(bool ok);
     void dictInstallChanged();
 
 private slots:
@@ -92,11 +97,13 @@ private slots:
 
 private:
     using Completion = std::function<void(const QVariant &)>;
+    enum class InstallState { Idle, Running, Stopping, Installed, Missing, LaunchFailed, Failed, ReloadFailed };
     struct Installer {
         QProcess process;
-        QString status;
-        bool failed = false;
-        bool stopping = false;
+        QString progress;
+        InstallState state = InstallState::Idle;
+        int exitCode = 0;
+        bool failed() const;
     };
 
     void watchServices();
@@ -105,8 +112,13 @@ private:
     void request(const QString &method, const QVariantList &args, Completion done, int timeout = 5'000);
     void submit(const QString &method, const QVariantList &args, Completion done);
     void changeLexicon(const QString &method, const QVariantList &args, const QString &success);
+    QString installerStatus(const Installer &installer) const;
+    QString installError(bool voice, int code) const;
+    QString installProgress(const QString &line, bool voice) const;
     void configureInstaller(Installer &installer, bool voice);
-    bool startInstaller(Installer &installer, const QString &script, const QStringList &arguments);
+    void publishInstaller(const Installer &installer);
+    void finishInstaller(Installer &installer, bool completed);
+    bool startInstaller(Installer &installer, const QString &path, const QStringList &arguments);
     void stopInstaller(Installer &installer);
 
     QVariantMap config_;

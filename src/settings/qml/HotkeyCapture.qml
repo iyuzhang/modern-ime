@@ -26,17 +26,24 @@ Popup {
         const binding = KeyNames.capture(event)
         if (binding === null) return
         if (!binding) {
-            message = "这个按键暂不支持，请换一个组合键。"
+            message = qsTr("这个按键暂不支持，请换一个组合键。")
             return
         }
         const globalKeys = ["mode_toggle_hotkey", "punctuation_toggle_hotkey", "traditional_toggle_hotkey", "voice_hotkey"]
         const modifier = event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
-        if (globalKeys.indexOf(field) >= 0 && !modifier && event.key >= Qt.Key_Space && event.key <= Qt.Key_AsciiTilde) {
-            message = "为避免打字时误触，请搭配 Ctrl、Alt 或 Super 使用。"
+        const typingKey = event.key === Qt.Key_Space || (event.key >= Qt.Key_A && event.key <= Qt.Key_Z)
+                          || (event.key >= Qt.Key_0 && event.key <= Qt.Key_9)
+        const functionKey = event.key >= Qt.Key_F1 && event.key <= Qt.Key_F35
+        if (globalKeys.indexOf(field) >= 0 && !modifier && !functionKey) {
+            message = qsTr("为避免打字时误触，请使用 F1 至 F35，或搭配 Ctrl、Alt 或 Super。")
+            return
+        }
+        if (!modifier && typingKey) {
+            message = qsTr("为避免打字时误触，请搭配 Ctrl、Alt 或 Super 使用。")
             return
         }
         if (field === "mode_toggle_hotkey" && binding.indexOf("+") === -1) {
-            message = "切换临时中文需要搭配 Ctrl、Shift、Alt 或 Super。"
+            message = qsTr("切换临时中文需要搭配 Ctrl、Shift、Alt 或 Super。")
             return
         }
         const update = {}
@@ -60,7 +67,7 @@ Popup {
         enabled: popup.visible
         function onConfigSaved(success) {
             if (success) popup.close()
-            else popup.message = "未能保存，请检查快捷键冲突或配置文件权限。"
+            else popup.message = qsTr("未能保存，请检查快捷键冲突或配置文件权限。")
         }
     }
 
@@ -84,7 +91,7 @@ Popup {
         }
         Text {
             Layout.fillWidth: true
-            text: "直接按下新组合键即可保存。按 Esc 取消录入。"
+            text: qsTr("直接按下新组合键即可保存。按 Esc 取消录入。")
             color: "#c4d1e9"
             font.pixelSize: 14
             wrapMode: Text.Wrap
@@ -99,7 +106,7 @@ Popup {
         }
         DarkButton {
             Layout.alignment: Qt.AlignRight
-            text: "取消录入"
+            text: qsTr("取消录入")
             onClicked: popup.close()
         }
     }

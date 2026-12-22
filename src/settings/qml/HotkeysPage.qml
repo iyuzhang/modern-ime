@@ -9,14 +9,14 @@ PageScroll {
     signal saveField(string field, var value)
     onVisibleChanged: if (!visible) { capture.close(); confirmation.close() }
 
-    pageTitle: "快捷键"
-    pageSubtitle: "选择一个按键来更改绑定，按 Esc 取消录入。"
+    pageTitle: qsTr("快捷键")
+    pageSubtitle: qsTr("选择一个按键来更改绑定，按 Esc 取消录入。")
 
     pageHeaderRight: [
         DarkButton {
-            text: "全部恢复默认"
+            text: qsTr("全部恢复默认")
             enabled: !settings.saving
-            onClicked: confirmation.ask("恢复默认快捷键？", "这会替换全部自定义快捷键。", "确认恢复", false, page.resetAll)
+            onClicked: confirmation.ask(qsTr("恢复默认快捷键？"), qsTr("这会替换全部自定义快捷键。"), qsTr("确认恢复"), false, page.resetAll)
         }
     ]
 
@@ -30,81 +30,101 @@ PageScroll {
     }
 
     readonly property var hotkeyItems: [
-        { field: "mode_toggle_hotkey", title: "智能混合 / 临时中文", hint: "仅智能混合模式生效，需包含修饰键", fallback: "Control+Alt+space" },
-        { field: "punctuation_toggle_hotkey", title: "切换中英文标点", hint: "实时在全角中文标点与半角标点间切换", fallback: "Control+period" },
-        { field: "traditional_toggle_hotkey", title: "切换简体 / 繁体中文", hint: "通过本地 OpenCC 即时切换简繁输出", fallback: "Control+Shift+F" },
-        { field: "voice_hotkey", title: "语音输入", hint: "按住说话或点击切换（在语音页配置）", fallback: "F8" },
-        { field: "cancel_hotkey", title: "取消组合 / 取消语音", hint: "清空当前拼音预编辑或放弃本次语音", fallback: "Escape" },
-        { field: "commit_raw_hotkey", title: "提交原文", hint: "有预编辑时直接原样输出已敲字符", fallback: "Return" },
-        { field: "previous_page_hotkey", title: "上一页候选", hint: "同时支持 - 键与候选窗滚轮上滚", fallback: "Page_Up" },
-        { field: "next_page_hotkey", title: "下一页候选", hint: "同时支持 = 键与候选窗滚轮下滚", fallback: "Page_Down" },
-        { field: "previous_candidate_hotkey", title: "上一个候选", hint: "在候选页内向前移动高亮", fallback: "Left" },
-        { field: "next_candidate_hotkey", title: "下一个候选", hint: "在候选页内向后移动高亮", fallback: "Right" }
+        { field: "mode_toggle_hotkey", title: qsTr("智能混合 / 临时中文"), hint: qsTr("仅智能混合模式生效，需包含修饰键"), fallback: "Control+Alt+space" },
+        { field: "punctuation_toggle_hotkey", title: qsTr("切换中英文标点"), hint: qsTr("实时在全角中文标点与半角标点间切换"), fallback: "Control+period" },
+        { field: "traditional_toggle_hotkey", title: qsTr("切换简体 / 繁体中文"), hint: qsTr("通过本地 OpenCC 即时切换简繁输出"), fallback: "Control+Shift+F" },
+        { field: "voice_hotkey", title: qsTr("语音输入"), hint: qsTr("按住说话或点击切换（在语音页配置）"), fallback: "F8" },
+        { field: "cancel_hotkey", title: qsTr("取消组合 / 取消语音"), hint: qsTr("清空当前拼音预编辑或放弃本次语音"), fallback: "Escape" },
+        { field: "commit_raw_hotkey", title: qsTr("提交原文"), hint: qsTr("有预编辑时直接原样输出已敲字符"), fallback: "Return" },
+        { field: "previous_page_hotkey", title: qsTr("上一页候选"), hint: qsTr("同时支持 - 键与候选窗滚轮上滚"), fallback: "Page_Up" },
+        { field: "next_page_hotkey", title: qsTr("下一页候选"), hint: qsTr("同时支持 = 键与候选窗滚轮下滚"), fallback: "Page_Down" },
+        { field: "previous_candidate_hotkey", title: qsTr("上一个候选"), hint: qsTr("在候选页内向前移动高亮"), fallback: "Left" },
+        { field: "next_candidate_hotkey", title: qsTr("下一个候选"), hint: qsTr("在候选页内向后移动高亮"), fallback: "Right" }
     ]
 
     SectionCard {
-        title: "自定义快捷键"
+        title: qsTr("自定义快捷键")
+
+        Text {
+            visible: settings.diagnostics.shortcuts_reset === true
+            Layout.fillWidth: true
+            text: qsTr("旧快捷键可能影响正常输入，已恢复默认值。请核对下方设置。")
+            color: "#f5ce83"
+            font.pixelSize: 13
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
 
             Repeater {
-                model: page.hotkeyItems
+                model: page.hotkeyItems.length
                 delegate: Rectangle {
-                    readonly property bool recording: page.recording && capture.field === modelData.field
-                    readonly property string currentVal: page.config[modelData.field] || modelData.fallback
-                    readonly property bool modified: currentVal !== modelData.fallback
+                    readonly property var binding: page.hotkeyItems[index]
+                    readonly property bool recording: page.recording && capture.field === binding.field
+                    readonly property string currentVal: page.config[binding.field] || binding.fallback
+                    readonly property bool modified: currentVal !== binding.fallback
 
                     Layout.fillWidth: true
-                    implicitHeight: 54
+                    implicitHeight: Math.max(54, details.implicitHeight + 16)
                     radius: 9
                     color: recording ? "#1e3152" : "#141923"
                     border.color: recording ? "#6ea1ff" : "#242e40"
                     border.width: recording ? 1.5 : 1
 
-                    RowLayout {
-                        anchors.fill: parent
+                    Column {
+                        id: details
+                        anchors.left: parent.left
                         anchors.leftMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(1, parent.width - controls.width - 38)
+                        spacing: 2
+
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: binding.title
+                            color: "#eef2fa"
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                        }
+                        Text {
+                            width: parent.width
+                            text: modified ? qsTr("%1（默认 %2）").arg(binding.hint).arg(KeyNames.format(binding.fallback))
+                                           : binding.hint
+                            color: "#9aabc9"
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                        }
+                    }
+
+                    RowLayout {
+                        id: controls
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
                         anchors.rightMargin: 12
                         spacing: 12
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text {
-                                text: modelData.title
-                                color: "#eef2fa"
-                                font.pixelSize: 13
-                                font.weight: Font.Medium
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.hint + "（默认 " + KeyNames.format(modelData.fallback) + "）"
-                                color: "#9aabc9"
-                                font.pixelSize: 12
-                                elide: Text.ElideRight
-                            }
-                        }
-
                         DarkButton {
                             visible: modified && !recording
-                            text: "恢复默认"
+                            text: qsTr("恢复默认")
                             variant: "ghost"
                             implicitHeight: 30
                             enabled: !settings.saving
-                            Accessible.name: "恢复" + modelData.title + "的默认快捷键"
-                            onClicked: page.saveField(modelData.field, modelData.fallback)
+                            Accessible.name: qsTr("恢复%1的默认快捷键").arg(binding.title)
+                            onClicked: page.saveField(binding.field, binding.fallback)
                         }
 
                         DarkButton {
                             Layout.preferredWidth: page.narrow ? 150 : 190
                             enabled: !settings.saving
-                            Accessible.name: modelData.title + "，" + text
+                            Accessible.name: qsTr("%1，%2").arg(binding.title).arg(text)
                             implicitHeight: 32
                             variant: recording ? "primary" : "secondary"
-                            text: recording ? "请按下新组合键…" : KeyNames.format(currentVal)
-                            onClicked: capture.start(modelData)
+                            text: recording ? qsTr("请按下新组合键…") : KeyNames.format(currentVal)
+                            onClicked: capture.start(binding)
                         }
                     }
                 }
@@ -113,8 +133,8 @@ PageScroll {
     }
 
     SectionCard {
-        title: "内置编辑与鼠标快捷键"
-        subtitle: "Shift、方括号与翻页键可在「输入」页关闭。鼠标操作仅适用于 Modern 候选窗。"
+        title: qsTr("内置编辑与鼠标快捷键")
+        subtitle: qsTr("Shift、方括号与翻页键可在「输入」页关闭。鼠标操作仅适用于 Modern 候选窗。")
 
         GridLayout {
             Layout.fillWidth: true
@@ -123,19 +143,22 @@ PageScroll {
             rowSpacing: 10
 
             Repeater {
-                model: [
-                    { key: "单按 Shift", desc: "快速切换中英文输入" },
-                    { key: "Tab", desc: "组合期间切换「单字优先」过滤" },
-                    { key: "[  /  ]", desc: "以词定字（取高亮多字词首/尾字）" },
-                    { key: "-  /  =", desc: "中文候选翻页（代码上下文自动避让）" },
-                    { key: "Ctrl + ← / →", desc: "在预编辑区按拼音音节跳转光标" },
-                    { key: "Ctrl + BackSpace", desc: "按拼音音节向后删除" },
-                    { key: "Home / End", desc: "预编辑光标跳至首尾" },
-                    { key: "Ctrl + Delete", desc: "遗忘/屏蔽当前高亮候选词" },
-                    { key: "鼠标滚轮", desc: "悬停候选窗上下翻页" },
-                    { key: "右键候选词", desc: "直接遗忘并屏蔽误学词条" }
+                id: builtins
+                readonly property var actions: [
+                    { key: qsTr("单按 Shift"), desc: qsTr("快速切换中英文输入") },
+                    { key: "Tab", desc: qsTr("组合期间切换「单字优先」过滤") },
+                    { key: "[  /  ]", desc: qsTr("以词定字（取高亮多字词首/尾字）") },
+                    { key: "-  /  =", desc: qsTr("中文候选翻页（代码上下文自动避让）") },
+                    { key: "Ctrl + ← / →", desc: qsTr("在预编辑区按拼音音节跳转光标") },
+                    { key: "Ctrl + BackSpace", desc: qsTr("按拼音音节向后删除") },
+                    { key: "Home / End", desc: qsTr("预编辑光标跳至首尾") },
+                    { key: "Ctrl + Delete", desc: qsTr("遗忘/屏蔽当前高亮候选词") },
+                    { key: qsTr("鼠标滚轮"), desc: qsTr("悬停候选窗上下翻页") },
+                    { key: qsTr("右键候选词"), desc: qsTr("直接遗忘并屏蔽误学词条") }
                 ]
+                model: actions.length
                 delegate: RowLayout {
+                    readonly property var action: builtins.actions[index]
                     Layout.fillWidth: true
                     spacing: 10
 
@@ -147,7 +170,7 @@ PageScroll {
                         border.color: "#2d394f"
                         Text {
                             anchors.centerIn: parent
-                            text: modelData.key
+                            text: action.key
                             color: "#b7cef7"
                             font.pixelSize: 12
                             font.weight: Font.Medium
@@ -156,10 +179,10 @@ PageScroll {
 
                     Text {
                         Layout.fillWidth: true
-                        text: modelData.desc
+                        text: action.desc
                         color: "#a7b5cc"
                         font.pixelSize: 12
-                        elide: Text.ElideRight
+                        wrapMode: Text.Wrap
                     }
                 }
             }

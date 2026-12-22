@@ -5,6 +5,11 @@ ComboBox {
     id: control
     implicitHeight: 36
     hoverEnabled: true
+    DarkToolTip {
+        visible: control.hovered && control.contentItem.truncated
+        text: control.displayText
+        delay: 600
+    }
 
     contentItem: Text {
         leftPadding: 12
@@ -13,6 +18,8 @@ ComboBox {
         textFormat: Text.PlainText
         color: control.enabled ? "#eef2fa" : "#6c7a93"
         font.pixelSize: 13
+        minimumPixelSize: 11
+        fontSizeMode: Text.HorizontalFit
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
     }
@@ -41,6 +48,8 @@ ComboBox {
             textFormat: Text.PlainText
             color: parent.highlighted ? "#ffffff" : "#dde5f4"
             font.pixelSize: 13
+            minimumPixelSize: 11
+            fontSizeMode: Text.HorizontalFit
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
         }

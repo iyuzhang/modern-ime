@@ -23,14 +23,14 @@ Item {
             Layout.fillWidth: true
             Text {
                 Layout.fillWidth: true
-                text: "外观"
+                text: qsTr("外观")
                 color: "#f4f7ff"
                 font.pixelSize: 24
                 font.weight: Font.DemiBold
                 Accessible.role: Accessible.Heading
             }
             SegmentedControl {
-                model: ["候选窗主题", "布局与动效"]
+                model: [qsTr("候选窗主题"), qsTr("布局与动效")]
                 currentIndex: page.panel
                 onActivated: function(index) { page.panel = index }
             }
@@ -39,7 +39,7 @@ Item {
         Text {
             visible: page.nativePanel
             Layout.fillWidth: true
-            text: "当前为 Fcitx5 原生面板。以下主题仅用于 Modern 候选窗，Wayland 默认使用原生面板。"
+            text: qsTr("当前为 Fcitx5 原生面板。以下主题仅用于 Modern 候选窗，Wayland 默认使用原生面板。")
             color: "#f5ce83"
             font.pixelSize: 13
             wrapMode: Text.Wrap
@@ -47,7 +47,7 @@ Item {
 
         CandidatePreview {
             config: page.config
-            themeName: page.activeTheme.name
+            themeName: qsTranslate("CandidateThemes", page.activeTheme.name)
             heightLimit: page.pinPreview ? Math.floor(page.height * 0.42) : 300
         }
     }
@@ -71,7 +71,7 @@ Item {
         }
 
         SectionCard {
-            title: "布局与动效"
+            title: qsTr("布局与动效")
             visible: page.panel === 1
 
             GridLayout {
@@ -83,10 +83,10 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
-                    Text { text: "排列方向"; color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
+                    Text { text: qsTr("排列方向"); color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
                     SegmentedControl {
                         Layout.fillWidth: true
-                        model: ["横向候选", "纵向候选"]
+                        model: [qsTr("横向候选"), qsTr("纵向候选")]
                         currentIndex: page.config.layout === "vertical" ? 1 : 0
                         onActivated: function(idx) { page.saveField("layout", idx === 1 ? "vertical" : "horizontal") }
                     }
@@ -95,10 +95,10 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
-                    Text { text: "候选动效"; color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
+                    Text { text: qsTr("候选动效"); color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
                     SegmentedControl {
                         Layout.fillWidth: true
-                        model: ["灵动弹出", "轻柔渐显", "关闭"]
+                        model: [qsTr("灵动弹出"), qsTr("轻柔渐显"), qsTr("关闭")]
                         currentIndex: page.config.animation_style === "soft" ? 1 : (page.config.animation_style === "off" ? 2 : 0)
                         onActivated: function(idx) {
                             const val = idx === 1 ? "soft" : (idx === 2 ? "off" : "pop")
@@ -116,9 +116,9 @@ Item {
 
                 ColumnLayout {
                     spacing: 6
-                    Text { text: "候选字号"; color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
+                    Text { text: qsTr("候选字号"); color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
                     DarkSpinBox {
-                        Accessible.name: "候选字号"
+                        Accessible.name: qsTr("候选字号")
                         from: 12
                         to: 32
                         suffix: "px"
@@ -129,9 +129,9 @@ Item {
 
                 ColumnLayout {
                     spacing: 6
-                    Text { text: "窗口圆角"; color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
+                    Text { text: qsTr("窗口圆角"); color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
                     DarkSpinBox {
-                        Accessible.name: "窗口圆角"
+                        Accessible.name: qsTr("窗口圆角")
                         from: 0
                         to: 32
                         suffix: "px"
@@ -142,9 +142,9 @@ Item {
 
                 ColumnLayout {
                     spacing: 6
-                    Text { text: "背景不透明度"; color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
+                    Text { text: qsTr("背景不透明度"); color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
                     DarkSpinBox {
-                        Accessible.name: "背景不透明度"
+                        Accessible.name: qsTr("背景不透明度")
                         from: 65
                         to: 100
                         suffix: "%"

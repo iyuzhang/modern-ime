@@ -21,7 +21,7 @@ Rectangle {
         spacing: 3
 
         Repeater {
-            model: root.model
+            model: root.model.length
             delegate: Button {
                 id: segment
                 readonly property bool selected: index === root.currentIndex
@@ -29,7 +29,7 @@ Rectangle {
                 Layout.fillHeight: true
                 horizontalPadding: 10
                 verticalPadding: 0
-                text: modelData
+                text: root.model[index]
                 hoverEnabled: true
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: selected

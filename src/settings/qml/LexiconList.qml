@@ -9,11 +9,11 @@ Rectangle {
     signal confirmDeletion(var entryId, string reading, string output, bool blocked)
 
     function kindLabel(item) {
-        if (item.blocked) return "已屏蔽"
-        if (item.pinned) return "已固定"
-        if (item.kind === "learned") return item.promoted ? "自动学习" : "学习中"
-        if (item.kind === "replacement") return "短语"
-        return "自定义"
+        if (item.blocked) return qsTr("已屏蔽")
+        if (item.pinned) return qsTr("已固定")
+        if (item.kind === "learned") return item.promoted ? qsTr("自动学习") : qsTr("学习中")
+        if (item.kind === "replacement") return qsTr("短语")
+        return qsTr("自定义")
     }
     function kindColor(item) {
         if (item.blocked) return "#ff9fa4"
@@ -42,10 +42,10 @@ Rectangle {
                 anchors.leftMargin: 14
                 anchors.rightMargin: 14
                 spacing: 12
-                Text { Layout.preferredWidth: page.narrow ? 104 : 160; text: "读音 / 触发词"; color: "#a2b1cc"; font.pixelSize: 12; font.weight: Font.Medium }
-                Text { Layout.fillWidth: true; text: "输出文本"; color: "#a2b1cc"; font.pixelSize: 12; font.weight: Font.Medium }
-                Text { Layout.preferredWidth: page.narrow ? 68 : 84; text: "类型"; color: "#a2b1cc"; font.pixelSize: 12; font.weight: Font.Medium }
-                Text { Layout.preferredWidth: 64; text: "操作"; color: "#a2b1cc"; font.pixelSize: 12; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter }
+                Text { Layout.preferredWidth: page.narrow ? 104 : 160; text: qsTr("读音 / 触发词"); color: "#a2b1cc"; font.pixelSize: 12; font.weight: Font.Medium }
+                Text { Layout.fillWidth: true; text: qsTr("输出文本"); color: "#a2b1cc"; font.pixelSize: 12; font.weight: Font.Medium }
+                Text { Layout.preferredWidth: page.narrow ? 68 : 84; text: qsTr("类型"); color: "#a2b1cc"; font.pixelSize: 12; font.weight: Font.Medium }
+                Text { Layout.preferredWidth: 64; text: qsTr("操作"); color: "#a2b1cc"; font.pixelSize: 12; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter }
             }
         }
 
@@ -111,10 +111,10 @@ Rectangle {
                             implicitHeight: 28
                             leftPadding: 8
                             rightPadding: 8
-                            text: "删除"
+                            text: qsTr("删除")
                             variant: "ghost"
                             enabled: !settings.saving
-                            Accessible.name: "删除第 " + (index + 1) + " 条词条"
+                            Accessible.name: qsTr("删除第 %1 条词条").arg(index + 1)
                             onClicked: page.confirmDeletion(modelData.id, modelData.reading, modelData.output, modelData.blocked)
                         }
                     }
@@ -124,7 +124,9 @@ Rectangle {
             Text {
                 visible: settings.lexemes.length === 0
                 anchors.centerIn: parent
-                text: page.filtering ? "没有匹配的词条" : "在上方添加词条，或继续打字让输入法学习。"
+                text: page.filtering ? qsTr("没有匹配的词条") :
+                      (settings.config.learn_from_input === false ? qsTr("可在上方手动添加词条。")
+                                                                  : qsTr("在上方添加词条，或继续打字让输入法学习。"))
                 color: "#a2b1cc"
                 font.pixelSize: 13
             }

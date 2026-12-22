@@ -51,7 +51,7 @@ void SettingsController::searchLexemes(const QString &query) {
         if (id != lexeme_request_) return;
         const auto entries = QJsonDocument::fromJson(reply.toString().toUtf8()).object().value(QStringLiteral("entries"));
         if (!entries.isArray()) {
-            emit notification(QStringLiteral("无法读取个人词库，未更新列表。请检查服务和词库状态。"), true);
+            emit notification(tr("无法读取个人词库，未更新列表。请检查服务和词库状态。"), true);
             return;
         }
         lexemes_ = entries.toArray().toVariantList();
@@ -68,11 +68,11 @@ void SettingsController::addLexeme(const QString &reading, const QString &output
     submit(QStringLiteral("UpsertLexeme"), {QString::fromUtf8(input)}, [this](const QVariant &reply) {
         if (!reply.isValid()) return;
         if (reply.toString().isEmpty()) {
-            emit notification(QStringLiteral("未能添加词条，请检查读音、输出长度和词库状态。"), true);
+            emit notification(tr("未能添加词条，请检查读音、输出长度和词库状态。"), true);
             return;
         }
         emit lexemeAdded();
-        emit notification(QStringLiteral("已保存个人词条。"));
+        emit notification(tr("已保存个人词条。"));
     });
 }
 
@@ -81,13 +81,13 @@ void SettingsController::deleteLexeme(qlonglong id, const QString &reading, cons
         if (!reply.isValid()) return;
         const bool ok = reply.toBool();
         if (!ok) emit lexiconUpdated();
-        emit notification(ok ? QStringLiteral("已删除个人词条。")
-                             : QStringLiteral("未删除。词条可能已变化，请核对最新列表和词库状态。"), !ok);
+        emit notification(ok ? tr("已删除个人词条。")
+                             : tr("未删除。词条可能已变化，请核对最新列表和词库状态。"), !ok);
     });
 }
 
 void SettingsController::clearLearned() {
-    changeLexicon(QStringLiteral("ClearLearned"), {}, QStringLiteral("已清空学习记录和中英文偏好。"));
+    changeLexicon(QStringLiteral("ClearLearned"), {}, tr("已清空学习记录和中英文偏好。"));
 }
 
 void SettingsController::exportLexiconToBackup() {
@@ -96,18 +96,18 @@ void SettingsController::exportLexiconToBackup() {
         const auto payload = reply.toString().toUtf8();
         const auto count = backupEntryCount(payload);
         if (!count) {
-            emit notification(QStringLiteral("未能读取完整词库，未写入备份。请检查词库状态和文件大小。"), true);
+            emit notification(tr("未能读取完整词库，未写入备份。请检查词库状态和文件大小。"), true);
             return;
         }
         if (*count == 0) {
-            emit notification(QStringLiteral("个人词库为空，未写入备份。"), true);
+            emit notification(tr("个人词库为空，未写入备份。"), true);
             return;
         }
         if (!saveBackup(backupPath(), payload)) {
-            emit notification(QStringLiteral("备份写入失败，请检查目录权限和磁盘空间。"), true);
+            emit notification(tr("备份写入失败，请检查目录权限和磁盘空间。"), true);
             return;
         }
-        emit notification(QStringLiteral("已备份 %1 条个人词条。").arg(*count));
+        emit notification(tr("已备份 %1 条个人词条。").arg(*count));
     });
 }
 
@@ -116,19 +116,19 @@ void SettingsController::importLexiconFromBackup() {
     const QFileInfo info(path);
     QFile file(path);
     if (!info.isFile() || info.isSymLink() || !file.open(QIODevice::ReadOnly)) {
-        emit notification(QStringLiteral("无法读取 lexicon-backup.json，请将可信的备份文件放入数据目录。"), true);
+        emit notification(tr("无法读取 lexicon-backup.json，请将可信的备份文件放入数据目录。"), true);
         return;
     }
     const auto bytes = file.read(backupLimit + 1);
     if (file.error() != QFileDevice::NoError || !backupEntryCount(bytes)) {
-        emit notification(QStringLiteral("未导入。请检查备份格式，文件应不超过 %1 MiB。").arg(backupLimit / 1024 / 1024), true);
+        emit notification(tr("未导入。请检查备份格式，文件应不超过 %1 MiB。").arg(backupLimit / 1024 / 1024), true);
         return;
     }
     submit(QStringLiteral("ImportLexicon"), {QString::fromUtf8(bytes)}, [this](const QVariant &reply) {
         if (!reply.isValid()) return;
         const bool ok = reply.toBool();
-        emit notification(ok ? QStringLiteral("已合并备份，原有词条保持不变。")
-                             : QStringLiteral("导入失败，请检查备份内容和个人词库状态。"), !ok);
+        emit notification(ok ? tr("已合并备份，原有词条保持不变。")
+                             : tr("导入失败，请检查备份内容和个人词库状态。"), !ok);
     });
 }
 
@@ -136,19 +136,23 @@ void SettingsController::refreshDictionaries() {
     if (!connected()) return;
     request(QStringLiteral("ListDictionaries"), {}, [this](const QVariant &reply) {
         const auto snapshot = QJsonDocument::fromJson(reply.toString().toUtf8()).object();
-        dictionaries_ = snapshot.value(QStringLiteral("dictionaries")).toArray().toVariantList();
+        const auto entries = snapshot.value(QStringLiteral("dictionaries"));
+        if (!entries.isArray()) {
+            emit notification(tr("无法读取扩展词库列表，请稍后重试。"), true);
+            return;
+        }
+        dictionaries_ = entries.toArray().toVariantList();
         user_dict_dir_ = snapshot.value(QStringLiteral("user_dict_dir")).toString();
-        if (snapshot.isEmpty()) emit notification(QStringLiteral("无法读取扩展词库列表，请稍后重试。"), true);
         emit dictionariesChanged();
     });
 }
 
 void SettingsController::deleteDictionary(const QString &name) {
-    changeLexicon(QStringLiteral("DeleteDictionary"), {name}, QStringLiteral("已移除扩展词库。"));
+    changeLexicon(QStringLiteral("DeleteDictionary"), {name}, tr("已移除扩展词库。"));
 }
 
 void SettingsController::reloadDictionaries() {
-    changeLexicon(QStringLiteral("ReloadDictionaries"), {}, QStringLiteral("已通知输入法重新加载词库。"));
+    changeLexicon(QStringLiteral("ReloadDictionaries"), {}, tr("已通知输入法重新加载词库。"));
 }
 
 void SettingsController::onLexiconChanged() {
@@ -159,7 +163,7 @@ void SettingsController::changeLexicon(const QString &method, const QVariantList
     submit(method, args, [this, success](const QVariant &reply) {
         if (!reply.isValid()) return;
         const bool ok = reply.toBool();
-        emit notification(ok ? success : QStringLiteral("操作失败，请检查词库状态和文件权限。"), !ok);
+        emit notification(ok ? success : tr("操作失败，请检查词库状态和文件权限。"), !ok);
     });
 }
 

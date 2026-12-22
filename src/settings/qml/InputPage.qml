@@ -8,8 +8,8 @@ PageScroll {
     signal saveField(string field, var value)
     signal saveFuzzy(string flagName, bool checked)
 
-    pageTitle: "输入"
-    pageSubtitle: "配置拼音方案、标点、候选窗与模糊音纠错。"
+    pageTitle: qsTr("输入")
+    pageSubtitle: qsTr("配置拼音方案、标点、候选窗与模糊音纠错。")
 
     readonly property var schemeIds: [
         "full_pinyin", "shuangpin_xiaohe", "shuangpin_ziranma", "shuangpin_ms",
@@ -76,8 +76,8 @@ PageScroll {
     }
 
     SectionCard {
-        title: "核心输入方式"
-        subtitle: "智能标点会保留小数点、时间与代码中的半角符号。按 " + KeyNames.format(page.config.punctuation_toggle_hotkey) + " 可切换中英文标点。"
+        title: qsTr("核心输入方式")
+        subtitle: qsTr("智能标点会保留小数点、时间与代码中的半角符号。按 %1 可切换中英文标点。").arg(KeyNames.format(page.config.punctuation_toggle_hotkey))
 
         GridLayout {
             Layout.fillWidth: true
@@ -89,11 +89,11 @@ PageScroll {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 spacing: 6
-                FieldLabel { text: "输入策略" }
+                FieldLabel { text: qsTr("输入策略") }
                 DarkComboBox {
-                    Accessible.name: "输入策略"
+                    Accessible.name: qsTr("输入策略")
                     Layout.fillWidth: true
-                    model: ["智能混合（推荐）", "中文优先", "英文直输"]
+                    model: [qsTr("智能混合（推荐）"), qsTr("中文优先"), qsTr("英文直输")]
                     currentIndex: page.config.input_mode === "chinese" ? 1 : (page.config.input_mode === "english" ? 2 : 0)
                     onActivated: page.saveField("input_mode", currentIndex === 1 ? "chinese" : (currentIndex === 2 ? "english" : "auto"))
                 }
@@ -103,11 +103,11 @@ PageScroll {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 spacing: 6
-                FieldLabel { text: "拼音方案" }
+                FieldLabel { text: qsTr("拼音方案") }
                 DarkComboBox {
-                    Accessible.name: "拼音方案"
+                    Accessible.name: qsTr("拼音方案")
                     Layout.fillWidth: true
-                    model: ["全拼", "小鹤双拼", "自然码双拼", "微软双拼", "紫光双拼", "智能ABC双拼", "中文之星双拼", "拼音加加双拼"]
+                    model: [qsTr("全拼"), qsTr("小鹤双拼"), qsTr("自然码双拼"), qsTr("微软双拼"), qsTr("紫光双拼"), qsTr("智能ABC双拼"), qsTr("中文之星双拼"), qsTr("拼音加加双拼")]
                     currentIndex: page.schemeIndex()
                     onActivated: page.saveField("pinyin_scheme", page.schemeIds[currentIndex])
                 }
@@ -117,11 +117,11 @@ PageScroll {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 spacing: 6
-                FieldLabel { text: "标点符号" }
+                FieldLabel { text: qsTr("标点符号") }
                 DarkComboBox {
-                    Accessible.name: "标点符号"
+                    Accessible.name: qsTr("标点符号")
                     Layout.fillWidth: true
-                    model: ["智能中英标点", "中文全角标点", "英文半角标点"]
+                    model: [qsTr("智能中英标点"), qsTr("中文全角标点"), qsTr("英文半角标点")]
                     currentIndex: page.config.punctuation_mode === "chinese" ? 1 : (page.config.punctuation_mode === "english" ? 2 : 0)
                     onActivated: page.saveField("punctuation_mode", currentIndex === 1 ? "chinese" : (currentIndex === 2 ? "english" : "smart"))
                 }
@@ -130,7 +130,7 @@ PageScroll {
     }
 
     SectionCard {
-        title: "候选窗与显示"
+        title: qsTr("候选窗与显示")
 
         GridLayout {
             Layout.fillWidth: true
@@ -141,12 +141,12 @@ PageScroll {
             ColumnLayout {
                 Layout.preferredWidth: page.narrow ? 138 : 200
                 spacing: 6
-                FieldLabel { text: "每页候选数" }
+                FieldLabel { text: qsTr("每页候选数") }
                 DarkSpinBox {
-                    Accessible.name: "每页候选数"
+                    Accessible.name: qsTr("每页候选数")
                     from: 3
                     to: 9
-                    suffix: "个"
+                    suffix: qsTr("个")
                     value: page.config.candidate_count || 7
                     onValueModified: function(v) { page.saveField("candidate_count", v) }
                 }
@@ -155,11 +155,11 @@ PageScroll {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                FieldLabel { text: "候选窗渲染方式" }
+                FieldLabel { text: qsTr("候选窗渲染方式") }
                 DarkComboBox {
-                    Accessible.name: "候选窗渲染方式"
+                    Accessible.name: qsTr("候选窗渲染方式")
                     Layout.fillWidth: true
-                    model: ["自动（X11 自绘 / Wayland 原生）", "始终使用现代悬浮窗", "始终使用 Fcitx 原生面板"]
+                    model: [qsTr("自动（X11 自绘 / Wayland 原生）"), qsTr("始终使用现代悬浮窗"), qsTr("始终使用 Fcitx 原生面板")]
                     currentIndex: page.config.candidate_ui_mode === "modern" ? 1 : (page.config.candidate_ui_mode === "native" ? 2 : 0)
                     onActivated: page.saveField("candidate_ui_mode", currentIndex === 1 ? "modern" : (currentIndex === 2 ? "native" : "auto"))
                 }
@@ -168,7 +168,7 @@ PageScroll {
     }
 
     SectionCard {
-        title: "按键习惯与智能辅助"
+        title: qsTr("按键习惯与智能辅助")
 
         GridLayout {
             Layout.fillWidth: true
@@ -177,77 +177,77 @@ PageScroll {
             rowSpacing: 12
 
             ToggleRow {
-                title: "单按 Shift 切换中英文"
-                desc: "松开即切，Shift+字母等组合键不误触"
+                title: qsTr("单按 Shift 切换中英文")
+                desc: qsTr("松开即切，Shift+字母等组合键不误触")
                 field: "shift_tap_toggle"
             }
             ToggleRow {
-                title: "英文单词前缀补全"
-                desc: "如输入 kuber 自动提示 kubernetes"
+                title: qsTr("英文单词前缀补全")
+                desc: qsTr("如输入 kuber 自动提示 kubernetes")
                 field: "enable_english_completion"
             }
             ToggleRow {
-                title: "- / = 键快捷翻页"
-                desc: "中文候选激活时生效，代码上下文自动避让"
+                title: qsTr("- / = 键快捷翻页")
+                desc: qsTr("中文候选激活时生效，代码上下文自动避让")
                 field: "minus_equal_page"
             }
             ToggleRow {
-                title: "日期 / 时间与 v / u 特殊模式"
-                desc: "支持 rq、sj、v123 算式与全拼 u 拆字/符号"
+                title: qsTr("日期 / 时间与 v / u 特殊模式")
+                desc: qsTr("支持 rq、sj、v123 算式与全拼 u 拆字/符号")
                 field: "enable_quick_expressions"
             }
             ToggleRow {
-                title: "[ / ] 键以词定字"
-                desc: "快速选取当前高亮多字词的首字或尾字"
+                title: qsTr("[ / ] 键以词定字")
+                desc: qsTr("快速选取当前高亮多字词的首字或尾字")
                 field: "bracket_select_char"
             }
             ToggleRow {
-                title: "拼音 Emoji 表情候选"
-                desc: "如 kaixin、huojian 等自动附带表情"
+                title: qsTr("拼音 Emoji 表情候选")
+                desc: qsTr("如 kaixin、huojian 等自动附带表情")
                 field: "enable_emoji"
             }
             ToggleRow {
-                title: "中英文与数字间自动补空格"
-                desc: "中英混排时自动保持清晰排版间距"
+                title: qsTr("中英文与数字间自动补空格")
+                desc: qsTr("中英混排时自动保持清晰排版间距")
                 field: "insert_spacing"
             }
             ToggleRow {
-                title: "拼音分词预编辑显示"
-                desc: "在候选窗与输入框内展示清晰音节切分"
+                title: qsTr("拼音分词预编辑显示")
+                desc: qsTr("在候选窗中分隔音节，输入框保留原始拼音")
                 field: "show_segmented_preedit"
             }
             ToggleRow {
-                title: "繁体中文输出"
-                desc: "需安装 OpenCC，可按 " + KeyNames.format(page.config.traditional_toggle_hotkey) + " 切换"
+                title: qsTr("繁体中文输出")
+                desc: qsTr("需安装 OpenCC，可按 %1 切换").arg(KeyNames.format(page.config.traditional_toggle_hotkey))
                 field: "traditional_chinese"
                 defaultOn: false
             }
             ToggleRow {
-                title: "上屏后显示联想词预测"
-                desc: "提交中文词后自动预测下一常见词"
+                title: qsTr("上屏后显示联想词预测")
+                desc: qsTr("提交中文词后自动预测下一常见词")
                 field: "enable_prediction"
                 defaultOn: false
             }
             ToggleRow {
-                title: "快捷键切换临时中文"
-                desc: "在智能混合模式中按 " + KeyNames.format(page.config.mode_toggle_hotkey) + " 切换"
+                title: qsTr("快捷键切换临时中文")
+                desc: qsTr("在智能混合模式中按 %1 切换").arg(KeyNames.format(page.config.mode_toggle_hotkey))
                 field: "control_mode_toggle"
             }
         }
     }
 
     SectionCard {
-        title: "智能纠错与模糊音"
-        subtitle: "可分别开启纠错，并按发音习惯选择模糊音。"
+        title: qsTr("智能纠错与模糊音")
+        subtitle: qsTr("可分别开启纠错，并按发音习惯选择模糊音。")
 
         GridLayout {
             Layout.fillWidth: true
             columns: page.narrow ? 1 : 3
             columnSpacing: 22
             rowSpacing: 4
-            FuzzyCheck { text: "常见纠错 (gn / ng)"; flag: "common_typo"; defaultOn: true }
-            FuzzyCheck { text: "高级纠错 (换位 / 漏打)"; flag: "advanced_typo"; defaultOn: true }
-            FuzzyCheck { text: "ue = ve (lue → 略)"; flag: "ve_ue"; defaultOn: true }
+            FuzzyCheck { text: qsTr("常见纠错 (gn / ng)"); flag: "common_typo"; defaultOn: true }
+            FuzzyCheck { text: qsTr("高级纠错 (换位 / 漏打)"); flag: "advanced_typo"; defaultOn: true }
+            FuzzyCheck { text: qsTr("ue = ve (lue → 略)"); flag: "ve_ue"; defaultOn: true }
         }
 
         Rectangle { Layout.fillWidth: true; height: 1; color: "#283246" }

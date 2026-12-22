@@ -6,9 +6,11 @@ Button {
     property string variant: "secondary" // "primary" | "secondary" | "danger" | "ghost"
 
     property string accelerator: ""
-    ToolTip.visible: accelerator.length > 0 && hovered
-    ToolTip.text: accelerator
-    ToolTip.delay: 500
+    DarkToolTip {
+        visible: control.accelerator.length > 0 && control.hovered
+        text: control.accelerator
+        delay: 500
+    }
     Shortcut {
         sequence: control.accelerator
         enabled: control.accelerator.length > 0 && control.visible && control.enabled

@@ -7,15 +7,28 @@ PageScroll {
     required property string themeName
     signal navigate(int index)
 
-    pageTitle: "概览"
+    pageTitle: qsTr("概览")
     onVisibleChanged: if (visible && settings.connected && !settings.refreshing) settings.refresh()
     pageHeaderRight: [
         DarkButton {
+            id: refresh
             visible: settings.connected
-            text: settings.refreshing ? "正在检查…" : "刷新状态"
+            KeyNavigation.right: languageButton.visible ? languageButton : null
+            text: settings.refreshing ? qsTr("正在检查…") : qsTr("刷新状态")
             enabled: !settings.refreshing && !settings.saving
             variant: "ghost"
             onClicked: settings.refresh()
+        },
+        DarkButton {
+            id: languageButton
+            visible: uiLanguage.available
+            activeFocusOnTab: !settings.connected
+            KeyNavigation.left: refresh.visible ? refresh : null
+            text: uiLanguage.english ? "中文" : "English"
+            Accessible.name: text
+            Accessible.description: qsTr("切换界面语言") + " (Alt+L)"
+            accelerator: "Alt+L"
+            onClicked: uiLanguage.toggle()
         }
     ]
 
@@ -28,27 +41,27 @@ PageScroll {
     readonly property bool active: added && diag.fcitx_active === true
     readonly property bool lexiconIssue: settings.connected && diag.lexicon_healthy === false
     readonly property bool nativePanel: settings.config.candidate_ui_mode === "native"
-        || (settings.config.candidate_ui_mode !== "modern" && Qt.platform.pluginName.indexOf("wayland") === 0)
+        || (settings.config.candidate_ui_mode !== "modern" && settings.wayland)
 
     readonly property string headline: {
-        if (waiting) return "正在连接本地服务…"
-        if (!settings.connected) return "未连接到 Modern IME 服务"
-        if (!running) return "Fcitx5 尚未运行"
-        if (!registered) return "Fcitx5 尚未加载 Modern IME"
-        if (!canEnable) return "无法读取当前输入法组"
-        if (!added) return "将 Modern IME 加入 Fcitx5"
-        return active ? "正在使用 Modern IME" : "已加入当前输入法组"
+        if (waiting) return qsTr("正在连接本地服务…")
+        if (!settings.connected) return qsTr("未连接到 Modern IME 服务")
+        if (!running) return qsTr("Fcitx5 尚未运行")
+        if (!registered) return qsTr("Fcitx5 尚未加载 Modern IME")
+        if (!canEnable) return qsTr("无法读取当前输入法组")
+        if (!added) return qsTr("将 Modern IME 加入 Fcitx5")
+        return active ? qsTr("正在使用 Modern IME") : qsTr("已加入当前输入法组")
     }
 
     readonly property string hint: {
-        if (waiting) return "正在检查 Fcitx5、个人词库和语音配置。"
-        if (!settings.connected) return "请先重新连接。若仍无法使用，可按下方步骤检查服务。"
-        if (!running) return "从应用菜单启动 Fcitx5，随后点击「刷新状态」。"
-        if (!registered) return "初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。"
-        if (!canEnable) return "请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。"
-        if (!added) return "启用后即可在下方试打。已有输入法和排列顺序都会保留。"
-        if (active) return "在下方输入拼音或代码，试试常用的输入方式。"
-        return "点击「切换并试打」，或从 Fcitx5 菜单选择 Modern 输入法。"
+        if (waiting) return qsTr("正在检查 Fcitx5、个人词库和语音配置。")
+        if (!settings.connected) return qsTr("请先重新连接。若仍无法使用，可按下方步骤检查服务。")
+        if (!running) return qsTr("从应用菜单启动 Fcitx5，随后点击「刷新状态」。")
+        if (!registered) return qsTr("初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。")
+        if (!canEnable) return qsTr("请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。")
+        if (!added) return qsTr("启用后即可在下方试打。已有输入法和排列顺序都会保留。")
+        if (active) return qsTr("在下方输入拼音或代码，试试常用的输入方式。")
+        return qsTr("点击「切换并试打」，或从 Fcitx5 菜单选择 Modern 输入法。")
     }
 
     Rectangle {
@@ -94,9 +107,9 @@ PageScroll {
                 id: action
                 objectName: "setupAction"
                 enabled: !settings.refreshing && !settings.saving
-                text: !settings.connected ? "重新连接" : (!page.canEnable ? "查看诊断"
-                      : (!page.added ? (settings.saving ? "启用中…" : "启用 Modern IME")
-                      : (page.active ? "开始试打" : "切换并试打")))
+                text: !settings.connected ? qsTr("重新连接") : (!page.canEnable ? qsTr("查看诊断")
+                      : (!page.added ? (settings.saving ? qsTr("启用中…") : qsTr("启用 Modern IME"))
+                      : (page.active ? qsTr("开始试打") : qsTr("切换并试打"))))
                 variant: "primary"
                 onClicked: {
                     if (!settings.connected) settings.refresh()
@@ -109,19 +122,19 @@ PageScroll {
     }
 
     SectionCard {
-        title: settings.connected ? "检查输入法环境" : "重新连接本地服务"
+        title: settings.connected ? qsTr("检查输入法环境") : qsTr("重新连接本地服务")
         visible: !page.waiting && !page.canEnable
 
         Text {
             Layout.fillWidth: true
             text: {
                 if (!settings.connected)
-                    return "在终端中执行下方命令，再点击「重新连接」。若服务无法启动，请确认安装已完成，并检查用户会话是否支持 systemd。"
+                    return qsTr("在终端中执行下方命令，再点击「重新连接」。若服务无法启动，请确认安装已完成，并检查用户会话是否支持 systemd。")
                 if (!page.running)
-                    return "请将 Fcitx 5 设为桌面输入法框架，然后注销并重新登录。KDE Wayland 用户还需在系统设置的「虚拟键盘」中选择 Fcitx 5。"
+                    return qsTr("请将 Fcitx 5 设为桌面输入法框架，然后注销并重新登录。KDE Wayland 用户还需在系统设置的「虚拟键盘」中选择 Fcitx 5。")
                 if (!page.registered)
-                    return "打开 Fcitx5 配置，在「附加组件」中确认已启用 Modern IME。若列表中找不到它，请检查安装包和 Fcitx5 的版本。"
-                return "系统暂时无法读取输入法组。为保护已有配置，Modern IME 会等待当前组可用后再启用。"
+                    return qsTr("打开 Fcitx5 配置，在「附加组件」中确认已启用 Modern IME。若列表中找不到它，请检查安装包和 Fcitx5 的版本。")
+                return qsTr("系统暂时无法读取输入法组。为保护已有配置，Modern IME 会等待当前组可用后再启用。")
             }
             color: "#bccbe4"
             font.pixelSize: 13
@@ -132,7 +145,7 @@ PageScroll {
             visible: !settings.connected
             Layout.fillWidth: true
             text: "systemctl --user start modern-ime-service.service"
-            Accessible.name: "启动本地服务的命令"
+            Accessible.name: qsTr("启动本地服务的命令")
             color: "#d7e6ff"
             font.family: "monospace"
             font.pixelSize: 13
@@ -152,7 +165,7 @@ PageScroll {
         visible: page.lexiconIssue
         Layout.fillWidth: true
         variant: "danger"
-        text: "个人词库异常，点击查看诊断"
+        text: qsTr("个人词库异常，点击查看诊断")
         onClicked: page.navigate(6)
     }
 
@@ -172,22 +185,22 @@ PageScroll {
 
         QuickLink {
             iconName: "input"
-            label: "输入方式"
-            value: settings.config.input_mode === "chinese" ? "中文优先"
-                  : (settings.config.input_mode === "english" ? "英文直输" : "智能混合")
+            label: qsTr("输入方式")
+            value: settings.config.input_mode === "chinese" ? qsTr("中文优先")
+                  : (settings.config.input_mode === "english" ? qsTr("英文直输") : qsTr("智能混合"))
             onClicked: page.navigate(1)
         }
         QuickLink {
             iconName: "appearance"
-            label: "候选窗"
-            value: page.nativePanel ? "原生面板" : page.themeName
+            label: qsTr("候选窗")
+            value: page.nativePanel ? qsTr("原生面板") : page.themeName
             onClicked: page.navigate(4)
         }
         QuickLink {
             iconName: "voice"
-            label: "离线听写"
-            value: !page.diag.selected_model_available ? "选装模型"
-                 : (!page.diag.selected_microphone_available ? "检查麦克风" : "已配置")
+            label: qsTr("离线听写")
+            value: !page.diag.selected_model_available ? qsTr("选装模型")
+                 : (!page.diag.selected_microphone_available ? qsTr("检查麦克风") : qsTr("已配置"))
             onClicked: page.navigate(3)
         }
     }
@@ -203,7 +216,7 @@ PageScroll {
         implicitHeight: 72
         horizontalPadding: page.narrow ? 10 : 16
         hoverEnabled: true
-        Accessible.name: label + "，" + value
+        Accessible.name: qsTr("%1，%2").arg(label).arg(value)
 
         background: Rectangle {
             radius: 10

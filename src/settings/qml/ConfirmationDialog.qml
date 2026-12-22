@@ -7,7 +7,7 @@ Popup {
     property string heading
     property string description
     property string actionLabel
-    property string cancelLabel: "取消"
+    property string cancelLabel: qsTr("取消")
     property bool danger
     property var confirmAction
     property string detailsUrl: ""
@@ -66,7 +66,7 @@ Popup {
 
             DarkButton {
                 visible: dialog.detailsUrl.length > 0
-                text: "查看模型来源 ↗"
+                text: qsTr("查看模型来源 ↗")
                 variant: "ghost"
                 onClicked: Qt.openUrlExternally(dialog.detailsUrl)
             }
