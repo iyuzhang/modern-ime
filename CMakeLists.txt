@@ -325,10 +325,10 @@ if(BUILD_TESTING)
             message(FATAL_ERROR "Wayland tests require Sway >= 1.10 to render input method popups")
         endif()
         execute_process(COMMAND ${WAYLAND_TEST_PYTHON} -I -c
-            "import gi; gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0')"
+            "import gi; gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0'); from gi.repository import Gdk, GLib, Gtk"
             RESULT_VARIABLE GTK_IMPORT_RESULT)
         if(NOT GTK_IMPORT_RESULT EQUAL 0)
-            message(FATAL_ERROR "Wayland tests require Python GI and GTK 3 introspection")
+            message(FATAL_ERROR "Wayland tests require GTK 3 with its Python GObject introspection dependencies")
         endif()
         if(NOT FCITX5_EXECUTABLE OR NOT FCITX5_REMOTE_EXECUTABLE)
             message(FATAL_ERROR "Wayland tests require fcitx5 and fcitx5-remote")
