@@ -382,10 +382,13 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
         // Rely on the just-committed candidate type instead of surroundingText,
         // which has not yet refreshed asynchronously on the client side.
         pctx.after_ascii_word = *committedLiteral;
+        pctx.after_chinese_word = !*committedLiteral;
         pctx.after_digit = *committedLiteral && current->last_commit_was_digit;
     } else {
         const auto prevChar = characterBeforeCursor(context);
         pctx.after_ascii_word = current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
+        pctx.after_chinese_word = isHanChar(prevChar) ||
+                                  (prevChar == fcitx::utf8::INVALID_CHAR && !current->recent_chinese_words.empty());
         pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
     }
     return pctx;

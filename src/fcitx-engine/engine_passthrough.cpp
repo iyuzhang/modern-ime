@@ -82,13 +82,15 @@ void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view t
 
 std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLiteral(fcitx::InputContextEvent &event) {
     auto *context = event.inputContext();
-    const auto &token = state(context)->literal;
+    const auto *current = state(context);
+    const auto &token = current->literal;
     if (event.type() != fcitx::EventType::InputContextReset || !token.start ||
         !context->hasFocus() || isPrivateInput(context)) return std::nullopt;
     if (context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) && !hasCaret(context)) {
         return std::nullopt;
     }
-    return CompositionState::InterruptedLiteral{token, std::chrono::steady_clock::now() + kContinuationTimeout};
+    return CompositionState::InterruptedLiteral{token, std::chrono::steady_clock::now() + kContinuationTimeout,
+                                                 current->punctuation};
 }
 
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
@@ -148,6 +150,13 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         token = hint->token;
         token.unconfirmed_commit = 0;
         token.start->starts_line = false;
+        current->punctuation = hint->punctuation;
+    }
+    if (!current->hasComposition() &&
+        (shortcutModifier || key.isCursorMove() || key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter) ||
+         key.check(FcitxKey_Tab) || key.check(FcitxKey_Escape) || key.check(FcitxKey_Delete) ||
+         (!token.length && key.check(FcitxKey_BackSpace)))) {
+        current->punctuation.resetPairs();
     }
     if (!token.length) return false;
 
@@ -181,8 +190,15 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         return true;
     }
 
-    // Let the client handle the delimiter or shortcut and start the next token afresh.
+    // Route paired delimiters back through smart punctuation after a literal.
     token = {};
+    if (!shortcutModifier && !url && text.size() == 1 &&
+        std::string_view("()\"").find(text.front()) != std::string_view::npos &&
+        effectivePunctuationMode(current) == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto) {
+        current->last_commit_was_ascii_word = true;
+        current->last_commit_was_digit = false;
+        return false;
+    }
     current->last_commit_was_ascii_word = false;
     current->last_commit_was_digit = false;
     return true;

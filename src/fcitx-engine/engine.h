@@ -54,6 +54,7 @@ public:
     struct InterruptedLiteral {
         LiteralToken token;
         std::chrono::steady_clock::time_point expires;
+        PunctuationEngine punctuation;
         bool received_update = false;
     };
 

@@ -25,6 +25,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkLineBoundaries();
     checkLongClientText();
     checkPathsAndUrls();
+    checkSmartPairs();
     checkTerminalPunctuation();
     checkShuangpin();
     checkLongComposition();
@@ -199,6 +200,58 @@ void FcitxContextClient::checkInlinePreedit() {
     key(FcitxKey_space);
     expectCommit("你好");
     report("");
+}
+
+void FcitxContextClient::checkSmartPairs() {
+    context("Reset");
+    type("nihao(hello)");
+    expectCommit("你好（hello）");
+    type("nihao\"hello\"");
+    expectCommit("你好“hello”");
+    type("nihao(\"hello\")");
+    expectCommit("你好（“hello”）");
+    type("main()");
+    expectCommit("main()");
+    type("printf(\"hello\")");
+    expectCommit("printf(\"hello\")");
+    type("hello(nihao,shijie)");
+    expectCommit("hello(你好，世界)");
+    type("nihao(");
+    expectCommit("你好（");
+    context("SetSurroundingText", {"你好（", 3u, 3u});
+    type("helloW");
+    expectCommit("helloW");
+    context("SetSurroundingText", {"你好（helloW", 9u, 9u});
+    direct("o");
+    context("Reset");
+    context("SetSurroundingText", {"你好（helloWo", 10u, 10u});
+    direct("rld");
+    key(FcitxKey_parenright);
+    expectCommit("）");
+    context("SetSurroundingText", {"", 0u, 0u});
+    for (const auto move : {FcitxKey_Home, FcitxKey_Left, FcitxKey_BackSpace, FcitxKey_Delete, FcitxKey_Return}) {
+        type("main(");
+        expectCommit("main(");
+        key(move);
+        key(FcitxKey_quotedbl);
+        expectCommit("“");
+        key(FcitxKey_Escape);
+    }
+    type("main(");
+    expectCommit("main(");
+    context("FocusOut");
+    context("FocusIn");
+    type("\"nihao\"");
+    expectCommit("“你好”");
+    type("main(");
+    expectCommit("main(");
+    config_.punctuation_mode = PunctuationMode::English;
+    configure();
+    require(!key(FcitxKey_quotedbl), "An explicit ASCII quote was remapped");
+    config_.punctuation_mode = PunctuationMode::Smart;
+    configure();
+    type("\"nihao\"");
+    expectCommit("“你好”");
 }
 
 void FcitxContextClient::checkTerminalPunctuation() {

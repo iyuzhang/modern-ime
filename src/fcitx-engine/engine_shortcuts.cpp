@@ -74,6 +74,7 @@ bool ModernEngine::handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEve
         dismissPredictions(context);
     }
     current->shift_mode_override = !current->shift_mode_override;
+    current->punctuation.resetPairs();
     current->interrupted_literal.reset();
     current->manual_chinese = false;
     current->literal = {};
@@ -92,6 +93,7 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
         if (!isRepeatedKey(event)) {
             current->shift_mode_override = false;
             current->manual_chinese = !current->manual_chinese;
+            current->punctuation.resetPairs();
             current->literal = {};
             if (!current->voice_session_id.empty()) cancelVoice(context);
             if (current->hasComposition()) update(context);
@@ -110,6 +112,7 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
         if (!isRepeatedKey(event)) {
             const bool currentlyChinese = effectivePunctuationMode(current) != PunctuationMode::English;
             current->punctuation_chinese_override = !currentlyChinese;
+            current->punctuation.resetPairs();
             if (current->hasComposition()) refreshInputPanel(context);
             context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
         }

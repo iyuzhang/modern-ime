@@ -42,7 +42,7 @@ TEST_CASE("punctuationEngine_mapsChineseAndPairedQuotes") {
     REQUIRE(engine.map('"', ctx) == "”");
     REQUIRE(engine.map('\'', ctx) == "‘");
     REQUIRE(engine.map('\'', ctx) == "’");
-    engine.resetQuotes();
+    engine.resetPairs();
     REQUIRE(engine.map('"', ctx) == "“");
 }
 
@@ -75,6 +75,57 @@ TEST_CASE("punctuationEngine_smartModeRespectsAsciiDigitTerminalAndCodeContexts"
     modernime::PunctuationContext englishPunc = afterChinese;
     englishPunc.mode = modernime::PunctuationMode::English;
     REQUIRE_FALSE(engine.map(',', englishPunc).has_value());
+}
+
+TEST_CASE("punctuationEngine_pairsSmartDelimitersAcrossLanguageChanges") {
+    modernime::PunctuationEngine engine;
+    modernime::PunctuationContext neutral;
+    auto chinese = neutral;
+    chinese.after_chinese_word = true;
+    auto ascii = neutral;
+    ascii.after_ascii_word = true;
+    CHECK(engine.map('(', chinese) == "（");
+    CHECK(engine.map('"', neutral) == "“");
+    CHECK(engine.map('"', ascii) == "”");
+    CHECK(engine.map(')', ascii) == "）");
+    CHECK(engine.map('(', ascii) == "(");
+    CHECK(engine.map('"', neutral) == "\"");
+    CHECK(engine.map('"', chinese) == "\"");
+    CHECK(engine.map(',', neutral) == ",");
+    CHECK(engine.map(',', chinese) == "，");
+    CHECK(engine.map(')', chinese) == ")");
+    CHECK(engine.map(',', neutral) == "，");
+    CHECK(engine.map('(', neutral) == "（");
+    CHECK(engine.map('(', ascii) == "(");
+    CHECK(engine.map(')', neutral) == ")");
+    CHECK(engine.map(')', ascii) == "）");
+}
+
+TEST_CASE("punctuationEngine_resetsSmartPairsOnExternalEditsOrExplicitModes") {
+    modernime::PunctuationEngine engine;
+    modernime::PunctuationContext ctx;
+    ctx.after_ascii_word = true;
+    CHECK(engine.map('(', ctx) == "(");
+    engine.resetPairs();
+    ctx.after_ascii_word = false;
+    CHECK(engine.map(')', ctx) == "）");
+    ctx.terminal = true;
+    CHECK_FALSE(engine.map('"', ctx));
+    ctx.terminal = false;
+    ctx.after_ascii_word = true;
+    CHECK(engine.map('(', ctx) == "(");
+    ctx.mode = modernime::PunctuationMode::Chinese;
+    CHECK(engine.map(')', ctx) == "）");
+    ctx.mode = modernime::PunctuationMode::English;
+    CHECK_FALSE(engine.map('(', ctx));
+    ctx.mode = modernime::PunctuationMode::Smart;
+    ctx.input_mode = modernime::InputMode::Chinese;
+    CHECK(engine.map('(', ctx) == "（");
+    ctx.input_mode = modernime::InputMode::Auto;
+    for (int n = 0; n < 40; ++n) engine.map('(', ctx);
+    engine.resetPairs();
+    ctx.after_ascii_word = false;
+    CHECK(engine.map('"', ctx) == "“");
 }
 
 TEST_CASE("specialInput_vModeConvertsNumbersCurrencyDatesAndArithmetic") {

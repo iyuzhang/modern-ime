@@ -236,7 +236,7 @@ void ModernEngine::resetContext(fcitx::InputContext *context) {
     current->manual_chinese = false;
     current->pending_voice_release.reset();
     current->pending_voice_commit.reset();
-    current->punctuation.resetQuotes();
+    current->punctuation.resetPairs();
     current->recent_chinese_words.clear();
     current->last_chinese_full_pinyin.clear();
     cancelVoice(context);
@@ -307,6 +307,11 @@ void ModernEngine::reloadConfig() {
         if (previous.input_mode != config_.input_mode || !config_.control_mode_toggle) {
             current->manual_chinese = false;
         }
+        if (previous.input_mode != config_.input_mode || previous.punctuation_mode != config_.punctuation_mode) {
+            current->punctuation.resetPairs();
+            current->interrupted_literal.reset();
+        }
+        if (previous.input_mode != config_.input_mode) current->literal = {};
         if (previous.punctuation_mode != config_.punctuation_mode) current->punctuation_chinese_override.reset();
         if (previous.traditional_chinese != config_.traditional_chinese) current->traditional_override.reset();
         applyConfig(current);
