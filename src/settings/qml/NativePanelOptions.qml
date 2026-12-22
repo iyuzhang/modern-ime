@@ -53,7 +53,9 @@ RowLayout {
 
     Text {
         Layout.fillWidth: true
-        text: qsTr("Fcitx5 原生面板不会自动采用下方主题。")
+        text: settings.wayland
+              ? qsTr("Wayland 使用原生面板。导出配色后，可在 Fcitx 5 的「经典用户界面」中手动启用。")
+              : qsTr("Fcitx 5 原生面板不会自动采用下方主题。")
         Accessible.role: Accessible.StaticText
         Accessible.name: text
         color: "#f5ce83"
@@ -61,12 +63,14 @@ RowLayout {
         wrapMode: Text.Wrap
     }
     DarkButton {
+        visible: !settings.wayland
         text: qsTr("更改显示方式")
         implicitHeight: 32
         onClicked: options.openDisplaySettings()
     }
     DarkButton {
         text: qsTr("导出配色…")
+        variant: settings.wayland ? "primary" : "secondary"
         implicitHeight: 32
         onClicked: options.confirmExport()
     }

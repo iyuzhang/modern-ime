@@ -75,6 +75,15 @@ open_settings "$3"
 keys alt+1 Tab Tab space
 grep -Fxq 'systemsettings kcm_virtualkeyboard' "$root/actions.log"
 [[ ! -e $root/fcitx.pid ]]
+theme="$XDG_DATA_HOME/fcitx5/themes/modern-ime-midnight/theme.conf"
+keys alt+5 Tab Tab Tab space
+keys space
+[[ ! -e $theme ]]
+keys alt+5 Tab Tab Tab space
+keys Tab space
+grep -Fxq 'Name=Modern IME · Midnight' "$theme"
+[[ ! -e $XDG_CONFIG_HOME/fcitx5/conf/classicui.conf ]]
+keys space
 kill "$settings_pid"
 wait "$settings_pid" || true
 settings_pid=

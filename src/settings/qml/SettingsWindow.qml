@@ -178,12 +178,17 @@ Rectangle {
                 visible: toastTimer.running
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: above ? 16 : parent.height - height - 16
-                width: Math.min(parent.width - 40, toastLabel.implicitWidth + 36)
+                width: Math.min(parent.width - 40, Math.ceil(toastMeasure.advanceWidth) + 36)
                 height: toastLabel.implicitHeight + 20
                 radius: 9
                 color: error ? "#40242c" : "#15382f"
                 border.color: error ? "#b65363" : "#33876d"
 
+                TextMetrics {
+                    id: toastMeasure
+                    text: toast.label
+                    font: toastLabel.font
+                }
                 Text {
                     id: toastLabel
                     anchors.centerIn: parent

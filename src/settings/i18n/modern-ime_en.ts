@@ -55,6 +55,10 @@
         <source>背景不透明度</source>
         <translation>Opacity</translation>
     </message>
+    <message>
+        <source>X11 预览 · %1</source>
+        <translation>X11 preview · %1</translation>
+    </message>
 </context>
 <context>
     <name>CandidatePreview</name>
@@ -1300,10 +1304,6 @@
         <translation>Close</translation>
     </message>
     <message>
-        <source>Fcitx5 原生面板不会自动采用下方主题。</source>
-        <translation>The native Fcitx 5 panel doesn’t apply themes from this preview automatically.</translation>
-    </message>
-    <message>
         <source>更改显示方式</source>
         <translation>Change panel</translation>
     </message>
@@ -1322,6 +1322,14 @@
     <message>
         <source>请检查写入权限和可用空间，并确认 fcitx5 和 themes 目录不是符号链接。</source>
         <translation>Check write permissions and free space. Make sure the fcitx5 and themes folders are not symbolic links.</translation>
+    </message>
+    <message>
+        <source>Wayland 使用原生面板。导出配色后，可在 Fcitx 5 的「经典用户界面」中手动启用。</source>
+        <translation>Wayland uses the native panel. Export the colors and select them in the Fcitx 5 Classic User Interface.</translation>
+    </message>
+    <message>
+        <source>Fcitx 5 原生面板不会自动采用下方主题。</source>
+        <translation>The native Fcitx 5 panel does not apply these themes automatically.</translation>
     </message>
 </context>
 <context>
@@ -2131,6 +2139,10 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>已将 Modern IME 加入当前输入法组。</source>
         <translation>Modern IME added to the current input method group.</translation>
+    </message>
+    <message>
+        <source>已保存 X11 主题。当前原生面板的配色未更改。</source>
+        <translation>X11 theme saved. The native panel still uses its current colors.</translation>
     </message>
 </context>
 <context>

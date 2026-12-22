@@ -115,15 +115,20 @@ void SettingsController::refreshVoice() {
 void SettingsController::saveConfig(const QVariantMap &updates) {
     auto next = config_;
     next.insert(updates);
+    const bool nativeTheme = updates.contains(QStringLiteral("theme")) &&
+                             (wayland() || next.value(QStringLiteral("candidate_ui_mode")) == QStringLiteral("native"));
     const auto payload = QJsonDocument::fromVariant(next).toJson(QJsonDocument::Compact);
-    submit(QStringLiteral("UpdateConfig"), {QString::fromUtf8(payload)}, [this](const QVariant &reply) {
+    submit(QStringLiteral("UpdateConfig"), {QString::fromUtf8(payload)}, [this, nativeTheme](const QVariant &reply) {
         const bool ok = reply.toBool();
         if (!ok) emit configChanged();
         if (reply.isValid() && (!ok || !diagnostics_.value(QStringLiteral("config_healthy"), true).toBool())) refresh();
         emit configSaved(ok);
         if (!reply.isValid()) return;
-        emit notification(ok ? tr("设置已保存")
-                             : tr("未保存，已请求刷新。请核对最新设置、快捷键冲突和写入权限。"), !ok);
+        if (!ok) {
+            emit notification(tr("未保存，已请求刷新。请核对最新设置、快捷键冲突和写入权限。"), true);
+            return;
+        }
+        emit notification(nativeTheme ? tr("已保存 X11 主题。当前原生面板的配色未更改。") : tr("设置已保存"));
     });
 }
 

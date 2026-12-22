@@ -10,6 +10,7 @@ Item {
     signal openDisplaySettings()
 
     readonly property var activeTheme: CandidateThemes.paletteFor(config.theme || "midnight")
+    readonly property string themeLabel: qsTranslate("CandidateThemes", activeTheme.name)
     readonly property bool pinPreview: height >= 520
     property int panel: 0
     onPanelChanged: options.contentItem.contentY = 0
@@ -54,7 +55,7 @@ Item {
 
         CandidatePreview {
             config: page.config
-            themeName: qsTranslate("CandidateThemes", page.activeTheme.name)
+            themeName: page.nativePanel ? qsTr("X11 预览 · %1").arg(page.themeLabel) : page.themeLabel
             heightLimit: page.pinPreview ? Math.floor(page.height * 0.42) : 300
         }
     }
