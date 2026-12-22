@@ -115,6 +115,7 @@ private:
     void checkDigitRouting();
     void checkCandidateRefresh();
     void checkInlinePreedit();
+    void checkDigitSpacing();
     void checkDelayedCommit();
     void checkInlineCommitEcho();
     void checkSmartPairs();

@@ -37,6 +37,15 @@ bool matchesInlineCommit(const fcitx::InputContext *context, CompositionState::I
            text.substr(start->byte_offset, commit.preedit.size()) == commit.preedit;
 }
 
+bool canSpaceDigit(fcitx::InputContext *context) {
+    using fcitx::CapabilityFlag;
+    static constexpr fcitx::CapabilityFlags restricted{
+        CapabilityFlag::Terminal, CapabilityFlag::Email, CapabilityFlag::Url, CapabilityFlag::Digit,
+        CapabilityFlag::Number, CapabilityFlag::Dialable, CapabilityFlag::PasswordOrSensitive,
+    };
+    return !context->capabilityFlags().testAny(restricted) && isHanChar(characterBeforeCursor(context));
+}
+
 bool changesInsertionPoint(const fcitx::Key &key) {
     if (key.isCursorMove() || key.check(FcitxKey_space) || key.check(FcitxKey_Tab) ||
         key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter)) return true;
@@ -168,6 +177,19 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     auto *current = state(context);
     const auto key = event.key();
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
+    // Only space the leading digit at a confirmed caret. A client can report
+    // the same surrounding text for several digits in a single input batch.
+    const bool digit = key.digitSelection() >= 0;
+    if (digit && !current->last_commit_was_digit && config_.insert_spacing &&
+        current->voice_session_id.empty() && text.size() == 1 && text.front() >= '0' && text.front() <= '9' &&
+        canSpaceDigit(context)) {
+        current->last_commit_was_ascii_word = false;
+        current->last_commit_was_digit = true;
+        current->clearChineseContext();
+        context->commitString(" " + text);
+        event.filterAndAccept();
+        return;
+    }
     const bool punctuation = text.size() == 1 && std::ispunct(static_cast<unsigned char>(text.front()));
     const bool pairEdit = current->punctuation.hasOpenPair() && text.size() == 1 && isPairEdit(text.front());
     const auto position = punctuation || pairEdit ? caretPosition(context) : std::nullopt;
@@ -193,7 +215,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // for this edit, with no literal bytes, so that "3个" still accepts pinyin.
     if (pairEdit && !current->literal.length) current->literal.start = position;
     current->last_commit_was_ascii_word = false;
-    current->last_commit_was_digit = key.digitSelection() >= 0;
+    current->last_commit_was_digit = digit;
 }
 
 bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event,

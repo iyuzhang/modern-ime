@@ -21,6 +21,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkDigitRouting();
     checkFocusAndModeChanges();
     checkInlinePreedit();
+    checkDigitSpacing();
     checkDelayedCommit();
     checkInlineCommitEcho();
     checkMixedCommands();
@@ -234,6 +235,53 @@ void FcitxContextClient::checkInlinePreedit() {
     report("paste");
     key(FcitxKey_space);
     expectCommit("你好");
+    report("");
+}
+
+void FcitxContextClient::checkDigitSpacing() {
+    const auto report = [&](const QString &before) {
+        const auto cursor = static_cast<uint>(before.toUcs4().size());
+        context("SetSurroundingText", {before, cursor, cursor});
+    };
+    context("Reset");
+    report("版本");
+    require(key(FcitxKey_3), "Missing space before the version number");
+    expectSingleCommit(" 3");
+    direct("0");
+    report("版本 30");
+    direct(".");
+    report("版本 30.");
+    direct("14");
+    report("版本 30.14");
+    type("hao ");
+    expectCommit(" 好");
+    report("今年 ");
+    direct("2026");
+    report("今年 2026");
+    type("nian ");
+    expectCommit(" 年");
+    for (const auto flag : {CapabilityFlag::Sensitive, CapabilityFlag::Password, CapabilityFlag::Url,
+                            CapabilityFlag::Email, CapabilityFlag::Terminal, CapabilityFlag::Number,
+                            CapabilityFlag::Digit, CapabilityFlag::Dialable}) {
+        context("Reset");
+        capabilities(flag);
+        report("版本");
+        direct("3");
+    }
+    capabilities();
+    context("Reset");
+    context("SetSurroundingText", {"甲乙", 2u, 1u});
+    direct("3");
+    context("Reset");
+    config_.insert_spacing = false;
+    configure();
+    report("版本");
+    direct("3");
+    report("版本3");
+    type("hao ");
+    expectCommit("好");
+    config_.insert_spacing = true;
+    configure();
     report("");
 }
 
