@@ -154,6 +154,68 @@ TEST_CASE("query_preservesLiteralIdentityAndShuangpinSyllables") {
     CHECK_FALSE(shuangpin.candidates.front().literal);
 }
 
+TEST_CASE("query_ranksExactShuangpinSyllablesAheadOfShellAliasesInOrdinaryText") {
+    using modernime::PinyinScheme;
+    modernime::LanguageCore core(":memory:");
+    modernime::ConfigSnapshot config;
+    for (const auto scheme : {PinyinScheme::ShuangpinXiaohe, PinyinScheme::ShuangpinZiranma,
+                              PinyinScheme::ShuangpinMS, PinyinScheme::ShuangpinZiguang,
+                              PinyinScheme::ShuangpinABC, PinyinScheme::ShuangpinZhongwenzhixing,
+                              PinyinScheme::ShuangpinPinyinJiajia}) {
+        CAPTURE(scheme);
+        config.pinyin_scheme = scheme;
+        core.applyConfig(config);
+        for (const auto word : {"ll", "ls", "ln"}) {
+            CAPTURE(word);
+            const auto result = core.query(word, 9);
+            REQUIRE_FALSE(result.candidates.empty());
+            CHECK_FALSE(result.candidates.front().literal);
+            CHECK_FALSE(result.candidates.front().full_pinyin.empty());
+            CHECK(result.candidates.back().literal);
+            CHECK(result.candidates.back().text == word);
+            CHECK_FALSE(core.shouldAutoCommitLiteral(word, {}, result.candidates));
+        }
+    }
+    config.pinyin_scheme = PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(config);
+    CHECK(core.query("ll", 9).segmented_preedit == "liang");
+    CHECK(core.query("ls", 9).segmented_preedit == "long");
+    CHECK(core.query("ln", 9).segmented_preedit == "liao");
+    CHECK_FALSE(core.prefersLiteral("cd"));
+    config.pinyin_scheme = PinyinScheme::ShuangpinZiranma;
+    core.applyConfig(config);
+    CHECK(core.prefersLiteral("cd"));
+    CHECK(core.prefersLiteral("llm"));
+    config.pinyin_scheme = PinyinScheme::FullPinyin;
+    core.applyConfig(config);
+    CHECK(core.prefersLiteral("ll"));
+}
+
+TEST_CASE("query_respectsCommandContextAndPersonalPreferencesInShuangpin") {
+    modernime::LanguageCore core(":memory:");
+    modernime::ConfigSnapshot config;
+    config.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(config);
+    modernime::InputContextFeatures features;
+    features.terminal = true;
+    CHECK(core.candidates("ls", 9, features).front().literal);
+    features.mode = modernime::InputMode::Chinese;
+    CHECK_FALSE(core.candidates("ls", 9, features).front().literal);
+    features = {};
+    features.code_context = true;
+    CHECK(core.candidates("ll", 9, features).front().literal);
+    features = {};
+    features.subcommands = modernime::SubcommandHints("npm");
+    CHECK(core.candidates("ci", 9, features).front().literal);
+    CHECK_FALSE(core.candidates("ci", 9).front().literal);
+    CHECK_FALSE(core.candidates("ls", 9, features).front().literal);
+    features = {};
+    features.scope = "editor";
+    REQUIRE(core.lexicon().recordInputPreference("ls", features.scope, true));
+    core.refreshUserLexicon();
+    CHECK(core.candidates("ls", 9, features).front().literal);
+}
+
 TEST_CASE("advanceComposition_rejectsIncompleteLiteralCandidates") {
     const modernime::Candidate truncated{"key", "原文", false, true, 3};
     CHECK_FALSE(modernime::advanceComposition({}, "keyi", truncated));

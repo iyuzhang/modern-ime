@@ -354,7 +354,8 @@ bool LanguageCore::prefersLiteral(std::string_view input, const InputContextFeat
         std::all_of(input.begin() + 2, input.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
         return false;
     }
-    return classifier_.prefersLiteral(input, features);
+    const bool completeShuangpin = input.size() == 2 && pinyin_ && pinyin_->acceptsShuangpinFinal(input[0], input[1]);
+    return classifier_.prefersLiteral(input, features, completeShuangpin);
 }
 
 bool LanguageCore::shouldAutoCommitLiteral(std::string_view input,
@@ -502,9 +503,10 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     const bool pinyinMatchedSentence = pinyinEligible && !decoded.sentences.empty();
     if (pinyinEligible) {
         const bool strongEnglishMatch = !preferLiteral && features.mode == InputMode::Auto &&
-                                        enable_english_completion_ && !singleCharOnly && !isShuangpin() &&
+                                        enable_english_completion_ && !singleCharOnly &&
                                         (features.subcommands.contains(raw) ||
-                                         (english_.hasBuiltinMatch(raw) && !InputClassifier::hasCompletePinyinReading(raw))) &&
+                                         (!isShuangpin() && english_.hasBuiltinMatch(raw) &&
+                                          !InputClassifier::hasCompletePinyinReading(raw))) &&
                                         !hasPromotedUserLexeme(raw) &&
                                         !classifier_.hasLearnedChinesePreference(raw, features);
 

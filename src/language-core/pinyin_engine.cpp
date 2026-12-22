@@ -545,7 +545,15 @@ bool PinyinEngine::acceptsInput(std::string_view input) const {
 bool PinyinEngine::acceptsShuangpinFinal(char initial, char key) const {
     if (!ime_ || !isShuangpin()) return false;
     const auto profile = ime_->shuangpinProfile();
-    return profile && profile->table().contains(std::string{initial, key});
+    if (!profile) return false;
+    const auto &table = profile->table();
+    const auto found = table.find(std::string{initial, key});
+    if (found == table.end()) return false;
+    // Exclude fuzzy-only pairs when deciding whether two keys form a complete syllable.
+    return std::ranges::any_of(found->second, [](const auto &entry) {
+        const auto &[syllable, flags] = entry;
+        return !flags && syllable.final() != libime::PinyinFinal::Zero && syllable.final() != libime::PinyinFinal::NG;
+    });
 }
 
 std::vector<std::string> PinyinEngine::loadedDictionaries() const { return loaded_dictionaries_; }

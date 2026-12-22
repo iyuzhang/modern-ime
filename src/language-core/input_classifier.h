@@ -46,7 +46,8 @@ public:
     void recordPreferenceInMemory(std::string_view token, std::string_view scope, bool literal);
 
     // Reports whether literal English/code should be ranked first.
-    bool prefersLiteral(std::string_view input, const InputContextFeatures &features) const;
+    bool prefersLiteral(std::string_view input, const InputContextFeatures &features,
+                        bool completeShuangpin = false) const;
 
     // Reports whether a token with strong code/structural signals should auto-commit immediately.
     bool shouldAutoCommitLiteral(std::string_view input, const InputContextFeatures &features) const;

@@ -120,12 +120,14 @@ void InputClassifier::recordPreferenceInMemory(std::string_view token, std::stri
     if (!normScope.empty()) apply(normScope);
 }
 
-bool InputClassifier::prefersLiteral(std::string_view input, const InputContextFeatures &features) const {
+bool InputClassifier::prefersLiteral(std::string_view input, const InputContextFeatures &features,
+                                     bool completeShuangpin) const {
     if (features.mode == InputMode::English) return true;
     if (features.mode == InputMode::Chinese || input.empty()) return false;
     if (hasDeveloperStructure(input) || features.url || features.email || features.code_context) return true;
     const bool developerWord = isDeveloperWord(input);
     if (const auto learned = learnedLiteralPreference(input, features, !developerWord)) return *learned;
+    if (completeShuangpin && !features.terminal) return false;
     return developerWord && !isDeveloperPinyinCollision(input);
 }
 
