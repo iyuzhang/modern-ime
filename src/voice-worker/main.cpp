@@ -1,4 +1,5 @@
 #include "voice-worker/voice_worker.h"
+#include "contracts/session_bus.h"
 
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -18,12 +19,10 @@ int main(int argc, char **argv) {
     parser.process(app);
 
     auto bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected()) return 1;
+    if (!modernime::quitOnBusDisconnect(bus, app)) return 1;
     const auto service = QStringLiteral("org.modernime.Service1");
     QDBusServiceWatcher watcher(service, bus, QDBusServiceWatcher::WatchForOwnerChange);
     QObject::connect(&watcher, &QDBusServiceWatcher::serviceOwnerChanged, &app, &QCoreApplication::quit);
-    bus.connect({}, QStringLiteral("/org/freedesktop/DBus/Local"), QStringLiteral("org.freedesktop.DBus.Local"),
-                QStringLiteral("Disconnected"), &app, SLOT(quit()));
     const auto owner = bus.interface()->serviceOwner(service);
     if (!owner.isValid() || owner.value().isEmpty()) return 1;
 

@@ -2,10 +2,12 @@
 
 #include "contracts/logging.h"
 #include "contracts/xdg.h"
+#include "contracts/session_bus.h"
 
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 
 #include <sys/stat.h>
 
@@ -24,13 +26,16 @@ int main(int argc, char **argv) {
     }
 
     auto bus = QDBusConnection::sessionBus();
-    if (!bus.registerService(QStringLiteral("org.modernime.Service1"))) {
-        modernime::logError("service", "unable to acquire org.modernime.Service1");
-        return 1;
-    }
+    if (!modernime::quitOnBusDisconnect(bus, app)) return 1;
+    const auto name = QStringLiteral("org.modernime.Service1");
+    if (bus.interface()->isServiceRegistered(name).value()) return 1;
+
+    // Do not announce readiness until clients can call the exported methods
+    // and the service has subscribed to its session and worker signals.
     modernime::Service service;
     if (!bus.registerObject(QStringLiteral("/org/modernime/Service1"), &service,
-                            QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals)) {
+                            QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals) ||
+        !bus.registerService(name)) {
         modernime::logError("service", "unable to register the service interface");
         return 1;
     }

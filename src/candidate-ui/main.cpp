@@ -1,6 +1,8 @@
 #include "candidate-ui/candidate_controller.h"
 #include "candidate-ui/candidate_geometry.h"
 #include "contracts/contracts.h"
+#include "contracts/session_bus.h"
+
 #include <QCommandLineParser>
 #include <QDBusConnection>
 #include <QFont>
@@ -152,6 +154,7 @@ int main(int argc, char **argv) {
 
     modernime::CandidateController controller;
     auto bus = QDBusConnection::sessionBus();
+    if (!modernime::quitOnBusDisconnect(bus, app)) return 1;
     if (!bus.registerObject(QStringLiteral("/org/modernime/UI1"), &controller, QDBusConnection::ExportAllSlots) ||
         !bus.registerService(QStringLiteral("org.modernime.UI1"))) {
         return 1;

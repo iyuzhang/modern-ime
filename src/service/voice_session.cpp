@@ -72,6 +72,7 @@ QString Service::GetVoiceResult(const QString &sessionId) {
 
 void Service::initializeVoice() {
     auto bus = QDBusConnection::sessionBus();
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &Service::stopWorker);
     voice_client_watcher_.setConnection(bus);
     voice_client_watcher_.setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
     connect(&voice_client_watcher_, &QDBusServiceWatcher::serviceUnregistered, this, [this](const QString &name) {
