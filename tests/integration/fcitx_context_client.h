@@ -109,6 +109,7 @@ private:
     void checkRecovery(const QString &candidateUi);
     void checkPrivateInput();
     void checkLearningReset();
+    void checkPinyinCorrections();
     void checkStructuredInput();
     void checkComposition();
     void checkDigitRouting();

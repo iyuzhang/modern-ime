@@ -101,6 +101,7 @@ add_library(modern-ime-language-core STATIC
     src/language-core/lexicon_backup.cpp
     src/language-core/lexicon_store.cpp
     src/language-core/opencc_converter.cpp
+    src/language-core/pinyin_correction.cpp
     src/language-core/pinyin_engine.cpp
     src/language-core/punctuation_engine.cpp
     src/language-core/special_input.cpp
@@ -224,6 +225,7 @@ if(BUILD_TESTING)
         tests/unit/lexicon_backup_test.cpp
         tests/unit/lexicon_store_test.cpp
         tests/unit/persistence_test.cpp
+        tests/unit/pinyin_correction_test.cpp
     )
     target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)
     modern_ime_target_defaults(modern-ime-tests)

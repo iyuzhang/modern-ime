@@ -109,7 +109,7 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
                                 static_cast<size_t>(index);
             const auto annotation = global < current->candidates.size() ? current->candidates[global].annotation : std::string{};
             const auto *modern = dynamic_cast<const ModernCandidate *>(&list->candidate(index));
-            snapshot.candidates.push_back({list->candidate(index).text().toString(),
+            snapshot.candidates.push_back({list->candidate(index).text().toStringForCommit(),
                                            annotation,
                                            modern && modern->candidate().pinned,
                                            modern && modern->candidate().literal});

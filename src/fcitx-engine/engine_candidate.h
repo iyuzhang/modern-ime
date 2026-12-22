@@ -16,7 +16,7 @@ namespace modernime {
 class ModernCandidate final : public fcitx::CandidateWord {
 public:
     ModernCandidate(ModernEngine *engine, Candidate candidate, size_t globalIndex = 0)
-        : CandidateWord(fcitx::Text(candidate.text)),
+        : CandidateWord(displayText(candidate)),
           engine_(engine),
           candidate_(std::move(candidate)),
           global_index_(globalIndex) {}
@@ -29,6 +29,14 @@ public:
     size_t globalIndex() const { return global_index_; }
 
 private:
+    static fcitx::Text displayText(const Candidate &candidate) {
+        fcitx::Text label(candidate.text);
+        if (candidate.source == CandidateSource::Correction) {
+            label.append(" " + candidate.annotation, fcitx::TextFormatFlag::DontCommit);
+        }
+        return label;
+    }
+
     ModernEngine *engine_;
     Candidate candidate_;
     size_t global_index_ = 0;

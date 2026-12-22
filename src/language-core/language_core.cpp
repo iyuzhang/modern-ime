@@ -460,6 +460,11 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     std::unordered_map<std::string, const Candidate *> decodedByText;
     if (pinyinEligible) {
         decoded = pinyin_->decode(raw, session);
+        if (!singleCharOnly && !preferLiteral && features.mode != InputMode::English &&
+            !features.terminal && !features.email && !features.url && !features.code_context &&
+            !user_lexicon_index_.contains(normRaw)) {
+            pinyin_->recoverIncompleteSentence(raw, decoded, kLeadingSentenceCandidates);
+        }
         response.syllable_boundaries = std::move(decoded.syllable_boundaries);
         if (!decoded.top_sentence.empty()) {
             response.top_sentence = traditional ? opencc_.toTraditional(decoded.top_sentence)

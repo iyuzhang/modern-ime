@@ -65,6 +65,10 @@ public:
     // Decodes an ASCII pinyin or Shuangpin buffer into sentences, prefixes, and segmented preedit.
     PinyinDecodeResult decode(std::string_view input, PinyinSession *session = nullptr) const;
 
+    // Suggests full sentences when a typo leaves a trailing run of raw input.
+    void recoverIncompleteSentence(std::string_view raw, PinyinDecodeResult &decoded,
+                                   size_t limit) const;
+
     // Teaches HistoryBigram with word segments and optionally adds a new custom word to UserDict.
     void learnWord(std::string_view fullPinyin, std::string_view output,
                    const std::vector<std::string> &segments = {},

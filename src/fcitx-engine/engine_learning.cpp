@@ -53,7 +53,9 @@ std::optional<CompositionState::PendingCommit> ModernEngine::literalLearning(
 std::optional<CompositionState::PendingCommit> ModernEngine::candidateLearning(
     fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex,
     const CompositionAdvance &advance, const std::vector<std::string> &segments) {
-    if (candidate.source == CandidateSource::Special) return std::nullopt;
+    if (candidate.source == CandidateSource::Special || candidate.source == CandidateSource::Correction) {
+        return std::nullopt;
+    }
     // Record a completed word instead of its unfinished English prefix.
     if (candidate.literal) return literalLearning(context, candidate.text);
     if (!canLearn(context) || isNonLearnableAnnotation(candidate.annotation)) return std::nullopt;
@@ -181,7 +183,8 @@ bool ModernEngine::forgetCandidateAt(fcitx::InputContext *context,
     auto *current = state(context);
     if (isPrivateInput(context) || !list || index < 0 || index >= list->size() || current->buffer.empty()) return false;
     const auto *candidate = candidateDataAt(list, index);
-    if (!candidate || candidate->literal || candidate->source == CandidateSource::Special) return false;
+    if (!candidate || candidate->literal || candidate->source == CandidateSource::Special ||
+        candidate->source == CandidateSource::Correction) return false;
 
     const std::string canonical = canonicalTextOf(*candidate);
     language_.forgetInMemory(current->buffer, candidate->full_pinyin, canonical);

@@ -99,6 +99,55 @@ void FcitxContextClient::checkLearningReset() {
     require(preferenceCount() == 0, "A pending selection repopulated a cleared profile");
 }
 
+void FcitxContextClient::checkPinyinCorrections() {
+    const auto raw = "wozaiimenkoudengni";
+    const QString expected = "我在门口等你";
+    type(raw);
+    await([&] { return popup()["candidate_keys"].toObject()[expected] == 1; },
+          "Modern panel mixed the correction label into the candidate");
+    key(FcitxKey_space);
+    expectCommit(expected);
+    key(FcitxKey_Escape);
+
+    config_.candidate_ui_mode = modernime::CandidateUiMode::Native;
+    configure();
+    const auto labeled = [&] {
+        return !candidates_.empty() && candidates_.first().second == expected + " 纠错";
+    };
+    type(raw);
+    await(labeled, "Missing native correction label");
+    require(clientPreedit_ == raw, "Correction replaced the editable reading");
+    require(!key(FcitxKey_Delete, KeyState::Ctrl), "Forgetting a correction changed the dictionary");
+    key(FcitxKey_BackSpace);
+    key(FcitxKey_i);
+    await(labeled, "Backspace did not restore the correction");
+    key(FcitxKey_space);
+    expectCommit(expected);
+    for (qsizetype i = 0; i < expected.size(); ++i) key(FcitxKey_BackSpace);
+    type(raw);
+    await(labeled, "Backspace penalized a correction");
+    key(FcitxKey_comma);
+    expectCommit(expected + "，");
+    key(FcitxKey_Escape);
+
+    capabilities(CapabilityFlag::Sensitive);
+    type(raw);
+    await(labeled, "Sensitive field lost its local conversion");
+    require(!popup()["visible"].toBool(), "A sensitive correction reached the external panel");
+    key(FcitxKey_space);
+    expectCommit(expected);
+    capabilities();
+    config_.learn_from_input = false;
+    configure();
+    type(raw);
+    key(FcitxKey_Return);
+    expectCommit(raw);
+    config_.learn_from_input = true;
+    configure();
+    require(preferenceCount() == 0, "Correction created a preference");
+    require(!service("ListLexemes", {raw}).toString().contains(raw), "Correction was learned or blocked");
+}
+
 void FcitxContextClient::checkStructuredInput() {
     config_.candidate_ui_mode = modernime::CandidateUiMode::Native;
     configure();
@@ -172,6 +221,9 @@ void FcitxContextClient::checkPausedLearningAndExit() {
     };
     const auto baseline = readHistory();
 
+    type("wozaiimenkoudengni ");
+    expectCommit("我在门口等你");
+    key(FcitxKey_Escape);
     type("nihao ");
     expectCommit("你好");
     config_.learn_from_input = false;
@@ -219,7 +271,7 @@ void FcitxContextClient::checkPausedLearningAndExit() {
     await([] { return !registered(kFcitx); }, "Fcitx did not exit");
     require(!registered(kService), "Paused input sent learning requests to the service");
     require(preferenceCount() == 0, "Paused input changed stored preferences");
-    require(readHistory() == baseline, "Paused input changed libime history");
+    require(readHistory() == baseline, "A correction or paused input changed libime history");
 }
 
 } // namespace modernime::test
