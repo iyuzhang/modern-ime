@@ -412,8 +412,7 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
         }
         current->last_chinese_full_pinyin = std::move(lastFullPinyin);
     } else {
-        current->recent_chinese_words.clear();
-        current->last_chinese_full_pinyin.clear();
+        current->clearChineseContext();
     }
 
     const bool endedAsciiWord = !isChinese && !text.empty() && std::isalpha(static_cast<unsigned char>(text.back()));

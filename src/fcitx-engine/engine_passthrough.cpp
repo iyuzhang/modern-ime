@@ -37,6 +37,29 @@ bool matchesInlineCommit(const fcitx::InputContext *context, CompositionState::I
            text.substr(start->byte_offset, commit.preedit.size()) == commit.preedit;
 }
 
+bool changesInsertionPoint(const fcitx::Key &key) {
+    if (key.isCursorMove() || key.check(FcitxKey_space) || key.check(FcitxKey_Tab) ||
+        key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter)) return true;
+    if (!key.states().test(fcitx::KeyState::Ctrl)) return false;
+    if (key.sym() == FcitxKey_BackSpace) return true;
+    const auto sym = key.sym();
+    return (sym == FcitxKey_a || sym == FcitxKey_A || sym == FcitxKey_x || sym == FcitxKey_X ||
+            sym == FcitxKey_v || sym == FcitxKey_V || sym == FcitxKey_z || sym == FcitxKey_Z ||
+            sym == FcitxKey_y || sym == FcitxKey_Y);
+}
+
+void forgetLastCharacter(CompositionState &current) {
+    if (current.recent_chinese_words.empty()) return;
+    auto &word = current.recent_chinese_words.back();
+    const auto length = fcitx::utf8::length(word);
+    if (length <= 1 || length == fcitx::utf8::INVALID_LENGTH) {
+        current.recent_chinese_words.pop_back();
+    } else {
+        word.resize(fcitx::utf8::ncharByteLength(word.begin(), length - 1));
+    }
+    current.last_chinese_full_pinyin.clear();
+}
+
 bool isPairEdit(char ch) {
     return (ch >= '0' && ch <= '9') || std::string_view(" .,:").find(ch) != std::string_view::npos;
 }
@@ -120,6 +143,8 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
     if (!current->hasComposition()) {
+        const auto &surrounding = context->surroundingText();
+        if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) current->clearChineseContext();
         if (auto &commit = current->inline_commit; commit && matchesInlineCommit(context, *commit)) {
             // A replaced selection or an omitted line suffix can change the reported
             // document size. Keep the prefix position and rebase only the byte count.
@@ -178,12 +203,11 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     auto &token = current->literal;
     if (key.isModifier()) return token.length != 0;
     if (shortcutModifier) current->inline_commit.reset();
-    // Stop inferring a Chinese sentence across explicit whitespace in clients
-    // that expose only the current line or omit surrounding text entirely.
-    if (!shortcutModifier && !current->hasComposition() && current->voice_session_id.empty() &&
-        (key.check(FcitxKey_space) || key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter))) {
-        current->recent_chinese_words.clear();
-        current->last_chinese_full_pinyin.clear();
+    // Do not carry an inferred sentence across edits in a client without
+    // surrounding text. Keep punctuation after the remaining part of a word.
+    if (!current->hasComposition() && current->voice_session_id.empty()) {
+        if (changesInsertionPoint(key)) current->clearChineseContext();
+        else if (!token.length && key.check(FcitxKey_BackSpace)) forgetLastCharacter(*current);
     }
     if (shortcutModifier || (!current->hasComposition() && !key.isLAZ() && !key.isUAZ())) {
         current->unconfirmed_chinese_bytes = 0;

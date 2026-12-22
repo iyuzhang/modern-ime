@@ -300,6 +300,45 @@ void FcitxContextClient::checkPathsAndUrls() {
             require(key(FcitxKey_period), "A period after Chinese started a file path");
             expectCommit("。");
         }
+        const auto chinese = [&] {
+            context("Reset");
+            context("SetSurroundingText", {"", 0u, 0u});
+            type("nihao ");
+            expectCommit("你好");
+        };
+        if (surrounding) {
+            chinese();
+            context("SetSurroundingText", {"你好", 2u, 0u});
+            direct("./src/main.cpp ");
+        }
+        for (const auto command : {FcitxKey_a, FcitxKey_x, FcitxKey_z, FcitxKey_BackSpace}) {
+            chinese();
+            require(!key(command, KeyState::Ctrl), "The input method intercepted an editor shortcut");
+            require(!key(FcitxKey_period), qPrintable(QString("Previous sentence persisted after Ctrl+%1, surrounding=%2")
+                                                        .arg(static_cast<int>(command)).arg(surrounding)));
+            direct("/src/main.cpp ");
+        }
+        for (const auto deletion : {FcitxKey_BackSpace, FcitxKey_Delete}) {
+            chinese();
+            key(FcitxKey_a, KeyState::Ctrl);
+            require(!key(deletion), "The input method swallowed a selection deletion");
+            direct("../src/main.cpp ");
+        }
+        chinese();
+        key(FcitxKey_Home);
+        direct("~/src/main.cpp ");
+        chinese();
+        key(FcitxKey_BackSpace);
+        key(FcitxKey_BackSpace);
+        direct("./main.cpp ");
+        chinese();
+        key(FcitxKey_BackSpace);
+        key(FcitxKey_period);
+        expectCommit("。");
+        chinese();
+        key(FcitxKey_s, KeyState::Ctrl);
+        key(FcitxKey_period);
+        expectCommit("。");
     }
     capabilities();
     context("SetSurroundingText", {"git commit ", 11u, 11u});

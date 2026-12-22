@@ -70,6 +70,10 @@ public:
     bool hasInlineEcho() const { return inline_commit && inline_commit->echoed; }
     bool hasVisibleCandidates() const { return hasComposition() || prediction_active; }
     std::string digitHint() const;
+    void clearChineseContext() {
+        recent_chinese_words.clear();
+        last_chinese_full_pinyin.clear();
+    }
     void discardPendingCommit() {
         pending_commit_timer.reset();
         pending_commit.reset();

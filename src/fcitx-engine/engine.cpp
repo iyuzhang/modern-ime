@@ -237,8 +237,7 @@ void ModernEngine::resetContext(fcitx::InputContext *context) {
     current->pending_voice_release.reset();
     current->pending_voice_commit.reset();
     current->punctuation.resetPairs();
-    current->recent_chinese_words.clear();
-    current->last_chinese_full_pinyin.clear();
+    current->clearChineseContext();
     cancelVoice(context);
     clear(context, true);
 }
@@ -253,8 +252,7 @@ void ModernEngine::handleLearningReset() {
         current->discardPendingCommit();
         current->pinyin_session.reset();
         current->subcommands = {};
-        current->recent_chinese_words.clear();
-        current->last_chinese_full_pinyin.clear();
+        current->clearChineseContext();
         if (current->prediction_active) dismissPredictions(context);
         if (current->hasComposition() && context->hasFocus()) update(context, UpdateReason::Refresh);
         return true;
