@@ -16,10 +16,6 @@
         <translation>Layout &amp; motion</translation>
     </message>
     <message>
-        <source>当前为 Fcitx5 原生面板。以下主题仅用于 Modern 候选窗，Wayland 默认使用原生面板。</source>
-        <translation>Fcitx 5 is using its native panel, the default on Wayland. These themes apply only to the Modern candidate window.</translation>
-    </message>
-    <message>
         <source>排列方向</source>
         <translation>Orientation</translation>
     </message>
@@ -58,6 +54,14 @@
     <message>
         <source>背景不透明度</source>
         <translation>Opacity</translation>
+    </message>
+    <message>
+        <source>当前使用 Fcitx5 原生面板。主题仅适用于 Modern 候选窗。</source>
+        <translation>The native Fcitx 5 panel is active. Themes apply only to the Modern candidate window.</translation>
+    </message>
+    <message>
+        <source>更改显示方式</source>
+        <translation>Change panel</translation>
     </message>
 </context>
 <context>
@@ -1320,10 +1324,6 @@
         <translation>Try typing Pinyin or code using the examples below.</translation>
     </message>
     <message>
-        <source>点击「切换并试打」，或从 Fcitx5 菜单选择 Modern 输入法。</source>
-        <translation>Click Switch &amp; try, or select Modern IME from the Fcitx 5 menu.</translation>
-    </message>
-    <message>
         <source>重新连接</source>
         <translation>Reconnect</translation>
     </message>
@@ -1423,6 +1423,10 @@
         <source>%1，%2</source>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>可在这里切换，也可从 Fcitx5 菜单选择 Modern IME。</source>
+        <translation>Switch here or select Modern IME in Fcitx 5.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsWindow</name>
@@ -1451,7 +1455,7 @@
     <name>ThemePicker</name>
     <message>
         <source>✓ 已选</source>
-        <translation>✓ Active</translation>
+        <translation>✓ Selected</translation>
     </message>
 </context>
 <context>
@@ -1559,6 +1563,18 @@
     <message>
         <source>自动学习已关闭，试打不会记住新词或中英文选择。</source>
         <translation>Learning is off. Practice will not save new words or language choices.</translation>
+    </message>
+    <message>
+        <source>当前使用的是其他输入法或键盘布局。</source>
+        <translation>Another keyboard or IME is active.</translation>
+    </message>
+    <message>
+        <source>切换到 Modern IME</source>
+        <translation>Switch to Modern IME</translation>
+    </message>
+    <message>
+        <source>按 Alt+T 切换。已输入的文字会保留。</source>
+        <translation>Press Alt+T to switch. Your text will stay here.</translation>
     </message>
 </context>
 <context>

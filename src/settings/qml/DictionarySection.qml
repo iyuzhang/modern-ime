@@ -10,8 +10,19 @@ SectionCard {
     signal revealRequested(Item item)
 
     function formatSize(kb) {
-        if (kb >= 1024) return (kb / 1024).toFixed(1) + " MB"
-        return kb + " KB"
+        const bytes = kb * 1024
+        if (bytes >= 1000000) return (bytes / 1000000).toFixed(1) + " MB"
+        return Math.round(bytes / 1000) + " KB"
+    }
+
+    // Escape control characters only for display. The service uses the original name.
+    function displayFilename(name) {
+        return name.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g, function(c) {
+            if (c === "\n") return "\\n"
+            if (c === "\r") return "\\r"
+            if (c === "\t") return "\\t"
+            return "\\u" + ("0000" + c.charCodeAt(0).toString(16)).slice(-4)
+        })
     }
 
     function dictionarySource(filename) {
@@ -183,7 +194,7 @@ SectionCard {
 
                     Text {
                         Layout.fillWidth: true
-                        text: modelData.name
+                        text: section.displayFilename(modelData.name)
                         textFormat: Text.PlainText
                         color: "#eef2fa"
                         font.pixelSize: 13
@@ -211,7 +222,7 @@ SectionCard {
                     DarkButton {
                         visible: modelData.source === "user"
                         text: qsTr("移除")
-                        Accessible.name: qsTr("移除词库 %1").arg(modelData.name)
+                        Accessible.name: qsTr("移除词库 %1").arg(section.displayFilename(modelData.name))
                         variant: "danger"
                         implicitHeight: 28
                         leftPadding: 12

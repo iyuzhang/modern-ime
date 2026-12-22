@@ -6,9 +6,11 @@ import "KeyNames.js" as KeysHelper
 SectionCard {
     id: practice
     required property bool ready
+    required property bool inputActive
     required property int editorHeight
     required property var config
 
+    readonly property bool needsSwitch: ready && !inputActive
     property int selected: 0
     readonly property var examples: buildExamples()
     readonly property var sample: examples[selected] || examples[0]
@@ -73,6 +75,7 @@ SectionCard {
     }
 
     function begin() {
+        if (needsSwitch) previousText = scratch.text
         scratch.forceActiveFocus()
         Qt.callLater(function() {
             if (scratch.activeFocus && practice.visible && practice.ready) settings.switchForTyping()
@@ -119,23 +122,44 @@ SectionCard {
         }
     }
 
-    RowLayout {
+    StackLayout {
         Layout.fillWidth: true
-        spacing: 12
-        Text {
-            Layout.fillWidth: true
-            text: practice.sample.hint
-            textFormat: Text.PlainText
-            color: "#c3d2ec"
-            font.pixelSize: 13
-            wrapMode: Text.Wrap
+        currentIndex: practice.needsSwitch ? 1 : 0
+        RowLayout {
+            spacing: 12
+            Text {
+                Layout.fillWidth: true
+                text: practice.sample.hint
+                textFormat: Text.PlainText
+                color: "#c3d2ec"
+                font.pixelSize: 13
+                wrapMode: Text.Wrap
+            }
+            Text {
+                visible: practice.matched
+                text: qsTr("已完成")
+                color: "#72dfb1"
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+            }
         }
-        Text {
-            visible: practice.matched
-            text: qsTr("已完成")
-            color: "#72dfb1"
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
+        RowLayout {
+            spacing: 12
+            Text {
+                id: switchHint
+                Layout.fillWidth: true
+                text: qsTr("当前使用的是其他输入法或键盘布局。")
+                color: "#f5ce83"
+                font.pixelSize: 13
+                wrapMode: Text.Wrap
+            }
+            DarkButton {
+                implicitHeight: 30
+                text: qsTr("切换到 Modern IME")
+                variant: "primary"
+                Accessible.description: switchHint.text + " (Alt+T)"
+                onClicked: practice.begin()
+            }
         }
     }
 
@@ -157,12 +181,14 @@ SectionCard {
             id: scratch
             objectName: "typingPractice"
             onTextChanged: if (!text.startsWith(practice.previousText)) practice.previousText = ""
+            onActiveFocusChanged: if (activeFocus && practice.ready && practice.visible) settings.checkInputMethod()
             padding: 14
             readOnly: !practice.ready
-            placeholderText: practice.ready ? qsTr("在这里试打，切换示例会保留已输入的文字。")
-                                             : qsTr("启用后，请先切换到 Modern 输入法。")
+            placeholderText: !practice.ready ? qsTr("启用后，请先切换到 Modern 输入法。")
+                             : practice.needsSwitch ? qsTr("按 Alt+T 切换。已输入的文字会保留。")
+                             : qsTr("在这里试打，切换示例会保留已输入的文字。")
             Accessible.name: qsTr("试打区")
-            Accessible.description: practice.sample.hint
+            Accessible.description: practice.needsSwitch ? switchHint.text + " " + placeholderText : practice.sample.hint
             color: "#eef2fa"
             placeholderTextColor: "#92a3c2"
             selectionColor: "#355a9c"

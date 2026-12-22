@@ -20,9 +20,22 @@ PageScroll {
         const idx = schemeIds.indexOf(config.pinyin_scheme || "full_pinyin")
         return idx >= 0 ? idx : 0
     }
+    function focusDisplayMode() {
+        if (!visible) return
+        displayMode.forceActiveFocus(Qt.TabFocusReason)
+        page.reveal(displaySettings)
+    }
     function fuzzyChecked(name, fallbackValue) {
         if (!config.fuzzy_pinyin || config.fuzzy_pinyin[name] === undefined) return fallbackValue
         return config.fuzzy_pinyin[name] === true
+    }
+
+    // The page can still be laying out the narrow column on first navigation.
+    Connections {
+        target: page.contentItem
+        function onContentHeightChanged() {
+            if (displayMode.activeFocus) page.reveal(displaySettings)
+        }
     }
 
     component FuzzyCheck: DarkCheckBox {
@@ -130,6 +143,7 @@ PageScroll {
     }
 
     SectionCard {
+        id: displaySettings
         title: qsTr("候选窗与显示")
 
         GridLayout {
@@ -157,6 +171,7 @@ PageScroll {
                 spacing: 6
                 FieldLabel { text: qsTr("候选窗渲染方式") }
                 DarkComboBox {
+                    id: displayMode
                     Accessible.name: qsTr("候选窗渲染方式")
                     Layout.fillWidth: true
                     model: [qsTr("自动（X11 自绘 / Wayland 原生）"), qsTr("始终使用现代悬浮窗"), qsTr("始终使用 Fcitx 原生面板")]

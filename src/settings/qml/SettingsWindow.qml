@@ -45,6 +45,16 @@ Rectangle {
         function onChanged() { toastTimer.stop() }
     }
 
+    // Fcitx 5.1 can change the current input method without notifying clients.
+    Timer {
+        interval: 900
+        repeat: true
+        triggeredOnStart: true
+        running: root.visible && !!root.Window.window && root.Window.window.visible && root.Window.window.active
+                 && (root.page === 0 || root.page === 6) && overview.added
+        onTriggered: settings.checkInputMethod()
+    }
+
     Connections {
         target: settings
         function onStatusChanged() {
@@ -110,6 +120,7 @@ Rectangle {
                 }
 
                 InputPage {
+                    id: inputPage
                     enabled: root.canEdit
                     config: settings.config
                     onSaveField: function(field, value) { root.saveField(field, value) }
@@ -129,6 +140,10 @@ Rectangle {
                     nativePanel: overview.nativePanel
                     enabled: root.canEdit
                     config: settings.config
+                    onOpenDisplaySettings: {
+                        root.navigate(1)
+                        Qt.callLater(inputPage.focusDisplayMode)
+                    }
                     onSaveField: function(field, value) { root.saveField(field, value) }
                 }
 

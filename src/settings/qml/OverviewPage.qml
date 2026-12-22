@@ -61,7 +61,7 @@ PageScroll {
         if (!canEnable) return qsTr("请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。")
         if (!added) return qsTr("启用后即可在下方试打。已有输入法和排列顺序都会保留。")
         if (active) return qsTr("在下方输入拼音或代码，试试常用的输入方式。")
-        return qsTr("点击「切换并试打」，或从 Fcitx5 菜单选择 Modern 输入法。")
+        return qsTr("可在这里切换，也可从 Fcitx5 菜单选择 Modern IME。")
     }
 
     Rectangle {
@@ -106,6 +106,8 @@ PageScroll {
             DarkButton {
                 id: action
                 objectName: "setupAction"
+                Layout.minimumWidth: page.added ? Math.max(116, implicitWidth) : implicitWidth
+                accelerator: page.added ? "Alt+T" : ""
                 enabled: !settings.refreshing && !settings.saving
                 text: !settings.connected ? qsTr("重新连接") : (!page.canEnable ? qsTr("查看诊断")
                       : (!page.added ? (settings.saving ? qsTr("启用中…") : qsTr("启用 Modern IME"))
@@ -173,6 +175,7 @@ PageScroll {
         id: practice
         visible: page.canEnable
         ready: page.added
+        inputActive: page.active
         editorHeight: Math.min(200, Math.max(118, page.height - 482))
         config: settings.config
     }

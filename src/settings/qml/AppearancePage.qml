@@ -7,16 +7,25 @@ Item {
     required property var config
     required property bool nativePanel
     signal saveField(string field, var value)
+    signal openDisplaySettings()
 
     readonly property var activeTheme: CandidateThemes.paletteFor(config.theme || "midnight")
     readonly property bool pinPreview: height >= 520
     property int panel: 0
     onPanelChanged: options.contentItem.contentY = 0
 
+    // Keep keyboard traversal in visual order when the preview moves out of the scroll area.
+    Item {
+        id: pinnedHeader
+        visible: page.pinPreview
+        width: page.width - 16
+        implicitHeight: header.implicitHeight
+    }
+
     ColumnLayout {
         id: header
-        parent: page.pinPreview ? page : scrollHeader
-        width: parent.width - (page.pinPreview ? 16 : 0)
+        parent: page.pinPreview ? pinnedHeader : scrollHeader
+        width: parent.width
         spacing: 13
 
         RowLayout {
@@ -36,13 +45,22 @@ Item {
             }
         }
 
-        Text {
+        RowLayout {
             visible: page.nativePanel
             Layout.fillWidth: true
-            text: qsTr("当前为 Fcitx5 原生面板。以下主题仅用于 Modern 候选窗，Wayland 默认使用原生面板。")
-            color: "#f5ce83"
-            font.pixelSize: 13
-            wrapMode: Text.Wrap
+            spacing: 12
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("当前使用 Fcitx5 原生面板。主题仅适用于 Modern 候选窗。")
+                color: "#f5ce83"
+                font.pixelSize: 13
+                wrapMode: Text.Wrap
+            }
+            DarkButton {
+                text: qsTr("更改显示方式")
+                implicitHeight: 32
+                onClicked: page.openDisplaySettings()
+            }
         }
 
         CandidatePreview {

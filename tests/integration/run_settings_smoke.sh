@@ -105,11 +105,17 @@ sleep 0.3
 keys alt+1 Tab Tab space
 wait_for '"profile_contains_modernime":true' service Diagnostics
 sleep 0.25
+wait_for keyboard-us fcitx5-remote -n
 keys alt+1 Tab Tab space
 wait_for modernime fcitx5-remote -n
 xdotool type --delay 45 nihao
 wait_for '"preedit":"nihao"' candidate
-keys space ctrl+a ctrl+c
+keys space
+fcitx5-remote -c
+wait_for keyboard-us fcitx5-remote -n
+keys alt+t
+wait_for modernime fcitx5-remote -n
+keys ctrl+a ctrl+c
 fcitx5-remote -c
 save_clipboard_as_phrase typed
 wait_for '"output":"你好"' service ListLexemes typed
