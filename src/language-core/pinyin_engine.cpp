@@ -16,6 +16,7 @@
 #include <fstream>
 #include <optional>
 #include <set>
+#include <sstream>
 
 namespace modernime {
 namespace {
@@ -211,22 +212,15 @@ size_t countSyllables(std::string_view fullPinyin) {
     return static_cast<size_t>(std::count(fullPinyin.begin(), fullPinyin.end(), '\'')) + 1;
 }
 
-void writeAtomicFile(const std::filesystem::path &target, const auto &writer) {
-    std::error_code ec;
-    std::filesystem::create_directories(target.parent_path(), ec);
-    const auto temp = target.string() + ".tmp";
-    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-    if (!out.is_open()) return;
-    writer(out);
-    out.flush();
-    if (!out.good()) {
-        out.close();
-        std::filesystem::remove(temp, ec);
-        return;
-    }
-    out.close();
-    std::filesystem::rename(temp, target, ec);
-    if (ec) std::filesystem::remove(temp, ec);
+bool writeAtomicFile(const std::filesystem::path &target, const auto &writer) {
+    QSaveFile file(QString::fromStdString(target.string()));
+    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) return false;
+    std::ostringstream stream(std::ios::out | std::ios::binary);
+    writer(stream);
+    if (!stream.good()) return false;
+    const auto data = stream.view();
+    const auto size = static_cast<qint64>(data.size());
+    return file.write(data.data(), size) == size && file.commit();
 }
 
 } // namespace
@@ -439,16 +433,23 @@ void PinyinEngine::clearUserModel() {
 
 void PinyinEngine::saveUserModel() const {
     if (!ime_ || !dirty_ || persistence_dir_.empty()) return;
-    writeAtomicFile(persistence_dir_ / "user.dict", [this](std::ostream &out) {
-        ime_->dict()->save(libime::PinyinDictionary::UserDict, out, libime::PinyinDictFormat::Binary);
-    });
-    writeAtomicFile(persistence_dir_ / "user.history", [this](std::ostream &out) {
-        ime_->model()->save(out);
-    });
-    writeAtomicFile(persistence_dir_ / kUserModelSchemaMarker, [](std::ostream &out) {
-        out << "2\n";
-    });
-    dirty_ = false;
+    std::error_code ec;
+    std::filesystem::create_directories(persistence_dir_, ec);
+    if (ec) return;
+    try {
+        const bool dictionary = writeAtomicFile(persistence_dir_ / "user.dict", [this](std::ostream &out) {
+            ime_->dict()->save(libime::PinyinDictionary::UserDict, out, libime::PinyinDictFormat::Binary);
+        });
+        const bool history = dictionary && writeAtomicFile(persistence_dir_ / "user.history", [this](std::ostream &out) {
+            ime_->model()->save(out);
+        });
+        const bool committed = history && writeAtomicFile(persistence_dir_ / kUserModelSchemaMarker, [](std::ostream &out) {
+            out << "2\n";
+        });
+        if (committed) dirty_ = false;
+    } catch (const std::exception &) {
+        // Keep the dirty state for the next deferred save, including on shutdown.
+    }
 }
 
 std::vector<Candidate> PinyinEngine::predict(const std::vector<std::string> &recentWords,
@@ -591,23 +592,26 @@ void PinyinEngine::loadUserModel() {
     const auto marker = persistence_dir_ / kUserModelSchemaMarker;
     const auto userDict = persistence_dir_ / "user.dict";
     const auto userHistory = persistence_dir_ / "user.history";
-    if (!std::filesystem::exists(marker)) {
+    std::error_code ec;
+    const bool hasMarker = std::filesystem::exists(marker, ec);
+    if (ec) return;
+    if (!hasMarker) {
         // Skip loading legacy v1 user.dict/user.history that stored unsegmented sentences
         // and single characters in UserDict; refreshUserLexicon rebuilds clean entries from user.db.
-        if (std::filesystem::exists(userDict) || std::filesystem::exists(userHistory)) {
+        if (std::filesystem::is_regular_file(userDict, ec) || std::filesystem::is_regular_file(userHistory, ec)) {
             dirty_ = true;
             migrated_from_legacy_ = true;
         }
         return;
     }
-    if (std::filesystem::exists(userDict)) {
+    if (std::filesystem::is_regular_file(userDict, ec)) {
         try {
             ime_->dict()->load(libime::PinyinDictionary::UserDict, userDict.c_str(),
                              libime::PinyinDictFormat::Binary);
         } catch (...) {
         }
     }
-    if (std::filesystem::exists(userHistory)) {
+    if (std::filesystem::is_regular_file(userHistory, ec)) {
         try {
             std::ifstream in(userHistory, std::ios::binary);
             if (in.is_open()) ime_->model()->load(in);

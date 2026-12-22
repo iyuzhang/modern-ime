@@ -162,6 +162,7 @@ if(BUILD_TESTING)
         tests/unit/language_core_test.cpp
         tests/unit/lexicon_backup_test.cpp
         tests/unit/lexicon_store_test.cpp
+        tests/unit/persistence_test.cpp
     )
     target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)
     modern_ime_target_defaults(modern-ime-tests)
