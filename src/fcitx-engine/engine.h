@@ -40,6 +40,13 @@ public:
         size_t cursor;
         size_t document_bytes;
     };
+    struct InlineCommit {
+        PreeditOrigin origin;
+        size_t byte_offset;
+        size_t cursor;
+        std::string preedit;
+        bool echoed = false;
+    };
     struct RawCommitKey {
         fcitx::Key key;
         int release_time = 0;
@@ -60,6 +67,7 @@ public:
     };
 
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }
+    bool hasInlineEcho() const { return inline_commit && inline_commit->echoed; }
     bool hasVisibleCandidates() const { return hasComposition() || prediction_active; }
     std::string digitHint() const;
     void discardPendingCommit() {
@@ -70,6 +78,7 @@ public:
     std::string buffer;
     std::optional<PreeditOrigin> preedit_origin;
     size_t unconfirmed_chinese_bytes = 0;
+    std::optional<InlineCommit> inline_commit;
     PinyinSession pinyin_session;
     size_t buffer_cursor = 0;
     std::string segmented_preedit;

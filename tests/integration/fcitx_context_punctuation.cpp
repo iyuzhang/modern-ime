@@ -2,6 +2,86 @@
 
 namespace modernime::test {
 
+void FcitxContextClient::checkInlineCommitEcho() {
+    const auto echo = [&](const QString &text, uint cursor, uint anchor) {
+        context("SetSurroundingText", {"", 0u, 0u});
+        type("nihao ");
+        expectSingleCommit("你好");
+        context("SetSurroundingText", {text, cursor, anchor});
+    };
+    echo("nihao", 2, 2);
+    require(key(FcitxKey_comma), "A previous inline preedit forced ASCII punctuation");
+    expectSingleCommit("，");
+    context("SetSurroundingText", {"你好，", 3u, 3u});
+    type("shijie ");
+    expectSingleCommit("世界");
+    context("SetSurroundingText", {"你好，shijie", 5u, 5u});
+    key(FcitxKey_period);
+    expectSingleCommit("。");
+
+    echo("nihao", 2, 2);
+    type("g");
+    context("SetSurroundingText", {"你好", 2u, 2u});
+    type("it ");
+    expectSingleCommit(" git ");
+
+    context("SetSurroundingText", {"git status ", 11u, 11u});
+    type("n");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("ihao ");
+    expectSingleCommit("你好");
+    context("SetSurroundingText", {"nihao", 2u, 2u});
+    type("g");
+    context("SetSurroundingText", {"你好", 2u, 2u});
+    type("it ");
+    expectSingleCommit(" git ");
+
+    context("SetSurroundingText", {"nihao", 2u, 2u});
+    type("s");
+    context("SetSurroundingText", {"你好，", 3u, 3u});
+    type("hijie ");
+    expectSingleCommit("世界");
+    context("SetSurroundingText", {"你好，shijie", 5u, 5u});
+    key(FcitxKey_period);
+    expectSingleCommit("。");
+
+    context("SetSurroundingText", {"你好世界", 4u, 4u});
+    type("z");
+    context("SetSurroundingText", {"你好世界", 2u, 2u});
+    type("hongguo ");
+    expectSingleCommit("中国");
+    context("SetSurroundingText", {"你好zhongguo", 4u, 4u});
+    key(FcitxKey_comma);
+    expectSingleCommit("，");
+
+    context("SetSurroundingText", {"你", 1u, 1u});
+    type("shijie ");
+    expectSingleCommit("世界");
+    context("SetSurroundingText", {"你shijie好", 3u, 3u});
+    key(FcitxKey_comma);
+    expectSingleCommit("，");
+
+    context("SetSurroundingText", {"你", 1u, 1u});
+    type("nihao ");
+    expectSingleCommit("你好");
+    context("SetSurroundingText", {"xnihao", 3u, 3u});
+    require(!key(FcitxKey_comma), "A different insertion offset matched an echoed preedit");
+
+    echo("nikey", 2, 2);
+    require(!key(FcitxKey_comma), "Unrelated ASCII text was treated as an echoed preedit");
+    echo("nihao", 3, 3);
+    require(!key(FcitxKey_comma), "A moved cursor kept the previous commit");
+    for (const auto reset : {FcitxKey_Left, FcitxKey_BackSpace, FcitxKey_Home, FcitxKey_Delete}) {
+        echo("nihao", 2, 2);
+        key(reset);
+        require(!key(FcitxKey_comma), "A cursor edit retained a stale preedit");
+    }
+    echo("nihao", 2, 2);
+    context("SetSurroundingText", {"nx", 2u, 2u});
+    require(!key(FcitxKey_comma), "A new surrounding text did not clear an echoed preedit");
+    context("SetSurroundingText", {"", 0u, 0u});
+}
+
 void FcitxContextClient::checkSmartPairs() {
     context("Reset");
     type("nihao(hello)");

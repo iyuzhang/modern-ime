@@ -21,6 +21,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkFocusAndModeChanges();
     checkInlinePreedit();
     checkDelayedCommit();
+    checkInlineCommitEcho();
     checkMixedCommands();
     checkClientReset();
     checkBatchedClientEdits();

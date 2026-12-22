@@ -661,6 +661,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
 
     if (current->buffer.empty() && !key.isLAZ() && !key.isUAZ()) {
         handleStandaloneKey(context, event);
+        current->inline_commit.reset();
         return;
     }
 

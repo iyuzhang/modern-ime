@@ -16,6 +16,7 @@ namespace {
 
 constexpr size_t kCandidatePageCount = 5;
 constexpr size_t kMaxRecentChineseWords = 3;
+constexpr size_t kMaxInlineEchoBytes = 128;
 
 std::string joinFullPinyin(const std::vector<CompositionState::SelectedSegment> &segments) {
     std::string result;
@@ -25,6 +26,24 @@ std::string joinFullPinyin(const std::vector<CompositionState::SelectedSegment> 
         result += segment.full_pinyin;
     }
     return result;
+}
+
+std::optional<CompositionState::InlineCommit> pendingInlineCommit(
+    fcitx::InputContext *context, const CompositionState &current, std::string_view text) {
+    // Remember only a short, non-private preedit until the next edit. Some clients
+    // report the new cursor against this string before acknowledging the committed text.
+    if (!current.preedit_origin || current.selected_text.size() + current.buffer.size() > kMaxInlineEchoBytes) {
+        return std::nullopt;
+    }
+    auto preedit = context->inputPanel().clientPreedit().toString();
+    if (preedit.empty()) return std::nullopt;
+    // Use the latest position here. A line change or punctuation before the first
+    // key can arrive while typing, separate from the original spacing decision.
+    const auto start = caretPosition(context);
+    if (!start) return std::nullopt;
+    const CompositionState::PreeditOrigin origin{start->cursor, context->surroundingText().text().size()};
+    return CompositionState::InlineCommit{origin, start->byte_offset, start->cursor + fcitx::utf8::length(text),
+                                           std::move(preedit)};
 }
 
 bool matchesRecentWords(std::string_view inserted, const std::vector<std::string> &recent) {
@@ -114,6 +133,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->voice_notice_timeout.reset();
     current->buffer.clear();
     current->preedit_origin.reset();
+    current->inline_commit.reset();
     current->unconfirmed_chinese_bytes = 0;
     current->pinyin_session.reset();
     current->buffer_cursor = 0;
@@ -146,8 +166,10 @@ void ModernEngine::insertIntoBuffer(fcitx::InputContext *context, const fcitx::K
     auto *current = state(context);
     if (!current->hasComposition() && hasCaret(context)) {
         const auto &surrounding = context->surroundingText();
-        current->preedit_origin = CompositionState::PreeditOrigin{surrounding.cursor(), surrounding.text().size()};
+        current->preedit_origin = current->hasInlineEcho() ? current->inline_commit->origin
+            : CompositionState::PreeditOrigin{surrounding.cursor(), surrounding.text().size()};
     }
+    current->inline_commit.reset();
     auto text = fcitx::Key::keySymToUTF8(key.sym());
     if (uppercaseLetter && text.size() == 1) {
         text.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(text.front())));
@@ -396,9 +418,12 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
 
     const bool endedAsciiWord = !isChinese && !text.empty() && std::isalpha(static_cast<unsigned char>(text.back()));
     const bool endedDigit = !isChinese && !text.empty() && std::isdigit(static_cast<unsigned char>(text.back()));
-    // GTK can move focus inside a commit handler and submit any remaining client preedit.
+    const bool trackChinese = suffix.empty() && !current->recent_chinese_words.empty();
+    auto pending = trackChinese ? pendingInlineCommit(context, *current, text) : std::nullopt;
+    // Clear the client preedit before a GTK commit handler can move focus and submit it again.
     clear(context);
-    if (suffix.empty() && !current->recent_chinese_words.empty()) current->unconfirmed_chinese_bytes = text.size();
+    if (trackChinese) current->unconfirmed_chinese_bytes = text.size();
+    current->inline_commit = std::move(pending);
     current->last_commit_was_ascii_word = suffix.empty() && endedAsciiWord;
     current->last_commit_was_digit = suffix.empty() && endedDigit;
     // Send a single commit to Wayland clients that retain only the final string per transaction.
@@ -441,7 +466,7 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.url = features.url;
     pctx.email = features.email;
     pctx.code_context = features.code_context;
-    const auto prevChar = characterBeforeCursor(context);
+    const auto prevChar = current->hasInlineEcho() ? fcitx::utf8::INVALID_CHAR : characterBeforeCursor(context);
     pctx.after_ascii_word = current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
     pctx.after_chinese_word = isHanChar(prevChar) ||
                               (prevChar == fcitx::utf8::INVALID_CHAR && !current->recent_chinese_words.empty());

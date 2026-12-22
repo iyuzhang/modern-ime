@@ -19,6 +19,16 @@ constexpr auto kContinuationTimeout = std::chrono::milliseconds(500);
 constexpr std::string_view kCodeSymbols = "._-/@:+#>=\\";
 constexpr std::string_view kUrlSymbols = "?&=%~!$'()*,;[]";
 
+bool echoesInlineCommit(const fcitx::InputContext *context, const CompositionState::InlineCommit &commit) {
+    if (!hasCaret(context)) return false;
+    const auto &surrounding = context->surroundingText();
+    const std::string_view text = surrounding.text();
+    if (surrounding.cursor() != commit.cursor) return false;
+    const auto start = caretPosition(context, kMaxContextScanBytes, commit.origin.cursor);
+    return start && start->byte_offset == commit.byte_offset &&
+           text.substr(start->byte_offset, commit.preedit.size()) == commit.preedit;
+}
+
 bool isPairEdit(char ch) {
     return (ch >= '0' && ch <= '9') || std::string_view(" .,:").find(ch) != std::string_view::npos;
 }
@@ -101,7 +111,17 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
 
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
-    if (!current->hasComposition()) current->unconfirmed_chinese_bytes = 0;
+    if (!current->hasComposition()) {
+        if (auto &commit = current->inline_commit; commit && echoesInlineCommit(context, *commit)) {
+            // A replaced selection or an omitted line suffix can change the reported
+            // document size. Keep the prefix position and rebase only the byte count.
+            commit->origin.document_bytes = context->surroundingText().text().size() - commit->preedit.size();
+            commit->echoed = true;
+        } else {
+            commit.reset();
+            current->unconfirmed_chinese_bytes = 0;
+        }
+    }
     confirmCommit(context, current->literal);
     auto &hint = current->interrupted_literal;
     if (!hint) return;
@@ -122,7 +142,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
         const char ch = text.front();
         const bool automatic = effectiveInputMode(current) == InputMode::Auto;
         const auto previous = characterBeforeCursor(context, position);
-        const bool prefix = automatic && !isHanChar(previous) &&
+        const bool prefix = automatic && !isHanChar(previous) && !current->hasInlineEcho() &&
                             std::string_view("/-@$").find(ch) != std::string_view::npos;
         // Allow ./ and ~/ at a word boundary without changing punctuation after Chinese.
         const bool pathStart = automatic && (ch == '.' || ch == '~') &&
@@ -149,6 +169,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     const auto key = event.key();
     auto &token = current->literal;
     if (key.isModifier()) return token.length != 0;
+    if (shortcutModifier) current->inline_commit.reset();
     if (shortcutModifier || (!current->hasComposition() && !key.isLAZ() && !key.isUAZ())) {
         current->unconfirmed_chinese_bytes = 0;
     }
@@ -166,6 +187,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
          key.check(FcitxKey_Tab) || key.check(FcitxKey_Escape) || key.check(FcitxKey_Delete) ||
          (!token.length && key.check(FcitxKey_BackSpace)))) {
         current->punctuation.resetPairs();
+        current->inline_commit.reset();
     }
     if (!token.length) {
         token.start.reset();

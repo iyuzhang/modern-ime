@@ -115,6 +115,7 @@ private:
     void checkCandidateRefresh();
     void checkInlinePreedit();
     void checkDelayedCommit();
+    void checkInlineCommitEcho();
     void checkSmartPairs();
     void checkDirectPairEdits();
     void checkFocusAndModeChanges();
