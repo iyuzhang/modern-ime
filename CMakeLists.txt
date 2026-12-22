@@ -257,6 +257,10 @@ if(BUILD_TESTING)
     set_tests_properties(modern-ime-settings-smoke PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 10)
+    add_test(NAME modern-ime-dictionary-installer-smoke
+        COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/run_dictionary_installer_smoke.sh
+            ${CMAKE_SOURCE_DIR}/tools/install-dictionary.sh)
+    set_tests_properties(modern-ime-dictionary-installer-smoke PROPERTIES TIMEOUT 25)
     add_test(NAME modern-ime-model-installer-smoke
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-settings> --smoke-test-model-installer
             ${CMAKE_SOURCE_DIR}/tests/fixtures/model-installer/modern-ime/install-voice-model.sh)

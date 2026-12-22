@@ -14,7 +14,7 @@ case "$pack" in
     bytes=35865725
     url="https://github.com/felixonmars/fcitx5-pinyin-zhwiki/releases/download/0.3.1/zhwiki-20261018.dict"
     expected_sha256="8213ca17acaffe3a3506cdfd1f26181104920047a7f80ef7045b1a961d352959"
-    label="中文维基百科词库 (~35 MB)"
+    label="中文维基百科词库 (~36 MB)"
     ;;
   web-slang)
     filename="web-slang-20261018.dict"
@@ -28,7 +28,7 @@ case "$pack" in
     bytes=2805434
     url="https://github.com/outloudvi/mw2fcitx/releases/download/20261024/moegirl.dict"
     expected_sha256="7aa49ebda9e6ce37d934bb47d33397ee358db5a1f8c0d141c13ad76526699abb"
-    label="萌娘百科词库 (~2.7 MB)"
+    label="萌娘百科词库 (~2.8 MB)"
     ;;
   *)
     printf 'Unsupported dictionary pack: %s (expected zhwiki, web-slang, or moegirl)\n' "$pack" >&2
@@ -38,6 +38,7 @@ esac
 
 target="$dict_root/$filename"
 temp_file=
+pending_backup=
 download_pid=
 
 cleanup() {
@@ -46,6 +47,7 @@ cleanup() {
     wait "$download_pid" 2>/dev/null || true
   fi
   if [[ -n $temp_file ]]; then rm -f -- "$temp_file"; fi
+  if [[ -n $pending_backup ]]; then rm -f -- "$pending_backup"; fi
 }
 
 verified() {
@@ -53,11 +55,42 @@ verified() {
      $(sha256sum < "$1") == "$expected_sha256  -" ]]
 }
 
-for dir in "$data_home" "$dict_root"; do
+prepare_directory() {
+  local dir=$1
   [[ ! -L $dir ]] && mkdir -p -- "$dir" && [[ -O $dir ]] && chmod 700 -- "$dir" || exit 5
-done
+}
+
+target_version() {
+  if [[ -L $target || ( -e $target && ! -f $target ) ]]; then return 1; fi
+  if [[ -f $target ]]; then stat -c '%d:%i:%s:%y:%z' -- "$target"; fi
+}
+
+publish() {
+  local version
+  version=$(target_version) || exit 5
+  [[ $version == "$original" ]] || exit 5
+  if [[ -n $original ]]; then
+    prepare_directory "$dict_root/backups"
+    pending_backup=$(mktemp "$dict_root/backups/$filename.XXXXXXXX") || exit 5
+    cp --reflink=auto -- "$target" "$pending_backup" || exit 5
+    cmp -s -- "$target" "$pending_backup" || exit 5
+    version=$(target_version) || exit 5
+    [[ $version == "$original" ]] || exit 5
+    pending_backup=
+    mv -fT -- "$temp_file" "$target" || exit 5
+  else
+    # Publish a new file without overwriting anything created during download.
+    ln -T -- "$temp_file" "$target" || exit 5
+    rm -f -- "$temp_file"
+  fi
+  temp_file=
+}
+
+prepare_directory "$data_home"
+prepare_directory "$dict_root"
 exec 9<"$dict_root"
 flock -n 9 || exit 3
+original=$(target_version) || exit 5
 if verified "$target"; then
   printf '词库 %s 已安装并通过 SHA-256 校验。\n' "$filename"
   exit 0
@@ -93,6 +126,5 @@ esac
 
 printf '正在校验 %s 的 SHA-256 完整性…\n' "$filename"
 verified "$temp_file" || exit 4
-mv -fT -- "$temp_file" "$target" || exit 5
-temp_file=
+publish
 printf '词库安装完成。\n'
