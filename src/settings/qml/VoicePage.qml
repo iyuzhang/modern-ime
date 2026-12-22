@@ -85,6 +85,8 @@ PageScroll {
             Layout.fillWidth: true
             text: page.hasMicrophone ? qsTr("蓝牙耳机若未出现，可在系统声音设置中切换到通话模式（HFP）。")
                   : qsTr("未检测到麦克风。请先在系统声音设置中启用设备，确认 pactl 可用后刷新。")
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             color: page.hasMicrophone ? "#a2b1cc" : "#f5d79c"
             font.pixelSize: 12
             wrapMode: Text.Wrap
@@ -111,6 +113,8 @@ PageScroll {
             visible: !!page.model
             Layout.fillWidth: true
             text: page.model ? page.model.description : ""
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             textFormat: Text.PlainText
             color: "#c7d4ea"
             font.pixelSize: 13
@@ -131,6 +135,8 @@ PageScroll {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("下载后校验 SHA-256。第三方普通话模型的权重许可尚未核实。")
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
                 color: "#a2b1cc"
                 font.pixelSize: 12
                 wrapMode: Text.Wrap

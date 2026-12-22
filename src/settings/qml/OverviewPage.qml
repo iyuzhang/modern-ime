@@ -120,6 +120,8 @@ PageScroll {
                 Text {
                     Layout.fillWidth: true
                     text: page.headline
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                     font.weight: Font.DemiBold
                     font.pixelSize: page.narrow ? 17 : 19
                     color: "#f4f7ff"
@@ -128,6 +130,8 @@ PageScroll {
                 Text {
                     Layout.fillWidth: true
                     text: page.hint
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     color: page.canEnable || page.waiting ? "#c3d5f2" : "#efd9c5"
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
@@ -137,6 +141,7 @@ PageScroll {
             DarkButton {
                 id: action
                 objectName: "setupAction"
+                Accessible.description: page.headline + "\n" + page.hint
                 Layout.minimumWidth: page.added ? Math.max(116, implicitWidth) : implicitWidth
                 accelerator: page.added ? "Alt+T" : ""
                 enabled: !settings.refreshing && !settings.saving && !startup.running
@@ -178,6 +183,8 @@ PageScroll {
                     return qsTr("打开 Fcitx5 配置，在「附加组件」中确认已启用 Modern IME。若列表中找不到它，请检查安装包和 Fcitx5 的版本。")
                 return qsTr("系统暂时无法读取输入法组。为保护已有配置，Modern IME 会等待当前组可用后再启用。")
             }
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             color: "#bccbe4"
             font.pixelSize: 13
             wrapMode: Text.Wrap

@@ -53,6 +53,7 @@ PageScroll {
             font.pixelSize: 13
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
         }
 
         ColumnLayout {
@@ -91,6 +92,7 @@ PageScroll {
                             font.weight: Font.Medium
                         }
                         Text {
+                            id: bindingHint
                             width: parent.width
                             text: modified ? qsTr("%1（默认 %2）").arg(binding.hint).arg(KeyNames.format(binding.fallback))
                                            : binding.hint
@@ -121,6 +123,7 @@ PageScroll {
                             Layout.preferredWidth: page.narrow ? 150 : 190
                             enabled: !settings.saving
                             Accessible.name: qsTr("%1，%2").arg(binding.title).arg(text)
+                            Accessible.description: bindingHint.text
                             implicitHeight: 32
                             variant: recording ? "primary" : "secondary"
                             text: recording ? qsTr("请按下新组合键…") : KeyNames.format(currentVal)
@@ -159,6 +162,8 @@ PageScroll {
                 model: actions.length
                 delegate: RowLayout {
                     readonly property var action: builtins.actions[index]
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: action.key + " · " + action.desc
                     Layout.fillWidth: true
                     spacing: 10
 

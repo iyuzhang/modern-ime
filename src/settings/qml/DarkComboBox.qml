@@ -5,6 +5,7 @@ ComboBox {
     id: control
     implicitHeight: 36
     hoverEnabled: true
+    Accessible.description: popup.visible && highlightedIndex >= 0 ? textAt(highlightedIndex) : displayText
     DarkToolTip {
         visible: control.hovered && control.contentItem.truncated
         text: control.displayText
@@ -40,11 +41,15 @@ ComboBox {
     }
 
     delegate: ItemDelegate {
+        id: option
         width: control.popup.width - 12
         height: 34
         highlighted: control.highlightedIndex === index
+        text: control.textRole && modelData[control.textRole] !== undefined ? modelData[control.textRole] : modelData
+        Accessible.name: text
+        Accessible.selected: highlighted
         contentItem: Text {
-            text: control.textRole ? (modelData[control.textRole] !== undefined ? modelData[control.textRole] : modelData) : modelData
+            text: option.text
             textFormat: Text.PlainText
             color: parent.highlighted ? "#ffffff" : "#dde5f4"
             font.pixelSize: 13
@@ -60,6 +65,7 @@ ComboBox {
     }
 
     popup: Popup {
+        onAboutToShow: contentItem.parent.Accessible.name = control.Accessible.name
         y: control.height + 4
         width: control.width
         implicitHeight: Math.min(contentItem.implicitHeight + 12, 260)

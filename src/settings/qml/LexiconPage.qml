@@ -11,7 +11,11 @@ PageScroll {
 
     function confirmDeletion(entryId, reading, output, blocked) {
         const detail = blocked ? qsTr("删除屏蔽记录后，输入法可再次推荐这个词。") : qsTr("将从个人词库中移除此项，系统词典不受影响。")
-        dialog.ask(qsTr("删除这条记录？"), detail, qsTr("确认删除"), true, function() { settings.deleteLexeme(entryId, reading, output) })
+        const target = reading + " → " + output
+        dialog.ask(qsTr("删除这条记录？"), detail + "\n\n" + target, qsTr("确认删除"), true, function() {
+            searchInput.forceActiveFocus(Qt.TabFocusReason)
+            settings.deleteLexeme(entryId, reading, output)
+        })
     }
 
     function addEntry() {
@@ -128,10 +132,20 @@ PageScroll {
                 id: searchInput
                 Layout.fillWidth: true
                 placeholderText: qsTr("搜索读音或输出文本")
+                Accessible.description: listHint.visible ? listHint.text : ""
                 onTextChanged: filterDelay.restart()
             }
             Text {
+                id: listHint
+                visible: settings.lexemes.length > 1
+                text: qsTr("↑ ↓ 选择词条，Tab 离开列表")
+                color: "#b7c5dd"
+                font.pixelSize: 12
+            }
+            Text {
                 text: qsTr("%1 条").arg(settings.lexemes.length)
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
                 color: "#a2b1cc"
                 font.pixelSize: 13
             }
@@ -140,6 +154,7 @@ PageScroll {
         LexiconList {
             narrow: page.narrow
             filtering: searchInput.text.length > 0
+            onRevealRequested: function(item) { page.reveal(item) }
             onConfirmDeletion: function(entryId, reading, output, blocked) {
                 page.confirmDeletion(entryId, reading, output, blocked)
             }
@@ -203,6 +218,8 @@ PageScroll {
             visible: settings.config.learn_from_input === false
             Layout.fillWidth: true
             text: page.learningHint
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             color: "#b9c9e4"
             font.pixelSize: 12
             wrapMode: Text.Wrap

@@ -73,11 +73,14 @@ ScrollView {
                     font.pixelSize: scroll.height < 510 ? 21 : 24
                     font.weight: Font.DemiBold
                     Accessible.role: Accessible.Heading
+                    Accessible.name: text
                 }
                 Text {
                     visible: scroll.pageSubtitle.length > 0
                     width: parent.width
                     text: scroll.pageSubtitle
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     color: "#a2b1cc"
                     font.pixelSize: 13
                     wrapMode: Text.Wrap

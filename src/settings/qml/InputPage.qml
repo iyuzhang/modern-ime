@@ -157,7 +157,7 @@ PageScroll {
                     from: 3
                     to: 9
                     suffix: qsTr("个")
-                    value: page.config.candidate_count || 7
+                    configuredValue: page.config.candidate_count || 7
                     onValueModified: function(v) { page.saveField("candidate_count", v) }
                 }
             }

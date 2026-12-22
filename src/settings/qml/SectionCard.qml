@@ -35,6 +35,8 @@ Rectangle {
                     visible: card.title.length > 0
                     Layout.fillWidth: true
                     text: card.title
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                     color: "#eef2fa"
                     font.pixelSize: 16
                     font.weight: Font.DemiBold
@@ -44,6 +46,8 @@ Rectangle {
                     visible: card.subtitle.length > 0
                     Layout.fillWidth: true
                     text: card.subtitle
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     color: "#a2b1cc"
                     font.pixelSize: 12
                     wrapMode: Text.Wrap

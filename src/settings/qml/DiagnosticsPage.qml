@@ -35,6 +35,8 @@ PageScroll {
         required property string label
         required property string value
         property string tone: "normal"
+        Accessible.role: Accessible.StaticText
+        Accessible.name: label + " · " + value
 
         Layout.fillWidth: true
         spacing: 12

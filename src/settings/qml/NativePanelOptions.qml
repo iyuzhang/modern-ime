@@ -54,6 +54,8 @@ RowLayout {
     Text {
         Layout.fillWidth: true
         text: qsTr("Fcitx5 原生面板不会自动采用下方主题。")
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
         color: "#f5ce83"
         font.pixelSize: 13
         wrapMode: Text.Wrap

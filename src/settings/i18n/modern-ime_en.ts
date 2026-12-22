@@ -1145,6 +1145,10 @@
         <translation>Insert variable %1</translation>
     </message>
     <message>
+        <source>↑ ↓ 选择词条，Tab 离开列表</source>
+        <translation>↑ ↓ to select, Tab to leave</translation>
+    </message>
+    <message>
         <source>搜索读音或输出文本</source>
         <translation>Search triggers or output</translation>
     </message>

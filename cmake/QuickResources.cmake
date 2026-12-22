@@ -23,6 +23,7 @@ set(settings_qml
     src/settings/qml/InstallStatus.qml
     src/settings/qml/LexiconList.qml
     src/settings/qml/LexiconPage.qml
+    src/settings/qml/ModalPopup.qml
     src/settings/qml/NativePanelOptions.qml
     src/settings/qml/NavIcon.qml
     src/settings/qml/Navigation.qml

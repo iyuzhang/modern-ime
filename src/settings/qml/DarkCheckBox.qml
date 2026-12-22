@@ -15,6 +15,13 @@ CheckBox {
         elide: Text.ElideRight
     }
 
+    background: Rectangle {
+        radius: 6
+        color: "transparent"
+        border.color: "#93baff"
+        border.width: control.visualFocus ? 2 : 0
+    }
+
     indicator: Rectangle {
         implicitWidth: 18
         implicitHeight: 18

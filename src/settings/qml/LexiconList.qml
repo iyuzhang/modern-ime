@@ -6,6 +6,7 @@ Rectangle {
     id: page
     required property bool narrow
     required property bool filtering
+    signal revealRequested(var item)
     signal confirmDeletion(var entryId, string reading, string output, bool blocked)
 
     function kindLabel(item) {
@@ -60,6 +61,16 @@ Rectangle {
                 anchors.fill: parent
                 clip: true
                 model: settings.lexemes
+                readonly property int rowHeight: 40
+                highlightMoveDuration: 0
+                keyNavigationEnabled: false
+
+                function focusRow(index) {
+                    currentIndex = Math.max(0, Math.min(count - 1, index))
+                    positionViewAtIndex(currentIndex, ListView.Contain)
+                    if (currentItem) currentItem.focusAction()
+                }
+
                 ScrollBar.vertical: ScrollBar {
                     visible: size < 1
                     policy: ScrollBar.AsNeeded
@@ -67,9 +78,11 @@ Rectangle {
                     background: Item {}
                 }
                 delegate: Rectangle {
+                    function focusAction() { removeButton.forceActiveFocus(Qt.TabFocusReason) }
+
                     width: lexemeList.width
-                    height: 40
-                    color: index % 2 === 1 ? "#161c27" : "transparent"
+                    height: lexemeList.rowHeight
+                    color: removeButton.visualFocus ? "#243a61" : (index % 2 === 1 ? "#161c27" : "transparent")
 
                     RowLayout {
                         anchors.fill: parent
@@ -79,7 +92,7 @@ Rectangle {
 
                         Text {
                             Layout.preferredWidth: page.narrow ? 104 : 160
-                            text: modelData.reading
+                            text: modelData.reading.replace(/[\r\n\u2028\u2029]+/g, " ↵ ")
                             textFormat: Text.PlainText
                             color: "#b7c5dd"
                             font.pixelSize: 13
@@ -87,7 +100,7 @@ Rectangle {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: modelData.output
+                            text: modelData.output.replace(/[\r\n\u2028\u2029]+/g, " ↵ ")
                             textFormat: Text.PlainText
                             color: "#f2f6ff"
                             font.pixelSize: 13
@@ -107,6 +120,7 @@ Rectangle {
                             }
                         }
                         DarkButton {
+                            id: removeButton
                             Layout.preferredWidth: 64
                             implicitHeight: 28
                             leftPadding: 8
@@ -115,6 +129,28 @@ Rectangle {
                             variant: "ghost"
                             enabled: !settings.saving
                             Accessible.name: qsTr("删除第 %1 条词条").arg(index + 1)
+                            Accessible.description: modelData.reading + " → " + modelData.output + " · " + page.kindLabel(modelData)
+                            activeFocusOnTab: index === lexemeList.currentIndex
+                            onActiveFocusChanged: {
+                                if (!activeFocus) return
+                                lexemeList.currentIndex = index
+                                lexemeList.positionViewAtIndex(index, ListView.Contain)
+                            }
+                            onVisualFocusChanged: if (visualFocus) page.revealRequested(page)
+                            Keys.onPressed: function(event) {
+                                if (event.modifiers !== Qt.NoModifier) return
+                                const pageRows = Math.max(1, Math.floor(lexemeList.height / lexemeList.rowHeight))
+                                switch (event.key) {
+                                case Qt.Key_Up: lexemeList.focusRow(index - 1); break
+                                case Qt.Key_Down: lexemeList.focusRow(index + 1); break
+                                case Qt.Key_Home: lexemeList.focusRow(0); break
+                                case Qt.Key_End: lexemeList.focusRow(lexemeList.count - 1); break
+                                case Qt.Key_PageUp: lexemeList.focusRow(index - pageRows); break
+                                case Qt.Key_PageDown: lexemeList.focusRow(index + pageRows); break
+                                default: return
+                                }
+                                event.accepted = true
+                            }
                             onClicked: page.confirmDeletion(modelData.id, modelData.reading, modelData.output, modelData.blocked)
                         }
                     }
@@ -123,6 +159,8 @@ Rectangle {
 
             Text {
                 visible: settings.lexemes.length === 0
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
                 anchors.centerIn: parent
                 text: page.filtering ? qsTr("没有匹配的词条") :
                       (settings.config.learn_from_input === false ? qsTr("可在上方手动添加词条。")

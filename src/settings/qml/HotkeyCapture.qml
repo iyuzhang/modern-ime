@@ -3,8 +3,10 @@ import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import "KeyNames.js" as KeyNames
 
-Popup {
+ModalPopup {
     id: popup
+    accessibleTitle: title
+    accessibleMessage: help.text
     property string title: ""
     property string field: ""
     property string message: ""
@@ -51,16 +53,9 @@ Popup {
         settings.saveConfig(update)
     }
 
-    parent: Overlay.overlay
-    anchors.centerIn: parent
     width: Math.min(440, parent ? parent.width - 36 : 440)
-    padding: 22
-    modal: true
-    focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: prompt.forceActiveFocus()
-
-    Overlay.modal: Rectangle { color: "#a600050e" }
 
     Connections {
         target: settings
@@ -71,12 +66,6 @@ Popup {
         }
     }
 
-    background: Rectangle {
-        radius: 14
-        color: "#1b2230"
-        border.color: "#425375"
-    }
-
     contentItem: ColumnLayout {
         id: prompt
         spacing: 14
@@ -85,12 +74,17 @@ Popup {
         Text {
             Layout.fillWidth: true
             text: popup.title
+            Accessible.role: Accessible.Heading
+            Accessible.name: text
             color: "#f2f6ff"
             font.pixelSize: 18
             font.weight: Font.DemiBold
         }
         Text {
             Layout.fillWidth: true
+            id: help
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             text: qsTr("直接按下新组合键即可保存。按 Esc 取消录入。")
             color: "#c4d1e9"
             font.pixelSize: 14
@@ -100,6 +94,8 @@ Popup {
             visible: popup.message.length > 0
             Layout.fillWidth: true
             text: popup.message
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
             color: "#ffa3ad"
             font.pixelSize: 13
             wrapMode: Text.Wrap

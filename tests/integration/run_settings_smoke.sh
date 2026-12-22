@@ -145,6 +145,18 @@ cmp "$backup" "$root/verified.json"
 keys alt+i Tab space
 wait_for '"output":"你好"' service ListLexemes typed
 
+for letter in a b c d e f g h; do
+    service UpsertLexeme "{\"reading\":\"row$letter\",\"output\":\"sample$letter\",\"kind\":\"manual\"}" >/dev/null
+done
+wait_for '"output":"sampleb"' service ListLexemes rowb
+keys alt+3 ctrl+f
+xdotool type --delay 20 row
+sleep 0.35
+keys Tab End Up space Escape space Tab space
+wait_for '"entries":[]' service ListLexemes rowb
+[[ $(service ListLexemes rowa) == *'"output":"samplea"'* ]]
+[[ $(service ListLexemes rowc) == *'"output":"samplec"'* ]]
+
 config="$XDG_CONFIG_HOME/modern-ime/config.json"
 mv "$config" "$config.saved"
 mkdir "$config"
@@ -161,10 +173,10 @@ wait_for '"input_mode":"chinese"' service GetConfig
 keys alt+2 Tab Tab Tab Tab Tab Tab space
 wait_for '"shift_tap_toggle":false' service GetConfig
 
-keys alt+6 Tab Tab Tab Tab Tab space
+keys alt+6 Tab Tab Tab Tab Tab space Escape space
 keys a shift+a space ctrl+shift+f
 sleep 0.2
 keys ctrl+shift+k
 wait_for '"voice_hotkey":"Control+Shift+K"' service GetConfig
 if grep -q 'qrc:/qml/' "$root/settings.log"; then exit 1; fi
-printf 'Verified scaled settings, first use, trial typing, redaction, backup, failed-save recovery and shortcut capture.\n'
+printf 'Verified scaled settings, first use, trial typing, dictionary keyboard navigation, redaction, backup, failed-save recovery and shortcut capture.\n'

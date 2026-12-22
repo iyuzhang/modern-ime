@@ -37,6 +37,7 @@ Item {
                 font.pixelSize: 24
                 font.weight: Font.DemiBold
                 Accessible.role: Accessible.Heading
+                Accessible.name: text
             }
             SegmentedControl {
                 model: [qsTr("候选窗主题"), qsTr("布局与动效")]
@@ -128,7 +129,7 @@ Item {
                         from: 12
                         to: 32
                         suffix: "px"
-                        value: page.config.font_size || 15
+                        configuredValue: page.config.font_size || 15
                         onValueModified: function(v) { page.saveField("font_size", v) }
                     }
                 }
@@ -141,7 +142,7 @@ Item {
                         from: 0
                         to: 32
                         suffix: "px"
-                        value: page.config.corner_radius || 0
+                        configuredValue: page.config.corner_radius || 0
                         onValueModified: function(v) { page.saveField("corner_radius", v) }
                     }
                 }
@@ -154,7 +155,7 @@ Item {
                         from: 65
                         to: 100
                         suffix: "%"
-                        value: page.config.opacity || 96
+                        configuredValue: page.config.opacity || 96
                         onValueModified: function(v) { page.saveField("opacity", v) }
                     }
                 }

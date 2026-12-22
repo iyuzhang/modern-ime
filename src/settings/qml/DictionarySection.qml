@@ -142,6 +142,8 @@ SectionCard {
                                 id: installedText
                                 anchors.centerIn: parent
                                 text: local ? qsTr("本地已有") : qsTr("系统已有")
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: pack.name + " · " + text
                                 color: "#5fd19d"
                                 font.pixelSize: 12
                                 font.weight: Font.Medium
@@ -157,6 +159,7 @@ SectionCard {
                             variant: local ? "ghost" : "primary"
                             text: local ? qsTr("校验与修复") : qsTr("安装")
                             Accessible.name: qsTr("%1 · %2").arg(text).arg(pack.name)
+                            Accessible.description: pack.desc + " · " + pack.size
                             onClicked: section.confirmInstall(pack, local)
                         }
                     }
@@ -215,6 +218,8 @@ SectionCard {
                         Text {
                             anchors.centerIn: parent
                             text: modelData.source === "user" ? qsTr("用户扩展") : (modelData.source === "fcitx5" ? qsTr("Fcitx5 共享") : qsTr("系统内置"))
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: section.displayFilename(modelData.name) + " · " + text + " · " + section.formatSize(modelData.size_kb)
                             color: modelData.source === "user" ? "#7be0ad" : "#8eb4ed"
                             font.pixelSize: 12
                         }
@@ -246,5 +251,7 @@ SectionCard {
         font.pixelSize: 12
         textFormat: Text.PlainText
         text: qsTr("手动将 .dict 或 .txt 放到以下目录后，点击「重新加载」。\n") + settings.userDictDir
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
     }
 }

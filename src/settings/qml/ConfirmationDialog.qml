@@ -2,8 +2,10 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 
-Popup {
+ModalPopup {
     id: dialog
+    accessibleTitle: heading
+    accessibleMessage: description
     property string heading
     property string description
     property string actionLabel
@@ -23,27 +25,14 @@ Popup {
         open()
     }
 
-    parent: Overlay.overlay
-    anchors.centerIn: parent
     width: Math.min(464, parent ? parent.width - 36 : 464)
     height: Math.min(implicitHeight, parent ? parent.height - 24 : implicitHeight)
-    padding: 22
-    modal: true
-    focus: true
     closePolicy: Popup.CloseOnEscape
     onOpened: {
         body.contentY = 0
         cancel.forceActiveFocus(Qt.TabFocusReason)
     }
     onClosed: confirmAction = null
-
-    Overlay.modal: Rectangle { color: "#a600050e" }
-
-    background: Rectangle {
-        radius: 14
-        color: "#1b2230"
-        border.color: "#425375"
-    }
 
     contentItem: ColumnLayout {
         spacing: 14
@@ -71,6 +60,7 @@ Popup {
             text: dialog.heading
             textFormat: Text.PlainText
             Accessible.role: Accessible.Heading
+            Accessible.name: text
             color: "#f2f6ff"
             font.pixelSize: 18
             font.weight: Font.DemiBold
@@ -92,6 +82,8 @@ Popup {
                 id: message
                 width: Math.max(0, body.width - 10)
                 text: dialog.description
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
                 textFormat: Text.PlainText
                 color: "#c4d1e9"
                 font.pixelSize: 14

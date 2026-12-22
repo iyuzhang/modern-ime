@@ -42,6 +42,8 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             text: status.message
+            Accessible.role: status.failed ? Accessible.AlertMessage : Accessible.StaticText
+            Accessible.name: text
             textFormat: Text.PlainText
             color: status.failed ? "#ffd2d6" : (status.running ? "#b6cfff" : "#7ee0b0")
             font.pixelSize: 13
