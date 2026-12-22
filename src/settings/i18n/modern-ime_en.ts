@@ -55,14 +55,6 @@
         <source>背景不透明度</source>
         <translation>Opacity</translation>
     </message>
-    <message>
-        <source>当前使用 Fcitx5 原生面板。主题仅适用于 Modern 候选窗。</source>
-        <translation>The native Fcitx 5 panel is active. Themes apply only to the Modern candidate window.</translation>
-    </message>
-    <message>
-        <source>更改显示方式</source>
-        <translation>Change panel</translation>
-    </message>
 </context>
 <context>
     <name>CandidatePreview</name>
@@ -1203,6 +1195,77 @@
     </message>
 </context>
 <context>
+    <name>NativePanelOptions</name>
+    <message>
+        <source>为 Fcitx5 经典用户界面创建一份独立配色。仅导出颜色，不包含动画和角色图案。</source>
+        <translation>Modern IME will create a separate color scheme for the Fcitx 5 Classic User Interface. Animations and mascots are excluded.</translation>
+    </message>
+    <message>
+        <source>导出不会自动切换主题。在 Fcitx 中手动选用后，共用这个面板的其他输入法也会使用该配色。</source>
+        <translation>Exporting leaves your theme unchanged. If you select the new theme in Fcitx, other input methods that share this panel will use it too.</translation>
+    </message>
+    <message>
+        <source>导出「%1」的配色？</source>
+        <translation>Export colors from %1?</translation>
+    </message>
+    <message>
+        <source>导出配色</source>
+        <translation>Export colors</translation>
+    </message>
+    <message>
+        <source>主题目录</source>
+        <translation>Theme folder</translation>
+    </message>
+    <message>
+        <source>配色已导出</source>
+        <translation>Colors exported</translation>
+    </message>
+    <message>
+        <source>已存在相同配色</source>
+        <translation>Colors already exported</translation>
+    </message>
+    <message>
+        <source>Fcitx 设置未更改。打开 Fcitx 配置，进入「附加组件」→「经典用户界面」→「主题」，选择「%1」。</source>
+        <translation>Your Fcitx settings are unchanged. In Fcitx Configuration, go to Addons → Classic User Interface → Theme and select “%1”.</translation>
+    </message>
+    <message>
+        <source>打开 Fcitx 配置</source>
+        <translation>Open Fcitx Configuration</translation>
+    </message>
+    <message>
+        <source>未能导出配色</source>
+        <translation>Export failed</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Fcitx5 原生面板不会自动采用下方主题。</source>
+        <translation>The native Fcitx 5 panel doesn’t apply themes from this preview automatically.</translation>
+    </message>
+    <message>
+        <source>更改显示方式</source>
+        <translation>Change panel</translation>
+    </message>
+    <message>
+        <source>导出配色…</source>
+        <translation>Export colors…</translation>
+    </message>
+    <message>
+        <source>目标路径已存在，未覆盖任何文件。请核对目录，或选择其他配色。</source>
+        <translation>The target path already exists. Nothing was overwritten. Check the folder or choose a different color scheme.</translation>
+    </message>
+    <message>
+        <source>主题目录已被占用</source>
+        <translation>Theme folder already in use</translation>
+    </message>
+    <message>
+        <source>请检查写入权限和可用空间，并确认 fcitx5 和 themes 目录不是符号链接。</source>
+        <translation>Check write permissions and free space. Make sure the fcitx5 and themes folders are not symbolic links.</translation>
+    </message>
+</context>
+<context>
     <name>Navigation</name>
     <message>
         <source>概览</source>
@@ -1957,6 +2020,10 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>未移除。文件可能已更改或正在使用，请核对最新列表后再试。</source>
         <translation>Dictionary not removed. The file may have changed or be in use. Check the updated list and try again.</translation>
+    </message>
+    <message>
+        <source>未能打开 Fcitx 配置，请安装 fcitx5-config-qt 后重试。</source>
+        <translation>Couldn’t open Fcitx Configuration. Install fcitx5-config-qt and try again.</translation>
     </message>
 </context>
 <context>

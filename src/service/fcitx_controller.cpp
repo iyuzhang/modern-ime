@@ -1,5 +1,7 @@
 #include "service/fcitx_controller.h"
 
+#include "contracts/fcitx_bus.h"
+
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -81,7 +83,7 @@ bool Group::containsModernIme() const {
 
 Controller::Controller() {
     if (!bus_.interface()) return;
-    const auto owner = bus_.interface()->serviceOwner(QStringLiteral("org.fcitx.Fcitx5"));
+    const auto owner = bus_.interface()->serviceOwner(fcitxbus::kService);
     if (owner.isValid()) owner_ = owner.value();
 }
 
@@ -129,9 +131,7 @@ void Controller::reload() const {
 }
 
 QDBusMessage Controller::request(const QString &method, const QVariantList &args) const {
-    auto message = QDBusMessage::createMethodCall(owner_, QStringLiteral("/controller"),
-                                                  QStringLiteral("org.fcitx.Fcitx.Controller1"), method);
-    message.setAutoStartService(false);
+    auto message = fcitxbus::controllerCall(method, owner_);
     message.setArguments(args);
     return message;
 }

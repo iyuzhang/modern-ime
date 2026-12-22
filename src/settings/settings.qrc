@@ -4,6 +4,7 @@
     <file alias="qml/CandidateWindow.qml">../candidate-ui/qml/CandidateWindow.qml</file>
     <file alias="qml/CandidateEntries.qml">../candidate-ui/qml/CandidateEntries.qml</file>
     <file>qml/AppearancePage.qml</file>
+    <file>qml/NativePanelOptions.qml</file>
     <file>qml/CandidatePreview.qml</file>
     <file>qml/ThemePicker.qml</file>
     <file>qml/ConfirmationDialog.qml</file>

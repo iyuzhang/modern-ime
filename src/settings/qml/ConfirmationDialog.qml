@@ -130,6 +130,7 @@ Popup {
                 onClicked: dialog.close()
             }
             DarkButton {
+                visible: dialog.actionLabel.length > 0
                 text: dialog.actionLabel
                 variant: dialog.danger ? "danger" : "primary"
                 onClicked: {

@@ -61,6 +61,8 @@ public slots:
     void repairFcitx();
     void switchForTyping();
     void checkInputMethod();
+    QVariantMap exportFcitxTheme(const QVariantMap &theme);
+    void openFcitxSettings();
     void copyDiagnostics();
     void searchLexemes(const QString &query);
     void addLexeme(const QString &reading, const QString &output, bool pinned);

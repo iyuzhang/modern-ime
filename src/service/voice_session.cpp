@@ -1,5 +1,6 @@
 #include "service/service.h"
 
+#include "contracts/fcitx_bus.h"
 #include "contracts/logging.h"
 #include "contracts/voice_model.h"
 
@@ -244,7 +245,7 @@ namespace {
 
 bool isFcitxProcess(const QString &sender) {
     auto *bus = QDBusConnection::sessionBus().interface();
-    const auto fcitx = bus->servicePid(QStringLiteral("org.fcitx.Fcitx5"));
+    const auto fcitx = bus->servicePid(fcitxbus::kService);
     const auto caller = bus->servicePid(sender);
     return fcitx.isValid() && caller.isValid() && fcitx.value() == caller.value();
 }

@@ -1,6 +1,7 @@
 #include "settings/settings_controller.h"
 
 #include "contracts/contracts.h"
+#include "contracts/fcitx_bus.h"
 #include "contracts/voice_model.h"
 
 #include <QClipboard>
@@ -19,19 +20,11 @@ namespace {
 
 const auto serviceName = QStringLiteral("org.modernime.Service1");
 const auto servicePath = QStringLiteral("/org/modernime/Service1");
-const auto fcitxName = QStringLiteral("org.fcitx.Fcitx5");
-const auto fcitxController = QStringLiteral("org.fcitx.Fcitx.Controller1");
 
 QVariantMap parseSnapshot(const QVariant &reply) {
     const auto object = QJsonDocument::fromJson(reply.toString().toUtf8()).object();
     if (object.value(QStringLiteral("protocol_version")).toInt() != static_cast<int>(kProtocolVersion)) return {};
     return object.toVariantMap();
-}
-
-QDBusMessage fcitxCall(const QString &method) {
-    auto message = QDBusMessage::createMethodCall(fcitxName, QStringLiteral("/controller"), fcitxController, method);
-    message.setAutoStartService(false);
-    return message;
 }
 
 } // namespace
@@ -134,53 +127,6 @@ void SettingsController::saveConfig(const QVariantMap &updates) {
     });
 }
 
-void SettingsController::repairFcitx() {
-    submit(QStringLiteral("RepairFcitx"), {}, [this](const QVariant &reply) {
-        if (!reply.isValid()) return;
-        const bool ok = reply.toBool();
-        emit notification(ok ? tr("已加入当前输入法组。现在可以切换并试打。")
-                             : tr("启用失败。请在「诊断」检查 Fcitx5 和当前输入法组。"), !ok);
-        refresh();
-    });
-}
-
-void SettingsController::switchForTyping() { queryInputMethod(true); }
-
-void SettingsController::checkInputMethod() {
-    if (!checking_input_method_ && !refreshing_) queryInputMethod(false);
-}
-
-void SettingsController::queryInputMethod(bool switchToModernIme) {
-    const auto *window = QGuiApplication::focusWindow();
-    if (!connected() || !window || !diagnostics_.value(QStringLiteral("profile_contains_modernime")).toBool()) return;
-
-    auto bus = QDBusConnection::sessionBus();
-    if (switchToModernIme) {
-        auto message = fcitxCall(QStringLiteral("SetCurrentIM"));
-        message << QStringLiteral("modernime");
-        bus.send(message);
-    }
-
-    // A switch supersedes a pending check. Fcitx reports the most recently focused input context.
-    const auto id = ++input_method_request_;
-    checking_input_method_ = true;
-    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(fcitxCall(QStringLiteral("CurrentInputMethod")), 2'000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, id, window, switchToModernIme] {
-        watcher->deleteLater();
-        if (id != input_method_request_) return;
-        checking_input_method_ = false;
-        if (!connected() || window != QGuiApplication::focusWindow()) return;
-        const bool active = watcher->reply().arguments().value(0).toString() == QStringLiteral("modernime");
-        if (switchToModernIme && !active) {
-            emit notification(tr("未能自动切换，请在 Fcitx5 菜单中选择 Modern 输入法。"), true);
-        }
-        const auto key = QStringLiteral("fcitx_active");
-        if (diagnostics_.value(key) == active) return;
-        diagnostics_.insert(key, active);
-        emit statusChanged();
-    });
-}
-
 void SettingsController::copyDiagnostics() {
     if (!connected()) return;
     QJsonObject report{{QStringLiteral("settings_version"), QGuiApplication::applicationVersion()},
@@ -203,10 +149,10 @@ void SettingsController::copyDiagnostics() {
 void SettingsController::watchServices() {
     auto bus = QDBusConnection::sessionBus();
     auto *watcher = new QDBusServiceWatcher(serviceName, bus, QDBusServiceWatcher::WatchForOwnerChange, this);
-    watcher->addWatchedService(fcitxName);
+    watcher->addWatchedService(fcitxbus::kService);
     connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
             [this](const QString &name, const QString &oldOwner, const QString &newOwner) {
-                if (name == fcitxName) return onFcitxChanged();
+                if (name == fcitxbus::kService) return onFcitxChanged();
                 if (!oldOwner.isEmpty()) disconnectService();
                 if (!newOwner.isEmpty() && !refreshing_) refresh();
             });
@@ -216,7 +162,7 @@ void SettingsController::watchServices() {
                 this, SLOT(onLexiconChanged()));
     bus.connect(serviceName, servicePath, serviceName, QStringLiteral("DictionariesChanged"),
                 this, SLOT(refreshDictionaries()));
-    bus.connect(fcitxName, QStringLiteral("/controller"), fcitxController, QStringLiteral("InputMethodGroupsChanged"),
+    bus.connect(fcitxbus::kService, fcitxbus::kPath, fcitxbus::kInterface, QStringLiteral("InputMethodGroupsChanged"),
                 this, SLOT(onFcitxChanged()));
 }
 

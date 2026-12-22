@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="fcitx5/classic-theme.conf.in">../../data/fcitx5/classic-theme.conf.in</file>
+  </qresource>
+</RCC>

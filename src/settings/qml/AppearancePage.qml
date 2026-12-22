@@ -45,22 +45,10 @@ Item {
             }
         }
 
-        RowLayout {
-            visible: page.nativePanel
-            Layout.fillWidth: true
-            spacing: 12
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("当前使用 Fcitx5 原生面板。主题仅适用于 Modern 候选窗。")
-                color: "#f5ce83"
-                font.pixelSize: 13
-                wrapMode: Text.Wrap
-            }
-            DarkButton {
-                text: qsTr("更改显示方式")
-                implicitHeight: 32
-                onClicked: page.openDisplaySettings()
-            }
+        NativePanelOptions {
+            available: page.visible && page.nativePanel
+            themeData: page.activeTheme
+            onOpenDisplaySettings: page.openDisplaySettings()
         }
 
         CandidatePreview {

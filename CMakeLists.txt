@@ -149,6 +149,9 @@ modern_ime_target_defaults(modern-ime-candidate-ui)
 add_executable(modern-ime-settings
     src/settings/main.cpp
     src/settings/settings_controller.cpp
+    src/settings/settings_controller_fcitx.cpp
+    src/settings/classic_theme.cpp
+    src/settings/classic_theme.qrc
     src/settings/settings_controller_lexicon.cpp
     src/settings/settings_controller_installer.cpp
     src/settings/settings.qrc
@@ -220,6 +223,14 @@ if(BUILD_TESTING)
     target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)
     modern_ime_target_defaults(modern-ime-tests)
     add_test(NAME modern-ime-unit COMMAND modern-ime-tests)
+
+    add_executable(modern-ime-fcitx-theme-smoke
+        tests/integration/fcitx_theme_smoke.cpp src/settings/classic_theme.cpp src/settings/classic_theme.qrc)
+    target_include_directories(modern-ime-fcitx-theme-smoke PRIVATE src)
+    target_link_libraries(modern-ime-fcitx-theme-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml)
+    modern_ime_target_defaults(modern-ime-fcitx-theme-smoke)
+    add_test(NAME modern-ime-fcitx-theme-smoke
+        COMMAND modern-ime-fcitx-theme-smoke ${CMAKE_SOURCE_DIR}/src/shared/CandidateThemes.js)
 
     add_executable(modern-ime-fcitx-client-smoke tests/integration/fcitx_client_smoke.cpp)
     target_link_libraries(modern-ime-fcitx-client-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
