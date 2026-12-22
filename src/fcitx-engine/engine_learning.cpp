@@ -187,7 +187,7 @@ bool ModernEngine::forgetCandidateAt(fcitx::InputContext *context,
     language_.forgetInMemory(current->buffer, candidate->full_pinyin, canonical);
     recordForgetToService(current->buffer, canonical);
     scheduleUserModelSave();
-    update(context, false);
+    update(context);
     return true;
 }
 

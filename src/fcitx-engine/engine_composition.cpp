@@ -233,11 +233,11 @@ bool ModernEngine::movePreeditCursor(fcitx::InputContext *context, int delta, bo
     }
     if (target == current->buffer_cursor) return true;
     current->buffer_cursor = target;
-    update(context, false);
+    update(context);
     return true;
 }
 
-void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
+void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
     auto *current = state(context);
     current->prediction_active = false;
     if (current->buffer_cursor > current->buffer.size()) current->buffer_cursor = current->buffer.size();
@@ -247,11 +247,15 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
     const size_t limit = static_cast<size_t>(current->candidate_page_size) * kCandidatePageCount;
     auto queried = language_.query(current->buffer, limit, features, current->single_char_only,
                                     &current->pinyin_session);
+    // Preserve navigation across unrelated refreshes, including a deliberate
+    // return to the first candidate. A changed ranking needs fresh shortcuts.
+    const bool keepSelection = reason == UpdateReason::Refresh && current->digit_action == DigitAction::Select &&
+                               current->candidates == queried.candidates;
     current->syllable_boundaries = std::move(queried.syllable_boundaries);
     current->candidates = std::move(queried.candidates);
     current->segmented_preedit = queried.segmented_preedit.empty() ? current->buffer : std::move(queried.segmented_preedit);
 
-    if (allowAutoCommit && current->selected_text.empty() &&
+    if (reason == UpdateReason::Typing && current->selected_text.empty() &&
         language_.shouldAutoCommitLiteral(current->buffer, features, current->candidates)) {
         const auto start = insertionPoint(context, *current, kMaxLiteralScanBytes);
         auto text = language_.normalizeForCommit(current->buffer);
@@ -268,10 +272,10 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
     const auto *recommended = current->candidates.empty() ? nullptr : &current->candidates.front();
     current->digit_action = language_.digitAction(current->buffer, features, recommended);
     const bool editing = current->buffer_cursor < current->buffer.size() || !current->selected_text.empty();
-    if (current->single_char_only || (editing && current->digit_action == DigitAction::AppendLiteral)) {
+    if (keepSelection || current->single_char_only || (editing && current->digit_action == DigitAction::AppendLiteral)) {
         current->digit_action = DigitAction::Select;
     }
-    renderCandidates(context);
+    renderCandidates(context, keepSelection);
 }
 
 void ModernEngine::selectCandidate(fcitx::InputContext *context, Candidate candidate, size_t globalIndex) {

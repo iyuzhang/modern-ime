@@ -256,7 +256,7 @@ void ModernEngine::handleLearningReset() {
         current->recent_chinese_words.clear();
         current->last_chinese_full_pinyin.clear();
         if (current->prediction_active) dismissPredictions(context);
-        if (current->hasComposition() && context->hasFocus()) update(context);
+        if (current->hasComposition() && context->hasFocus()) update(context, UpdateReason::Refresh);
         return true;
     });
 }
@@ -320,14 +320,20 @@ void ModernEngine::reloadConfig() {
         applyConfig(current);
         return true;
     });
-    refreshCompositions();
+    const bool sameInput = previous.input_mode == config_.input_mode &&
+                           previous.pinyin_scheme == config_.pinyin_scheme &&
+                           previous.control_mode_toggle == config_.control_mode_toggle &&
+                           previous.shift_tap_toggle == config_.shift_tap_toggle &&
+                           previous.enable_quick_expressions == config_.enable_quick_expressions &&
+                           previous.candidate_count == config_.candidate_count;
+    refreshCompositions(sameInput ? UpdateReason::Refresh : UpdateReason::Edit);
 }
 
-void ModernEngine::refreshCompositions() {
-    instance_->inputContextManager().foreach([this](fcitx::InputContext *context) {
+void ModernEngine::refreshCompositions(UpdateReason reason) {
+    instance_->inputContextManager().foreach([this, reason](fcitx::InputContext *context) {
         if (!context->hasFocus()) return true;
         const auto *current = state(context);
-        if (current->hasComposition()) update(context);
+        if (current->hasComposition()) update(context, reason);
         else if (current->prediction_active) dismissPredictions(context);
         return true;
     });
@@ -595,7 +601,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
 
     if (key.check(FcitxKey_Tab) && current->hasComposition() && !current->buffer.empty()) {
         current->single_char_only = !current->single_char_only;
-        update(context, false);
+        update(context);
         event.filterAndAccept();
         return;
     }
@@ -632,7 +638,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if ((current->buffer == "v" && key.check(FcitxKey_parenleft) && language_.isSpecialInput("v(")) ||
         (language_.isSpecialInput(current->buffer) && isVModeExpressionChar(key))) {
         insertIntoBuffer(context, key);
-        update(context, false);
+        update(context);
         event.filterAndAccept();
         return;
     }
@@ -658,7 +664,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         if (joinsToken) {
             if (!current->voice_session_id.empty()) cancelVoice(context);
             insertIntoBuffer(context, key, shiftedLetter);
-            update(context, true);
+            update(context, UpdateReason::Typing);
             event.filterAndAccept();
             return;
         }
@@ -685,7 +691,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     const int selection = key.digitSelection();
     if (selection >= 0 && current->digit_action != DigitAction::Select) {
         insertIntoBuffer(context, key);
-        update(context, true);
+        update(context, UpdateReason::Typing);
         event.filterAndAccept();
         return;
     }
@@ -698,7 +704,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
 
     if (key.check(FcitxKey_apostrophe)) {
         insertIntoBuffer(context, key);
-        update(context, true);
+        update(context, UpdateReason::Typing);
         event.filterAndAccept();
         return;
     }

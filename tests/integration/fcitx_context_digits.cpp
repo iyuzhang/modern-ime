@@ -37,6 +37,8 @@ void FcitxContextClient::checkDigitRouting() {
     expectCommit("qt6");
     key(FcitxKey_space);
 
+    checkCandidateRefresh();
+
     for (const auto navigation : {FcitxKey_Right, FcitxKey_Page_Down, FcitxKey_equal, FcitxKey_Tab, FcitxKey_Home}) {
         startVersion();
         key(navigation);
@@ -45,6 +47,7 @@ void FcitxContextClient::checkDigitRouting() {
     startVersion();
     key(FcitxKey_Right);
     key(FcitxKey_Left);
+    controller("ReloadAddonConfig", {"modernime"});
     require(key(FcitxKey_0) && key(FcitxKey_9), "An out-of-range number escaped the preedit");
     selectSecond();
 
@@ -94,11 +97,60 @@ void FcitxContextClient::checkDigitRouting() {
         }
         return !choice.isEmpty();
     }, "The modern panel did not restore digit shortcuts");
+    controller("ReloadAddonConfig", {"modernime"});
     key(FcitxKey_2);
     expectCommit(choice);
 
     config_ = saved;
     configure();
+}
+
+void FcitxContextClient::checkCandidateRefresh() {
+    const auto highlight = [&] {
+        type("sha");
+        key(FcitxKey_Page_Down);
+        key(FcitxKey_Right);
+        await([&] { return pageHasPrevious_ && selected_ == 1 && candidates_.size() > 1; },
+              "Could not highlight a version candidate on page two");
+        return candidates_[1].second;
+    };
+    const auto expected = highlight();
+    controller("ReloadAddonConfig", {"modernime"});
+    key(FcitxKey_space);
+    expectCommit(expected);
+
+    const auto pageSize = config_.candidate_count;
+    highlight();
+    config_.candidate_count = 5;
+    configure();
+    await([&] {
+        return !pageHasPrevious_ && selected_ == 0 && candidates_.size() == 5 && auxUp_.contains("数字直输");
+    }, "Resizing the page kept an obsolete selection");
+    key(FcitxKey_2);
+    expectCommit("sha2");
+    key(FcitxKey_space);
+    config_.candidate_count = pageSize;
+    configure();
+
+    highlight();
+    const auto result = service("UpsertLexeme", {R"({"reading":"sha","output":"测试置顶","pinned":true})"});
+    const auto id = QJsonDocument::fromJson(result.toString().toUtf8()).object()["id"].toInteger();
+    require(id > 0, "Could not pin the new first candidate");
+    await([&] {
+        return !pageHasPrevious_ && selected_ == 0 && !candidates_.empty() && candidates_.first().second == "测试置顶";
+    }, "New ranking retained a stale page or highlight");
+    key(FcitxKey_space);
+    expectCommit("测试置顶");
+    type("sha");
+    await([&] { return !candidates_.empty() && candidates_.first().second == "测试置顶"; },
+          "Pinned candidate was not available");
+    key(FcitxKey_Right);
+    require(service("DeleteLexeme", {QVariant::fromValue<qlonglong>(id)}).toBool(), "Could not remove the pinned word");
+    await([&] { return selected_ == 0 && auxUp_.contains("数字直输"); },
+          "Removing the pinned word left stale digit shortcuts");
+    key(FcitxKey_2);
+    expectCommit("sha2");
+    key(FcitxKey_space);
 }
 
 } // namespace modernime::test

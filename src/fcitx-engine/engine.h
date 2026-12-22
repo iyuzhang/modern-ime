@@ -162,7 +162,8 @@ public:
 
 private:
     // Composition and editing helpers (engine_composition.cpp)
-    void update(fcitx::InputContext *context, bool allowAutoCommit = false);
+    enum class UpdateReason { Edit, Typing, Refresh };
+    void update(fcitx::InputContext *context, UpdateReason reason = UpdateReason::Edit);
     void clear(fcitx::InputContext *context, bool resetContextMemory = false);
     void eraseComposition(fcitx::InputContext *context, bool wholeSyllable = false);
     void deleteForward(fcitx::InputContext *context);
@@ -243,7 +244,7 @@ private:
     void resetContext(fcitx::InputContext *context);
     void handleCapabilityChange(const fcitx::CapabilityChangedEvent &event);
     void handleLearningReset();
-    void refreshCompositions();
+    void refreshCompositions(UpdateReason reason = UpdateReason::Refresh);
     void applyConfig(CompositionState *current) const;
     InputMode effectiveInputMode(const CompositionState *current) const;
     PunctuationMode effectivePunctuationMode(const CompositionState *current) const;

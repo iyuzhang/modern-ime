@@ -124,7 +124,7 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
     if (matchesHotkey(event, config_.traditional_toggle_hotkey)) {
         if (!isRepeatedKey(event)) {
             current->traditional_override = !effectiveTraditional(current);
-            if (current->hasComposition()) update(context, false);
+            if (current->hasComposition()) update(context);
             context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
         }
         event.filterAndAccept();

@@ -111,6 +111,7 @@ private:
     void checkStructuredInput();
     void checkComposition();
     void checkDigitRouting();
+    void checkCandidateRefresh();
     void checkInlinePreedit();
     void checkDelayedCommit();
     void checkSmartPairs();
