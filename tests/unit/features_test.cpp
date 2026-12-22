@@ -450,13 +450,17 @@ TEST_CASE("languageCore_englishCompletionDoesNotClutterNormalChinesePinyin") {
     modernime::InputContextFeatures features;
     features.mode = modernime::InputMode::Auto;
 
-    const auto kuber = core.candidates("kuber", 9, features);
+    const auto english = core.query("kuber", 9, features);
+    CHECK(english.segmented_preedit == "kuber");
+    const auto &kuber = english.candidates;
     REQUIRE(kuber.size() >= 2);
     CHECK(kuber[0].text == "kuber");
     CHECK(kuber[1].text == "kubernetes");
     CHECK(kuber[1].annotation == "英文");
 
-    const auto nihao = core.candidates("nihao", 9, features);
+    const auto chinese = core.query("nihao", 9, features);
+    CHECK((chinese.segmented_preedit == "ni hao" || chinese.segmented_preedit == "ni'hao"));
+    const auto &nihao = chinese.candidates;
     REQUIRE_FALSE(nihao.empty());
     CHECK(nihao.front().text == "你好");
     CHECK(std::none_of(nihao.begin(), nihao.end(), [](const auto &c) { return c.annotation == "英文"; }));

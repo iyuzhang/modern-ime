@@ -443,7 +443,6 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     if (pinyinEligible) {
         decoded = pinyin_->decode(raw, session);
         response.syllable_boundaries = std::move(decoded.syllable_boundaries);
-        if (!decoded.segmented_preedit.empty()) response.segmented_preedit = std::move(decoded.segmented_preedit);
         if (!decoded.top_sentence.empty()) {
             response.top_sentence = traditional ? opencc_.toTraditional(decoded.top_sentence)
                                                 : std::move(decoded.top_sentence);
@@ -614,6 +613,9 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     }
     if (response.candidates.empty()) {
         response.candidates.push_back({raw, "原文", false, true, raw.size(), {}, {}, raw, CandidateSource::Literal});
+    }
+    if (!response.candidates.front().literal && !decoded.segmented_preedit.empty()) {
+        response.segmented_preedit = std::move(decoded.segmented_preedit);
     }
     return response;
 }
