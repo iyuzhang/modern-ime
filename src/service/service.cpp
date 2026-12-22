@@ -167,11 +167,17 @@ bool Service::removeLexeme(qlonglong id, std::optional<LexemeIdentity> expected)
     return result;
 }
 bool Service::ClearLearned() {
+    const auto directory = paths_.data / "libime";
+    constexpr const char *files[] = {".model_v2", "user.dict", "user.history", "user.dict.tmp", "user.history.tmp"};
+    for (const auto *name : files) {
+        if (userFileState(directory / name) == UserFileState::Unavailable) return false;
+    }
+    if (userFileState(paths_.data / "voice-hotwords.txt") == UserFileState::Unavailable) return false;
     if (!lexicon_.clearLearned()) return false;
     bool complete = true;
-    for (const auto &name : {".model_v2", "user.dict", "user.history", "user.dict.tmp", "user.history.tmp"}) {
+    for (const auto *name : files) {
         std::error_code ec;
-        std::filesystem::remove(paths_.data / "libime" / name, ec);
+        std::filesystem::remove(directory / name, ec);
         if (ec) complete = false;
     }
     if (!ReloadVoiceModels()) complete = false;
@@ -326,10 +332,13 @@ bool Service::ReloadVoiceModels() {
 }
 
 bool Service::refreshVoiceHotwords() {
-    const auto path = pathString(paths_.data / "voice-hotwords.txt");
+    const auto filePath = paths_.data / "voice-hotwords.txt";
+    const auto state = userFileState(filePath);
+    if (state == UserFileState::Unavailable) return false;
+    const auto path = pathString(filePath);
     const auto selectedModel = loadVoiceModelSpec(pathString(paths_.data / "models" / config_.model_id));
     if (config_.microphone.empty() || !selectedModel || !selectedModel->supports_hotwords) {
-        return !QFile::exists(path) || QFile::remove(path);
+        return state == UserFileState::Missing || QFile::remove(path);
     }
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)) {

@@ -336,16 +336,16 @@
         <translation>Available</translation>
     </message>
     <message>
-        <source>config.json 已被修改、无法读取或版本不兼容。已保留原文件并暂停写入。请先备份，核对权限、内容和版本，修复后重启本地服务。</source>
-        <translation>Saving is paused because config.json has changed, is unreadable or is incompatible. The original is intact. Back it up, check its permissions, contents and version, then restart the local service.</translation>
+        <source>已暂停保存。请先备份 config.json，确认它是本人拥有的普通文件，未使用链接。检查权限、内容和版本后重启本地服务。</source>
+        <translation>Saving is paused. Back up config.json and make sure you own it and it is a regular file without links. Check permissions, contents and version, then restart the local service.</translation>
     </message>
     <message>
         <source>个人词库</source>
         <translation>Personal dictionary</translation>
     </message>
     <message>
-        <source>词库异常，请先保留原文件并检查下方详细信息。</source>
-        <translation>Keep the original file and check the local details below.</translation>
+        <source>无法打开个人词库。请保留原文件，检查 user.db 及其辅助文件的权限和链接。</source>
+        <translation>Cannot open the personal dictionary. Keep the original files. Check user.db and its companion files for links and permissions.</translation>
     </message>
     <message>
         <source>离线听写</source>

@@ -61,8 +61,11 @@ bool Service::UpdateConfig(const QString &serialized) {
 }
 
 bool Service::loadConfig() {
-    QFile file(QString::fromStdString((paths_.config / "config.json").string()));
-    if (!file.exists()) return saveConfig(config_);
+    const auto path = paths_.config / "config.json";
+    const auto state = userFileState(path);
+    if (state == UserFileState::Missing) return saveConfig(config_);
+    if (state != UserFileState::Regular) return false;
+    QFile file(QString::fromStdString(path.string()));
     if (!file.open(QIODevice::ReadOnly) || file.size() > kConfigLimit) return false;
     config_source_ = file.readAll();
     const auto parsed = parseConfigSnapshot(config_source_.toStdString());
@@ -75,8 +78,11 @@ bool Service::loadConfig() {
 }
 
 bool Service::configFileMatches() const {
-    QFile source(QString::fromStdString((paths_.config / "config.json").string()));
-    if (!source.exists()) return config_source_.isNull();
+    const auto path = paths_.config / "config.json";
+    const auto state = userFileState(path);
+    if (state == UserFileState::Missing) return config_source_.isNull();
+    if (state != UserFileState::Regular) return false;
+    QFile source(QString::fromStdString(path.string()));
     return source.open(QIODevice::ReadOnly) && source.size() == config_source_.size() && source.readAll() == config_source_;
 }
 

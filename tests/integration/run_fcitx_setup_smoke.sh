@@ -115,6 +115,11 @@ printf 'Verified replacement, installer locking and deletion of extension dictio
 
 [[ $(service Diagnostics) == *'"config_healthy":true'* ]]
 [[ $(service ReloadVoiceModels) == '(true,)' ]]
+printf 'keep' > "$root/elsewhere/regular"
+ln -s "$root/elsewhere/regular" "$data/voice-hotwords.txt"
+[[ $(service ReloadVoiceModels) == '(false,)' ]]
+[[ -L $data/voice-hotwords.txt && $(cat "$root/elsewhere/regular") == keep ]]
+unlink "$data/voice-hotwords.txt"
 [[ $(service UpdateConfig '{"protocol_version":1,"input_mode":"english","fuzzy_pinyin":{"an_ang":true}}') == '(true,)' ]]
 snapshot=$(cat "$config")
 [[ $(service UpdateConfig '{"protocol_version":1,"font_size":22,"fuzzy_pinyin":{"z_zh":true}}') == '(true,)' ]]
@@ -136,6 +141,31 @@ next=$(service GetConfig)
 [[ $(service UpdateConfig '{"protocol_version":1,"voice_hotkey":"Control+period"}') == '(false,)' ]]
 [[ $(service UpdateConfig '{"protocol_version":1,"microphone":"speaker.monitor"}') == '(false,)' ]]
 cp "$config" "$root/working-config"
+mv "$config" "$root/elsewhere/config"
+ln -s "$root/elsewhere/config" "$config"
+[[ $(service Diagnostics) == *'"config_healthy":false'* ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"font_size":15}') == '(false,)' ]]
+cmp "$root/elsewhere/config" "$root/working-config"
+stop_service
+unlink "$config"
+ln -s "$root/elsewhere/new" "$config"
+log="$XDG_STATE_HOME/modern-ime/modern-ime.jsonl"
+mv "$log" "$root/log"
+ln -s "$root/elsewhere/regular" "$log"
+start_service "$3"
+[[ $(service Diagnostics) == *'"config_healthy":false'* ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"font_size":15}') == '(false,)' ]]
+[[ ! -e $root/elsewhere/new && -L $config ]]
+stop_service
+[[ $(cat "$root/elsewhere/regular") == keep && -L $log ]]
+unlink "$log"
+mv "$root/log" "$log"
+unlink "$config"
+mv "$root/elsewhere/config" "$config"
+start_service "$3"
+[[ $(service GetConfig) == "$next" ]]
+printf 'Verified that linked settings, hotwords and logs are left untouched.\n'
+
 printf '%s\n' '{"protocol_version":999,"unknown":true}' > "$config"
 cp "$config" "$root/future-config"
 [[ $(service UpdateConfig '{"protocol_version":1,"font_size":15}') == '(false,)' ]]
@@ -180,6 +210,13 @@ start_service "$3"
 [[ $(service UpdateConfig '{"protocol_version":1,"learn_from_input":true}') == '(true,)' ]]
 [[ $(service RecordSelection xuexi 学习) == '(true,)' ]]
 [[ $(service ListLexemes xuexi) == *'"output":"学习"'* ]]
+mv "$data/libime" "$data/old-libime"
+ln -s "$root/elsewhere" "$data/libime"
+printf 'keep' > "$root/elsewhere/user.history"
+[[ $(service ClearLearned) == '(false,)' && $(cat "$root/elsewhere/user.history") == keep ]]
+[[ $(service ListLexemes xuexi) == *'"output":"学习"'* ]]
+unlink "$data/libime"
+mv "$data/old-libime" "$data/libime"
 for path in .model_v2 user.dict user.history user.dict.tmp user.history.tmp; do
     printf 'old' > "$data/libime/$path"
 done

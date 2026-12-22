@@ -91,13 +91,13 @@ PageScroll {
             label: qsTr("设置文件")
             visible: settings.connected && page.diag.config_healthy !== undefined
             value: page.diag.config_healthy ? qsTr("可用") :
-                   qsTr("config.json 已被修改、无法读取或版本不兼容。已保留原文件并暂停写入。请先备份，核对权限、内容和版本，修复后重启本地服务。")
+                   qsTr("已暂停保存。请先备份 config.json，确认它是本人拥有的普通文件，未使用链接。检查权限、内容和版本后重启本地服务。")
             tone: page.diag.config_healthy ? "ok" : "error"
         }
         CheckRow {
             visible: settings.connected
             label: qsTr("个人词库")
-            value: page.diag.lexicon_healthy ? qsTr("可用") : qsTr("词库异常，请先保留原文件并检查下方详细信息。")
+            value: page.diag.lexicon_healthy ? qsTr("可用") : qsTr("无法打开个人词库。请保留原文件，检查 user.db 及其辅助文件的权限和链接。")
             tone: page.diag.lexicon_healthy ? "ok" : "error"
         }
     }

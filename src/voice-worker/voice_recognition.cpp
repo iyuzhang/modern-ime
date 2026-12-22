@@ -104,8 +104,8 @@ bool VoiceWorker::openRecognizer(ErrorCode *error) {
     const auto tokens = spec->tokens.toUtf8();
     const auto modelingUnit = spec->modeling_unit.toUtf8();
     const auto bpeVocab = spec->bpe_vocab.toUtf8();
-    const auto hotwordsPath = QString::fromStdString((paths.data / "voice-hotwords.txt").string());
-    const auto hotwords = hotwordsPath.toUtf8();
+    const auto hotwordsPath = paths.data / "voice-hotwords.txt";
+    const auto hotwords = hotwordsPath.string();
     SherpaOnnxOnlineRecognizerConfig config{};
     config.feat_config.sample_rate = 16'000;
     config.feat_config.feature_dim = 80;
@@ -123,8 +123,9 @@ bool VoiceWorker::openRecognizer(ErrorCode *error) {
     config.decoding_method = "modified_beam_search";
     config.max_active_paths = 4;
     hotwords_enabled_ = false;
-    if (spec->supports_hotwords && QFileInfo(hotwordsPath).size() > 0) {
-        config.hotwords_file = hotwords.constData();
+    if (spec->supports_hotwords && userFileState(hotwordsPath) == UserFileState::Regular &&
+        QFileInfo(QString::fromStdString(hotwords)).size() > 0) {
+        config.hotwords_file = hotwords.c_str();
         config.hotwords_score = 2.0F;
     }
     recognizer_ = sherpa_.createRecognizer(&config);

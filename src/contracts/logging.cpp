@@ -35,12 +35,16 @@ void writeLog(const QString &level, std::string_view component, std::string_view
     }).toJson(QJsonDocument::Compact) + '\n';
     std::fwrite(line.constData(), 1, line.size(), stderr);
 
-    const auto filename = QString::fromStdString((xdgPaths().state / "modern-ime.jsonl").string());
+    const auto path = xdgPaths().state / "modern-ime.jsonl";
     static std::mutex rotation;
     std::scoped_lock lock(rotation);
+    if (userFileState(path) == UserFileState::Unavailable) return;
+    const auto filename = QString::fromStdString(path.string());
     QFile file(filename);
     if (file.size() >= 1024 * 1024) {
-        const auto previous = filename + QStringLiteral(".1");
+        const auto archive = path.string() + ".1";
+        if (userFileState(archive) == UserFileState::Unavailable) return;
+        const auto previous = QString::fromStdString(archive);
         QFile::remove(previous);
         if (!file.rename(previous)) return;
         file.setFileName(filename);

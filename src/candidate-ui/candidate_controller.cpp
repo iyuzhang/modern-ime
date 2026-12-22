@@ -239,8 +239,10 @@ QPoint CandidateController::placeWindow(const QSize &size) {
 }
 
 void CandidateController::loadAppearance() {
-    QFile file(QString::fromStdString((xdgPaths().config / "config.json").string()));
-    if (!file.open(QIODevice::ReadOnly)) return;
+    const auto path = xdgPaths().config / "config.json";
+    if (userFileState(path) != UserFileState::Regular) return;
+    QFile file(QString::fromStdString(path.string()));
+    if (!file.open(QIODevice::ReadOnly) || file.size() > static_cast<qint64>(kMaxConfigBytes)) return;
     if (const auto config = parseConfigSnapshot(file.readAll().toStdString())) appearance_ = *config;
 }
 

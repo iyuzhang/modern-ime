@@ -284,10 +284,13 @@ const fcitx::Configuration *ModernEngine::getConfig() const {
 }
 
 void ModernEngine::reloadConfig() {
-    QFile file(QString::fromStdString((xdgPaths().config / "config.json").string()));
-    if (!file.exists()) return;
+    const auto path = xdgPaths().config / "config.json";
+    const auto fileState = userFileState(path);
+    if (fileState == UserFileState::Missing) return;
+    QFile file(QString::fromStdString(path.string()));
     std::optional<ConfigSnapshot> parsed;
-    if (file.open(QIODevice::ReadOnly) && file.size() <= static_cast<qint64>(kMaxConfigBytes)) {
+    if (fileState == UserFileState::Regular && file.open(QIODevice::ReadOnly) &&
+        file.size() <= static_cast<qint64>(kMaxConfigBytes)) {
         parsed = parseConfigSnapshot(file.readAll().toStdString());
     }
     const auto previous = config_;
