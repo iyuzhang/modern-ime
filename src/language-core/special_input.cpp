@@ -172,10 +172,12 @@ public:
 
     std::optional<double> parse() {
         // Bound recursive nesting of parentheses and unary minus in untrusted input.
-        if (input_.size() > 512) return std::nullopt;
-        auto value = parseExpression();
-        if (!value || pos_ != input_.size() || !std::isfinite(*value)) return std::nullopt;
-        return value;
+        std::optional<double> result;
+        if (input_.size() <= 512) {
+            const auto value = parseExpression();
+            if (value && pos_ == input_.size() && std::isfinite(*value)) result = *value;
+        }
+        return result;
     }
 
 private:
