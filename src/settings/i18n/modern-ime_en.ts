@@ -234,6 +234,41 @@
     </message>
 </context>
 <context>
+    <name>DesktopSetup</name>
+    <message>
+        <source>登录时使用 Fcitx 5</source>
+        <translation>Use Fcitx 5 at sign-in</translation>
+    </message>
+    <message>
+        <source>在系统设置的「虚拟键盘」中选择 Fcitx 5，点击「应用」。由 Plasma 启动输入法可让原生 Wayland 应用正常接入。</source>
+        <translation>In System Settings, select Fcitx 5 under Virtual Keyboard and click Apply. Let Plasma start Fcitx 5 so that native Wayland apps can connect.</translation>
+    </message>
+    <message>
+        <source>打开「语言支持」，在「语言」页将「键盘输入法系统」设为 Fcitx 5。无需应用到整个系统。关闭后注销并重新登录。</source>
+        <translation>Open Language Support. On the Language tab, set Keyboard input method system to Fcitx 5. Skip Apply System-Wide. Close the window, then sign out and back in.</translation>
+    </message>
+    <message>
+        <source>如需更改当前账号的默认输入法框架，可在终端执行下方命令，然后注销并重新登录。</source>
+        <translation>To change the default input framework for your account, run this command in a terminal. Then sign out and back in.</translation>
+    </message>
+    <message>
+        <source>在桌面的输入法设置中选择 Fcitx 5，注销并重新登录。</source>
+        <translation>Select Fcitx 5 in your desktop’s input method settings. Then sign out and back in.</translation>
+    </message>
+    <message>
+        <source>打开虚拟键盘设置</source>
+        <translation>Open Virtual Keyboard</translation>
+    </message>
+    <message>
+        <source>打开语言支持</source>
+        <translation>Open Language Support</translation>
+    </message>
+    <message>
+        <source>为当前账号选择 Fcitx 5 的命令</source>
+        <translation>Command to select Fcitx 5 for your account</translation>
+    </message>
+</context>
+<context>
     <name>DiagnosticsPage</name>
     <message>
         <source>诊断</source>
@@ -1367,10 +1402,6 @@
         <translation>Try reconnecting. If that fails, follow the steps below.</translation>
     </message>
     <message>
-        <source>从应用菜单启动 Fcitx5，随后点击「刷新状态」。</source>
-        <translation>Start Fcitx 5 from the application menu, then click Refresh.</translation>
-    </message>
-    <message>
         <source>初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。</source>
         <translation>After installing or updating, sign out and back in so Fcitx 5 can load the add-on.</translation>
     </message>
@@ -1381,10 +1412,6 @@
     <message>
         <source>启用后即可在下方试打。已有输入法和排列顺序都会保留。</source>
         <translation>Your input methods will stay in the same order. Try typing below once enabled.</translation>
-    </message>
-    <message>
-        <source>在下方输入拼音或代码，试试常用的输入方式。</source>
-        <translation>Try typing Pinyin or code using the examples below.</translation>
     </message>
     <message>
         <source>重新连接</source>
@@ -1421,10 +1448,6 @@
     <message>
         <source>在终端中执行下方命令，再点击「重新连接」。若服务无法启动，请确认安装已完成，并检查用户会话是否支持 systemd。</source>
         <translation>Run the command below in a terminal, then click Reconnect. If it fails, check that Modern IME is installed and your session supports systemd user services.</translation>
-    </message>
-    <message>
-        <source>请将 Fcitx 5 设为桌面输入法框架，然后注销并重新登录。KDE Wayland 用户还需在系统设置的「虚拟键盘」中选择 Fcitx 5。</source>
-        <translation>Set Fcitx 5 as your input framework, then sign out and back in. On KDE Wayland, also select Fcitx 5 under Virtual Keyboard in System Settings.</translation>
     </message>
     <message>
         <source>打开 Fcitx5 配置，在「附加组件」中确认已启用 Modern IME。若列表中找不到它，请检查安装包和 Fcitx5 的版本。</source>
@@ -1489,6 +1512,50 @@
     <message>
         <source>可在这里切换，也可从 Fcitx5 菜单选择 Modern IME。</source>
         <translation>Switch here or select Modern IME in Fcitx 5.</translation>
+    </message>
+    <message>
+        <source>Fcitx 5 可能在本次登录中接替 IBus 等输入法。请先完成其他窗口中正在输入的文字。</source>
+        <translation>Fcitx 5 may take over from IBus or another input method for this session. Finish composing any text in other windows first.</translation>
+    </message>
+    <message>
+        <source>此操作不会更改下次登录的输入法设置。</source>
+        <translation>This leaves your sign-in settings unchanged.</translation>
+    </message>
+    <message>
+        <source>启动 Fcitx 5？</source>
+        <translation>Start Fcitx 5?</translation>
+    </message>
+    <message>
+        <source>启动</source>
+        <translation>Start</translation>
+    </message>
+    <message>
+        <source>正在启动 Fcitx 5…</source>
+        <translation>Starting Fcitx 5…</translation>
+    </message>
+    <message>
+        <source>请先在 Plasma 的虚拟键盘设置中启用 Fcitx 5，然后回到这里。</source>
+        <translation>Select Fcitx 5 in Plasma’s Virtual Keyboard settings, then return here.</translation>
+    </message>
+    <message>
+        <source>尚未连接到 Fcitx 5。请从应用菜单启动并刷新状态，或按下方步骤设置登录启动。</source>
+        <translation>Still waiting for Fcitx 5. Start it from the app menu and refresh, or set it up for sign-in below.</translation>
+    </message>
+    <message>
+        <source>可先启动 Fcitx 5 试用。下方说明了如何在登录时自动启动。</source>
+        <translation>Start Fcitx 5 to try it now. See below to set it up for future sign-ins.</translation>
+    </message>
+    <message>
+        <source>在下方试打。新窗口若仍是英文键盘，可按 Fcitx 5 切换键，通常为 Ctrl+Space。</source>
+        <translation>Try typing below. If a new window uses the English keyboard, try the Fcitx 5 switch key, usually Ctrl+Space.</translation>
+    </message>
+    <message>
+        <source>虚拟键盘设置</source>
+        <translation>Virtual Keyboard</translation>
+    </message>
+    <message>
+        <source>启动 Fcitx 5</source>
+        <translation>Start Fcitx 5</translation>
     </message>
 </context>
 <context>
@@ -2020,6 +2087,14 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>未能打开 Fcitx 配置，请安装 fcitx5-config-qt 后重试。</source>
         <translation>Couldn’t open Fcitx Configuration. Install fcitx5-config-qt and try again.</translation>
+    </message>
+    <message>
+        <source>无法启动 Fcitx 5，请检查安装或从应用菜单启动。</source>
+        <translation>Could not start Fcitx 5. Check the installation or use the app menu.</translation>
+    </message>
+    <message>
+        <source>未能打开桌面设置，请按说明手动选择 Fcitx 5。</source>
+        <translation>Could not open desktop settings. Follow the instructions to select Fcitx 5 manually.</translation>
     </message>
 </context>
 <context>

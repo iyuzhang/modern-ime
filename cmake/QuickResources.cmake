@@ -14,6 +14,7 @@ set(settings_qml
     src/settings/qml/DarkSwitch.qml
     src/settings/qml/DarkTextField.qml
     src/settings/qml/DarkToolTip.qml
+    src/settings/qml/DesktopSetup.qml
     src/settings/qml/DiagnosticsPage.qml
     src/settings/qml/DictionarySection.qml
     src/settings/qml/HotkeyCapture.qml

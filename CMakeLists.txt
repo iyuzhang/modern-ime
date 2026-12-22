@@ -379,6 +379,13 @@ if(BUILD_TESTING)
                     $<TARGET_FILE:modern-ime-engine-addon>
                     $<TARGET_FILE:modern-ime-service>)
         set_tests_properties(modern-ime-fcitx-setup-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 20)
+        add_test(NAME modern-ime-settings-launch-smoke
+            COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1366x768x24 -noreset"
+                    ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+                    bash ${CMAKE_SOURCE_DIR}/tests/integration/run_settings_launch_smoke.sh
+                    ${CMAKE_SOURCE_DIR} $<TARGET_FILE:modern-ime-engine-addon>
+                    $<TARGET_FILE:modern-ime-settings> $<TARGET_FILE:modern-ime-service>)
+        set_tests_properties(modern-ime-settings-launch-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 25)
         add_test(NAME modern-ime-settings-x11-smoke
             COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1366x768x24 -noreset"
                     ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}

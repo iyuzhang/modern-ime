@@ -5,12 +5,57 @@
 #include "settings/classic_theme.h"
 
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QGuiApplication>
 #include <QStandardPaths>
 
 namespace modernime {
+
+namespace {
+
+bool launch(const QString &executable, const QStringList &arguments = {}) {
+    const auto path = QStandardPaths::findExecutable(executable);
+    return !path.isEmpty() && QProcess::startDetached(path, arguments);
+}
+
+} // namespace
+
+QString SettingsController::desktopSetup() const {
+    const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'));
+    if (wayland() && desktops.contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
+        return QStringLiteral("plasma-wayland");
+    }
+    if (desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive) &&
+        !QStandardPaths::findExecutable(QStringLiteral("gnome-language-selector")).isEmpty()) {
+        return QStringLiteral("language-support");
+    }
+    return QStandardPaths::findExecutable(QStringLiteral("im-config")).isEmpty()
+        ? QStringLiteral("manual") : QStringLiteral("im-config");
+}
+
+bool SettingsController::startFcitx() {
+    if (!connected() || desktopSetup() == QStringLiteral("plasma-wayland")) return false;
+    const auto bus = QDBusConnection::sessionBus();
+    if (!bus.interface() || bus.interface()->isServiceRegistered(fcitxbus::kService).value()) {
+        refresh();
+        return false;
+    }
+    if (launch(QStringLiteral("fcitx5"))) return true;
+    emit notification(tr("无法启动 Fcitx 5，请检查安装或从应用菜单启动。"), true);
+    return false;
+}
+
+void SettingsController::openDesktopSetup() {
+    const auto setup = desktopSetup();
+    if (setup == QStringLiteral("language-support") && launch(QStringLiteral("gnome-language-selector"))) return;
+    if (setup == QStringLiteral("plasma-wayland")) {
+        const QStringList args{QStringLiteral("kcm_virtualkeyboard")};
+        if (launch(QStringLiteral("systemsettings"), args) || launch(QStringLiteral("systemsettings5"), args)) return;
+    }
+    emit notification(tr("未能打开桌面设置，请按说明手动选择 Fcitx 5。"), true);
+}
 
 void SettingsController::repairFcitx() {
     submit(QStringLiteral("RepairFcitx"), {}, [this](const QVariant &reply) {
@@ -65,8 +110,7 @@ QVariantMap SettingsController::exportFcitxTheme(const QVariantMap &theme) {
 }
 
 void SettingsController::openFcitxSettings() {
-    const auto program = QStandardPaths::findExecutable(QStringLiteral("fcitx5-config-qt"));
-    if (program.isEmpty() || !QProcess::startDetached(program, QStringList{})) {
+    if (!launch(QStringLiteral("fcitx5-config-qt"))) {
         emit notification(tr("未能打开 Fcitx 配置，请安装 fcitx5-config-qt 后重试。"), true);
     }
 }

@@ -35,6 +35,7 @@ PageScroll {
     readonly property var diag: settings.diagnostics
     readonly property bool waiting: !settings.connected && settings.refreshing
     readonly property bool running: settings.connected && diag.fcitx_running !== false
+    readonly property bool plasma: settings.desktopSetup === "plasma-wayland"
     readonly property bool registered: running && diag.fcitx_registers_modernime === true
     readonly property bool canEnable: registered && diag.fcitx_group_available !== false
     readonly property bool added: canEnable && diag.profile_contains_modernime === true
@@ -43,9 +44,38 @@ PageScroll {
     readonly property bool nativePanel: settings.config.candidate_ui_mode === "native"
         || (settings.config.candidate_ui_mode !== "modern" && settings.wayland)
 
+    property bool startFailed: false
+    onRunningChanged: {
+        if (!running) return
+        startup.stop()
+        startFailed = false
+    }
+
+    Timer {
+        id: startup
+        interval: 7000
+        onTriggered: {
+            page.startFailed = !page.running
+            settings.refresh()
+        }
+    }
+    ConfirmationDialog { id: confirmation }
+
+    function requestStart() {
+        const impact = qsTr("Fcitx 5 可能在本次登录中接替 IBus 等输入法。请先完成其他窗口中正在输入的文字。")
+        const scope = qsTr("此操作不会更改下次登录的输入法设置。")
+        confirmation.ask(qsTr("启动 Fcitx 5？"), impact + "\n\n" + scope, qsTr("启动"), false, function() {
+            if (!page.running && settings.startFcitx()) {
+                page.startFailed = false
+                startup.start()
+            }
+        })
+    }
+
     readonly property string headline: {
         if (waiting) return qsTr("正在连接本地服务…")
         if (!settings.connected) return qsTr("未连接到 Modern IME 服务")
+        if (!running && startup.running) return qsTr("正在启动 Fcitx 5…")
         if (!running) return qsTr("Fcitx5 尚未运行")
         if (!registered) return qsTr("Fcitx5 尚未加载 Modern IME")
         if (!canEnable) return qsTr("无法读取当前输入法组")
@@ -56,11 +86,13 @@ PageScroll {
     readonly property string hint: {
         if (waiting) return qsTr("正在检查 Fcitx5、个人词库和语音配置。")
         if (!settings.connected) return qsTr("请先重新连接。若仍无法使用，可按下方步骤检查服务。")
-        if (!running) return qsTr("从应用菜单启动 Fcitx5，随后点击「刷新状态」。")
+        if (!running && plasma) return qsTr("请先在 Plasma 的虚拟键盘设置中启用 Fcitx 5，然后回到这里。")
+        if (!running && startFailed) return qsTr("尚未连接到 Fcitx 5。请从应用菜单启动并刷新状态，或按下方步骤设置登录启动。")
+        if (!running) return qsTr("可先启动 Fcitx 5 试用。下方说明了如何在登录时自动启动。")
         if (!registered) return qsTr("初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。")
         if (!canEnable) return qsTr("请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。")
         if (!added) return qsTr("启用后即可在下方试打。已有输入法和排列顺序都会保留。")
-        if (active) return qsTr("在下方输入拼音或代码，试试常用的输入方式。")
+        if (active) return qsTr("在下方试打。新窗口若仍是英文键盘，可按 Fcitx 5 切换键，通常为 Ctrl+Space。")
         return qsTr("可在这里切换，也可从 Fcitx5 菜单选择 Modern IME。")
     }
 
@@ -108,13 +140,19 @@ PageScroll {
                 objectName: "setupAction"
                 Layout.minimumWidth: page.added ? Math.max(116, implicitWidth) : implicitWidth
                 accelerator: page.added ? "Alt+T" : ""
-                enabled: !settings.refreshing && !settings.saving
-                text: !settings.connected ? qsTr("重新连接") : (!page.canEnable ? qsTr("查看诊断")
-                      : (!page.added ? (settings.saving ? qsTr("启用中…") : qsTr("启用 Modern IME"))
-                      : (page.active ? qsTr("开始试打") : qsTr("切换并试打"))))
+                enabled: !settings.refreshing && !settings.saving && !startup.running
+                text: {
+                    if (!settings.connected) return qsTr("重新连接")
+                    if (!page.running) return page.plasma ? qsTr("虚拟键盘设置") : qsTr("启动 Fcitx 5")
+                    if (!page.canEnable) return qsTr("查看诊断")
+                    if (!page.added) return settings.saving ? qsTr("启用中…") : qsTr("启用 Modern IME")
+                    return page.active ? qsTr("开始试打") : qsTr("切换并试打")
+                }
                 variant: "primary"
                 onClicked: {
                     if (!settings.connected) settings.refresh()
+                    else if (!page.running && page.plasma) settings.openDesktopSetup()
+                    else if (!page.running) page.requestStart()
                     else if (!page.canEnable) page.navigate(6)
                     else if (!page.added) settings.repairFcitx()
                     else practice.begin()
@@ -123,17 +161,20 @@ PageScroll {
         }
     }
 
+    DesktopSetup {
+        visible: settings.connected && !page.running
+        showAction: !page.plasma
+    }
+
     SectionCard {
         title: settings.connected ? qsTr("检查输入法环境") : qsTr("重新连接本地服务")
-        visible: !page.waiting && !page.canEnable
+        visible: !page.waiting && !page.canEnable && (!settings.connected || page.running)
 
         Text {
             Layout.fillWidth: true
             text: {
                 if (!settings.connected)
                     return qsTr("在终端中执行下方命令，再点击「重新连接」。若服务无法启动，请确认安装已完成，并检查用户会话是否支持 systemd。")
-                if (!page.running)
-                    return qsTr("请将 Fcitx 5 设为桌面输入法框架，然后注销并重新登录。KDE Wayland 用户还需在系统设置的「虚拟键盘」中选择 Fcitx 5。")
                 if (!page.registered)
                     return qsTr("打开 Fcitx5 配置，在「附加组件」中确认已启用 Modern IME。若列表中找不到它，请检查安装包和 Fcitx5 的版本。")
                 return qsTr("系统暂时无法读取输入法组。为保护已有配置，Modern IME 会等待当前组可用后再启用。")

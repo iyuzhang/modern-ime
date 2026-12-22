@@ -102,6 +102,10 @@ PageScroll {
         }
     }
 
+    DesktopSetup {
+        visible: settings.connected
+    }
+
     SectionCard {
         visible: settings.connected
         title: qsTr("离线听写")
