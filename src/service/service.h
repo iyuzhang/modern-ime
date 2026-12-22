@@ -26,6 +26,7 @@ public slots:
     QString ListLexemes(const QString &query);
     QString UpsertLexeme(const QString &serialized);
     bool DeleteLexeme(qlonglong id);
+    bool DeleteLexemeIfMatches(qlonglong id, const QString &reading, const QString &output);
     bool ClearLearned();
     bool RecordSelection(const QString &reading, const QString &output);
     bool RecordInputPreference(const QString &token, const QString &scope, bool literal);
@@ -63,6 +64,7 @@ private slots:
     void onVoiceEvent(const QString &serialized);
 
 private:
+    bool removeLexeme(qlonglong id, std::optional<LexemeIdentity> expected);
     bool loadConfig();
     bool configFileMatches() const;
     bool saveConfig(ConfigSnapshot updated);

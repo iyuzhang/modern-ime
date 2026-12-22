@@ -7,9 +7,9 @@ PageScroll {
     pageTitle: "词库"
     pageSubtitle: "自定义短语、管理个人词条，或按需安装扩展词库。"
 
-    function confirmDeletion(entryId, blocked) {
+    function confirmDeletion(entryId, reading, output, blocked) {
         const detail = blocked ? "删除屏蔽记录后，输入法可再次推荐这个词。" : "将从个人词库中移除此项，系统词典不受影响。"
-        dialog.ask("删除这条记录？", detail, "确认删除", true, function() { settings.deleteLexeme(entryId) })
+        dialog.ask("删除这条记录？", detail, "确认删除", true, function() { settings.deleteLexeme(entryId, reading, output) })
     }
 
     function addEntry() {
@@ -138,7 +138,9 @@ PageScroll {
         LexiconList {
             narrow: page.narrow
             filtering: searchInput.text.length > 0
-            onConfirmDeletion: function(entryId, blocked) { page.confirmDeletion(entryId, blocked) }
+            onConfirmDeletion: function(entryId, reading, output, blocked) {
+                page.confirmDeletion(entryId, reading, output, blocked)
+            }
         }
 
         RowLayout {

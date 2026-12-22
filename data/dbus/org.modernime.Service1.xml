@@ -7,6 +7,12 @@
     <method name="ListLexemes"><arg name="query" type="s" direction="in"/><arg name="serialized" type="s" direction="out"/></method>
     <method name="UpsertLexeme"><arg name="serialized" type="s" direction="in"/><arg name="result" type="s" direction="out"/></method>
     <method name="DeleteLexeme"><arg name="id" type="x" direction="in"/><arg name="success" type="b" direction="out"/></method>
+    <method name="DeleteLexemeIfMatches">
+      <arg name="id" type="x" direction="in"/>
+      <arg name="reading" type="s" direction="in"/>
+      <arg name="output" type="s" direction="in"/>
+      <arg name="success" type="b" direction="out"/>
+    </method>
     <method name="ClearLearned"><arg name="success" type="b" direction="out"/></method>
     <method name="RecordSelection"><arg name="reading" type="s" direction="in"/><arg name="output" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="RecordInputPreference"><arg name="token" type="s" direction="in"/><arg name="scope" type="s" direction="in"/><arg name="literal" type="b" direction="in"/><arg name="success" type="b" direction="out"/></method>

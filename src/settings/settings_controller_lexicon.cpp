@@ -50,7 +50,10 @@ void SettingsController::searchLexemes(const QString &query) {
     request(QStringLiteral("ListLexemes"), {query.trimmed()}, [this, id](const QVariant &reply) {
         if (id != lexeme_request_) return;
         const auto entries = QJsonDocument::fromJson(reply.toString().toUtf8()).object().value(QStringLiteral("entries"));
-        if (!entries.isArray()) emit notification(QStringLiteral("无法读取个人词库，请检查服务和词库状态。"), true);
+        if (!entries.isArray()) {
+            emit notification(QStringLiteral("无法读取个人词库，未更新列表。请检查服务和词库状态。"), true);
+            return;
+        }
         lexemes_ = entries.toArray().toVariantList();
         emit lexemesChanged();
     });
@@ -73,8 +76,14 @@ void SettingsController::addLexeme(const QString &reading, const QString &output
     });
 }
 
-void SettingsController::deleteLexeme(qlonglong id) {
-    changeLexicon(QStringLiteral("DeleteLexeme"), {id}, QStringLiteral("已删除个人词条。"));
+void SettingsController::deleteLexeme(qlonglong id, const QString &reading, const QString &output) {
+    submit(QStringLiteral("DeleteLexemeIfMatches"), {id, reading, output}, [this](const QVariant &reply) {
+        if (!reply.isValid()) return;
+        const bool ok = reply.toBool();
+        if (!ok) emit lexiconUpdated();
+        emit notification(ok ? QStringLiteral("已删除个人词条。")
+                             : QStringLiteral("未删除。词条可能已变化，请核对最新列表和词库状态。"), !ok);
+    });
 }
 
 void SettingsController::clearLearned() {

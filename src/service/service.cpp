@@ -104,7 +104,9 @@ QString Service::lexemeJson(const Lexeme &lexeme) const {
     return QJsonDocument(object).toJson(QJsonDocument::Compact);
 }
 QString Service::ListLexemes(const QString &query) {
-    auto list = lexicon_.list(toString(query));
+    auto result = lexicon_.tryList(toString(query));
+    if (!result) return {};
+    auto &list = *result;
     const int64_t now = std::chrono::duration_cast<std::chrono::seconds>(
                             std::chrono::system_clock::now().time_since_epoch())
                             .count();
@@ -151,7 +153,13 @@ QString Service::UpsertLexeme(const QString &serialized) {
     return persisted ? lexemeJson(*persisted) : QString{};
 }
 bool Service::DeleteLexeme(qlonglong id) {
-    const bool result = lexicon_.remove(id);
+    return removeLexeme(id, std::nullopt);
+}
+bool Service::DeleteLexemeIfMatches(qlonglong id, const QString &reading, const QString &output) {
+    return removeLexeme(id, LexemeIdentity{toString(reading), toString(output)});
+}
+bool Service::removeLexeme(qlonglong id, std::optional<LexemeIdentity> expected) {
+    const bool result = lexicon_.remove(id, expected);
     if (result) {
         ReloadVoiceModels();
         emit LexiconChanged();
@@ -359,7 +367,8 @@ bool Service::refreshVoiceHotwords() {
         return false;
     }
     constexpr qsizetype kMaximumHotwords = 256;
-    const auto lexemes = lexicon_.list();
+    const auto lexemes = lexicon_.tryList();
+    if (!lexemes) return false;
     QSet<QString> supportedTokens;
     const bool validateCharacters = selectedModel->modeling_unit == QStringLiteral("cjkchar");
     if (validateCharacters) {
@@ -390,10 +399,10 @@ bool Service::refreshVoiceHotwords() {
         written.insert(hotword->phrase);
     };
     // Curated words must never be displaced by a large learned history.
-    for (const auto &lexeme : lexemes) {
+    for (const auto &lexeme : *lexemes) {
         if (lexeme.pinned || lexeme.kind == "manual" || lexeme.kind == "replacement") append(lexeme);
     }
-    for (const auto &lexeme : lexemes) {
+    for (const auto &lexeme : *lexemes) {
         if (!lexeme.pinned && lexeme.kind == "learned") append(lexeme);
     }
     if (file.commit()) return true;

@@ -13,6 +13,11 @@ struct sqlite3;
 
 namespace modernime {
 
+struct LexemeIdentity {
+    std::string_view reading;
+    std::string_view output;
+};
+
 struct LexiconSnapshot {
     std::vector<Lexeme> entries;
     std::vector<InputPreference> preferences;
@@ -35,6 +40,7 @@ public:
 
     // Lists all lexemes matching an optional reading/output substring filter.
     std::vector<Lexeme> list(std::string_view query = {}) const;
+    std::optional<std::vector<Lexeme>> tryList(std::string_view query = {}) const;
 
     // Lists unblocked lexemes matching the exact reading.
     std::vector<Lexeme> matching(std::string_view reading) const;
@@ -45,10 +51,10 @@ public:
     // Inserts or updates a lexeme and returns the stored row including statistics.
     std::optional<Lexeme> upsert(Lexeme lexeme);
 
-    // Removes a lexeme by primary key.
-    bool remove(int64_t id);
+    // Match the displayed text too when a confirmation can outlive the original row.
+    bool remove(int64_t id, std::optional<LexemeIdentity> expected = std::nullopt);
 
-    // Deletes unpinned, unblocked learned lexemes and clears input preferences.
+    // Preserves curated and blocked words while clearing learned words, statistics and preferences.
     bool clearLearned();
 
     // Records a learned selection, incrementing select_count and forgiving negative_count.

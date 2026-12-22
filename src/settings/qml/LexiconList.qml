@@ -6,7 +6,7 @@ Rectangle {
     id: page
     required property bool narrow
     required property bool filtering
-    signal confirmDeletion(var entryId, bool blocked)
+    signal confirmDeletion(var entryId, string reading, string output, bool blocked)
 
     function kindLabel(item) {
         if (item.blocked) return "已屏蔽"
@@ -115,7 +115,7 @@ Rectangle {
                             variant: "ghost"
                             enabled: !settings.saving
                             Accessible.name: "删除第 " + (index + 1) + " 条词条"
-                            onClicked: page.confirmDeletion(modelData.id, modelData.blocked)
+                            onClicked: page.confirmDeletion(modelData.id, modelData.reading, modelData.output, modelData.blocked)
                         }
                     }
                 }

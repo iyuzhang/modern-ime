@@ -59,7 +59,7 @@ public slots:
     void copyDiagnostics();
     void searchLexemes(const QString &query);
     void addLexeme(const QString &reading, const QString &output, bool pinned);
-    void deleteLexeme(qlonglong id);
+    void deleteLexeme(qlonglong id, const QString &reading, const QString &output);
     void clearLearned();
     void exportLexiconToBackup();
     void importLexiconFromBackup();

@@ -178,8 +178,12 @@ std::optional<LexiconSnapshot> LexiconStore::snapshot() const {
 }
 
 std::vector<Lexeme> LexiconStore::list(std::string_view query) const {
+    return tryList(query).value_or(std::vector<Lexeme>{});
+}
+
+std::optional<std::vector<Lexeme>> LexiconStore::tryList(std::string_view query) const {
     std::scoped_lock lock(mutex_);
-    return listLocked(query).value_or(std::vector<Lexeme>{});
+    return listLocked(query);
 }
 
 std::optional<std::vector<Lexeme>> LexiconStore::listLocked(std::string_view query) const {
@@ -262,7 +266,7 @@ std::optional<std::vector<InputPreference>> LexiconStore::inputPreferencesLocked
 std::optional<Lexeme> LexiconStore::upsert(Lexeme lexeme) {
     if (lexeme.reading.empty() || lexeme.output.empty() || lexeme.reading.size() > 256 || lexeme.output.size() > 1024 ||
         lexeme.reading.find('\0') != std::string::npos || lexeme.output.find('\0') != std::string::npos ||
-        lexeme.language_tag.find('\0') != std::string::npos) {
+        lexeme.language_tag.size() > 64 || lexeme.language_tag.find('\0') != std::string::npos) {
         return std::nullopt;
     }
     std::scoped_lock lock(mutex_);
@@ -320,21 +324,28 @@ std::optional<Lexeme> LexiconStore::upsert(Lexeme lexeme) {
     return result;
 }
 
-bool LexiconStore::remove(int64_t id) {
+bool LexiconStore::remove(int64_t id, std::optional<LexemeIdentity> expected) {
     std::scoped_lock lock(mutex_);
     if (!initialized_) return false;
     clearError();
     sqlite3_stmt *statement = nullptr;
-    if (sqlite3_prepare_v2(database_handle_, "DELETE FROM lexeme WHERE id=?1", -1, &statement, nullptr) != SQLITE_OK) {
+    const char *sql = expected ? "DELETE FROM lexeme WHERE id=?1 AND reading=?2 AND output=?3"
+                               : "DELETE FROM lexeme WHERE id=?1";
+    if (sqlite3_prepare_v2(database_handle_, sql, -1, &statement, nullptr) != SQLITE_OK) {
         setError(sqlite3_errmsg(database_handle_));
         return false;
     }
     sqlite3_bind_int64(statement, 1, id);
-    const bool result = sqlite3_step(statement) == SQLITE_DONE;
-    if (!result) setError(sqlite3_errmsg(database_handle_));
+    if (expected) {
+        bindText(statement, 2, expected->reading);
+        bindText(statement, 3, expected->output);
+    }
+    const bool done = sqlite3_step(statement) == SQLITE_DONE;
+    const bool removed = done && sqlite3_changes(database_handle_) == 1;
+    if (!done) setError(sqlite3_errmsg(database_handle_));
     sqlite3_finalize(statement);
-    if (result) maybeMaintainLocked();
-    return result;
+    if (removed) maybeMaintainLocked();
+    return removed;
 }
 
 bool LexiconStore::clearLearned() {
@@ -347,6 +358,7 @@ bool LexiconStore::clearLearned() {
         return false;
     };
     if (!execute("DELETE FROM lexeme WHERE kind='learned' AND pinned=0 AND blocked=0")) return rollback();
+    if (!execute("DELETE FROM selection_stat")) return rollback();
     if (!execute("DELETE FROM input_preference")) return rollback();
     if (!execute("COMMIT")) return rollback();
     maybeMaintainLocked();

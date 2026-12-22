@@ -115,6 +115,7 @@ TEST_CASE("exportJson_distinguishesReadFailureFromAnEmptyLexicon") {
     REQUIRE(store.snapshot());
     changeDatabase(path, "DROP TABLE selection_stat");
     REQUIRE(store.exportJson().empty());
+    REQUIRE_FALSE(store.tryList());
     REQUIRE_FALSE(store.snapshot());
     REQUIRE_FALSE(store.lastError().empty());
     modernime::LexiconStore unavailable(dir.path().toStdString());
@@ -122,4 +123,38 @@ TEST_CASE("exportJson_distinguishesReadFailureFromAnEmptyLexicon") {
     REQUIRE(unavailable.exportJson().empty());
     REQUIRE_FALSE(unavailable.importJson(backup("[]")));
     REQUIRE_FALSE(unavailable.snapshot());
+}
+
+TEST_CASE("importJson_rollsBackWhenTheMergedBackupWouldExceedItsLimit") {
+    modernime::LexiconStore store(":memory:");
+    REQUIRE(store.recordSelection("nihao", "你好"));
+    const auto before = store.exportJson();
+    std::string items = "[";
+    const std::string output(990, 'x');
+    for (int i = 0; i < 30'000; ++i) {
+        if (i != 0) items += ',';
+        items += R"({"reading":")" + std::to_string(100'000 + i) + R"(","output":")" + output + R"("})";
+    }
+    const auto document = backup(std::move(items) + "]");
+    REQUIRE(document.size() < modernime::kMaxLexiconBackupBytes);
+    std::string reason;
+    REQUIRE_FALSE(store.importJson(document, &reason));
+    CHECK(reason == "merged lexicon exceeds backup limits");
+    CHECK(store.exportJson() == before);
+}
+
+TEST_CASE("clearLearned_rollsBackAllChangesWhenHistoryCannotBeCleared") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const auto database = (dir.path() + "/user.db").toStdString();
+    modernime::LexiconStore store(database);
+    REQUIRE(store.recordCommit("nihao", "你好", "editor", false));
+    REQUIRE(store.upsert({.reading = "nihao", .output = "你好", .pinned = true}));
+    REQUIRE(store.recordSelection("kaishi", "开始"));
+    const auto before = store.exportJson();
+    changeDatabase(database,
+        "CREATE TRIGGER fail_history BEFORE DELETE ON input_preference BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+    REQUIRE_FALSE(store.clearLearned());
+    REQUIRE(store.exportJson() == before);
+    CHECK_FALSE(store.inputPreferences().empty());
 }
