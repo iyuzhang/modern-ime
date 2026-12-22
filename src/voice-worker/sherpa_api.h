@@ -127,6 +127,7 @@ public:
 
     bool load(const QString &libraryPath, QString *error);
     bool ready() const;
+    void finishStream(const SherpaOnnxOnlineRecognizer *recognizer, const SherpaOnnxOnlineStream *stream, int32_t sampleRate) const;
 
     CreateRecognizer createRecognizer = nullptr;
     DestroyRecognizer destroyRecognizer = nullptr;

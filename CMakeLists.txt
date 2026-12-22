@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(modern-ime VERSION 0.4.0 LANGUAGES CXX)
+project(modern-ime VERSION 0.5.0 LANGUAGES CXX)
+set(MODERN_IME_VERSION "${PROJECT_VERSION}-rc1")
 
 include(GNUInstallDirs)
 include(CTest)
@@ -58,6 +59,7 @@ add_library(modern-ime-contracts
     src/contracts/voice_model.cpp
 )
 target_include_directories(modern-ime-contracts PUBLIC src)
+target_compile_definitions(modern-ime-contracts PUBLIC MODERN_IME_VERSION="${MODERN_IME_VERSION}")
 target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core)
 modern_ime_target_defaults(modern-ime-contracts)
 
@@ -73,16 +75,27 @@ add_library(modern-ime-language-core
     src/language-core/special_input.cpp
     src/language-core/u_mode_resolver.cpp
 )
+set_target_properties(modern-ime-contracts modern-ime-language-core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(modern-ime-language-core PUBLIC src)
 target_link_libraries(modern-ime-language-core PUBLIC modern-ime-contracts SQLite::SQLite3 LibIME::Pinyin ${CMAKE_DL_LIBS})
 modern_ime_target_defaults(modern-ime-language-core)
 
-add_executable(modern-ime-service src/service/main.cpp src/service/service.cpp)
+add_executable(modern-ime-service
+    src/service/main.cpp
+    src/service/config.cpp
+    src/service/fcitx_controller.cpp
+    src/service/service.cpp
+    src/service/voice_session.cpp
+)
 target_link_libraries(modern-ime-service PRIVATE modern-ime-language-core Qt6::Core Qt6::DBus Fcitx5::Utils)
 modern_ime_target_defaults(modern-ime-service)
 
 add_executable(modern-ime-voice-worker src/voice-worker/main.cpp src/voice-worker/voice_worker.cpp)
-target_sources(modern-ime-voice-worker PRIVATE src/voice-worker/sherpa_api.cpp)
+target_sources(modern-ime-voice-worker PRIVATE
+    src/voice-worker/sherpa_api.cpp
+    src/voice-worker/voice_capture.cpp
+    src/voice-worker/voice_recognition.cpp
+)
 target_link_libraries(modern-ime-voice-worker PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus PkgConfig::PIPEWIRE ${CMAKE_DL_LIBS})
 modern_ime_target_defaults(modern-ime-voice-worker)
 
@@ -178,6 +191,13 @@ if(BUILD_TESTING)
 
     find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
     set(MODERN_IME_ISOLATED_DBUS_ARGS --config-file=${CMAKE_SOURCE_DIR}/tests/fixtures/dbus-session-isolated.conf --)
+    add_executable(modern-ime-service-voice-smoke tests/integration/service_voice_smoke.cpp)
+    target_link_libraries(modern-ime-service-voice-smoke PRIVATE modern-ime-contracts Qt6::DBus)
+    modern_ime_target_defaults(modern-ime-service-voice-smoke)
+    add_test(NAME modern-ime-service-voice-smoke
+        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+                $<TARGET_FILE:modern-ime-service-voice-smoke> $<TARGET_FILE:modern-ime-service>)
+    set_tests_properties(modern-ime-service-voice-smoke PROPERTIES TIMEOUT 20)
     add_test(NAME modern-ime-candidate-ui-smoke
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-candidate-ui> --smoke-test)
     set_tests_properties(modern-ime-candidate-ui-smoke PROPERTIES
@@ -229,6 +249,13 @@ if(BUILD_TESTING)
                     $<TARGET_FILE:modern-ime-engine-addon>
                     $<TARGET_FILE:modern-ime-fcitx-voice-session-smoke>
                     $<TARGET_FILE:modern-ime-candidate-ui>)
+        add_test(NAME modern-ime-fcitx-setup-smoke
+            COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+                    bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_setup_smoke.sh
+                    ${CMAKE_SOURCE_DIR}
+                    $<TARGET_FILE:modern-ime-engine-addon>
+                    $<TARGET_FILE:modern-ime-service>)
+        set_tests_properties(modern-ime-fcitx-setup-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 20)
         set_tests_properties(modern-ime-fcitx-composition-smoke modern-ime-fcitx-voice-session-smoke PROPERTIES
             ENVIRONMENT "LC_ALL=C.UTF-8"
             TIMEOUT 20)

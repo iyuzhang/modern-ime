@@ -6,12 +6,15 @@
 
 #include <QObject>
 #include <QProcess>
-#include <QHash>
+#include <QDBusContext>
+#include <QDBusMessage>
+#include <QDBusServiceWatcher>
+#include <QJsonObject>
 #include <QTimer>
 
 namespace modernime {
 
-class Service final : public QObject {
+class Service final : public QObject, protected QDBusContext {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.modernime.Service1")
 public:
@@ -39,6 +42,7 @@ public slots:
     QString Diagnostics();
     QString ListMicrophones();
     QString ListVoiceModels();
+    bool ReloadVoiceModels();
     bool RepairFcitx();
     bool StartVoice(const QString &sessionId, qulonglong focusGeneration);
     bool StopVoice(const QString &sessionId);
@@ -60,9 +64,19 @@ private slots:
 
 private:
     bool loadConfig();
+    bool configFileMatches() const;
     bool saveConfig(ConfigSnapshot updated);
+    void initializeVoice();
     bool ensureVoiceWorker();
-    void refreshVoiceHotwords();
+    void workerReady();
+    void stopWorker();
+    void sendStart();
+    void cancelSession();
+    void resetSession();
+    bool ownsSession(const QString &id) const;
+    void failSession(ErrorCode code);
+    QJsonObject voiceWorkerStatus() const;
+    bool refreshVoiceHotwords();
     void restartVoiceWorkerForModelConfig();
     bool selectedMicrophoneAvailable() const;
     bool validHotkeys(const ConfigSnapshot &config) const;
@@ -71,11 +85,25 @@ private:
     XdgPaths paths_;
     LexiconStore lexicon_;
     ConfigSnapshot config_;
+    QByteArray config_source_;
+    bool config_healthy_ = false;
     QProcess voice_worker_;
     QTimer voice_hotword_refresh_timer_;
-    QString voice_worker_source_;
-    QString voice_worker_model_;
-    QHash<QString, QString> voice_results_;
+    QDBusServiceWatcher voice_client_watcher_;
+    QDBusServiceWatcher voice_worker_watcher_;
+    QTimer voice_start_timer_;
+    QTimer voice_expiry_timer_;
+    QString worker_owner_;
+    struct VoiceSession {
+        QString owner;
+        QString id;
+        qulonglong generation = 0;
+        QString result;
+        std::optional<QDBusMessage> pending_start;
+
+        bool active() const { return !id.isEmpty() && result.isEmpty(); }
+    } voice_;
+    bool worker_reload_pending_ = false;
 };
 
 } // namespace modernime

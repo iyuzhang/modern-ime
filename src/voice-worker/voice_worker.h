@@ -4,6 +4,8 @@
 #include "contracts/audio_health.h"
 #include "voice-worker/sherpa_api.h"
 
+#include <QDBusContext>
+#include <QDeadlineTimer>
 #include <QObject>
 #include <QElapsedTimer>
 #include <QTimer>
@@ -13,18 +15,18 @@
 #include <atomic>
 #include <array>
 #include <future>
-#include <memory>
+#include <optional>
 #include <string>
 
 struct spa_hook;
 
 namespace modernime {
 
-class VoiceWorker final : public QObject {
+class VoiceWorker final : public QObject, protected QDBusContext {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.modernime.VoiceWorker1")
 public:
-    explicit VoiceWorker(QString source, QString modelId, QObject *parent = nullptr);
+    VoiceWorker(QString source, QString modelId, QString serviceOwner, QObject *parent = nullptr);
     ~VoiceWorker() override;
     static void process(void *data);
     static void stateChanged(void *data, pw_stream_state oldState, pw_stream_state state, const char *error);
@@ -35,21 +37,29 @@ public slots:
     bool Cancel(const QString &sessionId);
     QString GetResult(const QString &sessionId) const;
     QString Status();
-signals:
-    void Event(const QString &serialized);
-private slots:
-    void publishMeter();
 private:
+    bool authorized() const;
+    bool rejectRequest(const QString &session, qulonglong generation);
+    void sendEvent(const QString &serialized) const;
+    void publishMeter();
+    void finishSession();
+    void releaseSession();
+    bool failSession(ErrorCode error);
+    void clearAudio();
+    void pauseCapture();
+    bool canCapture() const;
     bool openStream();
     bool connectStream();
-    bool setStreamActive(bool active);
+    bool setStreamActive(bool active, QDeadlineTimer deadline);
     void closeStream();
     void resetCaptureCounters();
     bool reconnectSilentStream();
-    void failSilentStream();
     bool openRecognizer(ErrorCode *error);
     bool loadRuntime(ErrorCode *error);
-    bool finishWarmup();
+    std::optional<ErrorCode> prepareModel();
+    std::optional<ErrorCode> finishWarmup();
+    bool prepareDecoder();
+    void finalizeRecognition();
     bool openVad();
     void closeVad();
     bool openPunctuation();
@@ -62,11 +72,16 @@ private:
     void publish(VoiceState state, std::string text = {}, std::optional<ErrorCode> error = std::nullopt);
     static constexpr size_t kAudioRingFrames = 16'000 * 30;
     static constexpr size_t kDecodeChunkFrames = 3'200;
-    QString source_;
+    const QString service_owner_;
+    const QString source_;
     QString model_id_;
     QString session_id_;
     qulonglong focus_generation_ = 0;
     QTimer meter_timer_;
+    QTimer result_expiry_;
+    QElapsedTimer finalization_timer_;
+    QElapsedTimer last_progress_;
+    uint64_t previous_frames_ = 0;
     float input_gain_ = 1.0F;
     std::atomic<float> level_{0.0F};
     std::atomic<float> peak_{0.0F};
@@ -74,6 +89,7 @@ private:
     std::atomic<uint64_t> speech_frames_{0};
     std::atomic<uint64_t> write_sequence_{0};
     std::atomic<uint64_t> read_sequence_{0};
+    std::atomic<bool> accepting_samples_{false};
     std::atomic<bool> audio_overrun_{false};
     std::atomic<int> stream_state_{PW_STREAM_STATE_UNCONNECTED};
     std::atomic<bool> warming_up_{false};
@@ -92,6 +108,7 @@ private:
     std::string transcript_;
     QString final_result_;
     bool listening_ = false;
+    bool finalizing_ = false;
     pw_thread_loop *loop_ = nullptr;
     pw_context *context_ = nullptr;
     pw_core *core_ = nullptr;
@@ -102,7 +119,7 @@ private:
     const SherpaOnnxOnlineStream *recognition_stream_ = nullptr;
     const SherpaOnnxVoiceActivityDetector *vad_ = nullptr;
     const SherpaOnnxOfflinePunctuation *punctuation_ = nullptr;
-    std::future<bool> warmup_future_;
+    std::future<std::optional<ErrorCode>> warmup_future_;
 };
 
 } // namespace modernime

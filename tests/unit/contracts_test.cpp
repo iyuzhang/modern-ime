@@ -3,6 +3,8 @@
 #include "contracts/voice_model.h"
 #include <QDir>
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <catch2/catch_test_macros.hpp>
 TEST_CASE("candidate snapshot serialization is versioned and round trips") {
@@ -153,6 +155,77 @@ TEST_CASE("voice model manifests resolve only local declared files") {
     manifest.close();
     REQUIRE_FALSE(modernime::loadVoiceModelSpec(directory.path(), &error));
 }
+TEST_CASE("loadVoiceModelSpec_rejectsInvalidIdsAndFilesBeforeLoadingTheRuntime") {
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    QDir directory(root.path());
+    REQUIRE(directory.mkdir(QStringLiteral("model")));
+    REQUIRE(directory.cd(QStringLiteral("model")));
+    const auto writeFile = [&](const QString &name, const QByteArray &contents) {
+        QFile file(directory.filePath(name));
+        REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        REQUIRE(file.write(contents) == contents.size());
+    };
+    QJsonObject files;
+    for (const auto &name : {"encoder", "decoder", "joiner", "tokens"}) {
+        const auto file = QString::fromLatin1(name);
+        writeFile(file, "fixture");
+        files.insert(file, file);
+    }
+    QJsonObject manifest{{"format", "modern-ime-model"}, {"id", "test-zh"}, {"kind", "transducer"}};
+    const auto load = [&] {
+        manifest.insert(QStringLiteral("files"), files);
+        writeFile(QStringLiteral("model.json"), QJsonDocument(manifest).toJson());
+        return modernime::loadVoiceModelSpec(directory.path());
+    };
+    REQUIRE(load());
+
+    SECTION("unsafe identifiers") {
+        for (const auto &id : {"../bad", "/bad", "test-zh\n", "a/b"}) {
+            manifest.insert(QStringLiteral("id"), QString::fromLatin1(id));
+            CHECK_FALSE(load());
+        }
+    }
+    SECTION("unknown or mistyped options") {
+        manifest.insert(QStringLiteral("modeling_unit"), "unknown");
+        CHECK_FALSE(load());
+        manifest.insert(QStringLiteral("modeling_unit"), 4);
+        CHECK_FALSE(load());
+        manifest.insert(QStringLiteral("modeling_unit"), "cjkchar");
+        manifest.insert(QStringLiteral("supports_hotwords"), "true");
+        CHECK_FALSE(load());
+    }
+    SECTION("missing or empty vocabulary") {
+        for (const auto &unit : {"bpe", "cjkchar+bpe"}) {
+            manifest.insert(QStringLiteral("modeling_unit"), QString::fromLatin1(unit));
+            files.remove(QStringLiteral("bpe_vocab"));
+            CHECK_FALSE(load());
+            files.insert(QStringLiteral("bpe_vocab"), "bpe.vocab");
+            writeFile(QStringLiteral("bpe.vocab"), {});
+            CHECK_FALSE(load());
+            writeFile(QStringLiteral("bpe.vocab"), "tokens");
+            CHECK(load());
+        }
+    }
+    SECTION("broken data") {
+        writeFile(QStringLiteral("encoder"), {});
+        CHECK_FALSE(load());
+    }
+    SECTION("link outside model directory") {
+        writeFile(QStringLiteral("../outside"), "not model data");
+        REQUIRE(QFile::link(directory.filePath(QStringLiteral("../outside")), directory.filePath(QStringLiteral("link"))));
+        files.insert(QStringLiteral("encoder"), "link");
+        CHECK_FALSE(load());
+    }
+    SECTION("external manifest") {
+        const auto manifestPath = directory.filePath(QStringLiteral("model.json"));
+        const auto externalPath = directory.filePath(QStringLiteral("../outside"));
+        REQUIRE(QFile::rename(manifestPath, externalPath));
+        REQUIRE(QFile::link(externalPath, manifestPath));
+        CHECK_FALSE(modernime::loadVoiceModelSpec(directory.path()));
+    }
+}
+
 TEST_CASE("voice hotwords prefer curated and repeated multi-character lexemes") {
     modernime::Lexeme learned;
     learned.output = "的";

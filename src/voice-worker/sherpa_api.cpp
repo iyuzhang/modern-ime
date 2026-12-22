@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "voice-worker/sherpa_api.h"
 
+#include <vector>
+
 namespace modernime {
 namespace {
 template <typename Function>
@@ -43,6 +45,18 @@ bool SherpaApi::load(const QString &libraryPath, QString *error) {
 }
 
 bool SherpaApi::ready() const {
-    return library_.isLoaded() && createRecognizer && destroyRecognizer && createStream && destroyStream && acceptWaveform && isReady && decode && getResult && destroyResult && inputFinished && createVoiceActivityDetector && destroyVoiceActivityDetector && vadAcceptWaveform && vadEmpty && vadDetected && vadReset && vadFlush && createOfflinePunctuation && destroyOfflinePunctuation && addOfflinePunctuation && freeOfflinePunctuationText;
+    return library_.isLoaded() && createRecognizer && destroyRecognizer && createStream && destroyStream &&
+           acceptWaveform && isReady && decode && getResult && destroyResult && inputFinished &&
+           createVoiceActivityDetector && destroyVoiceActivityDetector && vadAcceptWaveform && vadEmpty &&
+           vadDetected && vadReset && vadFlush && createOfflinePunctuation && destroyOfflinePunctuation &&
+           addOfflinePunctuation && freeOfflinePunctuationText;
+}
+
+void SherpaApi::finishStream(const SherpaOnnxOnlineRecognizer *recognizer, const SherpaOnnxOnlineStream *stream, int32_t sampleRate) const {
+    // Flush the final partial encoder chunk without extending microphone capture or feeding the VAD.
+    const std::vector<float> padding(static_cast<size_t>(sampleRate) / 5, 0.0F);
+    acceptWaveform(stream, sampleRate, padding.data(), static_cast<int32_t>(padding.size()));
+    inputFinished(stream);
+    while (isReady(recognizer, stream)) decode(recognizer, stream);
 }
 } // namespace modernime

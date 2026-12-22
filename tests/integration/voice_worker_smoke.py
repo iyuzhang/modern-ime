@@ -1,0 +1,282 @@
+"""Exercises the production voice worker with a private software-only PipeWire graph."""
+
+import hashlib
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+from contextlib import contextmanager
+from pathlib import Path
+
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import GLib
+
+SERVICE = "org.modernime.Service1"
+WORKER = "org.modernime.VoiceWorker1"
+WORKER_PATH = "/org/modernime/VoiceWorker1"
+SOURCE = "modern-ime-synthetic"
+WAVS = Path("/tmp/data/modern-ime/models/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30/test_wavs")
+SAMPLES = {
+    "0.wav": "668bf8df51a10027b84d5d8816a1ce11ae93545538dc05cfe2aa6811d399c250",
+    "1.wav": "30edbabea84ca4c076f5b43bb44495f436f6711319c32a200d3fc5c67c1fee1d",
+    "8k.wav": "0ed3bddacf0a23477d2b3c07ff9c24ad9c1fc3b31cdd47cb0773441e8e045cde",
+}
+ENDINGS = {"0.wav": "感兴趣呢", "1.wav": "表现", "8k.wav": "根源"}
+GRAPH = """
+context.properties = {
+    core.name = modern-ime-test
+    module.x11.bell = false
+    module.jackdbus-detect = false
+}
+context.objects = [
+    { factory = adapter
+      args = {
+          factory.name = support.null-audio-sink
+          node.name = modern-ime-synthetic
+          media.class = Audio/Source/Virtual
+          audio.position = [ MONO ]
+          monitor.passthrough = true
+          adapter.auto-port-config = { mode = dsp monitor = true position = preserve }
+      }
+    }
+]
+"""
+
+
+def main():
+    if (Path("/dev/snd").exists() or Path("/run/user").exists()
+            or os.environ.get("PIPEWIRE_REMOTE") != "modern-ime-test"
+            or os.environ.get("PIPEWIRE_RUNTIME_DIR") != "/tmp/runtime"
+            or Path(__file__) != Path("/tmp/test.py")):
+        raise RuntimeError("Run only through run_voice_worker_smoke.sh")
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    rounds = int(sys.argv[1])
+    for name, checksum in SAMPLES.items():
+        if hashlib.sha256((WAVS / name).read_bytes()).hexdigest() != checksum:
+            raise RuntimeError(f"Expected the unmodified public sample {name}")
+    with private_audio():
+        bus = dbus.SessionBus(private=True)
+        observer = dbus.SessionBus(private=True)
+        owner = dbus.service.BusName(SERVICE, bus=bus, do_not_queue=True)
+        events = []
+        other_events = []
+        bus.add_signal_receiver(lambda data: events.append(json.loads(data)), "Event", WORKER)
+        observer.add_signal_receiver(lambda data: other_events.append(data), "Event", WORKER)
+        with worker(bus, "missing-microphone") as (api, _):
+            assert not api.Start("missing", 1)
+            until(lambda: events and events[-1].get("error") == "AudioDeviceMissing", "missing microphone")
+            assert not status(api)["frames"]
+        with worker(bus, SOURCE, "--model", "not-installed") as (api, _):
+            api.Start("missing-model", 2)
+            until(lambda: events and events[-1].get("error") == "ModelMissing", "missing model")
+            assert not status(api)["listening"] and not api.GetResult("missing-model")
+        with worker(bus, SOURCE) as (api, process):
+            other = dbus.Interface(observer.get_object(WORKER, WORKER_PATH), WORKER)
+            check_cancellation(api, other, events)
+            check_silence(api, events)
+            results = []
+            for index in range(rounds):
+                results.append(capture(api, other, events, process.pid, index))
+                if (index + 1) % 10 == 0:
+                    print(f"Verified {index + 1}/{rounds} speech sessions", file=sys.stderr)
+            assert api.Start("service-disconnected", 7)
+            bus.release_name(owner.get_name())
+            assert process.wait(timeout=4) == 0
+        with running("/tmp/worker", "--source", SOURCE) as orphan:
+            assert orphan.wait(timeout=3) == 1
+        assert bus.request_name(SERVICE, dbus.bus.NAME_FLAG_DO_NOT_QUEUE) == dbus.bus.REQUEST_NAME_REPLY_PRIMARY_OWNER
+        with worker(bus, SOURCE) as (api, _):
+            check_device_loss(api, events)
+        assert not other_events
+        print(json.dumps(summary(results), sort_keys=True))
+
+
+@contextmanager
+def running(*command):
+    with tempfile.TemporaryFile() as log:
+        process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=log)
+        try:
+            yield process
+        except Exception:
+            log.seek(0)
+            sys.stderr.buffer.write(log.read())
+            raise
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
+@contextmanager
+def private_audio():
+    Path("/tmp/runtime").chmod(0o700)
+    config = Path("/tmp/home/.config/pipewire/pipewire.conf.d")
+    config.mkdir(parents=True)
+    (config / "99-virtual-mic.conf").write_text(GRAPH)
+    manager = Path("/tmp/home/.config/wireplumber")
+    monitors = manager / "main.lua.d"
+    monitors.mkdir(parents=True)
+    (monitors / "89-disable-hardware.lua").write_text(
+        "alsa_monitor.enabled = false\nlibcamera_monitor.enabled = false\nv4l2_monitor.enabled = false\n"
+    )
+    template = Path("/usr/share/wireplumber/wireplumber.conf").read_text()
+    (manager / "wireplumber.conf").write_text("\n".join(line for line in template.splitlines() if "bluetooth.lua" not in line))
+    with running("pipewire"):
+        until(lambda: Path("/tmp/runtime/modern-ime-test").is_socket(), "private PipeWire socket")
+        with running("wireplumber"):
+            until(lambda: f"{SOURCE}:input_MONO" in ports("-i"), "software source")
+            pump(0.4)
+            yield
+
+
+@contextmanager
+def worker(bus, source, *options):
+    with running("/tmp/worker", "--source", source, *options) as process:
+        until(lambda: bus.name_has_owner(WORKER), "voice worker")
+        api = dbus.Interface(bus.get_object(WORKER, WORKER_PATH), WORKER)
+        yield api, process
+    until(lambda: not bus.name_has_owner(WORKER), "worker shutdown")
+
+
+def check_cancellation(api, other, events):
+    assert not other.Warmup() and not other.Start("rejected", 99) and not other.Status()
+    assert api.Start("cold-cancel", 2)
+    assert not other.Cancel("cold-cancel")
+    assert not api.Start("conflict", 99) and not api.Stop("conflict")
+    until(lambda: sum(e.get("error") == "InvalidRequest" and e["session_id"] == "conflict" for e in events) == 2,
+          "a separate error for each rejected request")
+    assert status(api)["listening"]
+    assert api.Cancel("cold-cancel")
+    assert_paused(api)
+    assert not api.GetResult("cold-cancel")
+
+    assert api.Start("cold-stop", 3)
+    assert api.Stop("cold-stop")
+    assert api.Cancel("cold-stop")
+    assert_paused(api)
+    assert api.Warmup()
+    until(lambda: not status(api)["warming_up"], "recognizer warmup", timeout=30)
+    ready = status(api)
+    assert ready["recognizer_loaded"] and ready["vad_loaded"] and ready["punctuation_loaded"]
+    assert not api.GetResult("cold-stop")
+
+
+def check_silence(api, events):
+    assert api.Start("zero-stream", 4)
+    until(lambda: events and events[-1].get("error") == "AudioStreamSilent", "digital silence recovery", timeout=8)
+    current = status(api)
+    assert not current["listening"] and current["silent_stream_recoveries"] == 1
+    assert not api.GetResult("zero-stream")
+
+    noise = Path("/tmp/quiet.wav")
+    with wave.open(str(noise), "wb") as track:
+        track.setparams((1, 2, 16_000, 0, "NONE", "not compressed"))
+        track.writeframes(b"\x08\x00\x0f\x00\x17\x00\x20\x00\x30\x00\x20\x00\x17\x00\x0f\x00" * 2_000)
+    assert api.Start("quiet", 5)
+    play(noise)
+    assert api.Stop("quiet")
+    until(lambda: events[-1].get("error") == "EmptySpeech", "quiet audio without speech")
+    assert not api.GetResult("quiet")
+    assert status(api)["silent_stream_recoveries"] == 1
+
+
+def capture(api, other, events, pid, index):
+    sample = tuple(SAMPLES)[index % len(SAMPLES)]
+    session = f"speech-{index}"
+    generation = 100 + index
+    events.clear()
+    assert api.Start(session, generation)
+    assert not other.Stop(session)
+    play(WAVS / sample)
+    assert api.Stop(session)
+    until(lambda: events and events[-1]["state"] in ("review", "error"), "final transcript")
+    current = status(api)
+    result = events[-1]
+    assert result["state"] == "review" and result["session_id"] == session
+    assert result["focus_generation"] == generation
+    assert result["text"] and result["text"][-1] in "。！？.!?"
+    assert result["text"][:-1].endswith(ENDINGS[sample]), f"Missing sentence ending for {sample}"
+    assert any(e["state"] == "listening" and e["text"] for e in events)
+    assert json.loads(api.GetResult(session)) == result and not other.GetResult(session)
+    assert not current["audio_overrun"] and not current["punctuation_failures"]
+    assert_paused(api)
+    memory = next(s for s in Path(f"/proc/{pid}/status").read_text().splitlines() if s.startswith("VmRSS:"))
+    return current["start_latency_ms"], current["finalization_ms"], int(memory.split()[1])
+
+
+def play(path):
+    with running("pw-play", "--target", "0", "--properties", "node.name=voice-test-play", str(path)) as player:
+        output = until(lambda: next((p for p in ports("-o") if p.startswith("voice-test-play:")), None), "sample output")
+        subprocess.run(["pw-link", output, f"{SOURCE}:input_MONO"], check=True, timeout=2)
+        until(lambda: player.poll() is not None, "sample playback", timeout=12)
+        assert player.returncode == 0
+    pump(0.1)
+
+
+def check_device_loss(api, events):
+    events.clear()
+    assert api.Start("disconnected", 6)
+    nodes = json.loads(subprocess.check_output(["pw-dump"], timeout=3))
+    source = next(node for node in nodes if node.get("info", {}).get("props", {}).get("node.name") == SOURCE)
+    subprocess.run(["pw-cli", "destroy", str(source["id"])], check=True, timeout=2)
+    until(lambda: events and events[-1].get("error") == "AudioDeviceMissing", "device loss")
+    assert not status(api)["listening"] and not api.GetResult("disconnected")
+
+
+def assert_paused(api):
+    before = status(api)
+    assert not before["listening"] and before["stream_state"] == "paused"
+    pump(0.12)
+    assert status(api)["frames"] == before["frames"]
+
+
+def ports(direction):
+    return subprocess.check_output(["pw-link", direction], timeout=2, text=True).splitlines()
+
+
+def status(api):
+    return json.loads(api.Status())
+
+
+def summary(results):
+    starts, durations, memory = zip(*results)
+    rank = math.ceil(len(results) * 0.95) - 1
+    return {
+        "sessions": len(results),
+        "p95_start_ms": sorted(starts)[rank],
+        "p95_finalize_ms": sorted(durations)[rank],
+        "first_rss_kib": memory[0],
+        "last_rss_kib": memory[-1],
+        "peak_sampled_rss_kib": max(memory),
+    }
+
+
+def pump(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        GLib.MainContext.default().iteration(False)
+        time.sleep(0.002)
+
+
+def until(check, description, timeout=5):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        value = check()
+        if value:
+            return value
+        pump(0.02)
+    raise TimeoutError(description)
+
+
+if __name__ == "__main__":
+    main()
