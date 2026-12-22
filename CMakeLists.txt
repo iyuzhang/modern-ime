@@ -14,8 +14,9 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(MODERN_IME_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
-option(MODERN_IME_INSTALL_TEST_TOOLS "Install ASR smoke test and latency benchmark programs" ON)
-option(MODERN_IME_ENABLE_DEB_PACKAGING "Generate CPack configuration for the Ubuntu Debian package" OFF)
+option(MODERN_IME_INSTALL_TEST_TOOLS "Install ASR smoke test and latency benchmark programs" OFF)
+option(MODERN_IME_INSTALL_DOCS "Install upstream documentation and license" ON)
+option(MODERN_IME_USER_INSTALL "Use full paths for a private Fcitx plugin and desktop launcher" OFF)
 option(MODERN_IME_REQUIRE_X11_TESTS "Fail configuration when X11 test tools are missing" OFF)
 option(MODERN_IME_ENABLE_WAYLAND_TESTS "Exercise native Wayland input under Sway 1.10 or newer" OFF)
 if(MODERN_IME_ENABLE_WAYLAND_TESTS AND NOT BUILD_TESTING)
@@ -25,10 +26,10 @@ endif()
 # User units and D-Bus activation files contain the final executable path.
 # Configuring them, rather than shipping a path tied to one installation
 # method, keeps both ~/.local source installs and /usr Debian packages valid.
-set(MODERN_IME_SYSTEMD_USER_UNIT_DIR "lib/systemd/user" CACHE PATH "systemd user unit installation directory")
+set(MODERN_IME_SYSTEMD_USER_UNIT_DIR "lib/systemd/user" CACHE STRING "systemd user unit installation directory")
 set(MODERN_IME_GENERATED_DATA_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated-data")
 file(MAKE_DIRECTORY "${MODERN_IME_GENERATED_DATA_DIR}/systemd" "${MODERN_IME_GENERATED_DATA_DIR}/dbus")
-foreach(unit modern-ime-service modern-ime-ui modern-ime-voice-worker)
+foreach(unit modern-ime-service modern-ime-ui)
     configure_file("data/systemd/${unit}.service.in"
         "${MODERN_IME_GENERATED_DATA_DIR}/systemd/${unit}.service" @ONLY)
 endforeach()
@@ -36,6 +37,22 @@ foreach(service org.modernime.Service1 org.modernime.UI1)
     configure_file("data/dbus/${service}.service.in"
         "${MODERN_IME_GENERATED_DATA_DIR}/dbus/${service}.service" @ONLY)
 endforeach()
+
+file(STRINGS data/fcitx5/modernime.conf MODERN_IME_ADDON_VERSION REGEX "^Version=")
+if(NOT MODERN_IME_ADDON_VERSION STREQUAL "Version=${PROJECT_VERSION}")
+    message(FATAL_ERROR "Update data/fcitx5/modernime.conf to match the project version")
+endif()
+if(MODERN_IME_USER_INSTALL)
+    file(READ data/fcitx5/modernime.conf addon)
+    string(REPLACE "Library=libmodernime" "Library=${CMAKE_INSTALL_FULL_LIBDIR}/fcitx5/libmodernime" addon "${addon}")
+    file(WRITE "${MODERN_IME_GENERATED_DATA_DIR}/modernime.conf" "${addon}")
+    file(READ data/modern-ime-settings.desktop desktop)
+    string(REPLACE "Exec=modern-ime-settings" "Exec=\"${CMAKE_INSTALL_FULL_BINDIR}/modern-ime-settings\"" desktop "${desktop}")
+    file(WRITE "${MODERN_IME_GENERATED_DATA_DIR}/modern-ime-settings.desktop" "${desktop}")
+else()
+    configure_file(data/fcitx5/modernime.conf "${MODERN_IME_GENERATED_DATA_DIR}/modernime.conf" COPYONLY)
+    configure_file(data/modern-ime-settings.desktop "${MODERN_IME_GENERATED_DATA_DIR}/modern-ime-settings.desktop" COPYONLY)
+endif()
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
 find_package(SQLite3 REQUIRED)
@@ -109,13 +126,15 @@ target_sources(modern-ime-voice-worker PRIVATE
 target_link_libraries(modern-ime-voice-worker PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus PkgConfig::PIPEWIRE ${CMAKE_DL_LIBS})
 modern_ime_target_defaults(modern-ime-voice-worker)
 
-add_executable(modern-ime-asr-smoke tests/integration/asr_model_smoke.cpp src/voice-worker/sherpa_api.cpp)
-target_link_libraries(modern-ime-asr-smoke PRIVATE modern-ime-contracts Qt6::Core ${CMAKE_DL_LIBS})
-modern_ime_target_defaults(modern-ime-asr-smoke)
+if(BUILD_TESTING OR MODERN_IME_INSTALL_TEST_TOOLS)
+    add_executable(modern-ime-asr-smoke tests/integration/asr_model_smoke.cpp src/voice-worker/sherpa_api.cpp)
+    target_link_libraries(modern-ime-asr-smoke PRIVATE modern-ime-contracts Qt6::Core ${CMAKE_DL_LIBS})
+    modern_ime_target_defaults(modern-ime-asr-smoke)
 
-add_executable(modern-ime-latency-benchmark tests/integration/latency_benchmark.cpp)
-target_link_libraries(modern-ime-latency-benchmark PRIVATE modern-ime-language-core)
-modern_ime_target_defaults(modern-ime-latency-benchmark)
+    add_executable(modern-ime-latency-benchmark tests/integration/latency_benchmark.cpp)
+    target_link_libraries(modern-ime-latency-benchmark PRIVATE modern-ime-language-core)
+    modern_ime_target_defaults(modern-ime-latency-benchmark)
+endif()
 
 add_executable(modern-ime-candidate-ui
     src/candidate-ui/main.cpp
@@ -153,36 +172,34 @@ target_compile_definitions(modern-ime-engine-addon PRIVATE
     MODERN_IME_SETTINGS_EXECUTABLE="${CMAKE_INSTALL_FULL_BINDIR}/modern-ime-settings")
 modern_ime_target_defaults(modern-ime-engine-addon)
 
-add_library(modern-ime-ui-addon MODULE src/fcitx-ui-bridge/ui_bridge.cpp)
-set_target_properties(modern-ime-ui-addon PROPERTIES PREFIX "lib" OUTPUT_NAME "modernimeui")
-target_link_libraries(modern-ime-ui-addon PRIVATE modern-ime-contracts Fcitx5::Core)
-modern_ime_target_defaults(modern-ime-ui-addon)
-
 install(TARGETS modern-ime-service modern-ime-voice-worker modern-ime-candidate-ui modern-ime-settings
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(MODERN_IME_INSTALL_TEST_TOOLS)
     install(TARGETS modern-ime-asr-smoke modern-ime-latency-benchmark RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
-install(TARGETS modern-ime-engine-addon modern-ime-ui-addon
+install(TARGETS modern-ime-engine-addon
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/fcitx5)
-install(FILES data/fcitx5/modernime.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/fcitx5/addon)
-install(FILES data/fcitx5/modernimeui.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/fcitx5/addon)
+install(FILES "${MODERN_IME_GENERATED_DATA_DIR}/modernime.conf" DESTINATION ${CMAKE_INSTALL_DATADIR}/fcitx5/addon)
 install(FILES data/fcitx5/modernime-inputmethod.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/fcitx5/inputmethod RENAME modernime.conf)
 install(FILES data/dbus/org.modernime.Service1.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/modern-ime/dbus)
 install(FILES
     "${MODERN_IME_GENERATED_DATA_DIR}/dbus/org.modernime.Service1.service"
     "${MODERN_IME_GENERATED_DATA_DIR}/dbus/org.modernime.UI1.service"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/services)
-install(FILES data/modern-ime-settings.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES data/icons/modern-ime.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES data/io.github.iyuzhang.modernime.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+install(FILES "${MODERN_IME_GENERATED_DATA_DIR}/modern-ime-settings.desktop" DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(PROGRAMS tools/install-voice-model.sh tools/install-dictionary.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/modern-ime)
-install(FILES README.md README.en.md CONTRIBUTING.md CHANGELOG.md LICENSE
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime)
-install(DIRECTORY docs DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime)
-install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime RENAME copyright)
+install(DIRECTORY docs/man/ DESTINATION ${CMAKE_INSTALL_MANDIR}/man1 FILES_MATCHING PATTERN "*.1")
+if(MODERN_IME_INSTALL_DOCS)
+    install(FILES README.md README.en.md CONTRIBUTING.md CHANGELOG.md LICENSE THIRD_PARTY.md
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime)
+    install(DIRECTORY LICENSES DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime)
+    install(DIRECTORY docs DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/modern-ime PATTERN man EXCLUDE)
+endif()
 install(FILES
     "${MODERN_IME_GENERATED_DATA_DIR}/systemd/modern-ime-service.service"
     "${MODERN_IME_GENERATED_DATA_DIR}/systemd/modern-ime-ui.service"
-    "${MODERN_IME_GENERATED_DATA_DIR}/systemd/modern-ime-voice-worker.service"
     DESTINATION ${MODERN_IME_SYSTEMD_USER_UNIT_DIR})
 
 if(BUILD_TESTING)
@@ -360,31 +377,3 @@ add_custom_target(format
     COMMAND clang-format -i $<TARGET_PROPERTY:modern-ime-contracts,SOURCES> $<TARGET_PROPERTY:modern-ime-language-core,SOURCES>
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     COMMENT "Formatting core C++ sources")
-
-if(MODERN_IME_ENABLE_DEB_PACKAGING)
-    if(NOT CMAKE_INSTALL_PREFIX STREQUAL "/usr")
-        message(FATAL_ERROR "Debian packages must be configured with -DCMAKE_INSTALL_PREFIX=/usr")
-    endif()
-    set(CPACK_GENERATOR "DEB")
-    set(CPACK_PACKAGE_NAME "modern-ime")
-    set(CPACK_PACKAGE_VENDOR "Modern IME contributors")
-    set(CPACK_PACKAGE_CONTACT "Modern IME contributors")
-    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Local Fcitx5 Chinese, English, and offline voice input method")
-    set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
-    set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
-    set(CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS
-        OWNER_READ OWNER_WRITE OWNER_EXECUTE
-        GROUP_READ GROUP_EXECUTE
-        WORLD_READ WORLD_EXECUTE)
-    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Modern IME contributors")
-    set(CPACK_DEBIAN_PACKAGE_SECTION "x11")
-    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS
-        "fcitx5 (>= 5.1.7), qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, curl, bzip2, ca-certificates")
-    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "fcitx5-config-qt")
-    set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA
-        "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/postinst"
-        "${CMAKE_CURRENT_SOURCE_DIR}/packaging/debian/prerm")
-    include(CPack)
-endif()

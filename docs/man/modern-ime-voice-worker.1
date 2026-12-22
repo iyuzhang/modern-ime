@@ -1,0 +1,29 @@
+.TH MODERN-IME-VOICE-WORKER 1 "December 2026" "Modern IME" "User Commands"
+.SH NAME
+modern-ime-voice-worker \- recognise speech locally for Modern IME
+.SH SYNOPSIS
+.B modern-ime-voice-worker
+.BI \-\-source " node"
+.BI \-\-model " identifier"
+.SH DESCRIPTION
+The Modern IME service starts this helper to load a local speech model and
+handle dictation sessions through PipeWire.
+The worker requires a running service in the same D-Bus session.
+Use the settings window to install a model and choose a microphone.
+.SH OPTIONS
+.TP
+.BI \-\-source " node"
+The PipeWire source name chosen in settings.
+.TP
+.BI \-\-model " identifier"
+The installed local speech model identifier.
+.TP
+.B \-\-version
+Print the program version and exit.
+.TP
+.B \-\-help
+List the available options.
+.SH SEE ALSO
+.BR modern-ime-service (1),
+.BR modern-ime-settings (1),
+.BR pipewire (1)

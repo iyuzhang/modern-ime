@@ -1,0 +1,15 @@
+modern-ime (0.5.0~rc1-1) UNRELEASED; urgency=medium
+
+  * Package the Fcitx 5 engine, settings and local speech components.
+  * Add AppStream metadata, manual pages and installed-session tests.
+  * Activate services on demand without enabling them for every user.
+
+ -- iyuzhang <i.yuzhang@foxmail.com>  Tue, 22 Dec 2026 22:00:00 +0800
+
+modern-ime (0.4.0) noble; urgency=medium
+
+  * Upstream GitHub release for Ubuntu 24.04, packaged with CPack.
+  * Add candidate themes and delay learning until the correction window
+    has elapsed.
+
+ -- iyuzhang <i.yuzhang@foxmail.com>  Wed, 16 Dec 2026 23:12:18 +0800

@@ -1,0 +1,82 @@
+Source: modern-ime
+Section: utils
+Priority: optional
+Maintainer: iyuzhang <i.yuzhang@foxmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake (>= 3.28),
+ libboost-iostreams-dev,
+ libfcitx5config-dev,
+ libfcitx5core-dev (>= 5.1.7),
+ libfcitx5utils-dev,
+ libimecore-dev,
+ libimepinyin-dev (>= 1.1.5),
+ libopencc-dev,
+ libpipewire-0.3-dev,
+ libsqlite3-dev,
+ ninja-build,
+ pkgconf,
+ qt6-base-dev (>= 6.4),
+ qt6-declarative-dev,
+ qt6-l10n-tools,
+ catch2 (>= 3) <!nocheck>,
+ dbus-daemon <!nocheck>,
+ fcitx5 <!nocheck>,
+ fcitx5-frontend-qt6 <!nocheck>,
+ fonts-noto-cjk <!nocheck>,
+ libglib2.0-bin <!nocheck>,
+ libime-data <!nocheck>,
+ libime-data-language-model <!nocheck>,
+ qt6-svg-plugins <!nocheck> | libqt6svg6 (<< 6.8~) <!nocheck>,
+ qml6-module-qtqml-workerscript <!nocheck>,
+ qml6-module-qtquick <!nocheck>,
+ qml6-module-qtquick-controls <!nocheck>,
+ qml6-module-qtquick-layouts <!nocheck>,
+ qml6-module-qtquick-templates <!nocheck>,
+ qml6-module-qtquick-window <!nocheck>,
+ x11-xkb-utils <!nocheck>,
+ xauth <!nocheck>,
+ xdotool <!nocheck>,
+ xvfb <!nocheck>,
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/iyuzhang/modern-ime
+Vcs-Browser: https://github.com/iyuzhang/modern-ime
+Vcs-Git: https://github.com/iyuzhang/modern-ime.git
+
+Package: modern-ime
+Architecture: amd64
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ bzip2,
+ ca-certificates,
+ curl,
+ fcitx5 (>= 5.1.7),
+ fcitx5-frontend-qt6,
+ libime-data,
+ libime-data-language-model,
+ qt6-svg-plugins | libqt6svg6 (<< 6.8~),
+ pulseaudio-utils,
+ qml6-module-qtqml-workerscript,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-templates,
+ qml6-module-qtquick-window,
+Recommends:
+ fcitx5-config-qt,
+ fcitx5-frontend-gtk3,
+ fcitx5-frontend-gtk4,
+ fonts-noto-cjk | fonts-wqy-microhei,
+ fonts-noto-color-emoji,
+ im-config,
+ qt6-wayland,
+Suggests: pipewire-pulse, wireplumber
+Description: Chinese and English input method for Fcitx 5
+ Type Chinese with Pinyin or Shuangpin, complete English words and
+ maintain a local dictionary. The settings application includes a typing
+ area, candidate window themes and input method setup.
+ .
+ Keyboard input works offline. Optional Mandarin dictation uses PipeWire
+ and requires a separate model and speech runtime download.

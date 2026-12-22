@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="inputmethod">
+  <id>io.github.iyuzhang.modernime</id>
+  <name>Modern IME</name>
+  <name xml:lang="zh_CN">Modern 输入法</name>
+  <summary>Type Chinese and English with Fcitx 5</summary>
+  <summary xml:lang="zh_CN">在 Fcitx 5 中输入中文和英文</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT AND Apache-2.0</project_license>
+  <developer id="io.github.iyuzhang">
+    <name>iyuzhang</name>
+  </developer>
+  <description>
+    <p>Use Pinyin or Shuangpin alongside English completions. Add names and
+    phrases to your personal dictionary, choose a candidate window style and
+    practise typing in the settings window.</p>
+    <p xml:lang="zh_CN">在全拼或双拼输入时使用英文补全，将常用人名和短语添加到个人词库。可以在设置窗口中挑选候选主题，直接试打。</p>
+    <p>Keyboard input works offline. For local Mandarin dictation, download
+    the optional speech model and select a PipeWire microphone in settings.</p>
+    <p xml:lang="zh_CN">键盘输入无需联网。需要本地普通话听写时，可在设置中下载可选的语音模型并选择 PipeWire 麦克风。</p>
+  </description>
+  <icon type="stock">modern-ime</icon>
+  <launchable type="desktop-id">modern-ime-settings.desktop</launchable>
+  <provides>
+    <binary>modern-ime-settings</binary>
+  </provides>
+  <url type="homepage">https://github.com/iyuzhang/modern-ime</url>
+  <url type="help">https://github.com/iyuzhang/modern-ime/blob/main/docs/usage.md</url>
+  <url type="bugtracker">https://github.com/iyuzhang/modern-ime/issues</url>
+  <url type="vcs-browser">https://github.com/iyuzhang/modern-ime</url>
+  <releases>
+    <release version="0.4.0" date="2026-12-16">
+      <url type="details">https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0</url>
+    </release>
+  </releases>
+</component>

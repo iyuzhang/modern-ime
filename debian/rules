@@ -1,0 +1,24 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all reproducible=+fixfilepath
+
+tests = $(if $(filter nocheck,$(DEB_BUILD_OPTIONS)),OFF,ON)
+
+%:
+	dh $@ --buildsystem=cmake+ninja --builddirectory=debian/build
+
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DBUILD_TESTING=$(tests) \
+		-DMODERN_IME_INSTALL_DOCS=OFF \
+		-DMODERN_IME_INSTALL_TEST_TOOLS=OFF \
+		-DMODERN_IME_REQUIRE_TRANSLATIONS=ON \
+		-DMODERN_IME_REQUIRE_X11_TESTS=ON
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	ctest --test-dir debian/build --output-on-failure --no-tests=error
+endif
+
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable

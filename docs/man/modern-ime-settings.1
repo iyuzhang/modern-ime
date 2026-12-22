@@ -1,0 +1,39 @@
+.TH MODERN-IME-SETTINGS 1 "December 2026" "Modern IME" "User Commands"
+.SH NAME
+modern-ime-settings \- set up Chinese, English and offline voice input in Fcitx 5
+.SH SYNOPSIS
+.B modern-ime-settings
+.RI [ option ]
+.SH DESCRIPTION
+Open the settings window and check whether Fcitx 5 has loaded Modern IME.
+Add the input method to the current group, switch to it using Fcitx,
+and type in the practice area.
+The settings apply to the current user.
+.PP
+Keyboard input needs no model download.
+Dictation requires a separate speech runtime and model,
+a PipeWire session and a microphone selected in settings.
+The optional installers contact third-party download sites.
+.SH OPTIONS
+.TP
+.B \-\-version
+Print the program version and exit.
+.TP
+.B \-\-help
+List the available options.
+.TP
+.B \-\-smoke-test
+Load the window, render a frame and exit.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/modern-ime
+User preferences. The default is ~/.config/modern-ime.
+.TP
+.I $XDG_DATA_HOME/modern-ime
+Local dictionaries, learned words, input preferences and optional speech files.
+The default is ~/.local/share/modern-ime.
+Treat exported dictionaries as private data.
+.SH SEE ALSO
+.BR fcitx5 (1),
+.BR modern-ime-service (1),
+.BR modern-ime-candidate-ui (1)

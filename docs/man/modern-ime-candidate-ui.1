@@ -1,0 +1,28 @@
+.TH MODERN-IME-CANDIDATE-UI 1 "December 2026" "Modern IME" "User Commands"
+.SH NAME
+modern-ime-candidate-ui \- display Modern IME candidates and voice status
+.SH SYNOPSIS
+.B modern-ime-candidate-ui
+.RI [ option ]
+.SH DESCRIPTION
+Display the composition, candidate list and dictation progress in a Qt Quick
+window. The Fcitx 5 engine starts this program when needed.
+It uses the session bus name org.modernime.UI1.
+Configure the appearance in
+.BR modern-ime-settings (1).
+.SH OPTIONS
+.TP
+.B \-\-self-test
+Display example candidates for a visual check.
+.TP
+.B \-\-smoke-test
+Check the window layout and exit.
+.TP
+.B \-\-version
+Print the program version and exit.
+.TP
+.B \-\-help
+List the available options.
+.SH SEE ALSO
+.BR fcitx5 (1),
+.BR modern-ime-settings (1)
