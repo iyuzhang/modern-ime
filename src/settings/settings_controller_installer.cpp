@@ -2,7 +2,6 @@
 
 #include <QFileInfo>
 #include <QRegularExpression>
-#include <QStandardPaths>
 
 namespace modernime {
 
@@ -19,14 +18,12 @@ bool SettingsController::testModelInstaller(const QString &fixture) {
 }
 
 bool SettingsController::installVoiceModel() {
-    const auto path = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
-                                             QStringLiteral("modern-ime/install-voice-model.sh"));
+    const auto path = QStringLiteral(MODERN_IME_INSTALLER_DIRECTORY "/install-voice-model.sh");
     return startInstaller(voice_installer_, path, {});
 }
 
 bool SettingsController::installDictionary(const QString &packId) {
-    const auto path = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
-                                             QStringLiteral("modern-ime/install-dictionary.sh"));
+    const auto path = QStringLiteral(MODERN_IME_INSTALLER_DIRECTORY "/install-dictionary.sh");
     return startInstaller(dict_installer_, path, {packId});
 }
 
@@ -156,7 +153,8 @@ void SettingsController::finishInstaller(Installer &installer, bool completed) {
 
 bool SettingsController::startInstaller(Installer &installer, const QString &path, const QStringList &arguments) {
     if (installer.process.state() != QProcess::NotRunning) return false;
-    if (path.isEmpty()) {
+    const QFileInfo script(path);
+    if (!script.isAbsolute() || !script.isFile() || !script.isExecutable() || script.isSymLink()) {
         installer.state = InstallState::Missing;
         publishInstaller(installer);
         emit notification(installerStatus(installer), true);

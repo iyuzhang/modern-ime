@@ -152,6 +152,8 @@ add_executable(modern-ime-settings
     src/settings/settings.qrc
 )
 target_link_libraries(modern-ime-settings PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
+target_compile_definitions(modern-ime-settings PRIVATE
+    MODERN_IME_INSTALLER_DIRECTORY="${CMAKE_INSTALL_FULL_DATADIR}/modern-ime")
 modern_ime_target_defaults(modern-ime-settings)
 include(cmake/SettingsTranslations.cmake)
 
