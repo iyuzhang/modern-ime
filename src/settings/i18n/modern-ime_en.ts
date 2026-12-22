@@ -1406,16 +1406,8 @@
         <translation>Cannot read the current input group</translation>
     </message>
     <message>
-        <source>将 Modern IME 加入 Fcitx5</source>
-        <translation>Add Modern IME to Fcitx 5</translation>
-    </message>
-    <message>
         <source>正在使用 Modern IME</source>
         <translation>Modern IME is active</translation>
-    </message>
-    <message>
-        <source>已加入当前输入法组</source>
-        <translation>Modern IME is in your input group</translation>
     </message>
     <message>
         <source>正在检查 Fcitx5、个人词库和语音配置。</source>
@@ -1434,10 +1426,6 @@
         <translation>Check your current group in Fcitx 5 Configuration, then click Refresh.</translation>
     </message>
     <message>
-        <source>启用后即可在下方试打。已有输入法和排列顺序都会保留。</source>
-        <translation>Your input methods will stay in the same order. Try typing below once enabled.</translation>
-    </message>
-    <message>
         <source>重新连接</source>
         <translation>Reconnect</translation>
     </message>
@@ -1448,10 +1436,6 @@
     <message>
         <source>启用中…</source>
         <translation>Enabling…</translation>
-    </message>
-    <message>
-        <source>启用 Modern IME</source>
-        <translation>Enable Modern IME</translation>
     </message>
     <message>
         <source>开始试打</source>
@@ -1534,10 +1518,6 @@
         <translation>%1, %2</translation>
     </message>
     <message>
-        <source>可在这里切换，也可从 Fcitx5 菜单选择 Modern IME。</source>
-        <translation>Switch here or select Modern IME in Fcitx 5.</translation>
-    </message>
-    <message>
         <source>Fcitx 5 可能在本次登录中接替 IBus 等输入法。请先完成其他窗口中正在输入的文字。</source>
         <translation>Fcitx 5 may take over from IBus or another input method for this session. Finish composing any text in other windows first.</translation>
     </message>
@@ -1570,16 +1550,52 @@
         <translation>Start Fcitx 5 to try it now. See below to set it up for future sign-ins.</translation>
     </message>
     <message>
-        <source>在下方试打。新窗口若仍是英文键盘，可按 Fcitx 5 切换键，通常为 Ctrl+Space。</source>
-        <translation>Try typing below. If a new window uses the English keyboard, try the Fcitx 5 switch key, usually Ctrl+Space.</translation>
-    </message>
-    <message>
         <source>虚拟键盘设置</source>
         <translation>Virtual Keyboard</translation>
     </message>
     <message>
         <source>启动 Fcitx 5</source>
         <translation>Start Fcitx 5</translation>
+    </message>
+    <message>
+        <source>将 Modern IME 加入 Fcitx 5</source>
+        <translation>Add Modern IME to Fcitx 5</translation>
+    </message>
+    <message>
+        <source>Modern IME 已启用</source>
+        <translation>Modern IME is enabled</translation>
+    </message>
+    <message>
+        <source>切换到 Modern IME</source>
+        <translation>Switch to Modern IME</translation>
+    </message>
+    <message>
+        <source>保留已有输入法和排列顺序。试打时会切换到 Modern IME。</source>
+        <translation>Your input methods stay in the same order. Practice switches to Modern IME.</translation>
+    </message>
+    <message>
+        <source>按 Alt+T 开始试打。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。</source>
+        <translation>Press Alt+T to try it here. In other windows, use the Fcitx 5 shortcut, usually Ctrl+Space.</translation>
+    </message>
+    <message>
+        <source>试试下方示例。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。</source>
+        <translation>Try an example below. In other windows, use the Fcitx 5 shortcut, usually Ctrl+Space.</translation>
+    </message>
+    <message>
+        <source>试打区正在使用其他输入法或键盘布局。按 Alt+T 切换，已输入的文字会保留。</source>
+        <translation>Another input method or keyboard layout is active here. Press Alt+T to switch and keep your text.</translation>
+    </message>
+    <message>
+        <source>启用并试打</source>
+        <translation>Enable and try</translation>
+    </message>
+    <message>
+        <source>仅添加</source>
+        <translation>Add only</translation>
+    </message>
+    <message>
+        <source>加入当前输入法组，保持原来的输入法。</source>
+        <translation>Add to the current group without switching input methods.</translation>
     </message>
 </context>
 <context>
@@ -1663,10 +1679,6 @@
         <translation>Completion</translation>
     </message>
     <message>
-        <source>输入 kuber，按候选词对应的数字键选择 kubernetes。</source>
-        <translation>Type kuber and press the number next to kubernetes.</translation>
-    </message>
-    <message>
         <source>算式</source>
         <translation>Math</translation>
     </message>
@@ -1707,24 +1719,20 @@
         <translation>Type here. Your text stays when you switch examples.</translation>
     </message>
     <message>
-        <source>启用后，请先切换到 Modern 输入法。</source>
-        <translation>Enable Modern IME and switch to it before typing.</translation>
-    </message>
-    <message>
         <source>自动学习已关闭，试打不会记住新词或中英文选择。</source>
         <translation>Learning is off. Practice will not save new words or language choices.</translation>
     </message>
     <message>
-        <source>当前使用的是其他输入法或键盘布局。</source>
-        <translation>Another keyboard or IME is active.</translation>
+        <source>输入 insta，按 install 旁的数字键补全单词。</source>
+        <translation>Type insta, then press the number next to install.</translation>
     </message>
     <message>
-        <source>切换到 Modern IME</source>
-        <translation>Switch to Modern IME</translation>
+        <source>点击「启用并试打」或按 Alt+T 开始。</source>
+        <translation>Choose “Enable and try” or press Alt+T to start.</translation>
     </message>
     <message>
-        <source>按 Alt+T 切换。已输入的文字会保留。</source>
-        <translation>Press Alt+T to switch. Your text will stay here.</translation>
+        <source>按 Alt+T 切换到 Modern IME。</source>
+        <translation>Press Alt+T to switch to Modern IME.</translation>
     </message>
 </context>
 <context>
@@ -1891,10 +1899,6 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>未保存，已请求刷新。请核对最新设置、快捷键冲突和写入权限。</source>
         <translation>Changes were not saved. Refreshing settings. Check for shortcut conflicts and file permissions.</translation>
-    </message>
-    <message>
-        <source>已加入当前输入法组。现在可以切换并试打。</source>
-        <translation>Added to your current group. You can now switch and try typing.</translation>
     </message>
     <message>
         <source>启用失败。请在「诊断」检查 Fcitx5 和当前输入法组。</source>
@@ -2123,6 +2127,10 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>未能打开桌面设置，请按说明手动选择 Fcitx 5。</source>
         <translation>Could not open desktop settings. Follow the instructions to select Fcitx 5 manually.</translation>
+    </message>
+    <message>
+        <source>已将 Modern IME 加入当前输入法组。</source>
+        <translation>Modern IME added to the current input method group.</translation>
     </message>
 </context>
 <context>

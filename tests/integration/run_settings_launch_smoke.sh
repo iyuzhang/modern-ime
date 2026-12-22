@@ -109,7 +109,6 @@ for _ in {1..60}; do
     sleep 0.05
 done
 [[ $(diagnostics) == *'"profile_contains_modernime":true'* ]]
-keys alt+t
 for _ in {1..60}; do
     if [[ $(fcitx5-remote -n) == modernime ]]; then break; fi
     sleep 0.05

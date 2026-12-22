@@ -61,7 +61,7 @@ void SettingsController::repairFcitx() {
     submit(QStringLiteral("RepairFcitx"), {}, [this](const QVariant &reply) {
         if (!reply.isValid()) return;
         const bool ok = reply.toBool();
-        emit notification(ok ? tr("已加入当前输入法组。现在可以切换并试打。")
+        emit notification(ok ? tr("已将 Modern IME 加入当前输入法组。")
                              : tr("启用失败。请在「诊断」检查 Fcitx5 和当前输入法组。"), !ok);
         refresh();
     });

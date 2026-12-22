@@ -11,7 +11,8 @@ SectionCard {
     required property int editorHeight
     required property var config
 
-    readonly property bool needsSwitch: ready && !inputActive
+    readonly property bool editorFocused: scratch.activeFocus
+    readonly property bool needsSwitch: ready && editorFocused && !inputActive
     property int selected: 0
     readonly property var examples: buildExamples()
     readonly property var sample: examples[selected] || examples[0]
@@ -35,6 +36,7 @@ SectionCard {
     headerRight: [
         DarkButton {
             text: qsTr("清空")
+            focusPolicy: Qt.TabFocus
             variant: "ghost"
             implicitHeight: 30
             enabled: scratch.text.length > 0
@@ -63,7 +65,7 @@ SectionCard {
             result.push({label: qsTr("命令"), hint: english ? qsTr("当前为英文直输。输入 git status，或在「输入」页切换到智能混合。")
                         : qsTr("输入 git，按空格。再输入 status，按 %1 提交原文。").arg(rawKey), target: "git status"})
         if (mixed && config.enable_english_completion)
-            result.push({label: qsTr("英文补全"), hint: qsTr("输入 kuber，按候选词对应的数字键选择 kubernetes。"), target: "kubernetes"})
+            result.push({label: qsTr("英文补全"), hint: qsTr("输入 insta，按 install 旁的数字键补全单词。"), target: "install"})
         if (!english && config.enable_quick_expressions) {
             result.push({label: qsTr("算式"), hint: qsTr("输入 v(1+2*3)，按空格提交计算结果 7。"), target: "7"})
             result.push({label: qsTr("日期"), hint: qsTr("输入 rq，从候选词中选出需要的日期格式。"), date: true})
@@ -76,7 +78,7 @@ SectionCard {
     }
 
     function begin() {
-        if (needsSwitch) previousText = scratch.text
+        if (!inputActive) previousText = scratch.text
         scratch.forceActiveFocus()
         Qt.callLater(function() {
             if (scratch.activeFocus && practice.visible && practice.ready) settings.switchForTyping()
@@ -95,6 +97,7 @@ SectionCard {
                 id: example
                 readonly property bool chosen: index === practice.selected
                 text: modelData.label
+                focusPolicy: Qt.TabFocus
                 implicitHeight: 30
                 horizontalPadding: 11
                 verticalPadding: 0
@@ -123,44 +126,27 @@ SectionCard {
         }
     }
 
-    StackLayout {
+    RowLayout {
         Layout.fillWidth: true
-        currentIndex: practice.needsSwitch ? 1 : 0
-        RowLayout {
-            spacing: 12
-            Text {
-                Layout.fillWidth: true
-                text: practice.sample.hint
-                textFormat: Text.PlainText
-                color: "#c3d2ec"
-                font.pixelSize: 13
-                wrapMode: Text.Wrap
-            }
-            Text {
-                visible: practice.matched
-                text: qsTr("已完成")
-                color: "#72dfb1"
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-            }
+        spacing: 12
+        Text {
+            Layout.fillWidth: true
+            text: practice.sample.hint
+            textFormat: Text.PlainText
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+            color: "#c3d2ec"
+            font.pixelSize: 13
+            wrapMode: Text.Wrap
         }
-        RowLayout {
-            spacing: 12
-            Text {
-                id: switchHint
-                Layout.fillWidth: true
-                text: qsTr("当前使用的是其他输入法或键盘布局。")
-                color: "#f5ce83"
-                font.pixelSize: 13
-                wrapMode: Text.Wrap
-            }
-            DarkButton {
-                implicitHeight: 30
-                text: qsTr("切换到 Modern IME")
-                variant: "primary"
-                Accessible.description: switchHint.text + " (Alt+T)"
-                onClicked: practice.begin()
-            }
+        Text {
+            visible: practice.matched
+            text: qsTr("已完成")
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+            color: "#72dfb1"
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
         }
     }
 
@@ -182,14 +168,16 @@ SectionCard {
             id: scratch
             objectName: "typingPractice"
             onTextChanged: if (!text.startsWith(practice.previousText)) practice.previousText = ""
-            onActiveFocusChanged: if (activeFocus && practice.ready && practice.visible) settings.checkInputMethod()
+            onActiveFocusChanged: if (activeFocus) Qt.callLater(function() {
+                if (scratch.activeFocus && practice.ready && practice.visible) settings.checkInputMethod()
+            })
             padding: 14
             readOnly: !practice.ready
-            placeholderText: !practice.ready ? qsTr("启用后，请先切换到 Modern 输入法。")
-                             : practice.needsSwitch ? qsTr("按 Alt+T 切换。已输入的文字会保留。")
+            placeholderText: !practice.ready ? qsTr("点击「启用并试打」或按 Alt+T 开始。")
+                             : practice.needsSwitch ? qsTr("按 Alt+T 切换到 Modern IME。")
                              : qsTr("在这里试打，切换示例会保留已输入的文字。")
             Accessible.name: qsTr("试打区")
-            Accessible.description: practice.needsSwitch ? switchHint.text + " " + placeholderText : practice.sample.hint
+            Accessible.description: !practice.ready || practice.needsSwitch ? placeholderText : practice.sample.hint
             color: "#eef2fa"
             placeholderTextColor: "#92a3c2"
             selectionColor: "#355a9c"

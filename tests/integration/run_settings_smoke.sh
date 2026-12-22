@@ -102,7 +102,7 @@ read -r screen_width screen_height < <(xdotool getdisplaygeometry)
 (( width > 0 && height > 0 && width <= screen_width && height <= screen_height ))
 
 sleep 0.3
-keys alt+1 Tab Tab space
+keys alt+1 Tab Tab Tab space
 wait_for '"profile_contains_modernime":true' service Diagnostics
 sleep 0.25
 wait_for keyboard-us fcitx5-remote -n

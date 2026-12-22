@@ -1,6 +1,7 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
+import QtQuick.Window 2.15
 
 PageScroll {
     id: page
@@ -43,7 +44,26 @@ PageScroll {
     readonly property bool lexiconIssue: settings.connected && diag.lexicon_healthy === false
     readonly property bool nativePanel: settings.wayland || settings.config.candidate_ui_mode === "native"
 
+    readonly property bool foreground: visible && !!page.Window.window && page.Window.window.active
     property bool startFailed: false
+    property bool temporaryLaunch: false
+    property bool tryAfterAdding: false
+
+    onForegroundChanged: if (!foreground) tryAfterAdding = false
+
+    function finishSetup() {
+        if (!tryAfterAdding || settings.refreshing || settings.saving) return
+        tryAfterAdding = false
+        if (foreground && added) practice.begin()
+    }
+
+    Connections {
+        target: settings
+        function onStatusChanged() {
+            if (page.tryAfterAdding) Qt.callLater(page.finishSetup)
+        }
+    }
+
     onRunningChanged: {
         if (!running) return
         startup.stop()
@@ -66,6 +86,7 @@ PageScroll {
         confirmation.ask(qsTr("启动 Fcitx 5？"), impact + "\n\n" + scope, qsTr("启动"), false, function() {
             if (!page.running && settings.startFcitx()) {
                 page.startFailed = false
+                page.temporaryLaunch = true
                 startup.start()
             }
         })
@@ -78,8 +99,9 @@ PageScroll {
         if (!running) return qsTr("Fcitx5 尚未运行")
         if (!registered) return qsTr("Fcitx5 尚未加载 Modern IME")
         if (!canEnable) return qsTr("无法读取当前输入法组")
-        if (!added) return qsTr("将 Modern IME 加入 Fcitx5")
-        return active ? qsTr("正在使用 Modern IME") : qsTr("已加入当前输入法组")
+        if (!added) return qsTr("将 Modern IME 加入 Fcitx 5")
+        if (!practice.editorFocused) return qsTr("Modern IME 已启用")
+        return active ? qsTr("正在使用 Modern IME") : qsTr("切换到 Modern IME")
     }
 
     readonly property string hint: {
@@ -90,9 +112,10 @@ PageScroll {
         if (!running) return qsTr("可先启动 Fcitx 5 试用。下方说明了如何在登录时自动启动。")
         if (!registered) return qsTr("初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。")
         if (!canEnable) return qsTr("请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。")
-        if (!added) return qsTr("启用后即可在下方试打。已有输入法和排列顺序都会保留。")
-        if (active) return qsTr("在下方试打。新窗口若仍是英文键盘，可按 Fcitx 5 切换键，通常为 Ctrl+Space。")
-        return qsTr("可在这里切换，也可从 Fcitx5 菜单选择 Modern IME。")
+        if (!added) return qsTr("保留已有输入法和排列顺序。试打时会切换到 Modern IME。")
+        if (!practice.editorFocused) return qsTr("按 Alt+T 开始试打。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。")
+        if (active) return qsTr("试试下方示例。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。")
+        return qsTr("试打区正在使用其他输入法或键盘布局。按 Alt+T 切换，已输入的文字会保留。")
     }
 
     Rectangle {
@@ -143,14 +166,15 @@ PageScroll {
                 objectName: "setupAction"
                 Accessible.description: page.headline + "\n" + page.hint
                 Layout.minimumWidth: page.added ? Math.max(116, implicitWidth) : implicitWidth
-                accelerator: page.added ? "Alt+T" : ""
+                accelerator: page.canEnable ? "Alt+T" : ""
+                focusPolicy: Qt.TabFocus
                 enabled: !settings.refreshing && !settings.saving && !startup.running
                 text: {
                     if (!settings.connected) return qsTr("重新连接")
                     if (!page.running) return page.plasma ? qsTr("虚拟键盘设置") : qsTr("启动 Fcitx 5")
                     if (!page.canEnable) return qsTr("查看诊断")
-                    if (!page.added) return settings.saving ? qsTr("启用中…") : qsTr("启用 Modern IME")
-                    return page.active ? qsTr("开始试打") : qsTr("切换并试打")
+                    if (!page.added) return settings.saving ? qsTr("启用中…") : qsTr("启用并试打")
+                    return practice.needsSwitch ? qsTr("切换并试打") : qsTr("开始试打")
                 }
                 variant: "primary"
                 onClicked: {
@@ -158,9 +182,20 @@ PageScroll {
                     else if (!page.running && page.plasma) settings.openDesktopSetup()
                     else if (!page.running) page.requestStart()
                     else if (!page.canEnable) page.navigate(6)
-                    else if (!page.added) settings.repairFcitx()
-                    else practice.begin()
+                    else if (!page.added) {
+                        page.tryAfterAdding = true
+                        settings.repairFcitx()
+                    } else practice.begin()
                 }
+            }
+
+            DarkButton {
+                visible: page.canEnable && !page.added
+                enabled: action.enabled
+                variant: "ghost"
+                text: qsTr("仅添加")
+                Accessible.description: qsTr("加入当前输入法组，保持原来的输入法。")
+                onClicked: settings.repairFcitx()
             }
         }
     }
@@ -253,6 +288,10 @@ PageScroll {
                  : (!page.diag.selected_microphone_available ? qsTr("检查麦克风") : qsTr("已配置"))
             onClicked: page.navigate(3)
         }
+    }
+
+    DesktopSetup {
+        visible: page.running && page.temporaryLaunch
     }
 
     component QuickLink: Button {
