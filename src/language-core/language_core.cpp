@@ -17,6 +17,7 @@ namespace {
 
 constexpr size_t kLongPinyinInputLength = 8;
 constexpr size_t kLeadingSentenceCandidates = 3;
+constexpr size_t kMinShuangpinCompletionLength = 5;
 constexpr size_t kPreferredSentenceCandidates = 12;
 constexpr size_t kPreferredPrefixCandidates = 6;
 
@@ -496,9 +497,10 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
         return true;
     };
 
-    const auto appendEnglishCompletions = [&](size_t maxCompletions, uint16_t minPriority = 0) {
+    using Vocabulary = EnglishCompleter::Vocabulary;
+    const auto appendEnglishCompletions = [&](size_t maxCompletions, Vocabulary vocabulary = Vocabulary::All) {
         if (!enable_english_completion_ || singleCharOnly || raw.size() < 3) return;
-        for (auto &item : english_.complete(raw, maxCompletions, minPriority)) {
+        for (auto &item : english_.complete(raw, maxCompletions, vocabulary)) {
             item.canonical_text = item.text;
             item.source = CandidateSource::Literal;
             append(std::move(item));
@@ -530,7 +532,7 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
             (decoded.sentences.empty() || strongEnglishMatch)) {
             preferLiteral = true;
             append({raw, features.terminal ? "终端原文" : "原文", false, true, raw.size(), {}, {}, raw, CandidateSource::Literal});
-            appendEnglishCompletions(4, decoded.sentences.empty() ? 0 : 160);
+            appendEnglishCompletions(4, decoded.sentences.empty() ? Vocabulary::All : Vocabulary::Builtin);
         }
 
         if (singleCharOnly) {
@@ -553,11 +555,24 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
             const auto preferredSentences = std::min(kPreferredSentenceCandidates, decoded.sentences.size());
             const auto preferredPrefixes = std::min(kPreferredPrefixCandidates, decoded.prefixes.size());
 
-            size_t leadingSentences = 0;
+            // A technical prefix can also be a valid Shuangpin reading. Keep
+            // both leading Chinese choices and offer at most one completion.
+            const bool suggestTechnicalWord = features.mode == InputMode::Auto && !preferLiteral &&
+                enable_english_completion_ && raw.size() >= kMinShuangpinCompletionLength &&
+                includeLiteral && isShuangpin() && response.candidates.empty() &&
+                !classifier_.hasLearnedChinesePreference(raw, features);
+            size_t appended = 0;
+            const auto appendSentences = [&](size_t stop) {
+                while (appended < stop) {
+                    append(decoded.sentences[appended++]);
+                    if (suggestTechnicalWord && appended == 2 && response.candidates.size() == 2) {
+                        appendEnglishCompletions(1, Vocabulary::Technical);
+                    }
+                }
+            };
             if (raw.size() >= kLongPinyinInputLength && !decoded.prefixes.empty()) {
                 // Keep the strongest whole sentences before first-segment correction prefixes.
-                leadingSentences = std::min(kLeadingSentenceCandidates, preferredSentences);
-                for (size_t index = 0; index < leadingSentences; ++index) append(decoded.sentences[index]);
+                appendSentences(std::min(kLeadingSentenceCandidates, preferredSentences));
                 const std::string_view top = decoded.sentences.empty() ? std::string_view{} : decoded.sentences.front().text;
                 appendLeadingPrefixes(decoded.prefixes, top, append);
             } else if (!quickExpressions.empty() || !emojis.empty()) {
@@ -568,8 +583,7 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
                                                  fcitx::utf8::length(decoded.sentences.front().canonical_text.empty()
                                                                          ? decoded.sentences.front().text
                                                                          : decoded.sentences.front().canonical_text) == 1;
-                leadingSentences = std::min<size_t>(singleCharEmojiOnly ? 3 : 1, preferredSentences);
-                for (size_t index = 0; index < leadingSentences; ++index) append(decoded.sentences[index]);
+                appendSentences(std::min<size_t>(singleCharEmojiOnly ? 3 : 1, preferredSentences));
                 for (auto expr : quickExpressions) {
                     expr.canonical_text = expr.text;
                     expr.source = CandidateSource::Special;
@@ -582,9 +596,9 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
                 }
             }
 
-            for (size_t index = leadingSentences; index < preferredSentences; ++index) append(decoded.sentences[index]);
+            appendSentences(preferredSentences);
             for (size_t index = 0; index < preferredPrefixes; ++index) append(decoded.prefixes[index]);
-            for (size_t index = preferredSentences; index < decoded.sentences.size(); ++index) append(decoded.sentences[index]);
+            appendSentences(decoded.sentences.size());
             for (size_t index = preferredPrefixes; index < decoded.prefixes.size(); ++index) append(decoded.prefixes[index]);
         }
     } else if (enable_quick_expressions_ && !preferLiteral) {

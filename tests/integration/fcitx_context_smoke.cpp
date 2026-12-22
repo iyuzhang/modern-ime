@@ -291,6 +291,13 @@ void FcitxContextClient::checkShuangpin() {
     expectCommit("vs");
     type("nihc;");
     expectCommit("你好；");
+    type("v(1+2*3) ");
+    expectCommit("7");
+    type("kuber");
+    await([&] { return candidates_.size() >= 3 && candidates_[2].second == "kubernetes"; },
+          "No technical word available in Shuangpin");
+    key(FcitxKey_3);
+    expectCommit("kubernetes");
     config_.pinyin_scheme = PinyinScheme::FullPinyin;
     configure();
 }

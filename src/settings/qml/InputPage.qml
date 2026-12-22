@@ -1,6 +1,7 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
 import "KeyNames.js" as KeyNames
+import "PinyinSchemes.js" as Schemes
 
 PageScroll {
     id: page
@@ -11,13 +12,8 @@ PageScroll {
     pageTitle: qsTr("输入")
     pageSubtitle: qsTr("配置拼音方案、标点、候选窗与模糊音纠错。")
 
-    readonly property var schemeIds: [
-        "full_pinyin", "shuangpin_xiaohe", "shuangpin_ziranma", "shuangpin_ms",
-        "shuangpin_ziguang", "shuangpin_abc", "shuangpin_zhongwenzhixing", "shuangpin_pinyinjiajia"
-    ]
-
     function schemeIndex() {
-        const idx = schemeIds.indexOf(config.pinyin_scheme || "full_pinyin")
+        const idx = Schemes.ids.indexOf(config.pinyin_scheme || "full_pinyin")
         return idx >= 0 ? idx : 0
     }
     function focusDisplayMode() {
@@ -122,7 +118,7 @@ PageScroll {
                     Layout.fillWidth: true
                     model: [qsTr("全拼"), qsTr("小鹤双拼"), qsTr("自然码双拼"), qsTr("微软双拼"), qsTr("紫光双拼"), qsTr("智能ABC双拼"), qsTr("中文之星双拼"), qsTr("拼音加加双拼")]
                     currentIndex: page.schemeIndex()
-                    onActivated: page.saveField("pinyin_scheme", page.schemeIds[currentIndex])
+                    onActivated: page.saveField("pinyin_scheme", Schemes.ids[currentIndex])
                 }
             }
 
@@ -198,7 +194,7 @@ PageScroll {
             }
             ToggleRow {
                 title: qsTr("英文单词前缀补全")
-                desc: qsTr("如输入 kuber 自动提示 kubernetes")
+                desc: qsTr("智能混合模式下，输入 kuber 可选择 kubernetes")
                 field: "enable_english_completion"
             }
             ToggleRow {
@@ -208,7 +204,7 @@ PageScroll {
             }
             ToggleRow {
                 title: qsTr("日期 / 时间与 v / u 特殊模式")
-                desc: qsTr("支持 rq、sj、v123 算式与全拼 u 拆字/符号")
+                desc: qsTr("试试 rq、sj 和 v(1+2)。全拼还可用 u 拆字或查符号")
                 field: "enable_quick_expressions"
             }
             ToggleRow {

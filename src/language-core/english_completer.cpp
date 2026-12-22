@@ -55,12 +55,15 @@ EnglishCompleter::EnglishCompleter(std::filesystem::path systemWordList) {
     finalizeIndex();
 }
 
-std::vector<Candidate> EnglishCompleter::complete(std::string_view prefix, size_t limit, uint16_t minPriority) const {
+std::vector<Candidate> EnglishCompleter::complete(std::string_view prefix, size_t limit,
+                                                   Vocabulary vocabulary) const {
     std::vector<Candidate> results;
     if (limit == 0 || prefix.size() < kMinPrefixLength || !isAsciiAlpha(prefix) || words_.empty()) {
         return results;
     }
 
+    const uint16_t minPriority = vocabulary == Vocabulary::Technical ? kTechHighPriority
+                                 : vocabulary == Vocabulary::Builtin ? kCommonHighPriority : 0;
     const std::string lower = toLowerAscii(prefix);
     auto it = std::lower_bound(words_.begin(), words_.end(), lower,
                                [](const WordEntry &entry, const std::string &target) {

@@ -34,6 +34,7 @@ set(settings_qml
     src/settings/qml/TypingPractice.qml
     src/settings/qml/VoicePage.qml
     src/settings/qml/KeyNames.js
+    src/settings/qml/PinyinSchemes.js
 )
 
 # Qt 6.4 reuses compiled QML by URL and timestamp. Reproducible builds can

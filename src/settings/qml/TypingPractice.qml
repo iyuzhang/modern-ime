@@ -2,6 +2,7 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import "KeyNames.js" as KeysHelper
+import "PinyinSchemes.js" as Schemes
 
 SectionCard {
     id: practice
@@ -50,13 +51,13 @@ SectionCard {
         const full = config.pinyin_scheme === "full_pinyin"
         const rawKey = KeysHelper.format(config.commit_raw_hotkey || "Return")
         const result = []
-        if (!english && full) {
-            result.push({label: qsTr("拼音"), hint: qsTr("输入 nihao，按空格选择「你好」。"), target: "你好"})
-            if (mixed)
+        if (!english) {
+            const keys = Schemes.helloKeys[config.pinyin_scheme] || "nihao"
+            result.push({label: full ? qsTr("拼音") : qsTr("双拼"),
+                         hint: qsTr("输入 %1，按空格选择「你好」。").arg(keys), target: "你好"})
+            if (mixed && full)
                 result.push({label: qsTr("中英混输"), hint: qsTr("输入 key，按 %1 保留英文。再输入 keyi，按空格选择「可以」。").arg(rawKey),
                              target: config.insert_spacing === false ? "key可以" : "key 可以"})
-        } else if (!english) {
-            result.push({label: qsTr("双拼"), hint: qsTr("使用当前双拼方案输入「你好」，按空格选择候选词。"), target: "你好"})
         }
         if (mixed || english)
             result.push({label: qsTr("命令"), hint: english ? qsTr("当前为英文直输。输入 git status，或在「输入」页切换到智能混合。")
@@ -64,7 +65,7 @@ SectionCard {
         if (mixed && config.enable_english_completion)
             result.push({label: qsTr("英文补全"), hint: qsTr("输入 kuber，按候选词对应的数字键选择 kubernetes。"), target: "kubernetes"})
         if (!english && config.enable_quick_expressions) {
-            result.push({label: qsTr("算式"), hint: qsTr("输入 v1+2*3，按空格提交计算结果 7。"), target: "7"})
+            result.push({label: qsTr("算式"), hint: qsTr("输入 v(1+2*3)，按空格提交计算结果 7。"), target: "7"})
             result.push({label: qsTr("日期"), hint: qsTr("输入 rq，从候选词中选出需要的日期格式。"), date: true})
             if (full) {
                 result.push({label: qsTr("拆字"), hint: qsTr("「鑫」由三个「金」组成。输入 ujinjinjin，选择「鑫」。"), target: "鑫"})

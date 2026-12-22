@@ -191,6 +191,41 @@ TEST_CASE("query_ranksExactShuangpinSyllablesAheadOfShellAliasesInOrdinaryText")
     CHECK(core.prefersLiteral("ll"));
 }
 
+TEST_CASE("query_offersTechnicalCompletionsWithoutOverridingShuangpin") {
+    using modernime::PinyinScheme;
+    modernime::LanguageCore core(":memory:");
+    modernime::ConfigSnapshot config;
+    const auto completion = [](const modernime::Candidate &item) { return item.annotation == "英文"; };
+    for (const auto scheme : {PinyinScheme::ShuangpinXiaohe, PinyinScheme::ShuangpinZiranma,
+                              PinyinScheme::ShuangpinMS, PinyinScheme::ShuangpinZiguang,
+                              PinyinScheme::ShuangpinABC, PinyinScheme::ShuangpinZhongwenzhixing,
+                              PinyinScheme::ShuangpinPinyinJiajia}) {
+        CAPTURE(scheme);
+        config.pinyin_scheme = scheme;
+        config.enable_english_completion = false;
+        core.applyConfig(config);
+        const auto baseline = core.candidates("kuber", 9);
+        REQUIRE(baseline.size() >= 3);
+        CHECK(std::none_of(baseline.begin(), baseline.end(), completion));
+        config.enable_english_completion = true;
+        core.applyConfig(config);
+        const auto mixed = core.candidates("kuber", 9);
+        REQUIRE(mixed.size() >= 4);
+        CHECK(mixed[0] == baseline[0]);
+        CHECK(mixed[1] == baseline[1]);
+        CHECK(mixed[2].text == "kubernetes");
+        CHECK(mixed[2].literal);
+        CHECK(mixed[2].source == modernime::CandidateSource::Literal);
+        CHECK(std::count_if(mixed.begin(), mixed.end(), completion) == 1);
+        CHECK(mixed.back().text == "kuber");
+        modernime::InputContextFeatures chinese;
+        chinese.mode = modernime::InputMode::Chinese;
+        CHECK(core.candidates("kuber", 9, chinese) == baseline);
+        const auto shortReading = core.candidates("buff", 9);
+        CHECK(std::none_of(shortReading.begin(), shortReading.end(), completion));
+    }
+}
+
 TEST_CASE("query_respectsCommandContextAndPersonalPreferencesInShuangpin") {
     modernime::LanguageCore core(":memory:");
     modernime::ConfigSnapshot config;

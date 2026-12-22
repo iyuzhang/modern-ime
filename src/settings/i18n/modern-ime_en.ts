@@ -882,8 +882,8 @@
         <translation>Complete English words</translation>
     </message>
     <message>
-        <source>如输入 kuber 自动提示 kubernetes</source>
-        <translation>Type kuber to suggest kubernetes.</translation>
+        <source>智能混合模式下，输入 kuber 可选择 kubernetes</source>
+        <translation>In Smart Mix, type kuber to suggest kubernetes.</translation>
     </message>
     <message>
         <source>- / = 键快捷翻页</source>
@@ -898,8 +898,8 @@
         <translation>Date, time and special input</translation>
     </message>
     <message>
-        <source>支持 rq、sj、v123 算式与全拼 u 拆字/符号</source>
-        <translation>Try rq, sj, v1+2 or u shortcuts in Full Pinyin.</translation>
+        <source>试试 rq、sj 和 v(1+2)。全拼还可用 u 拆字或查符号</source>
+        <translation>Try rq, sj and v(1+2). Full Pinyin also supports u for characters and symbols.</translation>
     </message>
     <message>
         <source>[ / ] 键以词定字</source>
@@ -1540,8 +1540,8 @@
         <translation>Pinyin</translation>
     </message>
     <message>
-        <source>输入 nihao，按空格选择「你好」。</source>
-        <translation>Type nihao and press Space to choose 你好 (hello).</translation>
+        <source>输入 %1，按空格选择「你好」。</source>
+        <translation>Type %1 and press Space to choose 你好 (hello).</translation>
     </message>
     <message>
         <source>中英混输</source>
@@ -1554,10 +1554,6 @@
     <message>
         <source>双拼</source>
         <translation>Shuangpin</translation>
-    </message>
-    <message>
-        <source>使用当前双拼方案输入「你好」，按空格选择候选词。</source>
-        <translation>Use your Shuangpin scheme to type 你好 and press Space to choose it.</translation>
     </message>
     <message>
         <source>命令</source>
@@ -1584,8 +1580,8 @@
         <translation>Math</translation>
     </message>
     <message>
-        <source>输入 v1+2*3，按空格提交计算结果 7。</source>
-        <translation>Type v1+2*3 and press Space to enter the result, 7.</translation>
+        <source>输入 v(1+2*3)，按空格提交计算结果 7。</source>
+        <translation>Type v(1+2*3) and press Space to enter the result, 7.</translation>
     </message>
     <message>
         <source>日期</source>
