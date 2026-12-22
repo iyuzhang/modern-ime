@@ -22,16 +22,16 @@ upstream=${base_version%-*}
 suite=$(
   . /etc/os-release
   case "$ID" in
-    ubuntu) printf 'u%s' "$VERSION_ID" ;;
-    debian) printf 'deb%s' "${VERSION_ID:-${VERSION_CODENAME:-sid}}" ;;
-    *) printf '%s%s' "$ID" "${VERSION_ID:-}" ;;
+    ubuntu) printf 'ubuntu%s' "${VERSION_ID//./}" ;;
+    debian) printf 'debian%s' "${VERSION_ID:-${VERSION_CODENAME:-sid}}" ;;
+    *) version_id=${VERSION_ID:-}; printf '%s%s' "$ID" "${version_id//./}" ;;
   esac
 )
-if [[ ! "$suite" =~ ^[a-z][a-z0-9.]+$ ]]; then
+if [[ ! "$suite" =~ ^[a-z][a-z0-9]+$ ]]; then
   printf 'Cannot identify build distribution.\n' >&2
   exit 2
 fi
-version="$base_version~$suite.1"
+version="$base_version~${suite}r1"
 source_dir="modern-ime-$upstream"
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(dpkg-parsechangelog -STimestamp)}
 jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(nproc)}
