@@ -156,6 +156,7 @@ struct CandidateSnapshot {
     int pages = 1;
     CandidateLayout layout = CandidateLayout::Horizontal;
     std::string mode = "中文";
+    std::string digit_hint;
     int cursor_x = -1;
     int cursor_y = -1;
     int cursor_height = 0;

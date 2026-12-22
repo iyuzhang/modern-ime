@@ -7,7 +7,7 @@ Item {
     id: root
     width: controller.windowWidth
     height: Math.min(controller.windowHeightLimit, preferredHeight)
-    readonly property real preferredHeight: mascotTopInset + 26 + header.height
+    readonly property real preferredHeight: mascotTopInset + 26 + header.height + digitLine.height
                                             + (candidateViewport.preferredHeight > 0 ? 11 + candidateViewport.preferredHeight : 0)
 
     readonly property bool popAnimation: controller.animationStyle === "pop"
@@ -253,9 +253,10 @@ Item {
 
                 Rectangle {
                     id: modePill
+                    objectName: "modePill"
                     radius: 7
                     implicitWidth: modeRow.implicitWidth + 14
-                    implicitHeight: Math.max(23, modeRow.implicitHeight + 5)
+                    implicitHeight: Math.max(23, modeLabel.contentHeight + 5)
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0.0; color: root.accentColor }
@@ -268,6 +269,7 @@ Item {
                         spacing: 5
 
                         Row {
+                            id: levelMeter
                             visible: controller.listening
                             height: 14
                             anchors.verticalCenter: parent.verticalCenter
@@ -290,7 +292,17 @@ Item {
 
                         Text {
                             id: modeLabel
+                            readonly property real available: header.width - header.spacing
+                                - (paging.visible ? paging.implicitWidth + header.spacing : 0)
+                            readonly property real reserved: Math.min(available * 0.44, preeditText.implicitWidth + 12)
+                            width: Math.max(0, Math.min(implicitWidth, available - reserved - 14
+                                            - (levelMeter.visible ? levelMeter.implicitWidth + modeRow.spacing : 0)))
                             text: controller.mode
+                            minimumPixelSize: 11
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            fontSizeMode: Text.HorizontalFit
+                            elide: Text.ElideRight
                             color: root.badgeTextColor
                             font.pixelSize: Math.max(11, controller.fontSize - 2)
                             font.bold: true
@@ -303,6 +315,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     implicitHeight: preeditRow.implicitHeight
+                    clip: true
 
                     Row {
                         id: preeditRow
@@ -318,6 +331,8 @@ Item {
 
                         Text {
                             id: preeditText
+                            objectName: "preeditText"
+                            visible: width > 0
                             width: Math.min(implicitWidth, Math.max(0, preeditRow.width - 8))
                             text: controller.displayPreedit
                             color: root.preeditColor
@@ -329,7 +344,7 @@ Item {
 
                         // Subtle live caret indicator when composing.
                         Rectangle {
-                            visible: controller.displayPreedit.length > 0 && !controller.voiceActive
+                            visible: preeditText.visible && controller.displayPreedit.length > 0 && !controller.voiceActive
                             width: 2
                             height: Math.max(12, controller.fontSize - 2)
                             radius: 1
@@ -351,7 +366,20 @@ Item {
                     }
                 }
 
+                DigitGuidance {
+                    id: inlineGuidance
+                    objectName: "inlineGuidance"
+                    readonly property real available: header.width - modePill.implicitWidth
+                        - (paging.visible ? paging.implicitWidth + header.spacing : 0)
+                        - Math.min(110, preeditText.implicitWidth) - 28
+                    readonly property bool fits: implicitWidth <= available
+                    visible: text.length > 0 && fits
+                    Layout.minimumWidth: implicitWidth
+                }
+
                 Row {
+                    id: paging
+                    objectName: "paging"
                     spacing: 4
                     visible: controller.pageIndicator.length > 0
 
@@ -379,11 +407,21 @@ Item {
                 }
             }
 
+            DigitGuidance {
+                id: digitLine
+                objectName: "digitLine"
+                anchors.top: header.bottom
+                width: parent.width
+                height: visible ? Math.ceil(font.pixelSize * 1.8) : 0
+                visible: text.length > 0 && !inlineGuidance.fits
+                verticalAlignment: Text.AlignVCenter
+            }
+
             // Hairline separator between preedit header and candidates.
             Rectangle {
                 id: headerDivider
                 visible: candidateViewport.preferredHeight > 0
-                anchors.top: header.bottom
+                anchors.top: digitLine.bottom
                 anchors.topMargin: 5
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -417,6 +455,17 @@ Item {
                 animationStyle: controller.animationStyle
             }
         }
+    }
+
+    component DigitGuidance: Text {
+        text: controller.digitHint
+        color: root.preeditColor
+        font.pixelSize: Math.min(17, Math.max(12, controller.fontSize - 2))
+        minimumPixelSize: 11
+        fontSizeMode: Text.HorizontalFit
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        Accessible.name: text
     }
 
     component PageButton: ToolButton {

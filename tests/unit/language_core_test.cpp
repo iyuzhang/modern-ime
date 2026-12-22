@@ -311,7 +311,7 @@ TEST_CASE("a code delimiter in surrounding context promotes the literal token") 
     REQUIRE(candidates.front().literal);
 }
 
-TEST_CASE("only unambiguous developer prefixes absorb candidate-selection digits") {
+TEST_CASE("shouldAppendDigit_keepsVersionNumbersAvailableUntilChinesePreferenceIsEstablished") {
     modernime::LanguageCore core(":memory:");
     REQUIRE(core.shouldAppendDigit("sha"));
     REQUIRE(core.shouldAppendDigit("utf"));
@@ -320,6 +320,67 @@ TEST_CASE("only unambiguous developer prefixes absorb candidate-selection digits
     modernime::InputContextFeatures code;
     code.code_context = true;
     REQUIRE(core.shouldAppendDigit("a", code));
+
+    modernime::InputContextFeatures editor;
+    editor.scope = "editor";
+    REQUIRE(core.lexicon().recordInputPreference("sha", editor.scope, false));
+    core.refreshUserLexicon();
+    CHECK(core.shouldAppendDigit("sha", editor));
+    REQUIRE(core.lexicon().recordInputPreference("sha", editor.scope, false));
+    core.refreshUserLexicon();
+    CHECK_FALSE(core.shouldAppendDigit("sha", editor));
+    CHECK(core.shouldAppendDigit("sha", code));
+    REQUIRE(core.lexicon().recordInputPreference("sha", "terminal", true));
+    modernime::InputContextFeatures terminal;
+    terminal.scope = "terminal";
+    core.refreshUserLexicon();
+    CHECK(core.shouldAppendDigit("sha", terminal));
+    CHECK_FALSE(core.shouldAppendDigit("sha", editor));
+}
+
+TEST_CASE("digitAction_usesTheRenderedCandidateAndActiveScheme") {
+    using modernime::DigitAction;
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+    const auto action = [&](std::string_view input) {
+        const auto choices = core.candidates(input, 9, features);
+        REQUIRE_FALSE(choices.empty());
+        return core.digitAction(input, features, &choices.front());
+    };
+    CHECK(action("qt") == DigitAction::AppendLiteral);
+    CHECK(action("sha") == DigitAction::AppendLiteral);
+    CHECK(action("v12") == DigitAction::AppendExpression);
+    CHECK(action("ux4e") == DigitAction::AppendExpression);
+    features.mode = modernime::InputMode::Chinese;
+    CHECK(action("sha") == DigitAction::Select);
+    CHECK(action("v12") == DigitAction::AppendExpression);
+    features = {};
+
+    modernime::ConfigSnapshot config;
+    config.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(config);
+    CHECK(action("v") == DigitAction::Select);
+    CHECK(action("ux") == DigitAction::Select);
+    CHECK(action("qt") == DigitAction::Select);
+    CHECK(action("node") == DigitAction::AppendLiteral);
+    features.terminal = true;
+    CHECK(action("qt") == DigitAction::AppendLiteral);
+    features = {};
+    config.pinyin_scheme = modernime::PinyinScheme::ShuangpinZiguang;
+    core.applyConfig(config);
+    CHECK(action("v") == DigitAction::AppendExpression);
+    config.enable_quick_expressions = false;
+    core.applyConfig(config);
+    CHECK(action("v") == DigitAction::Select);
+
+    REQUIRE(core.lexicon().upsert({.reading = "sha", .output = "自定义短语"}));
+    REQUIRE(core.lexicon().recordSelection("qt", "其他"));
+    core.refreshUserLexicon();
+    CHECK(action("sha") == DigitAction::Select);
+    CHECK(action("qt") == DigitAction::AppendLiteral);
+    REQUIRE(core.lexicon().recordSelection("qt", "其他"));
+    core.refreshUserLexicon();
+    CHECK(action("qt") == DigitAction::Select);
 }
 
 TEST_CASE("shouldAutoCommitLiteral_completePinyinDeveloperWordsStayEditable") {

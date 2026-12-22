@@ -47,6 +47,7 @@ SectionCard {
         readonly property string animationStyle: preview.config.animation_style || "pop"
         readonly property bool vertical: preview.config.layout === "vertical"
         readonly property string mode: "智能"
+        readonly property string digitHint: ""
         readonly property string displayPreedit: preview.mixedSample ? "git"
                                                  : (preview.config.show_segmented_preedit === false ? "keyi" : "ke yi")
         readonly property string preedit: displayPreedit

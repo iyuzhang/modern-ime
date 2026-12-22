@@ -8,10 +8,17 @@
 #include <fcitx/inputpanel.h>
 
 #include <cstdlib>
+#include <functional>
 #include <string_view>
 
 namespace modernime {
 namespace {
+
+class ModernCandidateList final : public fcitx::CommonCandidateList {
+public:
+    void setPage(int page) override;
+    std::function<void(ModernCandidateList &)> onPageChanged;
+};
 
 bool isWaylandFrontend(const fcitx::InputContext *context) {
     if (context->frontendName().find("wayland") != std::string_view::npos ||
@@ -48,11 +55,17 @@ void setPreedit(fcitx::InputPanel &panel, const CompositionState &current, bool 
 
 } // namespace
 
+std::string CompositionState::digitHint() const {
+    if (!hasComposition() || digit_action == DigitAction::Select) return {};
+    std::string hint = digit_action == DigitAction::AppendLiteral ? "数字直输" : "数字续写";
+    if (candidates.size() > 1) hint += " · ←→ 选词";
+    return hint;
+}
+
 void ModernEngine::renderCandidates(fcitx::InputContext *context, bool preservePosition) {
     const auto *current = state(context);
-    auto list = std::make_unique<fcitx::CommonCandidateList>();
+    auto list = std::make_unique<ModernCandidateList>();
     list->setPageSize(current->candidate_page_size);
-    list->setLabels({"1. ", "2. ", "3. ", "4. ", "5. ", "6. ", "7. ", "8. ", "9. "});
     list->setCursorKeepInSamePage(true);
     list->setCursorPositionAfterPaging(fcitx::CursorPositionAfterPaging::ResetToFirst);
     list->setLayoutHint(current->candidate_layout == CandidateLayout::Vertical
@@ -65,6 +78,14 @@ void ModernEngine::renderCandidates(fcitx::InputContext *context, bool preserveP
 
     auto &panel = context->inputPanel();
     if (preservePosition) restorePosition(*list, panel.candidateList());
+    if (current->digit_action != DigitAction::Select) {
+        // Fcitx Classic UI pages the list directly on mouse clicks and wheel events.
+        list->onPageChanged = [this, input = context->watch()](ModernCandidateList &source) {
+            auto *owner = input.get();
+            if (!owner || owner->inputPanel().candidateList().get() != &source) return;
+            if (state(owner)->digit_action != DigitAction::Select) refreshAfterNavigation(owner);
+        };
+    }
     installInputPanelCallback(context);
     setPreedit(panel, *current, config_.show_segmented_preedit);
     panel.setCandidateList(std::move(list));
@@ -73,10 +94,18 @@ void ModernEngine::renderCandidates(fcitx::InputContext *context, bool preserveP
 }
 
 void ModernEngine::refreshInputPanel(fcitx::InputContext *context) {
+    const auto *current = state(context);
+    const auto hint = current->digitHint();
+    if (auto *list = dynamic_cast<ModernCandidateList *>(context->inputPanel().candidateList().get());
+        list && list->size() && list->label(0).empty() && hint.empty()) {
+        list->setLabels({"1. ", "2. ", "3. ", "4. ", "5. ", "6. ", "7. ", "8. ", "9. "});
+    }
     if (shouldUseModernUi(context)) {
         context->inputPanel().setAuxUp(fcitx::Text{});
     } else {
-        context->inputPanel().setAuxUp(fcitx::Text("[" + modeBadge(state(context)) + "] "));
+        auto label = "[" + modeBadge(current) + "] ";
+        if (!hint.empty()) label += hint + "  ";
+        context->inputPanel().setAuxUp(fcitx::Text(label));
         publish(context, false);
     }
     context->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
@@ -124,4 +153,13 @@ void ModernEngine::handleCandidateUiOwner(const std::string &owner) {
     });
 }
 
+namespace {
+
+void ModernCandidateList::setPage(int page) {
+    const auto previous = currentPage();
+    fcitx::CommonCandidateList::setPage(page);
+    if (onPageChanged && currentPage() != previous) onPageChanged(*this);
+}
+
+} // namespace
 } // namespace modernime

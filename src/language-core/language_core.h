@@ -22,6 +22,8 @@ namespace modernime {
 
 class LexiconStore;
 
+enum class DigitAction { Select, AppendLiteral, AppendExpression };
+
 struct CompositionAdvance {
     std::string composed_text;
     std::string remaining_input;
@@ -72,6 +74,10 @@ public:
 
     // Reports whether a digit should be appended to input instead of selecting a candidate.
     bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features = {}) const;
+
+    // Resolves number-key behavior for both the current candidate panel and its keyboard shortcuts.
+    DigitAction digitAction(std::string_view input, const InputContextFeatures &features,
+                            const Candidate *recommended) const;
 
     // Reports whether input activates v-mode when quick expressions are enabled.
     bool isSpecialInput(std::string_view input) const;
@@ -145,6 +151,7 @@ private:
     };
 
     bool isBlocked(std::string_view reading, std::string_view output) const;
+    bool isCompleteShuangpinSyllable(std::string_view input) const;
     MatchedUserLexemes collectUserLexemes(std::string_view raw, bool singleCharOnly,
                                           const std::unordered_map<std::string, const Candidate *> &decodedByText,
                                           int64_t now) const;

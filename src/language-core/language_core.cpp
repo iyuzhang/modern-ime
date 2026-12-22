@@ -354,8 +354,7 @@ bool LanguageCore::prefersLiteral(std::string_view input, const InputContextFeat
         std::all_of(input.begin() + 2, input.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
         return false;
     }
-    const bool completeShuangpin = input.size() == 2 && pinyin_ && pinyin_->acceptsShuangpinFinal(input[0], input[1]);
-    return classifier_.prefersLiteral(input, features, completeShuangpin);
+    return classifier_.prefersLiteral(input, features, isCompleteShuangpinSyllable(input));
 }
 
 bool LanguageCore::shouldAutoCommitLiteral(std::string_view input,
@@ -370,12 +369,29 @@ bool LanguageCore::shouldAutoCommitLiteral(std::string_view input,
 }
 
 bool LanguageCore::shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const {
-    if (enable_quick_expressions_ && (input == "v" || SpecialInputResolver::isVModeInput(input))) return true;
-    if (enable_quick_expressions_ && !isShuangpin() && input.size() >= 2 && input[0] == 'u' && input[1] == 'x' &&
-        std::all_of(input.begin() + 2, input.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
-        return true;
+    return digitAction(input, features, nullptr) != DigitAction::Select;
+}
+
+DigitAction LanguageCore::digitAction(std::string_view input, const InputContextFeatures &features,
+                                      const Candidate *recommended) const {
+    if (recommended && (recommended->source == CandidateSource::UserCurated ||
+                        recommended->source == CandidateSource::LearnedPromoted)) return DigitAction::Select;
+
+    if (enable_quick_expressions_) {
+        if (input == "v" && isShuangpin() && recommended && !recommended->literal && recommended->text != input) {
+            return DigitAction::Select;
+        }
+        if (input == "v" || SpecialInputResolver::isVModeInput(input)) return DigitAction::AppendExpression;
+        if (!isShuangpin() && input.starts_with("ux") &&
+            std::all_of(input.begin() + 2, input.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
+            return DigitAction::AppendExpression;
+        }
     }
-    return classifier_.shouldAppendDigit(input, features);
+    if (!classifier_.shouldAppendDigit(input, features)) return DigitAction::Select;
+    if (!recommended && hasPromotedUserLexeme(input)) return DigitAction::Select;
+    if (!features.terminal && !features.code_context && (!recommended || !recommended->literal) &&
+        isCompleteShuangpinSyllable(input)) return DigitAction::Select;
+    return DigitAction::AppendLiteral;
 }
 
 CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
@@ -718,6 +734,10 @@ LanguageCore::MatchedUserLexemes LanguageCore::collectUserLexemes(
         }
     }
     return result;
+}
+
+bool LanguageCore::isCompleteShuangpinSyllable(std::string_view input) const {
+    return input.size() == 2 && pinyin_ && pinyin_->acceptsShuangpinFinal(input[0], input[1]);
 }
 
 void LanguageCore::syncLexemesToPinyinEngine(const std::vector<Lexeme> &entries) {

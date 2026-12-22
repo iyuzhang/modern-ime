@@ -243,6 +243,7 @@ if(BUILD_TESTING)
 
     add_executable(modern-ime-fcitx-context-smoke
         tests/integration/fcitx_context_client.h
+        tests/integration/fcitx_context_digits.cpp
         tests/integration/fcitx_context_learning.cpp
         tests/integration/fcitx_context_passthrough.cpp
         tests/integration/fcitx_context_punctuation.cpp

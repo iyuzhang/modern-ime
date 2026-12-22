@@ -92,6 +92,7 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
                                   ? static_cast<int>(current->selected_text.size() + current->buffer_cursor)
                                   : -1;
     snapshot.mode = modeBadge(current);
+    snapshot.digit_hint = current->digitHint();
     snapshot.layout = current->candidate_layout;
     snapshot.visible = visible;
 
@@ -195,7 +196,7 @@ void ModernEngine::handleCandidateAction(fcitx::dbus::Message &message) {
     default:
         return;
     }
-    publish(context, true);
+    refreshAfterNavigation(context);
 }
 
 void ModernEngine::sendCandidateSnapshot() {

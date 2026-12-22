@@ -79,6 +79,25 @@ void smokeTestCandidateScroll(QGuiApplication &app, modernime::CandidateControll
     });
 }
 
+bool candidateHeaderFits(const QQuickItem &root) {
+    const auto item = [&root](const char *name) {
+        return root.findChild<QQuickItem *>(QString::fromLatin1(name));
+    };
+    const auto *mode = item("modePill");
+    const auto *preedit = item("preeditText");
+    const auto *paging = item("paging");
+    const auto *hint = item("inlineGuidance");
+    if (!hint || !hint->isVisible()) hint = item("digitLine");
+    if (!mode || !preedit || !paging || !hint || !preedit->isVisible() || !hint->isVisible()) return false;
+
+    const auto bounds = [](const QQuickItem *field) {
+        return field->mapRectToScene(field->boundingRect());
+    };
+    return !preedit->property("truncated").toBool() && !hint->property("truncated").toBool() &&
+           bounds(mode).right() <= bounds(preedit).left() && bounds(preedit).right() <= bounds(paging).left() &&
+           !bounds(hint).intersects(bounds(preedit)) && !bounds(hint).intersects(bounds(paging));
+}
+
 void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateController &controller, QQuickView &view,
                                 QQuickItem &root, QScreen &screen) {
     const int compactHeight = view.height();
@@ -114,8 +133,12 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
 
         snapshot.sequence++;
         snapshot.layout = modernime::CandidateLayout::Vertical;
+        snapshot.mode = "智能·小鹤·繁·英标";
+        snapshot.preedit = "sha";
+        snapshot.pages = 5;
+        snapshot.digit_hint = "数字直输 · ←→ 选词";
         snapshot.candidates.assign(9, {std::string(180, 'w'), {}, false, false});
-        controller.ApplyConfig(2, QStringLiteral(R"({"protocol_version":1,"font_size":32})"));
+        controller.ApplyConfig(2, QStringLiteral(R"({"protocol_version":1,"font_size":32,"theme":"starlight"})"));
         controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
         QTimer::singleShot(50, &app, [&app, &controller, &view, &root, workArea, cursor, snapshot] {
             const QRect popup(QPoint(controller.windowX(), controller.windowY()), view.size());
@@ -128,6 +151,11 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
             const bool fitsAbove = popup.height() + modernime::WINDOW_MARGIN <= cursor.y() - workArea.top();
             if (fitsAbove && popup.bottom() >= cursor.y()) {
                 app.exit(6);
+                return;
+            }
+            if (!candidateHeaderFits(root)) {
+                qWarning("Candidate header overlapped or clipped a number hint at large font sizes");
+                app.exit(12);
                 return;
             }
             smokeTestCandidateScroll(app, controller, *viewport, snapshot);

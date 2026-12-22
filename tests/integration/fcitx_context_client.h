@@ -96,6 +96,7 @@ private slots:
     void panelUpdated(const QDBusMessage &message) {
         const auto args = message.arguments();
         preedit_ = plainText(args.at(0));
+        auxUp_ = plainText(args.at(2));
         candidates_ = qdbus_cast<QList<StringPair>>(args.at(4));
         selected_ = args.at(5).toInt();
         pageHasPrevious_ = args.at(7).toBool();
@@ -109,6 +110,7 @@ private:
     void checkLearningReset();
     void checkStructuredInput();
     void checkComposition();
+    void checkDigitRouting();
     void checkInlinePreedit();
     void checkSmartPairs();
     void checkDirectPairEdits();
@@ -210,6 +212,7 @@ private:
     QString clientPreedit_;
     bool committedWithPreedit_ = false;
     QString preedit_;
+    QString auxUp_;
     QList<StringPair> candidates_;
     int selected_ = -1;
     bool pageHasPrevious_ = false;

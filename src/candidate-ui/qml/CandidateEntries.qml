@@ -166,7 +166,7 @@ Flickable {
                     height: Math.max(root.candidateRowHeight, labels.implicitHeight + 10)
                     radius: 9
                     Accessible.role: voice ? Accessible.StaticText : Accessible.ListItem
-                    Accessible.name: (voice ? "" : modelData.number + " ") + modelData.text
+                    Accessible.name: (numberBadge.visible ? modelData.number + " " : "") + modelData.text
                     Accessible.description: modelData.annotation
                     Accessible.selected: selected
                     color: !selected && pointer.containsMouse
@@ -252,7 +252,7 @@ Flickable {
 
                             Rectangle {
                                 id: numberBadge
-                                visible: !entry.voice
+                                visible: !entry.voice && controller.digitHint.length === 0
                                 width: Math.max(18, numberLabel.implicitWidth + 8)
                                 height: Math.max(18, numberLabel.implicitHeight + 4)
                                 radius: 5

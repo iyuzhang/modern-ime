@@ -221,6 +221,7 @@ std::string serialize(const CandidateSnapshot &snapshot) {
     object.insert(QStringLiteral("pages"), snapshot.pages);
     object.insert(QStringLiteral("layout"), layoutName(snapshot.layout));
     object.insert(QStringLiteral("mode"), qs(snapshot.mode));
+    if (!snapshot.digit_hint.empty()) object.insert(QStringLiteral("digit_hint"), qs(snapshot.digit_hint));
     object.insert(QStringLiteral("cursor_x"), snapshot.cursor_x);
     object.insert(QStringLiteral("cursor_y"), snapshot.cursor_y);
     object.insert(QStringLiteral("cursor_height"), snapshot.cursor_height);
@@ -257,6 +258,7 @@ std::optional<CandidateSnapshot> parseCandidateSnapshot(std::string_view value) 
     result.pages = object.value(QStringLiteral("pages")).toInt(1);
     result.layout = parseLayout(object.value(QStringLiteral("layout")).toString());
     result.mode = ss(object.value(QStringLiteral("mode")).toString(QStringLiteral("中文")));
+    result.digit_hint = ss(object.value(QStringLiteral("digit_hint")).toString());
     result.cursor_x = object.value(QStringLiteral("cursor_x")).toInt(-1);
     result.cursor_y = object.value(QStringLiteral("cursor_y")).toInt(-1);
     result.cursor_height = object.value(QStringLiteral("cursor_height")).toInt();

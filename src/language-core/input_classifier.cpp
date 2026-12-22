@@ -126,7 +126,8 @@ bool InputClassifier::prefersLiteral(std::string_view input, const InputContextF
     if (features.mode == InputMode::Chinese || input.empty()) return false;
     if (hasDeveloperStructure(input) || features.url || features.email || features.code_context) return true;
     const bool developerWord = isDeveloperWord(input);
-    if (const auto learned = learnedLiteralPreference(input, features, !developerWord)) return *learned;
+    const auto rule = developerWord ? PreferenceRule::Any : PreferenceRule::RepeatedLiteral;
+    if (const auto learned = learnedLiteralPreference(input, features, rule)) return *learned;
     if (completeShuangpin && !features.terminal) return false;
     return developerWord && !isDeveloperPinyinCollision(input);
 }
@@ -142,18 +143,20 @@ bool InputClassifier::shouldAutoCommitLiteral(std::string_view input, const Inpu
 }
 
 bool InputClassifier::hasLearnedChinesePreference(std::string_view input, const InputContextFeatures &features) const {
-    const auto learned = learnedLiteralPreference(input, features, false);
+    const auto learned = learnedLiteralPreference(input, features);
     return learned.has_value() && !*learned;
 }
 
 bool InputClassifier::shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const {
     if (features.mode != InputMode::Auto || input.empty()) return false;
     if (features.code_context || hasDeveloperStructure(input)) return true;
-    static const std::unordered_set<std::string> kVersionedPrefixes{
+    static constexpr std::string_view kVersionedPrefixes[]{
         "css", "ecma", "es", "gpt", "html", "http", "https", "ipv", "llama", "node",
         "npm", "python", "qt", "sha", "tls", "utf", "vue",
     };
-    return kVersionedPrefixes.contains(normalizedToken(input));
+    if (std::ranges::find(kVersionedPrefixes, input) == std::end(kVersionedPrefixes)) return false;
+    // Keep version numbers available after a single accidental Chinese selection.
+    return learnedLiteralPreference(input, features, PreferenceRule::RepeatedChinese).value_or(true);
 }
 
 bool InputClassifier::isDeveloperWord(std::string_view value) {
@@ -222,11 +225,12 @@ std::string InputClassifier::normalizedToken(std::string_view value) {
 
 std::optional<bool> InputClassifier::learnedLiteralPreference(std::string_view input,
                                                               const InputContextFeatures &features,
-                                                              bool requireRepeatedLiteral) const {
+                                                              PreferenceRule rule) const {
     const auto token = normalizedToken(input);
     uint64_t literal = 0;
     uint64_t chinese = 0;
     uint64_t literalSelections = 0;
+    uint64_t chineseSelections = 0;
     std::optional<bool> lastLiteral;
     const auto include = [&](std::string_view scope, uint64_t weight) {
         const auto found = input_preferences_.find(preferenceKey(token, scope));
@@ -234,6 +238,7 @@ std::optional<bool> InputClassifier::learnedLiteralPreference(std::string_view i
         literal += found->second.literal_count * weight;
         chinese += found->second.chinese_count * weight;
         literalSelections = std::max(literalSelections, found->second.literal_count);
+        chineseSelections = std::max(chineseSelections, found->second.chinese_count);
         if (!lastLiteral || !scope.empty()) lastLiteral = found->second.last_literal;
     };
     include({}, 1);
@@ -241,7 +246,8 @@ std::optional<bool> InputClassifier::learnedLiteralPreference(std::string_view i
     std::optional<bool> learned;
     if (literal != chinese) learned = literal > chinese;
     else if (lastLiteral && literal + chinese > 0) learned = *lastLiteral;
-    if (learned && *learned && requireRepeatedLiteral && literalSelections < 2) return std::nullopt;
+    if (learned && *learned && rule == PreferenceRule::RepeatedLiteral && literalSelections < 2) return std::nullopt;
+    if (learned && !*learned && rule == PreferenceRule::RepeatedChinese && chineseSelections < 2) return std::nullopt;
     if (learned) return learned;
     return std::nullopt;
 }

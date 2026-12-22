@@ -185,7 +185,7 @@ bool ModernEngine::handleForgetCandidateKey(fcitx::InputContext *context, fcitx:
     int targetIndex = -1;
     if (states == fcitx::KeyState::Ctrl && event.key().sym() == FcitxKey_Delete) {
         targetIndex = std::max(0, list->cursorIndex());
-    } else if (states == fcitx::KeyState::Ctrl_Shift) {
+    } else if (states == fcitx::KeyState::Ctrl_Shift && current->digit_action == DigitAction::Select) {
         targetIndex = shiftedDigitIndex(event.rawKey());
     }
     if (targetIndex < 0 || targetIndex >= list->size()) return false;
@@ -246,11 +246,16 @@ bool ModernEngine::handleMinusEqualPaging(fcitx::InputContext *context, fcitx::K
     if (auto *pageable = list->toPageable()) {
         if (isPrev) pageable->prev();
         else pageable->next();
-        refreshInputPanel(context);
+        refreshAfterNavigation(context);
         event.filterAndAccept();
         return true;
     }
     return false;
+}
+
+void ModernEngine::refreshAfterNavigation(fcitx::InputContext *context) {
+    state(context)->digit_action = DigitAction::Select;
+    refreshInputPanel(context);
 }
 
 bool ModernEngine::navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list) {

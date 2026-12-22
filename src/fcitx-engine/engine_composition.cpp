@@ -107,6 +107,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->candidates.clear();
     current->prediction_active = false;
     current->single_char_only = false;
+    current->digit_action = DigitAction::Select;
     current->subcommands = {};
     current->literal = {};
     current->interrupted_literal.reset();
@@ -244,6 +245,12 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
         return;
     }
 
+    const auto *recommended = current->candidates.empty() ? nullptr : &current->candidates.front();
+    current->digit_action = language_.digitAction(current->buffer, features, recommended);
+    const bool editing = current->buffer_cursor < current->buffer.size() || !current->selected_text.empty();
+    if (current->single_char_only || (editing && current->digit_action == DigitAction::AppendLiteral)) {
+        current->digit_action = DigitAction::Select;
+    }
     renderCandidates(context);
 }
 

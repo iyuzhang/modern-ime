@@ -77,6 +77,10 @@ QString CandidateController::mode() const {
     }
 }
 
+QString CandidateController::digitHint() const {
+    return voiceActive() ? QString{} : QString::fromStdString(snapshot_.digit_hint);
+}
+
 QVariantList CandidateController::candidates() const {
     QVariantList result;
     const bool showingVoice = voice_.state == VoiceState::Starting || voice_.state == VoiceState::Listening || voice_.state == VoiceState::Finalizing || voice_.state == VoiceState::Review || voice_.state == VoiceState::Error;
@@ -156,7 +160,7 @@ int CandidateController::windowWidth() const {
 }
 int CandidateController::preferredWindowWidth() const {
     if (voiceActive()) return hasMascot(appearance_.theme) ? 560 : 440;
-    if (vertical()) return 420;
+    if (vertical()) return std::max(420, appearance_.font_size * 19);
     const auto textWidth = [](const QString &text, int pixelSize, bool bold = false) {
         QFont font;
         font.setPixelSize(pixelSize);
@@ -168,6 +172,9 @@ int CandidateController::preferredWindowWidth() const {
     const int candidateSize = appearance_.font_size + 1;
     const int annotationSize = std::max(11, appearance_.font_size - 3);
     int headerWidth = textWidth(mode(), preeditSize, true) + 12 + std::min(240, textWidth(displayPreedit(), preeditSize)) + 16;
+    if (!snapshot_.digit_hint.empty()) {
+        headerWidth += 8 + textWidth(digitHint(), std::min(preeditSize, 17));
+    }
     const auto page = pageIndicator();
     if (!page.isEmpty()) headerWidth += textWidth(page, annotationSize) + 72;
     int candidatesWidth = 0;
@@ -354,8 +361,9 @@ QString CandidateController::Status() const {
     value.insert(QStringLiteral("visible"), visible_);
     if (qEnvironmentVariableIntValue("MODERN_IME_TEST_UI_STATUS") == 1) {
         value.insert(QStringLiteral("preedit"), preedit());
+        value.insert(QStringLiteral("digit_hint"), digitHint());
         QJsonObject keys;
-        if (visible_ && !voiceActive()) {
+        if (visible_ && !voiceActive() && digitHint().isEmpty()) {
             int index = 1;
             for (const auto &candidate : snapshot_.candidates) {
                 keys.insert(QString::fromStdString(candidate.text), index++);

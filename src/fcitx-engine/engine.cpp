@@ -557,7 +557,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
 
     // Handle candidate navigation (PageUp/PageDown/Left/Right/Up/Down).
     if (candidateList && candidateList->size() && !current->prediction_active && navigateCandidates(event, *candidateList)) {
-        refreshInputPanel(context);
+        refreshAfterNavigation(context);
         event.filterAndAccept();
         return;
     }
@@ -680,18 +680,15 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     }
 
     const int selection = key.digitSelection();
-    const bool selectingShuangpin = current->buffer == "v" && language_.isShuangpin() &&
-                                    !current->candidates.empty() && !current->candidates.front().literal &&
-                                    current->candidates.front().text != current->buffer;
-    if (selection >= 0 && !selectingShuangpin &&
-        language_.shouldAppendDigit(current->buffer, inputFeatures(context, current))) {
+    if (selection >= 0 && current->digit_action != DigitAction::Select) {
         insertIntoBuffer(context, key);
         update(context, true);
         event.filterAndAccept();
         return;
     }
-    if (selection >= 0 && candidateList && selection < candidateList->size()) {
-        candidateList->candidate(selection).select(context);
+    if (selection >= 0 && candidateList && candidateList->size()) {
+        // Keep out-of-range numbers from appearing in the document ahead of the preedit.
+        if (selection < candidateList->size()) candidateList->candidate(selection).select(context);
         event.filterAndAccept();
         return;
     }

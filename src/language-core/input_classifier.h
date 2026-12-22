@@ -77,9 +77,11 @@ public:
     static std::string normalizedToken(std::string_view input);
 
 private:
+    enum class PreferenceRule { Any, RepeatedLiteral, RepeatedChinese };
+
     std::optional<bool> learnedLiteralPreference(std::string_view input,
                                                  const InputContextFeatures &features,
-                                                 bool requireRepeatedLiteral = false) const;
+                                                 PreferenceRule rule = PreferenceRule::Any) const;
 
     std::unordered_map<std::string, InputPreference> input_preferences_;
 };

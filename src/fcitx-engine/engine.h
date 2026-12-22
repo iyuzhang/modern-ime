@@ -60,6 +60,7 @@ public:
 
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }
     bool hasVisibleCandidates() const { return hasComposition() || prediction_active; }
+    std::string digitHint() const;
     void discardPendingCommit() {
         pending_commit_timer.reset();
         pending_commit.reset();
@@ -108,6 +109,7 @@ public:
     std::unique_ptr<fcitx::EventSourceTime> pending_commit_timer;
     bool prediction_active = false;
     bool single_char_only = false;
+    DigitAction digit_action = DigitAction::Select;
     std::vector<std::string> recent_chinese_words;
     std::string last_chinese_full_pinyin;
     std::optional<RawCommitKey> raw_commit_key;
@@ -217,6 +219,7 @@ private:
     void installInputPanelCallback(fcitx::InputContext *context);
     void renderCandidates(fcitx::InputContext *context, bool preservePosition = false);
     void refreshInputPanel(fcitx::InputContext *context);
+    void refreshAfterNavigation(fcitx::InputContext *context);
     void handleCandidateUiOwner(const std::string &owner);
     void publish(fcitx::InputContext *context, bool visible);
     void trackCandidatePage(fcitx::InputContext *context,
