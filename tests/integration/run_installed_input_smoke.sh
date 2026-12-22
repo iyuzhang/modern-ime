@@ -17,7 +17,7 @@ if [[ ${2:-} != session ]]; then
         XDG_DATA_HOME="$root/data" XDG_STATE_HOME="$root/state" XDG_CACHE_HOME="$root/cache" \
         XDG_DATA_DIRS=/usr/local/share:/usr/share XDG_SESSION_TYPE=x11 LC_ALL=C.UTF-8 \
         PATH="$prefix/bin:/usr/bin:/bin" GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx \
-        QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software GDK_BACKEND=x11 GTK_A11Y=none NO_AT_BRIDGE=1 \
+        QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software GSK_RENDERER=cairo GDK_BACKEND=x11 GTK_A11Y=none NO_AT_BRIDGE=1 \
         xvfb-run -a dbus-run-session --config-file="$root/bus.conf" -- bash "$0" "$prefix" session
     exit 0
 fi

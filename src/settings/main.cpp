@@ -14,6 +14,13 @@
 
 namespace {
 
+bool needsX11InputModule() {
+    if (qEnvironmentVariableIsSet("QT_IM_MODULE") || qEnvironmentVariableIsSet("QT_IM_MODULES")) return false;
+    if (qgetenv("XDG_SESSION_TYPE") != "x11" || !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) return false;
+    const auto platform = qgetenv("QT_QPA_PLATFORM");
+    return platform.isEmpty() || platform == "xcb" || platform.startsWith("xcb:");
+}
+
 QSize sizeForScreen(QScreen *screen) {
     const QSize available = screen->availableGeometry().size();
     const QSize target(1120, 720);
@@ -39,7 +46,10 @@ void applyPalette(QGuiApplication &app) {
 } // namespace
 
 int main(int argc, char **argv) {
+    // Connect the practice field on a fresh X11 login without changing the environment of child processes.
+    const bool useFcitx = needsX11InputModule() && qputenv("QT_IM_MODULE", "fcitx");
     QGuiApplication app(argc, argv);
+    if (useFcitx) qunsetenv("QT_IM_MODULE");
     app.setApplicationName(QStringLiteral("modern-ime-settings"));
     modernime::SettingsLanguage language;
     app.setApplicationDisplayName(language.windowTitle());

@@ -50,6 +50,7 @@ export PATH="$root/bin:$PATH"
 cat > "$root/bin/fcitx5" <<'SH'
 #!/bin/sh
 [ "$#" = 0 ] || exit 1
+[ -z "${QT_IM_MODULE+x}" ] || exit 1
 echo $$ > "$HOME/fcitx.pid"
 exec "$FCITX_TEST_EXECUTABLE" -D --disable=all --enable=modernime,dbus,dbusfrontend,keyboard > "$HOME/fcitx.log" 2>&1
 SH
@@ -75,6 +76,8 @@ wait "$settings_pid" || true
 settings_pid=
 
 export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=ubuntu:GNOME
+unset QT_IM_MODULE QT_IM_MODULES XMODIFIERS
+ln -s /bin/true "$root/bin/modern-ime-candidate-ui"
 open_settings "$3"
 keys alt+1 Tab Tab Tab space
 grep -Fxq 'gnome-language-selector ' "$root/actions.log"
@@ -102,4 +105,23 @@ for _ in {1..60}; do
     sleep 0.05
 done
 [[ $(diagnostics) == *'"profile_contains_modernime":true'* ]]
-printf 'Desktop actions, cancellation and explicit startup passed.\n'
+keys alt+t
+for _ in {1..60}; do
+    if [[ $(fcitx5-remote -n) == modernime ]]; then break; fi
+    sleep 0.05
+done
+[[ $(fcitx5-remote -n) == modernime ]]
+xdotool type --delay 75 nihao
+keys space ctrl+a ctrl+c
+fcitx5-remote -c
+keys alt+3 Tab
+xdotool type --delay 35 typed
+keys Tab ctrl+v Return
+for _ in {1..40}; do
+    phrases=$(gdbus call --session --dest org.modernime.Service1 --object-path /org/modernime/Service1 \
+        --method org.modernime.Service1.ListLexemes typed)
+    if [[ $phrases == *'"output":"你好"'* ]]; then break; fi
+    sleep 0.05
+done
+[[ $phrases == *'"output":"你好"'* ]]
+printf 'Desktop actions, cancellation, explicit startup and unconfigured X11 practice passed.\n'
