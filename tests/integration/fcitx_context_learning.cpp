@@ -1,0 +1,220 @@
+#include "fcitx_context_client.h"
+
+#include "contracts/xdg.h"
+
+#include <QFile>
+#include <sqlite3.h>
+
+#include <memory>
+
+namespace modernime::test {
+
+namespace {
+
+int preferenceCount() {
+    const auto path = modernime::xdgPaths().data / "user.db";
+    sqlite3 *db = nullptr;
+    const auto rc = sqlite3_open_v2(path.c_str(), &db, SQLITE_OPEN_READONLY, nullptr);
+    const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> handle(db, sqlite3_close);
+    require(rc == SQLITE_OK, "Could not open the test profile");
+    sqlite3_stmt *query = nullptr;
+    const auto prepared = sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM input_preference WHERE scope=''", -1, &query, nullptr);
+    const std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(query, sqlite3_finalize);
+    require(prepared == SQLITE_OK && sqlite3_step(query) == SQLITE_ROW, "Could not read preference count");
+    return sqlite3_column_int(query, 0);
+}
+
+} // namespace
+
+void FcitxContextClient::checkColdStart() {
+    require(!registered(kService), "Test must start without a running service");
+    type("nihao");
+    await([&] { return clientPreedit_ == "nihao"; }, "Missing client preedit before the first selection");
+    require(!registered(kService), "Typing should not require a running service");
+    key(FcitxKey_space);
+    expectCommit("你好");
+    key(FcitxKey_space);
+    await([] { return registered(kService); }, "First selection did not activate Service1");
+    await([] { return preferenceCount() == 1; }, "First selection was lost");
+    const auto manual = service("UpsertLexeme", {R"({"reading":"smokeword","output":"冷启动","pinned":true})"});
+    require(!manual.toString().isEmpty(), "Cannot add a word to the new profile");
+    type("smokeword");
+    await([&] { return !candidates_.empty() && candidates_.first().second == "冷启动"; },
+          "Live lexicon refresh did not reach the first composition");
+    key(FcitxKey_space);
+    expectCommit("冷启动");
+}
+
+void FcitxContextClient::checkPrivateInput() {
+    type("zhong");
+    await([] { return popup()["preedit"] == "zhong"; }, "No popup before entering private mode");
+    capabilities(CapabilityFlag::Sensitive);
+    await([] { return !popup()["visible"].toBool(); }, "Old composition survived privacy transition");
+    require(service("ClearLearned").toBool(), "Could not reset private test profile");
+    context("SetSurroundingText", {"A", 1u, 1u});
+    type("nihao");
+    await([&] { return !candidates_.empty(); }, "Sensitive field cannot use native pinyin");
+    require(popup()["preedit"].toString().isEmpty(), "Sensitive input reached external popup");
+    key(FcitxKey_space);
+    expectCommit("你好");
+    type("sample");
+    key(FcitxKey_Return);
+    expectCommit("sample");
+    type("denglu");
+    require(!key(FcitxKey_Delete, KeyState::Ctrl), "Sensitive input allowed persistent edits");
+    key(FcitxKey_2);
+    await([&] { return !committed_.isEmpty(); }, "Sensitive selection was not committed");
+    committed_.clear();
+    require(!key(FcitxKey_F8), "Sensitive field intercepted the voice hotkey");
+    type("zhong");
+    capabilities();
+    await([&] { return preedit_.isEmpty() && candidates_.empty(); }, "Private composition survived exit");
+    capabilities(CapabilityFlag::Password);
+    require(!key(FcitxKey_a), "Password field intercepted a letter");
+    capabilities();
+    context("SetSurroundingText", {"", 0u, 0u});
+    context("Reset");
+    require(preferenceCount() == 0, "Private input created preferences");
+    require(!service("ListLexemes", {"denglu"}).toString().contains("denglu"), "Private input was learned");
+}
+
+void FcitxContextClient::checkLearningReset() {
+    type("nihao");
+    key(FcitxKey_space);
+    expectCommit("你好");
+    capabilities(CapabilityFlag::Sensitive);
+    capabilities();
+    context("Reset");
+    require(preferenceCount() == 0, "Privacy transition flushed a pending selection");
+    type("shijie");
+    key(FcitxKey_space);
+    expectCommit("世界");
+    require(service("ClearLearned").toBool(), "Could not clear pending learning");
+    QThread::msleep(1750);
+    require(preferenceCount() == 0, "A pending selection repopulated a cleared profile");
+}
+
+void FcitxContextClient::checkStructuredInput() {
+    config_.candidate_ui_mode = modernime::CandidateUiMode::Native;
+    configure();
+    const auto commitRaw = [&](const char *token) {
+        type(token);
+        key(FcitxKey_Return);
+        expectCommit(token);
+        key(FcitxKey_Escape);
+    };
+    for (const auto token : {"v10001", "ux4E2D", "ni'hao", "abcdefghijklmnopqrstuvwxyzabc"}) {
+        commitRaw(token);
+    }
+    for (const auto prefix : {"user@", "foo/", "test_", "https:"}) {
+        type(prefix);
+        expectCommit(prefix);
+        require(!key(FcitxKey_x), "A structured token did not enter passthrough");
+        key(FcitxKey_space);
+    }
+    for (const auto digit : std::string_view("12345678901234567890")) {
+        require(!key(digit), "A standalone number was intercepted");
+    }
+    key(FcitxKey_space);
+    config_.input_mode = modernime::InputMode::Chinese;
+    configure();
+    for (const auto token : {"user@example", "alpha_beta", "camelCase"}) commitRaw(token);
+    for (const auto field : {CapabilityFlag::Email, CapabilityFlag::Url}) {
+        capabilities(field);
+        commitRaw("ordinary");
+    }
+    capabilities();
+    config_.input_mode = modernime::InputMode::Auto;
+    configure();
+    require(preferenceCount() == 0, "A structured token reached the preference store");
+    commitRaw("key");
+    commitRaw("keyi");
+    type("git ");
+    expectCommit("git ");
+    key(FcitxKey_Escape);
+    await([] { return preferenceCount() == 3; }, "Short editable English choices stopped learning");
+    require(service("ClearLearned").toBool(), "Could not clear the English preference fixture");
+}
+
+void FcitxContextClient::checkForgetShortcut() {
+    config_.learn_from_input = false;
+    configure();
+    type("denglu");
+    await([&] { return preedit_ == "deng lu" && candidates_.size() > 2; }, "No candidates for forget test");
+    require(!key(FcitxKey_Delete, KeyState::Ctrl_Alt), "Intercepted Ctrl+Alt+Delete");
+    for (const auto symbol : {FcitxKey_2, FcitxKey_at}) {
+        const auto old = candidates_[1].second;
+        require(key(symbol, KeyState::Ctrl_Shift), "Ctrl+Shift+2 was ignored");
+        await([&] { return candidates_.size() > 1 && candidates_[1].second != old; },
+              "Forget left candidate 2 unchanged");
+    }
+    key(FcitxKey_Escape);
+    await([] { return service("ListLexemes", {"denglu"}).toString().contains("\"blocked\":true"); },
+          "Pausing automatic learning prevented an explicit forget request");
+}
+
+void FcitxContextClient::checkPausedLearningAndExit() {
+    config_.learn_from_input = true;
+    config_.input_mode = modernime::InputMode::Auto;
+    configure();
+    require(service("ClearLearned").toBool(), "Could not reset the learning fixture");
+    const auto historyPath = modernime::xdgPaths().data / "libime" / "user.history";
+    await([&] { return std::filesystem::exists(historyPath); }, "No empty libime history");
+    const auto readHistory = [&] {
+        QFile file(historyPath);
+        require(file.open(QIODevice::ReadOnly), "Cannot inspect the test history");
+        return file.readAll();
+    };
+    const auto baseline = readHistory();
+
+    type("nihao ");
+    expectCommit("你好");
+    config_.learn_from_input = false;
+    configure();
+    config_.learn_from_input = true;
+    configure();
+    key(FcitxKey_Escape);
+    for (int n = 0; n < 2; ++n) {
+        require(service("RecordSelection", {"shijie", "视界"}).toBool(), "Cannot seed a learned word");
+    }
+    require(preferenceCount() == 0, "A selection queued before the pause was learned on resume");
+    config_.learn_from_input = false;
+    configure();
+    type("shijie");
+    const auto promoted = [&] { return !candidates_.empty() && candidates_.first().second == "视界"; };
+    await(promoted, "Pause hid an existing learned word");
+    service("Shutdown");
+    await([] { return !registered(kService); }, "Could not stop the test service");
+    key(FcitxKey_space);
+    expectCommit("视界");
+    key(FcitxKey_BackSpace);
+    key(FcitxKey_BackSpace);
+    type("shijie");
+    await(promoted, "Backspace penalized a learned word while paused");
+    key(FcitxKey_2);
+    await([&] { return !committed_.isEmpty(); }, "Cannot choose an alternative while paused");
+    committed_.clear();
+    for (int n = 0; n < 2; ++n) {
+        type("keyi");
+        key(FcitxKey_Return);
+        expectCommit("keyi");
+    }
+    type("keyi");
+    await([&] { return !candidates_.empty() && candidates_.first().second == "可以"; },
+          "Paused raw commits changed in-memory preferences");
+    key(FcitxKey_Escape);
+    type("git ");
+    expectCommit("git ");
+    type("nihao ");
+    expectCommit("你好");
+    context("Reset");
+    context("DestroyIC");
+    stopPopup();
+    controller("Exit");
+    await([] { return !registered(kFcitx); }, "Fcitx did not exit");
+    require(!registered(kService), "Paused input sent learning requests to the service");
+    require(preferenceCount() == 0, "Paused input changed stored preferences");
+    require(readHistory() == baseline, "Paused input changed libime history");
+}
+
+} // namespace modernime::test

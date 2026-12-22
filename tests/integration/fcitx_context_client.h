@@ -73,7 +73,7 @@ inline QString plainText(const QVariant &value) {
     return result;
 }
 
-class FcitxContextClient : public QObject {
+class FcitxContextClient final : public QObject {
     Q_OBJECT
 public:
     ~FcitxContextClient() override {
@@ -82,6 +82,8 @@ public:
             ui_.waitForFinished(2000);
         }
     }
+
+    void run(const QString &candidateUi);
 
 private slots:
     void committed(const QString &text) {
@@ -99,7 +101,29 @@ private slots:
         pageHasPrevious_ = args.at(7).toBool();
     }
 
-protected:
+private:
+    void checkColdStart();
+    void checkNativePanel();
+    void checkRecovery(const QString &candidateUi);
+    void checkPrivateInput();
+    void checkLearningReset();
+    void checkStructuredInput();
+    void checkComposition();
+    void checkFocusAndModeChanges();
+    void checkMixedCommands();
+    void direct(std::string_view text);
+    void checkClientReset();
+    void checkBatchedClientEdits();
+    void checkLineBoundaries();
+    void checkLongClientText();
+    void checkPathsAndUrls();
+    void checkTerminalPunctuation();
+    void checkShuangpin();
+    void measureTyping(std::string_view pattern, int repeats);
+    void checkLongComposition();
+    void checkForgetShortcut();
+    void checkPausedLearningAndExit();
+
     void connectToFcitx(const QString &program = QStringLiteral("modern-ime-context-smoke")) {
         await([] { return registered("org.freedesktop.portal.Fcitx"); }, "Fcitx frontend unavailable");
         qDBusRegisterMetaType<StringPair>();
