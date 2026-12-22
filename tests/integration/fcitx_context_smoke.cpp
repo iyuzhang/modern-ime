@@ -40,6 +40,7 @@ public:
         checkFocusAndModeChanges();
         checkMixedCommands();
         checkClientReset();
+        checkPathsAndUrls();
         checkTerminalPunctuation();
         checkShuangpin();
         checkLongComposition();
@@ -51,6 +52,7 @@ private:
     void checkColdStart() {
         require(!registered(kService), "Test must start without a running service");
         type("nihao");
+        await([&] { return clientPreedit_ == "nihao"; }, "Missing client preedit before the first selection");
         require(!registered(kService), "Typing should not require a running service");
         key(FcitxKey_space);
         expectCommit("你好");
@@ -232,7 +234,9 @@ private:
         configure();
         type("nihao");
         context("FocusOut");
-        expectCommit("nihao");
+        await([&] { return committed_ == "nihao"; }, "Fcitx did not commit raw input on focus out");
+        committed_.clear();
+        committedWithPreedit_ = false;
         context("FocusIn");
         require(!key(FcitxKey_space), "Focus change retained old candidates");
         type("nihao");
@@ -266,6 +270,15 @@ private:
         expectCommit("npm run build ");
         type("docker run ");
         expectCommit("docker run ");
+        type("npm run dev ");
+        expectCommit("npm run dev ");
+        type("go run ");
+        expectCommit("go run ");
+        type("docker compose ");
+        expectCommit("docker compose ");
+        context("Reset");
+        type("up ");
+        expectCommit("up ");
         expectChineseRun();
         type("npm ");
         expectCommit("npm ");
@@ -320,6 +333,14 @@ private:
         }
         expectFresh();
         interrupt();
+        context("SetSurroundingText", {"中 helloWo", 9u, 9u});
+        require(!key(FcitxKey_BackSpace), "Direct input swallowed Backspace");
+        context("Reset");
+        context("SetSurroundingText", {"中 helloW", 8u, 8u});
+        for (const auto ch : std::string_view("orld ")) {
+            require(!key(ch), "A direct correction split an ASCII token");
+        }
+        interrupt();
         context("SetSurroundingText", {"中 helloWo", 9u, 8u});
         expectFresh();
         interrupt();
@@ -355,6 +376,33 @@ private:
         context("SetSurroundingText", {"中 helloWo", 9u, 9u});
         expectFresh();
         context("SetSurroundingText", {"", 0u, 0u});
+    }
+
+    void checkPathsAndUrls() {
+        const auto direct = [&](std::string_view text) {
+            for (const auto ch : text) require(!key(ch), "A path, option or URL was converted");
+        };
+        context("Reset");
+        direct("./build/app ");
+        direct("../src/main.cpp ");
+        direct("~/src/app ");
+        direct("--output=tmp ");
+        context("SetSurroundingText", {"git commit ", 11u, 11u});
+        direct("-");
+        context("Reset");
+        context("SetSurroundingText", {"git commit -", 12u, 12u});
+        direct("m ");
+        context("SetSurroundingText", {"", 0u, 0u});
+        type("https:");
+        expectCommit("https:");
+        direct("//example.org?q=1&x=a%20b#docs ");
+        type("helloW");
+        expectCommit("helloW");
+        direct("orld?");
+        type("nihao ");
+        expectCommit("你好");
+        key(FcitxKey_period);
+        expectCommit("。");
     }
 
     void checkTerminalPunctuation() {

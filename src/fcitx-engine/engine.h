@@ -32,8 +32,15 @@ public:
         fcitx::Key key;
         int release_time = 0;
     };
+    struct LiteralToken {
+        size_t length = 0;
+        size_t colon = 0;
+        bool erased = false;
+
+        bool isUrl() const { return colon && length >= colon + 2; }
+    };
     struct InterruptedLiteral {
-        size_t length;
+        LiteralToken token;
         size_t expected_cursor;
         std::chrono::steady_clock::time_point expires;
         bool confirmed = false;
@@ -105,9 +112,7 @@ public:
     bool shift_mode_override = false;
     std::optional<bool> punctuation_chinese_override;
     std::optional<bool> traditional_override;
-    bool literal_prefix = false;
-    bool literal_passthrough = false;
-    size_t passthrough_length = 0;
+    LiteralToken literal;
     std::optional<InterruptedLiteral> interrupted_literal;
     bool last_commit_was_ascii_word = false;
     bool last_commit_was_digit = false;
@@ -171,6 +176,7 @@ private:
     // Tracks direct ASCII typing across client resets (engine_passthrough.cpp).
     std::optional<CompositionState::InterruptedLiteral> interruptedLiteral(fcitx::InputContextEvent &event);
     void confirmLiteralContinuation(fcitx::InputContext *context);
+    void handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyEvent &event);
     bool handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event, bool shortcutModifier);
 
     // Handles editing and candidate navigation shortcuts (engine_shortcuts.cpp).

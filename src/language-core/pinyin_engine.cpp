@@ -346,6 +346,11 @@ PinyinDecodeResult PinyinEngine::decode(std::string_view raw, PinyinSession *ses
             consumed = candidate.sentence().back()->to()->index();
         }
         if (output.empty() || consumed == 0 || consumed > input.size()) continue;
+        if (consumed == raw.size() && output == raw) {
+            // libime can echo an undecodable token such as "up". Preserve literal spacing and learning.
+            result.sentences.push_back({output, "原文", false, true, consumed, {}, {}, output, CandidateSource::Literal});
+            continue;
+        }
 
         std::string fullPinyin;
         try {

@@ -77,10 +77,14 @@ SubcommandHints::SubcommandHints(std::string_view command) {
     static constexpr std::string_view kRun[]{"run"};
     static constexpr std::string_view kNpm[]{"ci", "run"};
     static constexpr std::string_view kGit[]{"gui"};
+    static constexpr std::string_view kKubectl[]{"get", "run"};
+    static constexpr std::string_view kScripts[]{"dev"};
     if (command == "git") words_ = kGit;
     else if (command == "npm") words_ = kNpm;
+    else if (command == "kubectl") words_ = kKubectl;
+    else if (command == "run") words_ = kScripts;
     else if (command == "cargo" || command == "docker" || command == "dotnet" || command == "go" ||
-             command == "kubectl" || command == "pnpm" || command == "podman" || command == "yarn") {
+             command == "pnpm" || command == "podman" || command == "yarn") {
         words_ = kRun;
     }
 }

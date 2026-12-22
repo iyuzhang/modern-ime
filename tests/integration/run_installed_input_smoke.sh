@@ -70,7 +70,7 @@ for major in 3 4; do
     [[ $response == *'"visible":true'* && $response != *'"preedit":'* && $response != *nihao* ]]
     xdotool key space
     wait_for_text committed
-    xdotool type --delay 60 nihao
+    xdotool type --delay 60 mima7
     wait_for_text literal
     wait "$client"
     client=

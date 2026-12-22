@@ -83,10 +83,8 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->candidates.clear();
     current->prediction_active = false;
     current->single_char_only = false;
-    current->literal_prefix = false;
     current->subcommands = {};
-    current->literal_passthrough = false;
-    current->passthrough_length = 0;
+    current->literal = {};
     current->interrupted_literal.reset();
     if (resetContextMemory) {
         current->last_commit_was_ascii_word = false;
@@ -206,15 +204,15 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
 
     if (allowAutoCommit && current->selected_text.empty() &&
         language_.shouldAutoCommitLiteral(current->buffer, features, current->candidates)) {
-        const size_t committedLength = current->buffer.size();
+        const size_t length = current->buffer.size();
+        const size_t colon = current->buffer.ends_with(':') ? length : 0;
         const auto text = withContextSpacing(context, language_.normalizeForCommit(current->buffer), config_.insert_spacing);
-        context->commitString(text);
         clear(context);
         auto *after = state(context);
-        after->literal_passthrough = true;
-        after->passthrough_length = std::max<size_t>(1, committedLength);
+        after->literal = {length, colon};
         after->last_commit_was_ascii_word = true;
         after->last_commit_was_digit = false;
+        context->commitString(text);
         return;
     }
 
@@ -288,7 +286,6 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     // A Unicode lookup for ux20 explicitly requests a space.
     if (text != " ") text = language_.normalizeForCommit(text);
     text = withContextSpacing(context, std::move(text), config_.insert_spacing);
-    context->commitString(text);
 
     if (isChinese && !text.empty() && !isPrivateInput(context)) {
         if (!wordSegments.empty()) {
@@ -309,9 +306,11 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
 
     const bool endedAsciiWord = !isChinese && !text.empty() && std::isalpha(static_cast<unsigned char>(text.back()));
     const bool endedDigit = !isChinese && !text.empty() && std::isdigit(static_cast<unsigned char>(text.back()));
+    // GTK can move focus inside a commit handler and submit any remaining client preedit.
     clear(context);
     current->last_commit_was_ascii_word = endedAsciiWord;
     current->last_commit_was_digit = endedDigit;
+    context->commitString(text);
 }
 
 void ModernEngine::showPredictions(fcitx::InputContext *context) {

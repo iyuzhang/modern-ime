@@ -48,7 +48,7 @@ inline bool registered(const QString &name) {
 }
 
 inline QVariant call(const QString &name, const QString &path, const QString &interface,
-              const QString &method, const QVariantList &args = {}) {
+                     const QString &method, const QVariantList &args = {}) {
     auto request = QDBusMessage::createMethodCall(name, path, interface, method);
     request.setArguments(args);
     const auto reply = QDBusConnection::sessionBus().call(request, QDBus::Block, 3000);
@@ -67,6 +67,12 @@ inline QJsonObject popup() {
     return QJsonDocument::fromJson(status.toString().toUtf8()).object();
 }
 
+inline QString plainText(const QVariant &value) {
+    QString result;
+    for (const auto &part : qdbus_cast<TextList>(value)) result += part.first;
+    return result;
+}
+
 class FcitxContextClient : public QObject {
     Q_OBJECT
 public:
@@ -78,11 +84,16 @@ public:
     }
 
 private slots:
-    void committed(const QString &text) { committed_ += text; }
+    void committed(const QString &text) {
+        committedWithPreedit_ |= !clientPreedit_.isEmpty();
+        committed_ += text;
+    }
+    void preeditUpdated(const QDBusMessage &message) {
+        clientPreedit_ = plainText(message.arguments().at(0));
+    }
     void panelUpdated(const QDBusMessage &message) {
         const auto args = message.arguments();
-        preedit_.clear();
-        for (const auto &part : qdbus_cast<TextList>(args.at(0))) preedit_ += part.first;
+        preedit_ = plainText(args.at(0));
         candidates_ = qdbus_cast<QList<StringPair>>(args.at(4));
         selected_ = args.at(5).toInt();
         pageHasPrevious_ = args.at(7).toBool();
@@ -99,6 +110,8 @@ protected:
         auto bus = QDBusConnection::sessionBus();
         require(bus.connect(kFcitx, path_, kContext, "CommitString", this, SLOT(committed(QString))),
                 "Could not connect CommitString");
+        require(bus.connect(kFcitx, path_, kContext, "UpdateFormattedPreedit", this, SLOT(preeditUpdated(QDBusMessage))),
+                "Could not connect UpdateFormattedPreedit");
         require(bus.connect(kFcitx, path_, kContext, "UpdateClientSideUI", this, SLOT(panelUpdated(QDBusMessage))),
                 "Could not connect UpdateClientSideUI");
         capabilities();
@@ -151,6 +164,7 @@ protected:
 
     void expectCommit(const QString &text) {
         await([&] { return committed_ == text; }, qPrintable("Expected commit " + text));
+        require(!committedWithPreedit_, "The engine committed before clearing the client preedit");
         committed_.clear();
     }
 
@@ -166,6 +180,8 @@ protected:
     modernime::ConfigSnapshot config_;
     QProcess ui_;
     QString committed_;
+    QString clientPreedit_;
+    bool committedWithPreedit_ = false;
     QString preedit_;
     QList<StringPair> candidates_;
     int selected_ = -1;

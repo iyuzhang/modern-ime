@@ -64,11 +64,6 @@ bool isVModeExpressionChar(const fcitx::Key &key) {
     return text.size() == 1 && std::string_view("+-*/.()").find(text.front()) != std::string_view::npos;
 }
 
-bool startsLiteralPrefix(const fcitx::Key &key) {
-    const auto text = fcitx::Key::keySymToUTF8(key.sym());
-    return text.size() == 1 && (text.front() == '/' || text.front() == '-' || text.front() == '@' || text.front() == '$');
-}
-
 bool isAsciiPunctuationKey(const fcitx::Key &key) {
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     return text.size() == 1 && std::ispunct(static_cast<unsigned char>(text.front()));
@@ -185,9 +180,7 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
     current->focus_generation++;
     current->subcommands = {};
     current->interrupted_literal.reset();
-    current->literal_prefix = false;
-    current->literal_passthrough = false;
-    current->passthrough_length = 0;
+    current->literal = {};
     current->last_commit_was_ascii_word = false;
     current->last_commit_was_digit = false;
     if (config_.input_mode != InputMode::Auto) current->manual_chinese = false;
@@ -197,6 +190,7 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
 void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *context = event.inputContext();
     const auto interrupted = interruptedLiteral(event);
+    std::string rawCommit;
     const auto *change = dynamic_cast<const fcitx::InputContextSwitchInputMethodEvent *>(&event);
     using Reason = fcitx::InputMethodSwitchedReason;
     if (change && change->reason() == Reason::CapabilityChanged) {
@@ -209,12 +203,13 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
             // A global Fcitx switch (including its default left Shift binding)
             // bypasses our local tap handler. Preserve the same raw input.
             auto *current = state(context);
-            if (current->hasComposition()) context->commitString(current->selected_text + current->buffer);
+            if (current->hasComposition()) rawCommit = current->selected_text + current->buffer;
             current->shift_mode_override = false;
         }
     }
     resetContext(context);
     state(context)->interrupted_literal = interrupted;
+    if (!rawCommit.empty()) context->commitString(rawCommit);
 }
 
 void ModernEngine::handleCapabilityChange(const fcitx::CapabilityChangedEvent &event) {
@@ -369,7 +364,7 @@ InputContextFeatures ModernEngine::inputFeatures(fcitx::InputContext *context, c
     result.terminal = isTerminalClient(result.scope, flags);
     result.url = flags.test(fcitx::CapabilityFlag::Url);
     result.email = flags.test(fcitx::CapabilityFlag::Email);
-    result.code_context = current && current->literal_prefix;
+    result.code_context = current && current->literal.length;
     if (current && current->selected_text.empty()) result.subcommands = current->subcommands;
     return result;
 }
@@ -431,8 +426,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     auto *current = state(context);
     const auto key = event.key();
     applyConfig(current);
-    if (!event.isRelease() && current->interrupted_literal &&
-        (hasShortcutModifier(event) || (!isLiteralWordCharacter(key) && key.digitSelection() < 0))) {
+    if (!event.isRelease() && current->interrupted_literal && hasShortcutModifier(event)) {
         current->interrupted_literal.reset();
     }
     if (!event.isRelease() && !current->hasComposition() && (!key.isLAZ() || hasShortcutModifier(event))) {
@@ -516,8 +510,6 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
             cancelVoice(context);
             clear(context);
             event.filterAndAccept();
-        } else {
-            current->literal_prefix = false;
         }
         return;
     }
@@ -544,7 +536,6 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
             }
             event.filterAndAccept();
         } else {
-            current->literal_prefix = false;
             current->last_commit_was_ascii_word = false;
             current->last_commit_was_digit = false;
         }
@@ -568,9 +559,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
 
     if (shortcutModifier || key.isModifier()) {
         if (shortcutModifier && !key.isModifier()) {
-            current->literal_prefix = false;
-            current->literal_passthrough = false;
-            current->passthrough_length = 0;
+            current->literal = {};
             current->last_commit_was_ascii_word = false;
             current->last_commit_was_digit = false;
         }
@@ -646,33 +635,14 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     // Handle "[" / "]" character selection from highlighted multi-character candidate.
     if (handleBracketCharSelection(context, event, candidateList)) return;
 
-    // Letters join the current token; developer punctuation joins only in literal contexts.
+    if (current->buffer.empty() && !key.isLAZ() && !key.isUAZ()) {
+        handleStandaloneKey(context, event);
+        return;
+    }
+
+    // Join developer punctuation only when the current token permits it.
     if (isLiteralWordCharacter(key)) {
         const bool letter = key.isLAZ() || key.isUAZ();
-        if (current->buffer.empty() && !letter) {
-            const bool afterHan = isHanChar(characterBeforeCursor(context));
-            const bool literalStart = effectiveInputMode(current) == InputMode::Auto &&
-                                      !afterHan && startsLiteralPrefix(key);
-            if (literalStart) {
-                current->literal_prefix = true;
-                current->last_commit_was_ascii_word = false;
-                current->last_commit_was_digit = false;
-                return;
-            }
-            if (handlePunctuationKey(context, event, nullptr)) return;
-            // Keep code-token passthrough active across operators like "::", "://", or "."
-            // following an English word or code prefix, but never after standalone digits.
-            if (effectiveInputMode(current) == InputMode::Auto &&
-                (current->last_commit_was_ascii_word || current->literal_prefix)) {
-                current->literal_passthrough = true;
-                current->passthrough_length = 1;
-                current->literal_prefix = false;
-            } else {
-                current->last_commit_was_ascii_word = false;
-                current->last_commit_was_digit = false;
-            }
-            return;
-        }
         const auto text = fcitx::Key::keySymToUTF8(key.sym());
         const auto *recommended = candidateDataAt(candidateList, 0);
         const bool strongJoin = text.size() == 1 && std::string_view("_@+#>").find(text.front()) != std::string_view::npos;
@@ -686,29 +656,6 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         }
     }
 
-    if (current->buffer.empty()) {
-        if (key.digitSelection() >= 0) {
-            // Standalone digits keep decimal-point punctuation context without locking
-            // subsequent Chinese input (e.g. "3个", "2026年", "1.一些") into code mode.
-            current->literal_prefix = false;
-            current->last_commit_was_digit = true;
-            current->last_commit_was_ascii_word = false;
-            return;
-        }
-        const bool afterHan = isHanChar(characterBeforeCursor(context));
-        if (effectiveInputMode(current) == InputMode::Auto && !afterHan && startsLiteralPrefix(key)) {
-            current->literal_prefix = true;
-            current->last_commit_was_ascii_word = false;
-            current->last_commit_was_digit = false;
-            return;
-        }
-        if (isAsciiPunctuationKey(key) && handlePunctuationKey(context, event, nullptr)) return;
-        current->literal_prefix = false;
-        current->last_commit_was_ascii_word = false;
-        current->last_commit_was_digit = false;
-        return;
-    }
-
     if (key.check(FcitxKey_space) && candidateList && candidateList->size()) {
         const int selected = std::max(0, candidateList->cursorIndex());
         const auto *choice = candidateDataAt(candidateList, selected);
@@ -716,7 +663,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         const auto next = literal && current->selected_text.empty() && !isPrivateInput(context)
             ? SubcommandHints(choice->text) : SubcommandHints{};
         candidateList->candidate(selected).select(context);
-        if (literal && effectiveInputMode(current) == InputMode::Auto) {
+        if (literal && !current->hasComposition() && effectiveInputMode(current) == InputMode::Auto) {
             context->commitString(" ");
             current->subcommands = next;
             // Keep an immediate command argument such as the dot in "git add ." ASCII.

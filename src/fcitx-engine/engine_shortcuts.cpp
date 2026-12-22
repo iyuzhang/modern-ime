@@ -76,9 +76,7 @@ bool ModernEngine::handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEve
     current->shift_mode_override = !current->shift_mode_override;
     current->interrupted_literal.reset();
     current->manual_chinese = false;
-    current->literal_prefix = false;
-    current->literal_passthrough = false;
-    current->passthrough_length = 0;
+    current->literal = {};
     context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
     instance_->showInputMethodInformation(context);
     return true;
@@ -94,9 +92,7 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
         if (!isRepeatedKey(event)) {
             current->shift_mode_override = false;
             current->manual_chinese = !current->manual_chinese;
-            current->literal_prefix = false;
-            current->literal_passthrough = false;
-            current->passthrough_length = 0;
+            current->literal = {};
             if (!current->voice_session_id.empty()) cancelVoice(context);
             if (current->hasComposition()) update(context);
             else clear(context);

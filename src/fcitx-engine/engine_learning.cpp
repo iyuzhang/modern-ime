@@ -38,7 +38,7 @@ std::optional<CompositionState::PendingCommit> ModernEngine::literalLearning(
     if (!canLearn(context) || !EnglishCompleter::isLearnableWord(word)) return std::nullopt;
     const auto *current = state(context);
     // Avoid learning a fragment of a mixed composition or an argument such as "npm run".
-    if (!current->selected_text.empty() || current->literal_prefix || current->subcommands.contains(word)) {
+    if (!current->selected_text.empty() || current->literal.length || current->subcommands.contains(word)) {
         return std::nullopt;
     }
 

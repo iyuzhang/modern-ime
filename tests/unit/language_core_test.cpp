@@ -111,17 +111,47 @@ TEST_CASE("candidates_onlyPrefersAmbiguousSubcommandsAfterTheirOwnCommand") {
     features.subcommands = modernime::SubcommandHints("git");
     CHECK(core.candidates("gui", 9, features).front().literal);
     CHECK_FALSE(core.candidates("run", 9, features).front().literal);
+    CHECK_FALSE(core.candidates("get", 9, features).front().literal);
+    features.subcommands = modernime::SubcommandHints("kubectl");
+    CHECK(core.candidates("get", 9, features).front().literal);
     features.subcommands = modernime::SubcommandHints("docker");
     CHECK(core.candidates("run", 9, features).front().literal);
     features.mode = modernime::InputMode::Chinese;
     CHECK_FALSE(core.candidates("run", 9, features).front().literal);
     features.mode = modernime::InputMode::Auto;
-    REQUIRE(core.lexicon().recordInputPreference("run", "editor", false));
+    for (const auto word : {"go", "echo", "run", "get"}) {
+        REQUIRE(core.lexicon().recordInputPreference(word, "editor", false));
+    }
     REQUIRE(core.lexicon().upsert({.reading = "ci", .output = "自定义", .pinned = true}));
+    REQUIRE(core.lexicon().upsert({.reading = "git", .output = "版本库", .pinned = true}));
     core.refreshUserLexicon();
+    features.subcommands = modernime::SubcommandHints("kubectl");
+    for (const auto word : {"go", "echo", "run", "get"}) {
+        CAPTURE(word);
+        CHECK_FALSE(core.candidates(word, 9, features).front().literal);
+    }
+    CHECK(core.candidates("git", 9, features).front().text == "版本库");
     features.subcommands = modernime::SubcommandHints("npm");
     CHECK_FALSE(core.candidates("run", 9, features).front().literal);
     CHECK(core.candidates("ci", 9, features).front().text == "自定义");
+}
+
+TEST_CASE("query_preservesLiteralIdentityAndShuangpinSyllables") {
+    modernime::LanguageCore core(":memory:");
+    for (const auto word : {"up", "ui", "us", "go"}) {
+        CAPTURE(word);
+        const auto response = core.query(word, 9);
+        REQUIRE_FALSE(response.candidates.empty());
+        CHECK(response.candidates.front().text == word);
+        CHECK(response.candidates.front().literal);
+        CHECK(response.candidates.front().source == modernime::CandidateSource::Literal);
+    }
+    modernime::ConfigSnapshot config;
+    config.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(config);
+    const auto shuangpin = core.query("go", 9);
+    REQUIRE_FALSE(shuangpin.candidates.empty());
+    CHECK_FALSE(shuangpin.candidates.front().literal);
 }
 
 TEST_CASE("advanceComposition_rejectsIncompleteLiteralCandidates") {

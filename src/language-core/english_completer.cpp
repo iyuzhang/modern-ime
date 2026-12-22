@@ -101,7 +101,7 @@ bool EnglishCompleter::isLearnableWord(std::string_view token) {
 }
 
 bool EnglishCompleter::hasBuiltinMatch(std::string_view token) const {
-    if (token.size() < kMinPrefixLength || token.size() > kMaxWordLength || !isAsciiAlpha(token)) return false;
+    if (token.size() < 2 || token.size() > kMaxWordLength || !isAsciiAlpha(token)) return false;
     const auto lower = toLowerAscii(token);
     auto it = std::lower_bound(words_.begin(), words_.end(), lower,
                                [](const WordEntry &entry, const auto &word) { return entry.word < word; });
@@ -115,8 +115,8 @@ bool EnglishCompleter::hasBuiltinMatch(std::string_view token) const {
 
 void EnglishCompleter::loadBuiltinVocabulary() {
     static constexpr const char *kCommandWords[] = {
-        "add", "app", "bar", "baz", "checkout", "foo", "freeze", "init", "log", "restore", "stash",
-        "tool", "uninstall",
+        "add", "app", "bar", "baz", "checkout", "echo", "flask", "foo", "freeze", "go", "init", "log",
+        "pods", "printf", "pytest", "requirements", "restore", "stash", "tool", "uninstall",
     };
     static constexpr const char *kTechWords[] = {
         "abstract", "access", "account", "action", "adapter", "address", "admin", "agent", "algorithm", "alias",

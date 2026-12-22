@@ -348,6 +348,8 @@ void LanguageCore::reloadExtraDictionaries() {
 
 bool LanguageCore::prefersLiteral(std::string_view input, const InputContextFeatures &features) const {
     if (isSpecialInput(input)) return false;
+    if (features.mode == InputMode::Auto && !InputClassifier::hasDeveloperStructure(input) &&
+        hasPromotedUserLexeme(input)) return false;
     if (isUModeCandidate(input) && input.size() >= 3 && input[1] == 'x' &&
         std::all_of(input.begin() + 2, input.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
         return false;

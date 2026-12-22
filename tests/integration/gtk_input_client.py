@@ -34,24 +34,25 @@ plain.grab_focus()
 loop = GLib.MainLoop()
 
 
+def advance_on_commit(entry):
+    if entry.get_text() == "你好":
+        password.grab_focus()
+        print("committed", flush=True)
+
+
 def inspect_fields():
+    if password.get_text() != "mima7":
+        return True
     if plain.get_text() != "你好":
-        return True
-    if not password.get_text():
-        if not inspect_fields.ready:
-            inspect_fields.ready = True
-            password.grab_focus()
-            print("committed", flush=True)
-        return True
-    if password.get_text() == "nihao":
+        print("The previous field changed during the focus transfer.", flush=True)
+    else:
         print("literal", flush=True)
-        loop.quit()
-        return False
-    return True
+    loop.quit()
+    return False
 
 
-inspect_fields.ready = False
+plain.connect("changed", advance_on_commit)
 GLib.timeout_add(30, inspect_fields)
 GLib.timeout_add_seconds(12, loop.quit)
 loop.run()
-sys.exit(0 if password.get_text() == "nihao" and plain.get_text() == "你好" else 1)
+sys.exit(0 if password.get_text() == "mima7" and plain.get_text() == "你好" else 1)
