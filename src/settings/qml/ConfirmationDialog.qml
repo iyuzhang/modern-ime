@@ -12,12 +12,14 @@ Popup {
     property var confirmAction
     property string detailsUrl: ""
 
-    function ask(title, message, action, destructive, callback) {
+    function ask(title, message, action, destructive, callback, sourceUrl = "") {
+        if (visible) return
         heading = title
         description = message
         actionLabel = action
         danger = destructive
         confirmAction = callback
+        detailsUrl = sourceUrl
         open()
     }
 
@@ -66,7 +68,7 @@ Popup {
 
             DarkButton {
                 visible: dialog.detailsUrl.length > 0
-                text: qsTr("查看模型来源 ↗")
+                text: qsTr("查看来源 ↗")
                 variant: "ghost"
                 onClicked: Qt.openUrlExternally(dialog.detailsUrl)
             }

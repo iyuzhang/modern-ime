@@ -7,6 +7,17 @@ Rectangle {
     required property bool failed
     required property string message
     signal stopRequested()
+    signal revealRequested(Item item)
+
+    // Wait for the first layout pass before scrolling to a newly visible status.
+    readonly property bool readyToReveal: running && visible && width > 0 && height > 0
+    onReadyToRevealChanged: if (readyToReveal) Qt.callLater(revealProgress)
+
+    function revealProgress() {
+        if (!readyToReveal) return
+        stopButton.forceActiveFocus(Qt.TabFocusReason)
+        revealRequested(status)
+    }
 
     readonly property real progress: {
         const match = message.match(/(\d{1,3})%/)
@@ -15,7 +26,7 @@ Rectangle {
 
     visible: message.length > 0
     Layout.fillWidth: true
-    implicitHeight: row.implicitHeight + (bar.visible ? 32 : 20)
+    implicitHeight: row.implicitHeight + (running ? 32 : 20)
     radius: 8
     color: failed ? "#40242c" : (running ? "#16243d" : "#142a22")
     border.color: failed ? "#91454d" : (running ? "#345994" : "#2b634b")
@@ -38,6 +49,7 @@ Rectangle {
         }
 
         DarkButton {
+            id: stopButton
             visible: status.running
             implicitHeight: 28
             text: qsTr("停止安装")

@@ -72,7 +72,7 @@ public slots:
     void stopVoiceModelInstall();
     void stopDictionaryInstall();
     void refreshDictionaries();
-    void deleteDictionary(const QString &name);
+    void deleteDictionary(const QString &name, const QString &fileId);
     void reloadDictionaries();
 
 signals:

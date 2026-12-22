@@ -147,8 +147,15 @@ void SettingsController::refreshDictionaries() {
     });
 }
 
-void SettingsController::deleteDictionary(const QString &name) {
-    changeLexicon(QStringLiteral("DeleteDictionary"), {name}, tr("已移除扩展词库。"));
+void SettingsController::deleteDictionary(const QString &name, const QString &fileId) {
+    if (fileId.isEmpty()) return;
+    submit(QStringLiteral("DeleteDictionaryIfMatches"), {name, fileId}, [this](const QVariant &reply) {
+        if (!reply.isValid()) return;
+        const bool ok = reply.toBool();
+        if (!ok) refreshDictionaries();
+        emit notification(ok ? tr("已移除扩展词库。")
+                             : tr("未移除。文件可能已更改或正在使用，请核对最新列表后再试。"), !ok);
+    });
 }
 
 void SettingsController::reloadDictionaries() {

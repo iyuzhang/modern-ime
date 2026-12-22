@@ -5,20 +5,40 @@ import QtQuick.Layouts 1.15
 SectionCard {
     id: section
     required property bool narrow
-    signal removeDictionary(string name)
+    required property ConfirmationDialog confirmation
+    signal removeDictionary(string name, string fileId)
+    signal revealRequested(Item item)
 
     function formatSize(kb) {
         if (kb >= 1024) return (kb / 1024).toFixed(1) + " MB"
         return kb + " KB"
     }
-    function isDictInstalled(prefix) {
-        for (let i = 0; i < settings.dictionaries.length; ++i) {
-            if (settings.dictionaries[i].name.indexOf(prefix) === 0) return true
+
+    function dictionarySource(filename) {
+        let shared = false
+        for (const file of settings.dictionaries) {
+            if (file.name !== filename) continue
+            if (file.source === "user") return "user"
+            if (file.source === "system" || file.source === "fcitx5") shared = true
         }
-        return false
+        return shared ? "system" : ""
     }
+
+    function confirmInstall(pack, local) {
+        const title = local ? qsTr("校验并修复「%1」？") : qsTr("下载「%1」？")
+        const action = local ? qsTr("校验与修复") : qsTr("确认下载")
+        const transfer = local
+            ? qsTr("先在本机校验 %1。仅当 SHA-256 不匹配时，才从 GitHub 下载 %2。下载校验通过后，原文件会先备份到 dicts/backups/ 再替换。")
+            : qsTr("将从 GitHub 下载 %1（%2），校验 SHA-256 后安装。")
+        const license = pack.id === "moegirl"
+            ? qsTr("萌娘百科词条采用 CC BY-NC-SA 许可，仅限非商业用途。分享前请核对署名和相同方式共享等要求。")
+            : qsTr("上游 fcitx5-pinyin-zhwiki 生成的词库遵循 Wikimedia 数据许可。请查看来源，确认适用于你的用途。")
+        confirmation.ask(title.arg(pack.name), transfer.arg(pack.filename).arg(pack.size) + "\n\n" + license,
+                         action, false, function() { settings.installDictionary(pack.id) }, pack.sourceUrl)
+    }
+
     title: qsTr("扩展词库")
-    subtitle: qsTr("点击安装后从 GitHub 下载并校验 SHA-256。安装或移除后会通知输入法重新加载。")
+    subtitle: qsTr("确认来源和许可后才会下载。安装或移除后会通知输入法重新加载。")
 
     headerRight: [
         DarkButton {
@@ -37,21 +57,27 @@ SectionCard {
 
         Repeater {
             id: packs
+            readonly property string wikiSource: "https://github.com/felixonmars/fcitx5-pinyin-zhwiki/blob/0.3.1/README"
             readonly property var entries: [
-                { id: "zhwiki", prefix: "zhwiki", name: qsTr("中文维基百科"), size: "~35 MB", desc: qsTr("百科词条、科技术语、地名与专名") },
-                { id: "web-slang", prefix: "web-slang", name: qsTr("中文网络热词"), size: "~10 KB", desc: qsTr("现代互联网高频流行词与新词") },
-                { id: "moegirl", prefix: "moegirl", name: qsTr("萌娘百科词库"), size: "~2.7 MB", desc: qsTr("ACG、游戏、影视与次文化词汇") }
+                { id: "zhwiki", filename: "zhwiki-20261018.dict", sourceUrl: wikiSource,
+                  name: qsTr("中文维基百科"), size: "~36 MB", desc: qsTr("百科词条、科技术语、地名与专名") },
+                { id: "web-slang", filename: "web-slang-20261018.dict", sourceUrl: wikiSource,
+                  name: qsTr("中文网络热词"), size: "~10 KB", desc: qsTr("现代互联网高频流行词与新词") },
+                { id: "moegirl", filename: "moegirl.dict",
+                  sourceUrl: "https://github.com/outloudvi/mw2fcitx/blob/20261024/README.md",
+                  name: qsTr("萌娘百科词库"), size: "~2.8 MB", desc: qsTr("ACG、游戏、影视与次文化词汇") }
             ]
             model: entries.length
             delegate: Rectangle {
                 readonly property var pack: packs.entries[index]
-                readonly property bool installed: section.isDictInstalled(pack.prefix)
+                readonly property string source: section.dictionarySource(pack.filename)
+                readonly property bool local: source === "user"
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 implicitHeight: 124
                 radius: 10
                 color: "#141923"
-                border.color: installed ? "#2b5242" : "#283246"
+                border.color: source ? "#2b5242" : "#283246"
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -66,6 +92,8 @@ SectionCard {
                             textFormat: Text.PlainText
                             color: "#eef2fa"
                             font.pixelSize: 14
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 12
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
@@ -87,10 +115,13 @@ SectionCard {
 
                     Item { Layout.fillHeight: true }
 
-                    RowLayout {
+                    Item {
                         Layout.fillWidth: true
+                        implicitHeight: 28
                         Rectangle {
-                            visible: installed
+                            visible: source.length > 0
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
                             radius: 5
                             color: "#153024"
                             border.color: "#2b634b"
@@ -99,21 +130,23 @@ SectionCard {
                             Text {
                                 id: installedText
                                 anchors.centerIn: parent
-                                text: qsTr("✓ 已安装")
+                                text: local ? qsTr("本地已有") : qsTr("系统已有")
                                 color: "#5fd19d"
                                 font.pixelSize: 12
                                 font.weight: Font.Medium
                             }
                         }
-                        Item { Layout.fillWidth: true }
                         DarkButton {
+                            visible: source !== "system"
+                            anchors.right: parent.right
                             enabled: !settings.dictInstallRunning && !settings.saving
                             implicitHeight: 28
-                            leftPadding: 12
-                            rightPadding: 12
-                            variant: installed ? "ghost" : "primary"
-                            text: installed ? qsTr("校验与更新") : qsTr("安装")
-                            onClicked: settings.installDictionary(pack.id)
+                            leftPadding: local ? 8 : 12
+                            rightPadding: leftPadding
+                            variant: local ? "ghost" : "primary"
+                            text: local ? qsTr("校验与修复") : qsTr("安装")
+                            Accessible.name: qsTr("%1 · %2").arg(text).arg(pack.name)
+                            onClicked: section.confirmInstall(pack, local)
                         }
                     }
                 }
@@ -123,6 +156,7 @@ SectionCard {
 
     InstallStatus {
         onStopRequested: settings.stopDictionaryInstall()
+        onRevealRequested: function(item) { section.revealRequested(item) }
         running: settings.dictInstallRunning
         failed: settings.dictInstallFailed
         message: settings.dictInstallStatus
@@ -177,12 +211,13 @@ SectionCard {
                     DarkButton {
                         visible: modelData.source === "user"
                         text: qsTr("移除")
+                        Accessible.name: qsTr("移除词库 %1").arg(modelData.name)
                         variant: "danger"
                         implicitHeight: 28
                         leftPadding: 12
                         rightPadding: 12
-                        enabled: !settings.dictInstallRunning && !settings.saving
-                        onClicked: section.removeDictionary(modelData.name)
+                        enabled: !!modelData.file_id && !settings.dictInstallRunning && !settings.saving
+                        onClicked: section.removeDictionary(modelData.name, modelData.file_id)
                     }
                     Item {
                         visible: modelData.source !== "user"

@@ -23,16 +23,14 @@ PageScroll {
         else downloadPrompt.close()
     }
 
-    ConfirmationDialog {
-        id: downloadPrompt
-        detailsUrl: "https://huggingface.co/yuekai/icefall-asr-multi-zh-hans-zipformer-large"
-    }
+    ConfirmationDialog { id: downloadPrompt }
 
     function confirmDownload() {
         const action = page.installed ? qsTr("校验与修复") : qsTr("确认下载")
         downloadPrompt.ask(page.installed ? qsTr("校验并修复语音组件？") : qsTr("下载离线语音模型？"),
             qsTr("将从 GitHub 下载并校验缺失或损坏的模型和运行时。首次约 207 MB，建议预留 600 MB。\n\n普通话模型由第三方提供，权重许可尚未核实。请先查阅上游说明，确认适用于你的用途。"),
-            action, false, function() { settings.installVoiceModel() })
+            action, false, function() { settings.installVoiceModel() },
+            "https://huggingface.co/yuekai/icefall-asr-multi-zh-hans-zipformer-large")
     }
 
     function findModel() {
@@ -141,6 +139,7 @@ PageScroll {
 
         InstallStatus {
             onStopRequested: settings.stopVoiceModelInstall()
+            onRevealRequested: function(item) { page.reveal(item) }
             running: settings.voiceModelInstallRunning
             failed: settings.voiceModelInstallFailed
             message: settings.voiceModelInstallStatus

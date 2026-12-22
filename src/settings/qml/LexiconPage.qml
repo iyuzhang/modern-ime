@@ -211,9 +211,11 @@ PageScroll {
 
     DictionarySection {
         narrow: page.narrow
-        onRemoveDictionary: function(name) {
+        confirmation: dialog
+        onRevealRequested: function(item) { page.reveal(item) }
+        onRemoveDictionary: function(name, fileId) {
             dialog.ask(qsTr("移除扩展词库？"), qsTr("将删除词库文件「%1」。个人词条不受影响。").arg(name),
-                       qsTr("确认移除"), true, function() { settings.deleteDictionary(name) })
+                       qsTr("确认移除"), true, function() { settings.deleteDictionary(name, fileId) })
         }
     }
 }

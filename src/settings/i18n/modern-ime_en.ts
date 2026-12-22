@@ -233,8 +233,8 @@
         <translation>Cancel</translation>
     </message>
     <message>
-        <source>查看模型来源 ↗</source>
-        <translation>Model source ↗</translation>
+        <source>查看来源 ↗</source>
+        <translation>View source ↗</translation>
     </message>
 </context>
 <context>
@@ -423,10 +423,6 @@
         <translation>Extra dictionaries</translation>
     </message>
     <message>
-        <source>点击安装后从 GitHub 下载并校验 SHA-256。安装或移除后会通知输入法重新加载。</source>
-        <translation>Downloads come from GitHub and are verified with SHA-256. Changes apply automatically.</translation>
-    </message>
-    <message>
         <source>重新加载</source>
         <translation>Reload</translation>
     </message>
@@ -455,14 +451,6 @@
         <translation>Anime, games, film and pop culture</translation>
     </message>
     <message>
-        <source>✓ 已安装</source>
-        <translation>✓ Installed</translation>
-    </message>
-    <message>
-        <source>校验与更新</source>
-        <translation>Verify &amp; update</translation>
-    </message>
-    <message>
         <source>安装</source>
         <translation>Install</translation>
     </message>
@@ -487,6 +475,58 @@
 </source>
         <translation>To add a .dict or .txt file, place it in this folder and click Reload.
 </translation>
+    </message>
+    <message>
+        <source>校验并修复「%1」？</source>
+        <translation>Verify and repair %1?</translation>
+    </message>
+    <message>
+        <source>下载「%1」？</source>
+        <translation>Download %1?</translation>
+    </message>
+    <message>
+        <source>校验与修复</source>
+        <translation>Verify &amp; repair</translation>
+    </message>
+    <message>
+        <source>确认下载</source>
+        <translation>Download</translation>
+    </message>
+    <message>
+        <source>先在本机校验 %1。仅当 SHA-256 不匹配时，才从 GitHub 下载 %2。下载校验通过后，原文件会先备份到 dicts/backups/ 再替换。</source>
+        <translation>Modern IME checks %1 locally and downloads %2 from GitHub only if the SHA-256 checksum differs. After verification, it backs up the original in dicts/backups/ before replacing it.</translation>
+    </message>
+    <message>
+        <source>将从 GitHub 下载 %1（%2），校验 SHA-256 后安装。</source>
+        <translation>Modern IME will download %1 (%2) from GitHub and verify its SHA-256 checksum before installation.</translation>
+    </message>
+    <message>
+        <source>萌娘百科词条采用 CC BY-NC-SA 许可，仅限非商业用途。分享前请核对署名和相同方式共享等要求。</source>
+        <translation>Moegirlpedia data is licensed under CC BY-NC-SA for noncommercial use only. Check the attribution and share-alike terms before sharing.</translation>
+    </message>
+    <message>
+        <source>上游 fcitx5-pinyin-zhwiki 生成的词库遵循 Wikimedia 数据许可。请查看来源，确认适用于你的用途。</source>
+        <translation>Wikimedia’s license terms apply to this dictionary from fcitx5-pinyin-zhwiki. Review the source before use.</translation>
+    </message>
+    <message>
+        <source>确认来源和许可后才会下载。安装或移除后会通知输入法重新加载。</source>
+        <translation>Review the source and license before downloading. Changes apply automatically.</translation>
+    </message>
+    <message>
+        <source>本地已有</source>
+        <translation>Local</translation>
+    </message>
+    <message>
+        <source>系统已有</source>
+        <translation>System copy</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>移除词库 %1</source>
+        <translation>Remove dictionary %1</translation>
     </message>
 </context>
 <context>
@@ -1897,6 +1937,10 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>操作失败，请检查词库状态和文件权限。</source>
         <translation>Could not complete the action. Check the dictionary and file permissions.</translation>
+    </message>
+    <message>
+        <source>未移除。文件可能已更改或正在使用，请核对最新列表后再试。</source>
+        <translation>Dictionary not removed. The file may have changed or be in use. Check the updated list and try again.</translation>
     </message>
 </context>
 <context>
