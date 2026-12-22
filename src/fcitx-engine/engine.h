@@ -35,6 +35,10 @@ struct CaretPosition {
 
 class CompositionState final : public fcitx::InputContextProperty {
 public:
+    struct PreeditOrigin {
+        size_t cursor;
+        size_t document_bytes;
+    };
     struct RawCommitKey {
         fcitx::Key key;
         int release_time = 0;
@@ -61,6 +65,7 @@ public:
     }
 
     std::string buffer;
+    std::optional<PreeditOrigin> preedit_origin;
     PinyinSession pinyin_session;
     size_t buffer_cursor = 0;
     std::string segmented_preedit;

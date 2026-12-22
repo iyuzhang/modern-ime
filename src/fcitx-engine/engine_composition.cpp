@@ -27,6 +27,30 @@ std::string joinFullPinyin(const std::vector<CompositionState::SelectedSegment> 
     return result;
 }
 
+std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const CompositionState &current,
+                                            size_t scanLimit = kMaxContextScanBytes) {
+    if (!current.hasComposition()) return caretPosition(context, scanLimit);
+    if (!current.preedit_origin || !hasCaret(context)) return std::nullopt;
+
+    // Exclude an inline preedit reported as document text by clients such as
+    // LibreOffice. Only accept growth at the original caret matching our preedit.
+    const auto origin = *current.preedit_origin;
+    const auto &surrounding = context->surroundingText();
+    const std::string_view text = surrounding.text();
+    if (text.size() < origin.document_bytes) return std::nullopt;
+    const auto added = text.size() - origin.document_bytes;
+    if (!added && surrounding.cursor() != origin.cursor) return std::nullopt;
+    auto point = caretPosition(context, scanLimit, origin.cursor);
+    if (!point || !added) return point;
+    if (added > kMaxContextScanBytes || added > point->following_bytes) return std::nullopt;
+    const auto inserted = text.substr(point->byte_offset, added);
+    const auto length = fcitx::utf8::lengthValidated(inserted);
+    if (length == fcitx::utf8::INVALID_LENGTH || surrounding.cursor() > origin.cursor + length ||
+        !context->inputPanel().clientPreedit().toString().starts_with(inserted)) return std::nullopt;
+    point->following_bytes -= added;
+    return point;
+}
+
 std::string withContextSpacing(uint32_t previous, std::string text) {
     if (text.empty()) return text;
     const auto first = fcitx::utf8::getChar(text);
@@ -69,6 +93,7 @@ std::string trailingWordFullPinyin(std::string_view fullPinyin, std::string_view
 void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) {
     auto *current = state(context);
     current->buffer.clear();
+    current->preedit_origin.reset();
     current->pinyin_session.reset();
     current->buffer_cursor = 0;
     current->segmented_preedit.clear();
@@ -97,6 +122,10 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
 
 void ModernEngine::insertIntoBuffer(fcitx::InputContext *context, const fcitx::Key &key, bool uppercaseLetter) {
     auto *current = state(context);
+    if (!current->hasComposition() && hasCaret(context)) {
+        const auto &surrounding = context->surroundingText();
+        current->preedit_origin = CompositionState::PreeditOrigin{surrounding.cursor(), surrounding.text().size()};
+    }
     auto text = fcitx::Key::keySymToUTF8(key.sym());
     if (uppercaseLetter && text.size() == 1) {
         text.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(text.front())));
@@ -203,7 +232,7 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
 
     if (allowAutoCommit && current->selected_text.empty() &&
         language_.shouldAutoCommitLiteral(current->buffer, features, current->candidates)) {
-        const auto start = caretPosition(context, kMaxLiteralScanBytes);
+        const auto start = insertionPoint(context, *current, kMaxLiteralScanBytes);
         auto text = language_.normalizeForCommit(current->buffer);
         if (config_.insert_spacing) text = withContextSpacing(characterBeforeCursor(context, start), std::move(text));
         clear(context);
@@ -284,7 +313,9 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     auto *current = state(context);
     // A Unicode lookup for ux20 explicitly requests a space.
     if (text != " ") text = language_.normalizeForCommit(text);
-    if (config_.insert_spacing) text = withContextSpacing(characterBeforeCursor(context), std::move(text));
+    if (config_.insert_spacing) {
+        text = withContextSpacing(characterBeforeCursor(context, insertionPoint(context, *current)), std::move(text));
+    }
 
     if (isChinese && !text.empty() && !isPrivateInput(context)) {
         if (!wordSegments.empty()) {

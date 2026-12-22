@@ -70,6 +70,7 @@ inline bool isPrivateInput(const fcitx::InputContext *context) {
     return context->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
 }
 
+inline constexpr size_t kMaxContextScanBytes = 16 * 1024;
 inline constexpr size_t kMaxLiteralScanBytes = 1024 * 1024;
 
 inline bool hasCaret(const fcitx::InputContext *context) {
@@ -79,11 +80,14 @@ inline bool hasCaret(const fcitx::InputContext *context) {
     return surrounding.isValid() && surrounding.cursor() == surrounding.anchor();
 }
 
-inline std::optional<CaretPosition> caretPosition(const fcitx::InputContext *context, size_t scanLimit = 16 * 1024) {
+inline std::optional<CaretPosition> caretPosition(const fcitx::InputContext *context,
+                                                   size_t scanLimit = kMaxContextScanBytes,
+                                                   std::optional<size_t> origin = std::nullopt) {
     if (!hasCaret(context)) return std::nullopt;
     const auto &surrounding = context->surroundingText();
     const std::string_view text = surrounding.text();
-    const size_t cursor = surrounding.cursor();
+    const size_t cursor = origin.value_or(surrounding.cursor());
+    if (cursor > surrounding.cursor()) return std::nullopt;
     size_t offset = cursor;
     // Skip scanning at the end of ASCII-only text. Bound UTF-8 traversal by
     // the input size or four bytes per character before the cursor.

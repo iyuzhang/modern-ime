@@ -18,6 +18,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkStructuredInput();
     checkComposition();
     checkFocusAndModeChanges();
+    checkInlinePreedit();
     checkMixedCommands();
     checkClientReset();
     checkBatchedClientEdits();
@@ -127,6 +128,77 @@ void FcitxContextClient::checkFocusAndModeChanges() {
     require(!key(FcitxKey_a), "Shift did not return to direct English input");
     config_.input_mode = modernime::InputMode::Auto;
     configure();
+}
+
+void FcitxContextClient::checkInlinePreedit() {
+    const auto report = [&](const QString &before, const QString &after = {}) {
+        const auto cursor = static_cast<uint>(before.toUcs4().size());
+        context("SetSurroundingText", {before + after, cursor, cursor});
+    };
+    const auto compose = [&](QString before, std::string_view keys, const QString &after = {}) {
+        report(before, after);
+        for (const auto keySym : keys) {
+            key(keySym);
+            before.append(QLatin1Char(keySym));
+            report(before, after);
+        }
+    };
+    compose("", "nihao");
+    key(FcitxKey_space);
+    expectCommit("你好");
+    compose("你好", "shijie");
+    key(FcitxKey_space);
+    expectCommit("世界");
+    compose("Qt6", "nihao");
+    key(FcitxKey_space);
+    expectCommit(" 你好");
+    compose("Qt", "nihao");
+    report("Qtni", "hao");
+    key(FcitxKey_space);
+    expectCommit(" 你好");
+    compose(QString(16 * 1024 - 5, 'a'), "nihao");
+    key(FcitxKey_space);
+    expectCommit(" 你好");
+    report("nihao");
+    type("nihao ");
+    expectCommit(" 你好");
+    context("SetSurroundingText", {"甲旧乙", 2u, 1u});
+    type("nihao");
+    report("甲nihao", "乙");
+    key(FcitxKey_space);
+    expectCommit("你好");
+    compose("🙂中", "hello", "后");
+    key(FcitxKey_W);
+    expectCommit(" helloW");
+    report("🙂中 helloW", "后");
+    direct("o");
+    context("Reset");
+    report("🙂中 helloWo", "后");
+    direct("rld ");
+    compose("", "nihaox");
+    key(FcitxKey_BackSpace);
+    report("nihao");
+    key(FcitxKey_space);
+    expectCommit("你好");
+    compose("", "nihao");
+    key(FcitxKey_Tab);
+    key(FcitxKey_space);
+    await([&] { return clientPreedit_ == "你hao"; }, "Missing a partially selected inline preedit");
+    report(clientPreedit_);
+    key(FcitxKey_space);
+    expectCommit("你好");
+    compose("Qt", "ni");
+    key(FcitxKey_v, KeyState::Ctrl);
+    context("Reset");
+    compose("粘贴", "nihao");
+    key(FcitxKey_space);
+    expectCommit("你好");
+    report("");
+    type("nihao");
+    report("paste");
+    key(FcitxKey_space);
+    expectCommit("你好");
+    report("");
 }
 
 void FcitxContextClient::checkTerminalPunctuation() {

@@ -109,6 +109,7 @@ private:
     void checkLearningReset();
     void checkStructuredInput();
     void checkComposition();
+    void checkInlinePreedit();
     void checkFocusAndModeChanges();
     void checkMixedCommands();
     void direct(std::string_view text);
