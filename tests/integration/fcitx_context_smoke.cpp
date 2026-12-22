@@ -50,6 +50,14 @@ void FcitxContextClient::checkNativePanel() {
     await([&] { return !pageHasPrevious_; }, "Native panel did not return");
     key(FcitxKey_Escape);
     await([&] { return candidates_.empty(); }, "Native panel stayed visible");
+
+    require(key(FcitxKey_F8), "Voice hotkey leaked to the application");
+    await([&] { return auxUp_.contains("麦克风") && auxUp_.contains("未找到"); }, "Missing native microphone error");
+    require(clientPreedit_.isEmpty() && committed_.isEmpty(), "Voice feedback reached the document");
+    type("nihao");
+    await([&] { return !candidates_.empty() && !auxUp_.contains("麦克风"); }, "Voice feedback hid a new composition");
+    key(FcitxKey_space);
+    expectSingleCommit("你好");
 }
 
 void FcitxContextClient::checkRecovery(const QString &candidateUi) {

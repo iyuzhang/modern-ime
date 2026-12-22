@@ -1,5 +1,6 @@
 #include "candidate-ui/candidate_controller.h"
 #include "candidate-ui/candidate_geometry.h"
+#include "contracts/voice_feedback.h"
 #include "contracts/xdg.h"
 #include <QFile>
 #include <QDBusConnection>
@@ -67,14 +68,8 @@ QString CandidateController::displayPreedit() const {
     return QString::fromUtf8(source);
 }
 QString CandidateController::mode() const {
-    switch (voice_.state) {
-    case VoiceState::Starting: return QStringLiteral("↻ 正在连接麦克风");
-    case VoiceState::Listening: return QStringLiteral("聆听中");
-    case VoiceState::Finalizing: return QStringLiteral("正在整理");
-    case VoiceState::Review: return QStringLiteral("识别完成");
-    case VoiceState::Error: return QStringLiteral("! 语音错误");
-    default: return QString::fromStdString(snapshot_.mode);
-    }
+    const auto *label = voiceStatusText(voice_.state);
+    return label ? QString::fromUtf8(label) : QString::fromStdString(snapshot_.mode);
 }
 
 QString CandidateController::digitHint() const {
@@ -87,9 +82,11 @@ QVariantList CandidateController::candidates() const {
     std::vector<Candidate> voiceItems;
     const auto *items = &snapshot_.candidates;
     if (showingVoice) {
-        const auto text = voice_.text.empty() ? (voice_.state == VoiceState::Error ? voiceErrorText().toStdString() :
+        const auto error = voice_.error.value_or(ErrorCode::InvalidRequest);
+        const auto text = voice_.text.empty() ? (voice_.state == VoiceState::Error ? voiceErrorText(error) :
                                                 listening() ? "请说话…" : "…") : voice_.text;
-        const auto annotation = voice_.state == VoiceState::Review ? "Enter 提交  Esc 取消" : voice_.state == VoiceState::Error ? voiceErrorHint().toUtf8().toStdString() : "Esc 取消";
+        const auto *annotation = voice_.state == VoiceState::Review ? "Enter 提交  Esc 取消" :
+                                 voice_.state == VoiceState::Error ? voiceErrorHint(error) : "Esc 取消";
         voiceItems.push_back({text, annotation, false, false});
         items = &voiceItems;
     }
@@ -251,35 +248,6 @@ void CandidateController::ApplyConfig(qulonglong, const QString &serialized) {
     if (!config) return;
     appearance_ = *config;
     emit changed();
-}
-QString CandidateController::voiceErrorText() const {
-    switch (voice_.error.value_or(ErrorCode::InvalidRequest)) {
-    case ErrorCode::AudioDeviceMissing: return QStringLiteral("未找到可用麦克风");
-    case ErrorCode::AudioPermissionDenied: return QStringLiteral("麦克风权限被拒绝");
-    case ErrorCode::AudioBufferOverrun: return QStringLiteral("录音缓冲区溢出");
-    case ErrorCode::AudioStreamSilent: return QStringLiteral("麦克风连接无音频");
-    case ErrorCode::ModelMissing: return QStringLiteral("语音模型未安装");
-    case ErrorCode::ModelCorrupt: return QStringLiteral("语音模型已损坏");
-    case ErrorCode::ModelLoadFailed: return QStringLiteral("语音模型无法加载");
-    case ErrorCode::RecognizerTooSlow: return QStringLiteral("语音识别速度过慢");
-    case ErrorCode::FocusChanged: return QStringLiteral("输入焦点已改变");
-    case ErrorCode::EmptySpeech: return QStringLiteral("未检测到语音");
-    case ErrorCode::RecognizerNoResult: return QStringLiteral("听到了语音，但未识别出文字");
-    case ErrorCode::StorageFailure: return QStringLiteral("语音配置无法保存");
-    default: return QStringLiteral("语音请求未完成");
-    }
-}
-QString CandidateController::voiceErrorHint() const {
-    switch (voice_.error.value_or(ErrorCode::InvalidRequest)) {
-    case ErrorCode::AudioDeviceMissing: return QStringLiteral("检查麦克风；蓝牙需切到 HFP/HSP");
-    case ErrorCode::AudioStreamSilent: return QStringLiteral("蓝牙连接假在线；重连耳机或改用内置麦克风");
-    case ErrorCode::EmptySpeech: return QStringLiteral("靠近麦克风说话，或检查输入音量");
-    case ErrorCode::ModelMissing:
-    case ErrorCode::ModelCorrupt:
-    case ErrorCode::ModelLoadFailed: return QStringLiteral("在设置的「语音」页重新下载并校验模型");
-    case ErrorCode::RecognizerNoResult: return QStringLiteral("短词或专名可加入个人词库后重试");
-    default: return QStringLiteral("Esc 关闭");
-    }
 }
 CandidateController::LogicalCursor CandidateController::logicalCursor() const {
     LogicalCursor result;

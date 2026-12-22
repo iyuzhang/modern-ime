@@ -893,10 +893,6 @@
         <translation>Auto (Modern on X11, native on Wayland)</translation>
     </message>
     <message>
-        <source>始终使用现代悬浮窗</source>
-        <translation>Always use Modern</translation>
-    </message>
-    <message>
         <source>始终使用 Fcitx 原生面板</source>
         <translation>Always use native Fcitx</translation>
     </message>
@@ -1011,6 +1007,10 @@
     <message>
         <source>ue = ve (lue → 略)</source>
         <translation>ue = ve (lue → 略)</translation>
+    </message>
+    <message>
+        <source>X11 强制使用现代悬浮窗</source>
+        <translation>Force floating panel on X11</translation>
     </message>
 </context>
 <context>

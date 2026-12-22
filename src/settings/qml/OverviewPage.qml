@@ -41,8 +41,7 @@ PageScroll {
     readonly property bool added: canEnable && diag.profile_contains_modernime === true
     readonly property bool active: added && diag.fcitx_active === true
     readonly property bool lexiconIssue: settings.connected && diag.lexicon_healthy === false
-    readonly property bool nativePanel: settings.config.candidate_ui_mode === "native"
-        || (settings.config.candidate_ui_mode !== "modern" && settings.wayland)
+    readonly property bool nativePanel: settings.wayland || settings.config.candidate_ui_mode === "native"
 
     property bool startFailed: false
     onRunningChanged: {

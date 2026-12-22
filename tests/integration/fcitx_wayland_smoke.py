@@ -41,7 +41,7 @@ def wait_for(condition, failure, context=None):
 def exercise_client(wtype, grim, remote):
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
-    from gi.repository import Gdk, GLib, Gtk
+    from gi.repository import Gdk, Gio, GLib, Gtk
 
     if Gdk.Display.get_default().get_name() != os.environ["WAYLAND_DISPLAY"]:
         raise RuntimeError("GTK did not join the private Wayland display")
@@ -96,6 +96,9 @@ def exercise_client(wtype, grim, remote):
     expect(lambda: active_method() == b"modernime", "Modern IME was not activated")
 
     empty = capture_panel()
+    type_keys("-k", "F8")
+    expect(lambda: visible_page(empty), "Voice feedback was invisible on the native panel")
+    expect(lambda: editor.has_focus() and not editor.get_text(), "Voice feedback stole focus or committed text")
     type_keys("nihao")
     expect(lambda: preedits[-1:] == ["nihao"], "GTK did not receive the raw preedit")
     initial = expect(lambda: visible_page(empty), "The native candidate popup was invisible")
@@ -111,6 +114,14 @@ def exercise_client(wtype, grim, remote):
     expect(lambda: not preedits[-1], "Escape did not cancel composition")
     expect(lambda: not changed(empty, capture_panel()), "Escape did not dismiss the popup")
 
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    updated, = bus.call_sync(
+        "org.modernime.Service1", "/org/modernime/Service1", "org.modernime.Service1", "UpdateConfig",
+        GLib.Variant("(s)", ('{"protocol_version":1,"candidate_ui_mode":"modern"}',)), None,
+        Gio.DBusCallFlags.NONE, 3000, None
+    ).unpack()
+    if not updated:
+        raise RuntimeError("Could not set the X11 floating panel override")
     type_keys("git", "-k", "space")
     expect(lambda: editor.get_text() == "你好中国。git ", "Space dropped the preceding command")
     type_keys("nihao", "-k", "comma", "shijie", "-k", "period")
@@ -124,7 +135,7 @@ def exercise_client(wtype, grim, remote):
     if any(private_preedits) or editor.get_text() != expected:
         raise RuntimeError("Composition crossed the password boundary")
     if (Path.home() / "external-popup").exists():
-        raise RuntimeError("Auto mode tried to start the external popup on Wayland")
+        raise RuntimeError("Modern IME tried to start the external popup on Wayland")
     window.destroy()
 
 

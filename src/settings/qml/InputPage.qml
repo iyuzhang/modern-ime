@@ -170,7 +170,7 @@ PageScroll {
                     id: displayMode
                     Accessible.name: qsTr("候选窗渲染方式")
                     Layout.fillWidth: true
-                    model: [qsTr("自动（X11 自绘 / Wayland 原生）"), qsTr("始终使用现代悬浮窗"), qsTr("始终使用 Fcitx 原生面板")]
+                    model: [qsTr("自动（X11 自绘 / Wayland 原生）"), qsTr("X11 强制使用现代悬浮窗"), qsTr("始终使用 Fcitx 原生面板")]
                     currentIndex: page.config.candidate_ui_mode === "modern" ? 1 : (page.config.candidate_ui_mode === "native" ? 2 : 0)
                     onActivated: page.saveField("candidate_ui_mode", currentIndex === 1 ? "modern" : (currentIndex === 2 ? "native" : "auto"))
                 }

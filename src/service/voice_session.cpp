@@ -26,11 +26,20 @@ void updatePanel(const QString &method, const QString &value);
 } // namespace
 
 bool Service::StartVoice(const QString &sessionId, qulonglong focusGeneration) {
+    return startVoice(sessionId, focusGeneration, false);
+}
+
+bool Service::StartVoiceForInputPanel(const QString &sessionId, qulonglong focusGeneration) {
+    return startVoice(sessionId, focusGeneration, true);
+}
+
+bool Service::startVoice(const QString &sessionId, qulonglong focusGeneration, bool inputPanel) {
     if (!calledFromDBus() || !isFcitxProcess(message().service()) || sessionId.isEmpty() ||
         sessionId.size() > 128 || voice_.active()) return false;
     resetSession();
     voice_.id = sessionId;
     voice_.generation = focusGeneration;
+    voice_.input_panel = inputPanel;
     voice_.owner = message().service();
     voice_client_watcher_.setWatchedServices({voice_.owner});
     if (!selectedMicrophoneAvailable()) {
@@ -188,7 +197,7 @@ void Service::onVoiceEvent(const QString &serialized) {
 
 void Service::publishVoiceEvent(const VoiceEvent &event) {
     const auto serialized = QString::fromStdString(serialize(event));
-    updatePanel(QStringLiteral("ShowVoiceEvent"), serialized);
+    if (!voice_.input_panel) updatePanel(QStringLiteral("ShowVoiceEvent"), serialized);
     auto signal = QDBusMessage::createTargetedSignal(voice_.owner, QStringLiteral("/org/modernime/Service1"),
                                                      QStringLiteral("org.modernime.Service1"), QStringLiteral("VoiceUpdated"));
     signal << serialized;
@@ -213,7 +222,7 @@ void Service::cancelSession() {
     if (!worker_owner_.isEmpty()) {
         QDBusConnection::sessionBus().asyncCall(workerCall(worker_owner_, QStringLiteral("Cancel"), {voice_.id}));
     }
-    updatePanel(QStringLiteral("HideSession"), voice_.id);
+    if (!voice_.input_panel) updatePanel(QStringLiteral("HideSession"), voice_.id);
     resetSession();
     if (worker_reload_pending_) restartVoiceWorkerForModelConfig();
 }

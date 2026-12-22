@@ -284,7 +284,7 @@ int main(int argc, char **argv) {
             const auto item = items.isEmpty() ? QVariantMap{} : items.front().toMap();
             app.exit(voiceStartingVisible && view.isVisible() && controller.mode() == QStringLiteral("! 语音错误") &&
                              item.value(QStringLiteral("text")).toString() == QStringLiteral("麦克风连接无音频") &&
-                             item.value(QStringLiteral("annotation")).toString().contains(QStringLiteral("蓝牙连接假在线"))
+                             item.value(QStringLiteral("annotation")).toString().contains(QStringLiteral("切换到内置麦克风"))
                          ? 0
                          : 4);
         });

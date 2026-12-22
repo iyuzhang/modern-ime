@@ -66,6 +66,18 @@ public slots:
     void receive(const QString &json) { events.push_back(json); }
 };
 
+class VoicePanel final : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.modernime.UI1")
+public:
+    int updates = 0;
+    int hides = 0;
+
+public slots:
+    void ShowVoiceEvent(const QString &) { ++updates; }
+    void HideSession(const QString &) { ++hides; }
+};
+
 void check(bool ok, const char *reason) {
     if (!ok) throw std::runtime_error(reason);
 }
@@ -125,6 +137,9 @@ int runTests(const QString &binary, bool expiry) {
     check(!start(owner, "inactive"), "accepted a non-Fcitx process");
     auto fcitx = owner;
     check(fcitx.registerService("org.fcitx.Fcitx5"), "could not claim test Fcitx name");
+    VoicePanel panel;
+    check(second.registerService("org.modernime.UI1"), "could not claim panel name");
+    check(second.registerObject("/org/modernime/UI1", &panel, QDBusConnection::ExportAllSlots), "panel fixture failed");
     Listener client, observer;
     check(fcitx.connect(kService, kServicePath, kService, "VoiceUpdated", &client, SLOT(receive(QString))), "client listener failed");
     check(second.connect(kService, kServicePath, kService, "VoiceUpdated", &observer, SLOT(receive(QString))), "observer listener failed");
@@ -144,6 +159,17 @@ int runTests(const QString &binary, bool expiry) {
     check(call(second, "GetVoiceResult", {"first"}).toString().isEmpty(), "observer could read final transcript");
     check(call(owner, "CancelVoice", {"first"}).toBool(), "owner could not discard result");
     check(call(owner, "GetVoiceResult", {"first"}).toString().isEmpty(), "cancelled result still available");
+
+    check(eventually([&] { return panel.updates > 0 && panel.hides == 1; }), "external feedback unavailable");
+    const auto updates = panel.updates;
+    client.events.clear();
+    check(call(owner, "StartVoiceForInputPanel", {"native", QVariant::fromValue<qulonglong>(42)}).toBool(),
+          "native session did not start");
+    check(call(owner, "StopVoice", {"native"}).toBool(), "native session did not stop");
+    check(eventually([&] { return client.events.join("").contains("测试语句"); }), "missing native voice result");
+    check(call(owner, "CancelVoice", {"native"}).toBool(), "could not discard native result");
+    QCoreApplication::processEvents();
+    check(panel.updates == updates && panel.hides == 1, "native dictation contacted the external panel");
 
     check(start(owner, "second"), "second session did not start");
     check(call(owner, "StopVoice", {"second"}).toBool(), "second session did not stop");

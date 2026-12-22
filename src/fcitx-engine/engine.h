@@ -119,6 +119,7 @@ public:
     std::string voice_session_id;
     VoiceState voice_state = VoiceState::Idle;
     std::string voice_result;
+    bool voice_native_panel = false;
     bool voice_stop_requested = false;
     bool voice_commit_requested = false;
     std::optional<fcitx::Key> voice_pressed_key;
@@ -138,6 +139,7 @@ public:
     std::unique_ptr<fcitx::EventSource> pending_voice_release;
     std::unique_ptr<fcitx::EventSource> pending_voice_commit;
     std::unique_ptr<fcitx::EventSourceTime> voice_result_timeout;
+    std::unique_ptr<fcitx::EventSourceTime> voice_notice_timeout;
     std::unique_ptr<fcitx::dbus::Slot> voice_start_request;
     std::unique_ptr<fcitx::dbus::Slot> voice_stop_request;
     VoiceTriggerMode voice_trigger = VoiceTriggerMode::PushToTalk;
@@ -244,6 +246,8 @@ private:
     void cancelVoice(fcitx::InputContext *context);
     void commitVoiceResult(fcitx::InputContext *context);
     void handleVoiceEvent(const VoiceEvent &event);
+    void hideVoicePanel(fcitx::InputContext *context);
+    void showVoiceNotice(fcitx::InputContext *context, ErrorCode error);
 
     // State, config, and persistence helpers (engine.cpp)
     void resetContext(fcitx::InputContext *context);

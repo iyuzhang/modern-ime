@@ -440,6 +440,14 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     auto *current = state(context);
     const auto key = event.key();
     applyConfig(current);
+    if (!event.isRelease() && !key.isModifier() && current->voice_notice_timeout &&
+        current->voice_notice_timeout->isEnabled()) {
+        clear(context);
+        if (matchesHotkey(event, config_.cancel_hotkey)) {
+            event.filterAndAccept();
+            return;
+        }
+    }
     if (!event.isRelease() && current->interrupted_literal && hasShortcutModifier(event)) {
         current->interrupted_literal.reset();
     }
@@ -471,7 +479,10 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if (handleModeToggles(context, event)) return;
 
     // Handle voice input hotkey (press/release with X11 repeat debounce).
-    const bool matchesPressedVoiceKey = current->voice_pressed_key && samePhysicalKey(*current->voice_pressed_key, event.origKey());
+    // Distinguish a repeat from a virtual keyboard reusing the released keycode for a new symbol.
+    const bool matchesPressedVoiceKey = current->voice_pressed_key &&
+        samePhysicalKey(*current->voice_pressed_key, event.origKey()) &&
+        (!current->pending_voice_release || current->voice_pressed_key->sym() == event.origKey().sym());
     if (!isPrivateInput(context) &&
         (matchesPressedVoiceKey || (!event.isRelease() && matchesHotkey(event, config_.voice_hotkey)))) {
         if (isRepeatedKey(event)) {

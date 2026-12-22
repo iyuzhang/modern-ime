@@ -1,7 +1,10 @@
 #include "fcitx-engine/engine.h"
 
+#include "contracts/voice_feedback.h"
+
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputcontextmanager.h>
+#include <fcitx/inputpanel.h>
 
 namespace modernime {
 namespace {
@@ -10,6 +13,7 @@ constexpr auto SERVICE_PATH = "/org/modernime/Service1";
 constexpr auto UI_NAME = "org.modernime.UI1";
 constexpr auto UI_PATH = "/org/modernime/UI1";
 constexpr uint64_t VOICE_REQUEST_TIMEOUT_US = 6'000'000;
+constexpr uint64_t VOICE_NOTICE_TIMEOUT_US = 6'000'000;
 
 bool acceptsVoice(const fcitx::InputContext &context) {
     const auto flags = context.capabilityFlags();
@@ -24,17 +28,44 @@ bool voiceRequestSucceeded(fcitx::dbus::Message &reply) {
 void clearVoiceSession(CompositionState &current) {
     current.voice_session_id.clear();
     current.voice_state = VoiceState::Idle;
+    current.voice_native_panel = false;
     current.voice_result.clear();
     current.voice_stop_requested = false;
     current.voice_commit_requested = false;
     if (current.voice_result_timeout) current.voice_result_timeout->setEnabled(false);
 }
 
-void hideVoiceSession(fcitx::dbus::Bus &bus, const std::string &session) {
-    auto message = bus.createMethodCall(UI_NAME, UI_PATH, UI_NAME, "HideSession");
-    (message << session).send();
+std::string voiceExcerpt(std::string_view text) {
+    // Bound the preview without truncating the full result or splitting a UTF-8 character.
+    size_t offset = text.size();
+    for (size_t count = 0; count < 24 && offset; ++count) {
+        do {
+            --offset;
+        } while (offset && (text[offset] & 0xc0) == 0x80);
+    }
+    return offset ? "…" + std::string(text.substr(offset)) : std::string(text);
 }
+
+void setNativeFeedback(fcitx::InputContext *context, const std::string &title, const std::string &hint) {
+    auto &panel = context->inputPanel();
+    if (panel.auxUp().toString() == title && panel.auxDown().toString() == hint) return;
+    // Keep dictation out of client preedit. Some clients commit preedit on blur.
+    panel.setCustomInputPanelCallback({});
+    // Clear all text spans. An empty string span keeps some Qt input panels active.
+    panel.setAuxUp(title.empty() ? fcitx::Text{} : fcitx::Text(title));
+    panel.setAuxDown(hint.empty() ? fcitx::Text{} : fcitx::Text(hint));
+    context->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
 }
+
+void showNativeProgress(fcitx::InputContext *context, VoiceState state, std::string_view text = {}) {
+    const auto *label = voiceStatusText(state);
+    if (!label) return;
+    std::string title = label;
+    if (!text.empty()) title += "  " + voiceExcerpt(text);
+    setNativeFeedback(context, title, state == VoiceState::Review ? "Enter 提交  Esc 取消" : "Esc 取消");
+}
+
+} // namespace
 
 void ModernEngine::watchVoiceService() {
     voice_service_watch_ = service_watcher_.watchService(SERVICE_NAME, [this](const auto &, const auto &oldOwner, const auto &) {
@@ -43,7 +74,7 @@ void ModernEngine::watchVoiceService() {
         instance_->inputContextManager().foreachFocused([this](fcitx::InputContext *context) {
             auto *current = state(context);
             if (!current->voice_session_id.empty()) {
-                hideVoiceSession(bus_, current->voice_session_id);
+                hideVoicePanel(context);
                 clearVoiceSession(*current);
             }
             return true;
@@ -64,7 +95,10 @@ void ModernEngine::requestVoice(fcitx::InputContext *context) {
     const auto session = producer_id_ + "-" + std::to_string(++next_sequence_);
     current->voice_session_id = session;
     current->voice_state = VoiceState::Starting;
-    auto message = bus_.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, "StartVoice");
+    current->voice_native_panel = !wantsModernUi(context);
+    if (current->voice_native_panel) showNativeProgress(context, VoiceState::Starting);
+    const auto *method = current->voice_native_panel ? "StartVoiceForInputPanel" : "StartVoice";
+    auto message = bus_.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, method);
     message << session << generation;
     current->voice_start_request = message.callAsync(VOICE_REQUEST_TIMEOUT_US,
         [this, input = context->watch(), session, generation](fcitx::dbus::Message &reply) {
@@ -73,10 +107,13 @@ void ModernEngine::requestVoice(fcitx::InputContext *context) {
             auto *latest = state(target);
             if (latest->voice_session_id != session || latest->focus_generation != generation) return true;
             if (!voiceRequestSucceeded(reply) || !acceptsVoice(*target)) {
+                const bool showError = latest->voice_native_panel && acceptsVoice(*target);
                 cancelVoice(target);
+                if (showError) showVoiceNotice(target, ErrorCode::InvalidRequest);
                 return true;
             }
             latest->voice_state = VoiceState::Listening;
+            if (latest->voice_native_panel) showNativeProgress(target, VoiceState::Listening);
             if (latest->voice_stop_requested) stopVoice(target);
             return true;
         });
@@ -92,6 +129,7 @@ void ModernEngine::stopVoice(fcitx::InputContext *context) {
     if (current->voice_state != VoiceState::Listening) return;
     current->voice_stop_requested = false;
     current->voice_state = VoiceState::Finalizing;
+    if (current->voice_native_panel) showNativeProgress(context, VoiceState::Finalizing);
     const auto session = current->voice_session_id;
     auto message = bus_.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, "StopVoice");
     message << session;
@@ -118,28 +156,56 @@ void ModernEngine::stopVoice(fcitx::InputContext *context) {
 void ModernEngine::cancelVoice(fcitx::InputContext *context) {
     auto *current = state(context);
     if (current->voice_session_id.empty()) return;
+    hideVoicePanel(context);
     auto session = std::move(current->voice_session_id);
     clearVoiceSession(*current);
     auto message = bus_.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, "CancelVoice");
     (message << session).send();
-    hideVoiceSession(bus_, session);
+}
+
+void ModernEngine::hideVoicePanel(fcitx::InputContext *context) {
+    auto *current = state(context);
+    if (current->voice_native_panel) {
+        setNativeFeedback(context, {}, {});
+        return;
+    }
+    auto message = bus_.createMethodCall(UI_NAME, UI_PATH, UI_NAME, "HideSession");
+    (message << current->voice_session_id).send();
+}
+
+void ModernEngine::showVoiceNotice(fcitx::InputContext *context, ErrorCode error) {
+    setNativeFeedback(context, voiceErrorText(error), voiceErrorHint(error));
+    auto *current = state(context);
+    current->voice_notice_timeout = instance_->eventLoop().addTimeEvent(
+        CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + VOICE_NOTICE_TIMEOUT_US, 0,
+        [input = context->watch()](fcitx::EventSourceTime *, uint64_t) {
+            if (auto *target = input.get()) setNativeFeedback(target, {}, {});
+            return true;
+        });
+    current->voice_notice_timeout->setOneShot();
 }
 
 void ModernEngine::handleVoiceEvent(const VoiceEvent &event) {
-    if (event.state != VoiceState::Review && event.state != VoiceState::Error) return;
     instance_->inputContextManager().foreachFocused([&](fcitx::InputContext *context) {
         auto *current = state(context);
         if (current->voice_session_id.empty() || current->voice_session_id != event.session_id ||
             current->focus_generation != event.focus_generation) return true;
-        if (event.state == VoiceState::Error) {
+        if (!acceptsVoice(*context)) {
+            cancelVoice(context);
+        } else if (event.state == VoiceState::Error) {
+            if (current->voice_native_panel) showVoiceNotice(context, event.error.value_or(ErrorCode::InvalidRequest));
             clearVoiceSession(*current);
-        } else if (current->voice_state == VoiceState::Finalizing && acceptsVoice(*context) && !event.text.empty()) {
+        } else if (event.state == VoiceState::Review && current->voice_state == VoiceState::Finalizing && !event.text.empty()) {
             if (current->voice_result_timeout) current->voice_result_timeout->setEnabled(false);
             current->voice_state = VoiceState::Review;
             current->voice_result = event.text;
             if (current->voice_commit_requested || current->voice_trigger == VoiceTriggerMode::PushToTalk || current->voice_auto_commit) {
                 commitVoiceResult(context);
+            } else if (current->voice_native_panel) {
+                showNativeProgress(context, VoiceState::Review, event.text);
             }
+        } else if (current->voice_native_panel && current->voice_state == event.state) {
+            showNativeProgress(context, event.state, event.text);
         }
         return false;
     });
@@ -149,7 +215,7 @@ void ModernEngine::commitVoiceResult(fcitx::InputContext *context) {
     auto *current = state(context);
     if (current->voice_state != VoiceState::Review || !acceptsVoice(*context)) return;
     const auto text = language_.normalizeForCommit(current->voice_result);
-    hideVoiceSession(bus_, current->voice_session_id);
+    hideVoicePanel(context);
     clearVoiceSession(*current);
     const auto generation = current->focus_generation;
     current->pending_voice_commit = instance_->eventLoop().addDeferEvent(

@@ -103,8 +103,8 @@ fcitx_controller() {
 }
 
 set_voice_trigger() {
-  printf '{"protocol_version":1,"voice_trigger":"%s","voice_auto_commit":false,"voice_hotkey":"%s"}\n' \
-    "$1" "${2:-F8}" > "$XDG_CONFIG_HOME/modern-ime/config.json"
+  printf '{"protocol_version":1,"voice_trigger":"%s","voice_auto_commit":false,"voice_hotkey":"%s","candidate_ui_mode":"%s"}\n' \
+    "$1" "${2:-F8}" "${3:-auto}" > "$XDG_CONFIG_HOME/modern-ime/config.json"
   fcitx_controller ReloadAddonConfig modernime >/dev/null
 }
 
@@ -173,17 +173,19 @@ xdotool key space
 wait_for 'first composition preserved after a stale start' fixture_has '"firstText":"语音测试你好"'
 fixture_has '"stops":1'
 
-set_voice_trigger toggle
+set_voice_trigger toggle F8 native
 xdotool key "$f8_keycode"
 wait_for 'pending toggle voice start' fixture_has '"starts":3'
+fixture_has '"nativeStarts":1'
 finish_request CompleteStart 3
 xdotool key "$f8_keycode"
 wait_for 'pending toggle voice stop' fixture_has '"stops":2'
-finish_request CompleteStop 2 '手动语音'
+transcript='手动语音完整保留超过原生面板预览宽度的内容再提交到当前输入框'
+finish_request CompleteStop 2 "$transcript"
 fcitx_controller CurrentInputMethod >/dev/null
 fixture_has '"firstText":"语音测试你好"'
 xdotool key Return
-wait_for 'manual transcript after Enter' fixture_has '"firstText":"语音测试你好手动语音"'
+wait_for 'manual transcript after Enter' fixture_has "\"firstText\":\"语音测试你好${transcript}\""
 fixture_has '"firstReturns":0'
 
 set_voice_trigger push_to_talk Control+F8
@@ -200,18 +202,19 @@ fixture_has '"firstReturns":0'
 VOICE_SMOKE_ATTEMPTS=175 wait_for 'cancellation when no final voice result arrives' fixture_has '"cancels":2'
 xdotool key Return
 wait_for 'forwarded Enter after the voice result timeout' fixture_has '"firstReturns":1'
-fixture_has '"firstText":"语音测试你好手动语音"'
+fixture_has "\"firstText\":\"语音测试你好${transcript}\""
 
-set_voice_trigger toggle
+set_voice_trigger toggle F8 native
 xdotool key "$f8_keycode"
 wait_for 'toggle session before Escape' fixture_has '"starts":5'
+fixture_has '"nativeStarts":2'
 finish_request CompleteStart 5
 xdotool key Escape
 wait_for 'cancellation with Escape' fixture_has '"cancels":3'
 finish_request PublishResult 5 '取消后的结果'
 xdotool key Return
 wait_for 'forwarded Enter after Escape' fixture_has '"firstReturns":2'
-fixture_has '"firstText":"语音测试你好手动语音"'
+fixture_has "\"firstText\":\"语音测试你好${transcript}\""
 
 xdotool key "$f8_keycode"
 wait_for 'toggle session before service restart' fixture_has '"starts":6'
@@ -226,9 +229,9 @@ xdotool key "$f8_keycode"
 wait_for 'stop in the restarted service' fixture_has '"stops":4'
 finish_request CompleteStop 4 '恢复输入'
 xdotool key Return
-wait_for 'review after service restart' fixture_has '"firstText":"语音测试你好手动语音恢复输入"'
+wait_for 'review after service restart' fixture_has "\"firstText\":\"语音测试你好${transcript}恢复输入\""
 
-set_voice_trigger push_to_talk
+set_voice_trigger push_to_talk F8 native
 xdotool key "$f8_keycode"
 wait_for 'pending voice start before the focus switch' fixture_has '"starts":8'
 finish_request CompleteStart 8
@@ -243,5 +246,5 @@ fcitx_controller CurrentInputMethod >/dev/null
 xdotool key ctrl+slash
 wait_for 'second window shortcut after a stale stop' fixture_has '"secondShortcuts":2'
 fixture_has '"secondText":""'
-fixture_has '"firstText":"语音测试你好手动语音恢复输入"'
+fixture_has "\"firstText\":\"语音测试你好${transcript}恢复输入\""
 printf 'Fcitx voice responsiveness, cancellation, service recovery and stale-session isolation verified.\n'

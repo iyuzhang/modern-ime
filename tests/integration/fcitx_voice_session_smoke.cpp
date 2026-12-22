@@ -32,6 +32,11 @@ public slots:
         return false;
     }
 
+    bool StartVoiceForInputPanel(const QString &session, qulonglong generation) {
+        ++native_starts_;
+        return StartVoice(session, generation);
+    }
+
     bool StopVoice(const QString &session) {
         setDelayedReply(true);
         stops_.push_back({session, message(), 0});
@@ -89,6 +94,7 @@ public slots:
             {"starts", static_cast<int>(starts_.size())},
             {"stops", static_cast<int>(stops_.size())},
             {"cancels", cancel_count_},
+            {"nativeStarts", native_starts_},
             {"firstReturns", first_input_.property("returns").toInt()},
             {"firstShortcuts", first_input_.property("shortcuts").toInt()},
             {"firstText", first_input_.property("enteredText").toString()},
@@ -132,6 +138,7 @@ private:
     std::vector<PendingCall> starts_;
     std::vector<PendingCall> stops_;
     int cancel_count_ = 0;
+    int native_starts_ = 0;
 };
 }
 

@@ -113,8 +113,9 @@ void ModernEngine::refreshInputPanel(fcitx::InputContext *context) {
 
 bool ModernEngine::wantsModernUi(fcitx::InputContext *context) const {
     if (isPrivateInput(context) || config_.candidate_ui_mode == CandidateUiMode::Native) return false;
-    if (config_.candidate_ui_mode == CandidateUiMode::Modern) return true;
+    // Keep the Wayland compositor in charge of focus, even with a saved X11 override.
     if (isWaylandFrontend(context)) return false;
+    if (config_.candidate_ui_mode == CandidateUiMode::Modern) return true;
     // Treat an ungrouped X11 D-Bus client's panel flag as a capability, not an explicit request.
     return context->display().empty() || !context->capabilityFlags().test(fcitx::CapabilityFlag::ClientSideInputPanel);
 }

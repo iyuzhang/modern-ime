@@ -92,8 +92,6 @@ private:
     int preferredWindowWidth() const;
     QRect workArea() const;
     void loadAppearance();
-    QString voiceErrorText() const;
-    QString voiceErrorHint() const;
     void sendCandidateAction(CandidateAction action, int index, const QString &token) const;
     CandidateSnapshot snapshot_;
     QString snapshot_sender_;

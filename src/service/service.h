@@ -47,6 +47,7 @@ public slots:
     bool ReloadVoiceModels();
     bool RepairFcitx();
     bool StartVoice(const QString &sessionId, qulonglong focusGeneration);
+    bool StartVoiceForInputPanel(const QString &sessionId, qulonglong focusGeneration);
     bool StopVoice(const QString &sessionId);
     bool CancelVoice(const QString &sessionId);
     QString GetVoiceResult(const QString &sessionId);
@@ -70,6 +71,7 @@ private:
     bool loadConfig();
     bool configFileMatches() const;
     bool saveConfig(ConfigSnapshot updated);
+    bool startVoice(const QString &sessionId, qulonglong focusGeneration, bool inputPanel);
     void initializeVoice();
     bool ensureVoiceWorker();
     void workerReady();
@@ -103,6 +105,7 @@ private:
         QString id;
         qulonglong generation = 0;
         QString result;
+        bool input_panel = false;
         std::optional<QDBusMessage> pending_start;
 
         bool active() const { return !id.isEmpty() && result.isEmpty(); }
