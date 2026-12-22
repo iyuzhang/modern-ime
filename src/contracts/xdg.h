@@ -12,7 +12,10 @@ struct XdgPaths {
     std::filesystem::path runtime;
 };
 
+enum class UserFileState { Missing, Regular, Unavailable };
+
 XdgPaths xdgPaths();
 bool ensureXdgDirectories(const XdgPaths &paths);
+UserFileState userFileState(const std::filesystem::path &path);
 
 } // namespace modernime

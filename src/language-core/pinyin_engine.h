@@ -122,7 +122,7 @@ private:
     std::string_view decodeWindow(std::string_view input) const;
     bool isKnownWord(std::string_view fullPinyin, std::string_view output) const;
     void loadExtraDictionaries(const std::vector<std::filesystem::path> &extraDictDirs);
-    void loadUserModel();
+    bool loadUserModel();
 
     std::unique_ptr<libime::PinyinIME> ime_;
     std::unique_ptr<libime::PinyinPrediction> prediction_;
@@ -136,6 +136,7 @@ private:
     uint64_t revision_ = 0;
     mutable bool dirty_ = false;
     bool persistence_enabled_ = true;
+    bool model_loaded_ = false;
     mutable bool migrated_from_legacy_ = false;
 };
 

@@ -1,11 +1,17 @@
 #include "language-core/lexicon_store.h"
 
+#include "contracts/xdg.h"
+
 #include <sqlite3.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <string>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 namespace modernime {
 namespace {
@@ -13,6 +19,8 @@ namespace {
 constexpr int kPruneBatchLimit = 500;
 constexpr uint64_t kPruneWriteInterval = 200;
 constexpr uint64_t kCheckpointWriteInterval = 100;
+
+bool prepareDatabase(std::filesystem::path &database);
 
 int64_t nowSeconds() {
     return std::chrono::duration_cast<std::chrono::seconds>(
@@ -64,9 +72,18 @@ double sanitizeBaseWeight(double value) {
 
 } // namespace
 
-LexiconStore::LexiconStore(std::filesystem::path database) : database_(std::move(database)) {
-    if (sqlite3_open_v2(database_.c_str(), &database_handle_,
-                        SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nullptr) != SQLITE_OK) {
+LexiconStore::LexiconStore(std::filesystem::path database) {
+    int flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX;
+    if (database.empty() || database == ":memory:") {
+        flags |= SQLITE_OPEN_CREATE;
+    } else {
+        if (!prepareDatabase(database)) {
+            setError("cannot prepare private database file");
+            return;
+        }
+        flags |= SQLITE_OPEN_NOFOLLOW;
+    }
+    if (sqlite3_open_v2(database.c_str(), &database_handle_, flags, nullptr) != SQLITE_OK) {
         setError(database_handle_ ? sqlite3_errmsg(database_handle_) : "cannot open database");
         return;
     }
@@ -692,4 +709,28 @@ bool LexiconStore::recordInputPreference(std::string_view token, std::string_vie
     return true;
 }
 
+namespace {
+
+bool prepareDatabase(std::filesystem::path &database) {
+    // Resolve user-selected XDG roots, but never a link in place of the database.
+    std::error_code ec;
+    const auto parent = std::filesystem::canonical(database.has_parent_path() ? database.parent_path() : ".", ec);
+    if (ec) return false;
+    database = parent / database.filename();
+
+    // Closing a second descriptor on an open database can drop SQLite's POSIX locks.
+    // Serialize first creation and never open an existing database outside SQLite.
+    static std::mutex creation;
+    std::scoped_lock lock(creation);
+    for (const auto *suffix : {"-wal", "-shm", "-journal"}) {
+        if (userFileState(database.string() + suffix) == UserFileState::Unavailable) return false;
+    }
+    const auto state = userFileState(database);
+    if (state != UserFileState::Missing) return state == UserFileState::Regular;
+    const int fd = ::open(database.c_str(), O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd >= 0) return ::close(fd) == 0;
+    return errno == EEXIST && userFileState(database) == UserFileState::Regular;
+}
+
+} // namespace
 } // namespace modernime

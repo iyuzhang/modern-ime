@@ -55,7 +55,7 @@ else()
 endif()
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
-find_package(SQLite3 REQUIRED)
+find_package(SQLite3 3.31 REQUIRED)
 find_package(Fcitx5Utils CONFIG REQUIRED)
 find_package(Fcitx5Config CONFIG REQUIRED)
 find_package(Fcitx5Core CONFIG REQUIRED)

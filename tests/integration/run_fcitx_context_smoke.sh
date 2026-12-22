@@ -35,6 +35,7 @@ sed '/<type>session<\/type>/a\  <servicedir>services</servicedir>' \
   "$source_dir/tests/fixtures/dbus-session-isolated.conf" > "$HOME/bus.conf"
 
 dbus-run-session --config-file="$HOME/bus.conf" -- bash -euo pipefail -s -- "$3" "$4" <<'SESSION'
+umask 022
 fcitx5 -D --disable=all --enable=modernime,dbus,dbusfrontend,keyboard >"$HOME/fcitx.log" 2>&1 &
 fcitx_pid=$!
 cleanup() {

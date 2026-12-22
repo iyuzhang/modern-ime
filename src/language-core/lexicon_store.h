@@ -91,7 +91,6 @@ private:
     void setError(std::string message) const;
     void clearError() const;
 
-    std::filesystem::path database_;
     mutable std::mutex mutex_;
     mutable sqlite3 *database_handle_ = nullptr;
     bool initialized_ = false;

@@ -36,6 +36,23 @@ bool ensureXdgDirectories(const XdgPaths &paths) {
     return true;
 }
 
+UserFileState userFileState(const std::filesystem::path &path) {
+    struct stat info{};
+    if (path.has_parent_path()) {
+        if (::lstat(path.parent_path().c_str(), &info) != 0) {
+            return errno == ENOENT ? UserFileState::Missing : UserFileState::Unavailable;
+        }
+        if (!S_ISDIR(info.st_mode)) return UserFileState::Unavailable;
+    }
+    if (::lstat(path.c_str(), &info) != 0) {
+        return errno == ENOENT ? UserFileState::Missing : UserFileState::Unavailable;
+    }
+    if (!S_ISREG(info.st_mode) || info.st_uid != ::geteuid() || info.st_nlink != 1) {
+        return UserFileState::Unavailable;
+    }
+    return UserFileState::Regular;
+}
+
 namespace {
 
 std::filesystem::path baseDirectory(const char *name, const std::filesystem::path &fallback) {

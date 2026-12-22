@@ -59,6 +59,124 @@ TEST_CASE("ensureXdgDirectories_doesNotChangeTargetsOfDirectoryLinks") {
     REQUIRE(fs::status(root / "separate").permissions() == fs::perms::all);
 }
 
+TEST_CASE("lexiconStore_createsPrivateFilesWithoutChangingExistingModes") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const fs::path root(dir.path().toStdString());
+    fs::create_directory(root / "storage");
+    fs::create_directory_symlink(root / "storage", root / "data");
+    const auto path = root / "data" / "user.db";
+    const auto privateMode = fs::perms::owner_read | fs::perms::owner_write;
+    {
+        modernime::LexiconStore store(path);
+        REQUIRE(store.healthy());
+        REQUIRE(store.recordSelection("nihao", "你好"));
+        modernime::LexiconStore second(path);
+        REQUIRE(second.healthy());
+        REQUIRE(second.list().size() == 1);
+        for (const auto *name : {"user.db", "user.db-wal", "user.db-shm"}) {
+            CAPTURE(name);
+            CHECK(fs::status(root / "storage" / name).permissions() == privateMode);
+        }
+    }
+    const auto existingMode = privateMode | fs::perms::group_read;
+    fs::permissions(path, existingMode);
+    modernime::LexiconStore reopened(path);
+    REQUIRE(reopened.healthy());
+    REQUIRE(reopened.list().size() == 1);
+    REQUIRE(fs::status(path).permissions() == existingMode);
+}
+
+TEST_CASE("lexiconStore_preservesOtherFilesWhenAProfileContainsLinks") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const fs::path root(dir.path().toStdString());
+    const auto target = root / "separate";
+    const auto path = root / "user.db";
+    fs::create_symlink(target, path);
+    CHECK_FALSE(modernime::LexiconStore(path).healthy());
+    CHECK_FALSE(fs::exists(target));
+    REQUIRE(fs::remove(path));
+    std::ofstream(target) << "unrelated";
+    fs::create_hard_link(target, path);
+    CHECK_FALSE(modernime::LexiconStore(path).healthy());
+    REQUIRE(fs::remove(path));
+    for (const auto *suffix : {"-shm", "-wal", "-journal"}) {
+        CAPTURE(suffix);
+        const auto linked = fs::path(path.string() + suffix);
+        fs::create_symlink(target, linked);
+        CHECK_FALSE(modernime::LexiconStore(path).healthy());
+        CHECK(fs::is_symlink(linked));
+        CHECK(modelFile(target) == "unrelated");
+        fs::remove(linked);
+    }
+}
+
+TEST_CASE("saveUserModel_doesNotPublishThroughExistingOrDanglingLinks") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const fs::path root(dir.path().toStdString());
+    const auto model = root / "libime";
+    fs::create_directory(model);
+    const auto target = root / "outside";
+    for (const auto *name : {"user.dict", "user.history", ".model_v2"}) {
+        CAPTURE(name);
+        for (bool exists : {false, true}) {
+            CAPTURE(exists);
+            if (exists) std::ofstream(target) << "not a model";
+            fs::create_symlink(target, model / name);
+            {
+                modernime::PinyinEngine engine("/usr/share/libime/sc.dict", model);
+                REQUIRE(engine.ready());
+                engine.learnWord("ni'hao", "你好", {"你好"});
+                engine.saveUserModel();
+            }
+            CHECK(fs::is_symlink(model / name));
+            CHECK(fs::exists(target) == exists);
+            if (exists) CHECK(modelFile(target) == "not a model");
+            fs::remove(target);
+            fs::remove_all(model);
+            fs::create_directory(model);
+        }
+    }
+}
+
+TEST_CASE("saveUserModel_preservesRestoredFilesAfterAnIncompleteStartup") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const fs::path root(dir.path().toStdString());
+    const auto model = root / "libime";
+    const auto dictionary = model / "user.dict";
+    const auto history = model / "user.history";
+    {
+        modernime::PinyinEngine engine("/usr/share/libime/sc.dict", model);
+        REQUIRE(engine.ready());
+        engine.learnWord("ni'hao", "你好", {"你好"});
+    }
+    const auto originalDict = modelFile(dictionary);
+    const auto originalHistory = modelFile(history);
+    REQUIRE_FALSE(originalDict.empty());
+    REQUIRE_FALSE(originalHistory.empty());
+    fs::rename(dictionary, root / "original");
+    fs::create_directory(dictionary);
+    {
+        modernime::PinyinEngine engine("/usr/share/libime/sc.dict", model);
+        REQUIRE(engine.ready());
+        engine.setPersistenceEnabled(true);
+        engine.learnWord("shi'jie", "世界", {"世界"});
+        fs::remove(dictionary);
+        fs::rename(root / "original", dictionary);
+        engine.saveUserModel();
+    }
+    REQUIRE(modelFile(dictionary) == originalDict);
+    REQUIRE(modelFile(history) == originalHistory);
+    {
+        modernime::PinyinEngine engine("/usr/share/libime/sc.dict", model);
+        engine.learnWord("shi'jie", "世界", {"世界"});
+    }
+    REQUIRE(modelFile(history) != originalHistory);
+}
+
 TEST_CASE("saveUserModel_retriesWhenAStorageFailureIsResolved") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());

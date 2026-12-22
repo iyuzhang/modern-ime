@@ -31,6 +31,11 @@ void FcitxContextClient::checkColdStart() {
     type("nihao");
     await([&] { return clientPreedit_ == "nihao"; }, "Missing client preedit before the first selection");
     require(!registered(kService), "Typing should not require a running service");
+    const auto privateMode = std::filesystem::perms::owner_read | std::filesystem::perms::owner_write;
+    for (const auto *file : {"user.db", "user.db-wal", "user.db-shm"}) {
+        const auto path = modernime::xdgPaths().data / file;
+        require(std::filesystem::status(path).permissions() == privateMode, "Cold-start database is not private");
+    }
     key(FcitxKey_space);
     expectCommit("你好");
     key(FcitxKey_space);
