@@ -19,6 +19,8 @@ cleanup() {
         if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; fi
     done
     wait || true
+    # Wait for the detached Fcitx process to finish saving its temporary profile.
+    if [[ -f $root/fcitx.lock ]]; then flock -w 4 "$root/fcitx.lock" true; fi
     rm -rf "$root"
 }
 trap cleanup EXIT
@@ -51,6 +53,8 @@ cat > "$root/bin/fcitx5" <<'SH'
 #!/bin/sh
 [ "$#" = 0 ] || exit 1
 [ -z "${QT_IM_MODULE+x}" ] || exit 1
+exec 9>"$HOME/fcitx.lock"
+flock -n 9
 echo $$ > "$HOME/fcitx.pid"
 exec "$FCITX_TEST_EXECUTABLE" -D --disable=all --enable=modernime,dbus,dbusfrontend,keyboard > "$HOME/fcitx.log" 2>&1
 SH
