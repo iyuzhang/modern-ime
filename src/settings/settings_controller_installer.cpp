@@ -55,7 +55,7 @@ QString SettingsController::installerStatus(const Installer &installer) const {
 
 QString SettingsController::installError(bool voice, int code) const {
     const auto resource = voice ? tr("语音模型") : tr("扩展词库");
-    if (code == 2 && voice) return tr("语音模型安装失败。当前运行时需要 x86_64 系统。");
+    if (code == 2 && voice) return tr("语音模型安装失败。当前运行时只支持 x86_64 和 ARM64。");
     if (code == 3) return tr("%1正在其他窗口中安装，请稍后再试。").arg(resource);
     if (code == 4) return tr("%1未通过完整性校验，未启用本次下载。请重新下载。").arg(resource);
     if (code == 23 || code == 5) return tr("%1写入失败，请检查磁盘空间和目录权限。").arg(resource);

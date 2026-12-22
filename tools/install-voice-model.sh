@@ -3,8 +3,6 @@ set -euo pipefail
 umask 077
 
 runtime_id=sherpa-onnx-v1.13.2
-runtime_archive="$runtime_id-linux-x64-shared-no-tts-lib.tar.bz2"
-runtime_sha256=1c66f4ec57cbf6a608f09e373796346943702251f75d08c45e8f47345a960ee6
 model_id=sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30
 model_sha256=5a2832047ea1f97dd0dc595b816c230c4bafad65cfc0341fa57517cadc50afd0
 vad_sha256=9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6
@@ -24,14 +22,11 @@ targets=()
 touched=0
 
 main() {
-  if [[ $(uname -m) != x86_64 ]]; then
-    printf '当前语音运行时仅支持 x86_64。\n' >&2
-    exit 2
-  fi
+  select_runtime
   prepare_directories
   write_manifests
   stage_component '1/4 语音运行时' "$runtime_root/$runtime_id" runtime runtime.json \
-    "v1.13.2/$runtime_archive" "$runtime_sha256" 8522001
+    "v1.13.2/$runtime_archive" "$runtime_sha256" "$runtime_bytes"
   stage_component '2/4 普通话识别模型' "$model_root/$model_id" asr model.json \
     "asr-models/$model_id.tar.bz2" "$model_sha256" 132634597
   stage_component '3/4 语音活动检测模型' "$model_root/silero-vad" vad model.json \
@@ -40,6 +35,31 @@ main() {
     "punctuation-models/$punctuation_id.tar.bz2" "$punctuation_sha256" 64717756
   publish_components
   printf '离线语音组件已安装并通过校验。\n'
+}
+
+select_runtime() {
+  case $(uname -m) in
+    x86_64)
+      runtime_archive="$runtime_id-linux-x64-shared-no-tts-lib.tar.bz2"
+      runtime_bytes=8522001
+      runtime_sha256=1c66f4ec57cbf6a608f09e373796346943702251f75d08c45e8f47345a960ee6
+      onnx_sha256=88468d42d3381c18a7bd3f99a01f07293ff8c9e38f71fd5bcc5fa08c101d31bf
+      c_sha256=33e09c24dabb94f749cae7f97d9dd3317944695dd68a6c09d316a863b81ea011
+      cxx_sha256=9150abeaa8916b0fa82874413ae021dc39682edf8e66fbc3fb6c12d3ff51de46
+      ;;
+    aarch64)
+      runtime_archive="$runtime_id-linux-aarch64-shared-cpu-lib.tar.bz2"
+      runtime_bytes=11688458
+      runtime_sha256=44449a83f19649b2466c97b4d2df57c158dbede6e1e044f6519cf297df17585c
+      onnx_sha256=7b31d696ba5020ae72c967e499e802af8123778f1540237bff155db15fe0d7d7
+      c_sha256=a216b4031a0e0c8b89ddcf0899dac11b9619ae1f89463da705fd9c68d298bdd6
+      cxx_sha256=8f3ae48680b82623cca522b7a30ca55b0dca0581c1d52a50408cf0293e109014
+      ;;
+    *)
+      printf '当前语音运行时只支持 x86_64 和 ARM64。\n' >&2
+      exit 2
+      ;;
+  esac
 }
 
 prepare_directories() {
@@ -92,10 +112,10 @@ EOF
 write_checksums() {
   case "$1" in
     runtime)
-      cat <<'EOF'
-88468d42d3381c18a7bd3f99a01f07293ff8c9e38f71fd5bcc5fa08c101d31bf  lib/libonnxruntime.so
-33e09c24dabb94f749cae7f97d9dd3317944695dd68a6c09d316a863b81ea011  lib/libsherpa-onnx-c-api.so
-9150abeaa8916b0fa82874413ae021dc39682edf8e66fbc3fb6c12d3ff51de46  lib/libsherpa-onnx-cxx-api.so
+      cat <<EOF
+$onnx_sha256  lib/libonnxruntime.so
+$c_sha256  lib/libsherpa-onnx-c-api.so
+$cxx_sha256  lib/libsherpa-onnx-cxx-api.so
 EOF
       ;;
     asr)

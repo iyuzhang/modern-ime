@@ -1667,10 +1667,10 @@
         <translation>Download the offline speech model?</translation>
     </message>
     <message>
-        <source>将从 GitHub 下载并校验缺失或损坏的模型和运行时。首次约 207 MB，建议预留 600 MB。
+        <source>将从 GitHub 下载并校验缺失或损坏的模型和运行时。首次约 210 MB，建议预留 600 MB。
 
 普通话模型由第三方提供，权重许可尚未核实。请先查阅上游说明，确认适用于你的用途。</source>
-        <translation>Missing or damaged files will be downloaded from GitHub and verified. The first download is about 207 MB. Allow 600 MB of free space.
+        <translation>Missing or damaged files will be downloaded from GitHub and verified. The first download is about 210 MB. Allow 600 MB of free space.
 
 The license for the third-party Mandarin model weights is unverified. Check the source before use.</translation>
     </message>
@@ -1719,8 +1719,8 @@ The license for the third-party Mandarin model weights is unverified. Check the 
         <translation>Mandarin speech model</translation>
     </message>
     <message>
-        <source>首次从 GitHub 下载约 207 MB，包含运行时和标点模型。请预留 600 MB 空间。</source>
-        <translation>The first GitHub download is about 207 MB, including the runtime and punctuation model. Allow 600 MB of free space.</translation>
+        <source>首次从 GitHub 下载约 210 MB，包含运行时和标点模型。请预留 600 MB 空间。</source>
+        <translation>The first GitHub download is about 210 MB, including the runtime and punctuation model. Allow 600 MB of free space.</translation>
     </message>
     <message>
         <source>识别模型</source>
@@ -1862,8 +1862,8 @@ The license for the third-party Mandarin model weights is unverified. Check the 
         <translation>Dictionary</translation>
     </message>
     <message>
-        <source>语音模型安装失败。当前运行时需要 x86_64 系统。</source>
-        <translation>The speech runtime requires an x86_64 system.</translation>
+        <source>语音模型安装失败。当前运行时只支持 x86_64 和 ARM64。</source>
+        <translation>The speech runtime requires x86_64 or ARM64.</translation>
     </message>
     <message>
         <source>%1正在其他窗口中安装，请稍后再试。</source>
