@@ -29,11 +29,11 @@ Item {
 }
 QML
   touch -d "@$SOURCE_DATE_EPOCH" "$qml/CandidatePreview.qml"
-  cmake -S "$root/source" -B "$root/build" -G Ninja -DBUILD_TESTING=OFF
-  cmake --build "$root/build" --target modern-ime-settings --parallel 3
+  cmake -S "$root/source" -B "$root/build-$revision" -G Ninja -DBUILD_TESTING=OFF
+  cmake --build "$root/build-$revision" --target modern-ime-settings --parallel 3
   log="$root/$revision.log"
   dbus-run-session --config-file="$project/tests/fixtures/dbus-session-isolated.conf" -- \
-    "$root/build/modern-ime-settings" --smoke-test > "$log" 2>&1 || { cat "$log"; exit 1; }
+    "$root/build-$revision/modern-ime-settings" --smoke-test > "$log" 2>&1 || { cat "$log"; exit 1; }
   cat "$log"
   grep -q "loaded-$revision" "$log"
 done
