@@ -1,29 +1,33 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
+import "KeyNames.js" as KeyNames
 
 PageScroll {
     id: page
     required property var config
-    required property string captureField
-    required property string captureBanner
-    required property bool captureError
-    property bool confirmResetOpen: false
-
-    signal startCapture(string field, string title)
-    signal cancelCapture()
-    signal resetSingleHotkey(string field, string defaultBinding)
-    signal resetAllHotkeys()
+    readonly property bool recording: capture.visible
+    signal saveField(string field, var value)
+    onVisibleChanged: if (!visible) { capture.close(); confirmation.close() }
 
     pageTitle: "快捷键"
-    pageSubtitle: "点击右侧键帽即可录制新组合键，保存后输入引擎自动重载"
+    pageSubtitle: "选择一个按键来更改绑定，按 Esc 取消录入。"
 
     pageHeaderRight: [
         DarkButton {
             text: "全部恢复默认"
-            variant: "secondary"
-            onClicked: page.confirmResetOpen = !page.confirmResetOpen
+            enabled: !settings.saving
+            onClicked: confirmation.ask("恢复默认快捷键？", "这会替换全部自定义快捷键。", "确认恢复", false, page.resetAll)
         }
     ]
+
+    HotkeyCapture { id: capture }
+    ConfirmationDialog { id: confirmation }
+
+    function resetAll() {
+        const patch = {}
+        for (const item of page.hotkeyItems) patch[item.field] = item.fallback
+        settings.saveConfig(patch)
+    }
 
     readonly property var hotkeyItems: [
         { field: "mode_toggle_hotkey", title: "智能混合 / 临时中文", hint: "仅智能混合模式生效，需包含修饰键", fallback: "Control+Alt+space" },
@@ -38,100 +42,6 @@ PageScroll {
         { field: "next_candidate_hotkey", title: "下一个候选", hint: "在候选页内向后移动高亮", fallback: "Right" }
     ]
 
-    function formatKey(value) {
-        if (!value) return "未设置"
-        const parts = value.split("+")
-        const map = {
-            "Control": "Ctrl",
-            "space": "Space",
-            "Return": "Enter",
-            "KP_Enter": "NumEnter",
-            "Escape": "Esc",
-            "Left": "←",
-            "Right": "→",
-            "Up": "↑",
-            "Down": "↓",
-            "Page_Up": "PgUp",
-            "Page_Down": "PgDn",
-            "bracketleft": "[",
-            "bracketright": "]",
-            "period": ".",
-            "comma": ",",
-            "minus": "-",
-            "equal": "="
-        }
-        return parts.map(function(p) { return map[p] || p }).join(" + ")
-    }
-
-    Rectangle {
-        visible: page.confirmResetOpen
-        Layout.fillWidth: true
-        implicitHeight: 48
-        radius: 10
-        color: "#2b2016"
-        border.color: "#735329"
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 14
-            spacing: 10
-            Text {
-                Layout.fillWidth: true
-                text: "确认将全部 10 项快捷键恢复为默认绑定？"
-                color: "#f5d79c"
-                font.pixelSize: 13
-            }
-            DarkButton {
-                text: "取消"
-                variant: "ghost"
-                implicitHeight: 30
-                onClicked: page.confirmResetOpen = false
-            }
-            DarkButton {
-                text: "确认恢复"
-                variant: "primary"
-                implicitHeight: 30
-                onClicked: {
-                    page.resetAllHotkeys()
-                    page.confirmResetOpen = false
-                }
-            }
-        }
-    }
-
-    Rectangle {
-        visible: page.captureField.length > 0 || page.captureBanner.length > 0
-        Layout.fillWidth: true
-        implicitHeight: bannerRow.implicitHeight + 20
-        radius: 10
-        color: page.captureError ? "#2b191e" : (page.captureField.length > 0 ? "#172742" : "#142a22")
-        border.color: page.captureError ? "#7a363e" : (page.captureField.length > 0 ? "#4a78c9" : "#2b634b")
-
-        RowLayout {
-            id: bannerRow
-            anchors.fill: parent
-            anchors.margins: 10
-            spacing: 12
-
-            Text {
-                Layout.fillWidth: true
-                text: page.captureBanner
-                color: page.captureError ? "#ffb8be" : (page.captureField.length > 0 ? "#b8d2ff" : "#7ee0b0")
-                font.pixelSize: 13
-                wrapMode: Text.Wrap
-            }
-
-            DarkButton {
-                visible: page.captureField.length > 0
-                text: "取消录入"
-                variant: "secondary"
-                implicitHeight: 30
-                onClicked: page.cancelCapture()
-            }
-        }
-    }
-
     SectionCard {
         title: "自定义快捷键"
 
@@ -142,7 +52,7 @@ PageScroll {
             Repeater {
                 model: page.hotkeyItems
                 delegate: Rectangle {
-                    readonly property bool recording: page.captureField === modelData.field
+                    readonly property bool recording: page.recording && capture.field === modelData.field
                     readonly property string currentVal: page.config[modelData.field] || modelData.fallback
                     readonly property bool modified: currentVal !== modelData.fallback
 
@@ -170,9 +80,9 @@ PageScroll {
                             }
                             Text {
                                 Layout.fillWidth: true
-                                text: modelData.hint + "（默认 " + page.formatKey(modelData.fallback) + "）"
-                                color: "#8190ab"
-                                font.pixelSize: 11
+                                text: modelData.hint + "（默认 " + KeyNames.format(modelData.fallback) + "）"
+                                color: "#9aabc9"
+                                font.pixelSize: 12
                                 elide: Text.ElideRight
                             }
                         }
@@ -182,18 +92,19 @@ PageScroll {
                             text: "恢复默认"
                             variant: "ghost"
                             implicitHeight: 30
-                            onClicked: page.resetSingleHotkey(modelData.field, modelData.fallback)
+                            enabled: !settings.saving
+                            Accessible.name: "恢复" + modelData.title + "的默认快捷键"
+                            onClicked: page.saveField(modelData.field, modelData.fallback)
                         }
 
                         DarkButton {
-                            Layout.preferredWidth: 190
+                            Layout.preferredWidth: page.narrow ? 150 : 190
+                            enabled: !settings.saving
+                            Accessible.name: modelData.title + "，" + text
                             implicitHeight: 32
                             variant: recording ? "primary" : "secondary"
-                            text: recording ? "请按下新组合键…" : page.formatKey(currentVal)
-                            onClicked: {
-                                if (recording) page.cancelCapture()
-                                else page.startCapture(modelData.field, modelData.title)
-                            }
+                            text: recording ? "请按下新组合键…" : KeyNames.format(currentVal)
+                            onClicked: capture.start(modelData)
                         }
                     }
                 }
@@ -203,11 +114,11 @@ PageScroll {
 
     SectionCard {
         title: "内置编辑与鼠标快捷键"
-        subtitle: "以下高效交互开箱即用，无需额外配置"
+        subtitle: "Shift、方括号与翻页键可在「输入」页关闭。鼠标操作仅适用于 Modern 候选窗。"
 
         GridLayout {
             Layout.fillWidth: true
-            columns: 2
+            columns: page.narrow ? 1 : 2
             columnSpacing: 16
             rowSpacing: 10
 
@@ -238,7 +149,7 @@ PageScroll {
                             anchors.centerIn: parent
                             text: modelData.key
                             color: "#b7cef7"
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.weight: Font.Medium
                         }
                     }

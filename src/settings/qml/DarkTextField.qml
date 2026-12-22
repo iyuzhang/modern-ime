@@ -3,11 +3,12 @@ import QtQuick.Controls 2.15
 
 TextField {
     id: control
+    Accessible.name: placeholderText
     implicitHeight: 36
     leftPadding: 12
     rightPadding: 12
     color: "#eef2fa"
-    placeholderTextColor: "#6c7a93"
+    placeholderTextColor: "#95a5c3"
     selectionColor: "#355a9c"
     selectedTextColor: "#ffffff"
     font.pixelSize: 13

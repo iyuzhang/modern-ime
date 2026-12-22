@@ -15,7 +15,7 @@
 #include <algorithm>
 
 namespace {
-void registerEmojiFontFallback(const QGuiApplication &app) {
+QString emojiFontFamily(const QGuiApplication &app) {
     const QStringList installed = QFontDatabase().families();
     static const QStringList kPreferredEmojiFonts{
         QStringLiteral("Noto Color Emoji"),
@@ -26,12 +26,9 @@ void registerEmojiFontFallback(const QGuiApplication &app) {
         QStringLiteral("Noto Emoji"),
     };
     for (const auto &family : kPreferredEmojiFonts) {
-        if (installed.contains(family, Qt::CaseInsensitive)) {
-            QFont::insertSubstitution(app.font().family(), family);
-            QFont::insertSubstitution(QStringLiteral("Sans Serif"), family);
-            return;
-        }
+        if (installed.contains(family, Qt::CaseInsensitive)) return family;
     }
+    return app.font().family();
 }
 
 bool checkSyntheticCandidateGeometry() {
@@ -144,8 +141,10 @@ int main(int argc, char **argv) {
     QGuiApplication::setAttribute(Qt::AA_DisableSessionManager);
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("modern-ime-candidate-ui"));
-    registerEmojiFontFallback(app);
+    app.setApplicationVersion(QStringLiteral(MODERN_IME_VERSION));
     QCommandLineParser parser;
+    parser.addHelpOption();
+    parser.addVersionOption();
     parser.addOption({QStringLiteral("self-test"), QStringLiteral("Show a sample candidate window for visual verification")});
     parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render one frame, then exit")});
     parser.addOption({QStringLiteral("smoke-test-voice-error"), QStringLiteral("Render a silent microphone error, then exit")});
@@ -153,8 +152,8 @@ int main(int argc, char **argv) {
 
     modernime::CandidateController controller;
     auto bus = QDBusConnection::sessionBus();
-    if (!bus.registerService(QStringLiteral("org.modernime.UI1")) ||
-        !bus.registerObject(QStringLiteral("/org/modernime/UI1"), &controller, QDBusConnection::ExportAllSlots)) {
+    if (!bus.registerObject(QStringLiteral("/org/modernime/UI1"), &controller, QDBusConnection::ExportAllSlots) ||
+        !bus.registerService(QStringLiteral("org.modernime.UI1"))) {
         return 1;
     }
 
@@ -171,6 +170,7 @@ int main(int argc, char **argv) {
     view.setFlags(windowFlags);
     view.setResizeMode(QQuickView::SizeViewToRootObject);
     view.rootContext()->setContextProperty(QStringLiteral("controller"), &controller);
+    view.rootContext()->setContextProperty(QStringLiteral("emojiFontFamily"), emojiFontFamily(app));
     view.setSource(QUrl(QStringLiteral("qrc:/qml/CandidateWindow.qml")));
     auto *root = view.rootObject();
     if (view.status() == QQuickView::Error || !root) return 2;
@@ -219,6 +219,10 @@ int main(int argc, char **argv) {
             voice.state = modernime::VoiceState::Starting;
             controller.ShowVoiceEvent(QString::fromUtf8(modernime::serialize(voice)));
             voiceStartingVisible = controller.visible() && controller.mode() == QStringLiteral("↻ 正在连接麦克风");
+            voice.state = modernime::VoiceState::Listening;
+            voice.level = 0.25F;
+            controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(voice)));
+            voiceStartingVisible = voiceStartingVisible && controller.listening() && controller.voiceLevel() > 0;
             voice.state = modernime::VoiceState::Error;
             voice.error = modernime::ErrorCode::AudioStreamSilent;
             controller.ShowVoiceEvent(QString::fromUtf8(modernime::serialize(voice)));
@@ -236,7 +240,8 @@ int main(int argc, char **argv) {
                                     controller.windowX() == expectedX && controller.preedit() == QStringLiteral("restart-ok") &&
                                     flags.testFlag(Qt::WindowStaysOnTopHint) && flags.testFlag(Qt::WindowDoesNotAcceptFocus) &&
                                     x11LayeringOk;
-            if (!screen || !baselineOk || !checkSyntheticCandidateGeometry()) {
+            const bool exposed = controller.Status().contains(QStringLiteral("restart-ok"));
+            if (!screen || !baselineOk || !checkSyntheticCandidateGeometry() || exposed) {
                 app.exit(3);
                 return;
             }

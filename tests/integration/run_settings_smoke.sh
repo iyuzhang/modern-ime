@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 5 ]]; then
+    printf 'Usage: %s SOURCE_DIR ENGINE_LIBRARY SETTINGS SERVICE CANDIDATE_UI\n' "$0" >&2
+    exit 64
+fi
+
+root=$(mktemp -d)
+export HOME="$root" XDG_RUNTIME_DIR="$root/run" XDG_CONFIG_HOME="$root/config"
+export XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" XDG_STATE_HOME="$root/state"
+export XDG_DATA_DIRS="$root/data:/usr/share" XDG_CONFIG_DIRS=/etc/xdg XDG_SESSION_TYPE=x11
+export PULSE_SERVER="unix:$root/run/pulse/native" PATH="$root/bin:$PATH"
+export XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QT_SCALE_FACTOR=1.5
+unset WAYLAND_DISPLAY SESSION_MANAGER MODERN_IME_TEST_UI_STATUS
+pids=()
+
+cleanup() {
+    local rc=$?
+    if (( rc )); then cat "$root"/*.log >&2; fi
+    for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+    wait || true
+    rm -rf "$root"
+}
+trap cleanup EXIT
+
+service() {
+    local method=$1
+    shift
+    gdbus call --session --dest org.modernime.Service1 --object-path /org/modernime/Service1 \
+        --method "org.modernime.Service1.$method" "$@"
+}
+
+candidate() {
+    gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
+        --method org.modernime.UI1.Status
+}
+
+wait_for() {
+    local expected=$1 response=
+    shift
+    for _ in {1..60}; do
+        response=$("$@" 2>/dev/null || true)
+        if [[ $response == *"$expected"* ]]; then return; fi
+        sleep 0.05
+    done
+    printf '%s did not contain %s. Last response: %s\n' "$*" "$expected" "$response" >&2
+    return 1
+}
+
+require_owner() {
+    local owner
+    gdbus wait --session --timeout 4 "$1"
+    owner=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.GetConnectionUnixProcessID "$1")
+    if [[ $owner != "(uint32 $2,)" ]]; then
+        printf 'Unexpected D-Bus owner for %s: %s\n' "$1" "$owner" >&2
+        return 1
+    fi
+}
+
+keys() {
+    xdotool key --delay 45 "$@"
+}
+
+save_clipboard_as_phrase() {
+    keys alt+3 Tab
+    xdotool type --delay 20 "$1"
+    keys Tab ctrl+v Return
+}
+
+install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/fcitx5" "$XDG_DATA_HOME/fcitx5/addon" \
+    "$XDG_DATA_HOME/fcitx5/inputmethod" "$root/bin"
+sed "s|^Library=.*|Library=${2%.so}|" "$1/data/fcitx5/modernime.conf" > "$XDG_DATA_HOME/fcitx5/addon/modernime.conf"
+install -m 0644 "$1/data/fcitx5/modernime-inputmethod.conf" "$XDG_DATA_HOME/fcitx5/inputmethod/modernime.conf"
+sed -e 's/^DefaultIM=.*/DefaultIM=keyboard-us/' -e '/Groups\/0\/Items\/1/,/^$/d' \
+    "$1/tests/fixtures/fcitx-profile-modernime" > "$XDG_CONFIG_HOME/fcitx5/profile"
+ln -s "$5" "$root/bin/modern-ime-candidate-ui"
+
+"$4" > "$root/service.log" 2>&1 &
+pids+=("$!")
+require_owner org.modernime.Service1 "$!"
+fcitx5 -D --disable=all --enable=modernime,dbus,dbusfrontend,xim,keyboard > "$root/fcitx.log" 2>&1 &
+pids+=("$!")
+require_owner org.fcitx.Fcitx5 "$!"
+wait_for '"fcitx_registers_modernime":true' service Diagnostics
+wait_for '"fcitx_group_available":true' service Diagnostics
+[[ $(service Diagnostics) == *'"profile_contains_modernime":false'* ]]
+MODERN_IME_TEST_UI_STATUS=1 "$5" > "$root/candidate.log" 2>&1 &
+pids+=("$!")
+require_owner org.modernime.UI1 "$!"
+
+"$3" > "$root/settings.log" 2>&1 &
+settings_pid=$!
+pids+=("$settings_pid")
+window=$(timeout 5 xdotool search --sync --onlyvisible --limit 1 --pid "$settings_pid")
+xdotool windowfocus --sync "$window"
+geometry=$(xdotool getwindowgeometry --shell "$window")
+width=$(awk -F= '/^WIDTH=/{print $2}' <<< "$geometry")
+height=$(awk -F= '/^HEIGHT=/{print $2}' <<< "$geometry")
+read -r screen_width screen_height < <(xdotool getdisplaygeometry)
+(( width > 0 && height > 0 && width <= screen_width && height <= screen_height ))
+
+sleep 0.3
+keys alt+1 Tab Tab space
+wait_for '"profile_contains_modernime":true' service Diagnostics
+sleep 0.25
+keys alt+1 Tab Tab space
+wait_for modernime fcitx5-remote -n
+xdotool type --delay 45 nihao
+wait_for '"preedit":"nihao"' candidate
+keys space ctrl+a ctrl+c
+fcitx5-remote -c
+save_clipboard_as_phrase typed
+wait_for '"output":"你好"' service ListLexemes typed
+typed_id=$(service ListLexemes typed | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+
+keys alt+7 Tab space
+save_clipboard_as_phrase diag
+wait_for qt_version service ListLexemes diag
+report=$(service ListLexemes diag)
+diag_id=$(sed -n 's/.*"id":\([0-9]*\).*/\1/p' <<< "$report")
+[[ $report == *fcitx_running* && $report != *"$root"* && $report != *service_pid* && $report != *_path* ]]
+
+backup="$XDG_DATA_HOME/modern-ime/lexicon-backup.json"
+keys alt+e Escape
+[[ ! -e $backup ]]
+keys alt+e Tab space
+wait_for '"output":"你好"' cat "$backup"
+[[ $(stat -c %a "$backup") == 600 ]]
+cp "$backup" "$root/verified.json"
+[[ $(service DeleteLexeme "$typed_id") == '(true,)' ]]
+[[ $(service DeleteLexeme "$diag_id") == '(true,)' ]]
+[[ $(service ClearLearned) == '(true,)' ]]
+[[ $(service ListLexemes '') == *'"entries":[]'* ]]
+keys alt+e Tab space
+sleep 0.25
+cmp "$backup" "$root/verified.json"
+keys alt+i Tab space
+wait_for '"output":"你好"' service ListLexemes typed
+
+config="$XDG_CONFIG_HOME/modern-ime/config.json"
+mv "$config" "$config.saved"
+mkdir "$config"
+keys alt+2 Tab Down
+sleep 0.25
+[[ $(service GetConfig) == *'"input_mode":"auto"'* ]]
+keys alt+2 Tab Tab Tab Tab Tab Tab space
+sleep 0.25
+[[ $(service GetConfig) == *'"shift_tap_toggle":true'* ]]
+rmdir "$config"
+mv "$config.saved" "$config"
+keys alt+2 Tab Down
+wait_for '"input_mode":"chinese"' service GetConfig
+keys alt+2 Tab Tab Tab Tab Tab Tab space
+wait_for '"shift_tap_toggle":false' service GetConfig
+
+keys alt+6 Tab Tab Tab Tab Tab space
+keys a shift+a space ctrl+shift+f
+sleep 0.2
+keys ctrl+shift+k
+wait_for '"voice_hotkey":"Control+Shift+K"' service GetConfig
+if grep -q 'qrc:/qml/' "$root/settings.log"; then exit 1; fi
+printf 'Verified scaled settings, first use, trial typing, redaction, backup, failed-save recovery and shortcut capture.\n'

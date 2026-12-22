@@ -4,180 +4,241 @@ import QtQuick.Layouts 1.15
 
 PageScroll {
     id: page
-    required property var diagData
-    required property bool serviceConnected
+    required property string themeName
+    signal navigate(int index)
 
     pageTitle: "概览"
-    pageSubtitle: "查看运行状态、一键接入 Fcitx5，并直接试打体验"
+    onVisibleChanged: if (visible && settings.connected && !settings.refreshing) settings.refresh()
+    pageHeaderRight: [
+        DarkButton {
+            visible: settings.connected
+            text: settings.refreshing ? "正在检查…" : "刷新状态"
+            enabled: !settings.refreshing && !settings.saving
+            variant: "ghost"
+            onClicked: settings.refresh()
+        }
+    ]
 
-    readonly property bool fcitxReady: serviceConnected && diagData.fcitx_registers_modernime === true && diagData.profile_contains_modernime === true
-    readonly property bool lexiconReady: serviceConnected && diagData.lexicon_healthy === true
-    readonly property bool voiceModelReady: serviceConnected && diagData.selected_model_available === true
-    readonly property bool micReady: serviceConnected && diagData.selected_microphone_available === true
+    readonly property var diag: settings.diagnostics
+    readonly property bool waiting: !settings.connected && settings.refreshing
+    readonly property bool running: settings.connected && diag.fcitx_running !== false
+    readonly property bool registered: running && diag.fcitx_registers_modernime === true
+    readonly property bool canEnable: registered && diag.fcitx_group_available !== false
+    readonly property bool added: canEnable && diag.profile_contains_modernime === true
+    readonly property bool active: added && diag.fcitx_active === true
+    readonly property bool lexiconIssue: settings.connected && diag.lexicon_healthy === false
+    readonly property bool nativePanel: settings.config.candidate_ui_mode === "native"
+        || (settings.config.candidate_ui_mode !== "modern" && Qt.platform.pluginName.indexOf("wayland") === 0)
 
-    component StatusTile: Rectangle {
-        property string label: ""
-        property string value: ""
-        property string tone: "ok" // "ok" | "warn" | "error"
+    readonly property string headline: {
+        if (waiting) return "正在连接本地服务…"
+        if (!settings.connected) return "未连接到 Modern IME 服务"
+        if (!running) return "Fcitx5 尚未运行"
+        if (!registered) return "Fcitx5 尚未加载 Modern IME"
+        if (!canEnable) return "无法读取当前输入法组"
+        if (!added) return "将 Modern IME 加入 Fcitx5"
+        return active ? "正在使用 Modern IME" : "已加入当前输入法组"
+    }
+
+    readonly property string hint: {
+        if (waiting) return "正在检查 Fcitx5、个人词库和语音配置。"
+        if (!settings.connected) return "请先重新连接。若仍无法使用，可按下方步骤检查服务。"
+        if (!running) return "从应用菜单启动 Fcitx5，随后点击「刷新状态」。"
+        if (!registered) return "初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。"
+        if (!canEnable) return "请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。"
+        if (!added) return "启用后即可在下方试打。已有输入法和排列顺序都会保留。"
+        if (active) return "在下方输入拼音或代码，试试常用的输入方式。"
+        return "点击「切换并试打」，或从 Fcitx5 菜单选择 Modern 输入法。"
+    }
+
+    Rectangle {
         Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        implicitHeight: 68
-        radius: 10
-        color: "#141923"
-        border.color: tone === "error" ? "#5a2b31" : (tone === "warn" ? "#544323" : "#263144")
-        border.width: 1
+        implicitHeight: setup.implicitHeight + 36
+        radius: 12
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: page.canEnable || page.waiting ? "#1d3254" : "#332b26" }
+            GradientStop { position: 1; color: page.canEnable || page.waiting ? "#1a263d" : "#29262a" }
+        }
+        border.color: page.canEnable || page.waiting ? "#344e77" : "#624b37"
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 12
-            spacing: 6
-            RowLayout {
-                spacing: 6
-                Rectangle {
-                    width: 8
-                    height: 8
-                    radius: 4
-                    color: tone === "error" ? "#e56b6f" : (tone === "warn" ? "#e5a93c" : "#4cc38a")
+        RowLayout {
+            id: setup
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 18
+            spacing: 16
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 5
+                Text {
+                    Layout.fillWidth: true
+                    text: page.headline
+                    font.weight: Font.DemiBold
+                    font.pixelSize: page.narrow ? 17 : 19
+                    color: "#f4f7ff"
+                    wrapMode: Text.Wrap
                 }
                 Text {
-                    text: label
-                    color: "#9aa7be"
-                    font.pixelSize: 12
+                    Layout.fillWidth: true
+                    text: page.hint
+                    color: page.canEnable || page.waiting ? "#c3d5f2" : "#efd9c5"
+                    font.pixelSize: 13
+                    wrapMode: Text.Wrap
                 }
             }
-            Text {
-                Layout.fillWidth: true
-                text: value
-                color: tone === "error" ? "#ffb4ab" : (tone === "warn" ? "#f5cf86" : "#eef2fa")
-                font.pixelSize: 14
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
+
+            DarkButton {
+                id: action
+                objectName: "setupAction"
+                enabled: !settings.refreshing && !settings.saving
+                text: !settings.connected ? "重新连接" : (!page.canEnable ? "查看诊断"
+                      : (!page.added ? (settings.saving ? "启用中…" : "启用 Modern IME")
+                      : (page.active ? "开始试打" : "切换并试打")))
+                variant: "primary"
+                onClicked: {
+                    if (!settings.connected) settings.refresh()
+                    else if (!page.canEnable) page.navigate(6)
+                    else if (!page.added) settings.repairFcitx()
+                    else practice.begin()
+                }
             }
         }
     }
 
     SectionCard {
-        title: "运行状态"
-        subtitle: page.serviceConnected
-                  ? "本地输入服务运行正常，所有数据均在本地处理。"
-                  : "未连接到 Modern IME 后台服务，请运行 systemctl --user start modern-ime-service。"
-
-        headerRight: [
-            DarkButton {
-                text: page.fcitxReady ? "检查 Fcitx5 接入" : "启用 Modern IME"
-                variant: page.fcitxReady ? "secondary" : "primary"
-                onClicked: settings.repairFcitx()
-            }
-        ]
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 4
-            columnSpacing: 10
-            rowSpacing: 10
-
-            StatusTile {
-                label: "后台服务"
-                value: page.serviceConnected ? "运行中" : "未连接"
-                tone: page.serviceConnected ? "ok" : "error"
-            }
-            StatusTile {
-                label: "Fcitx5 接入"
-                value: !page.serviceConnected ? "未知" : (page.fcitxReady ? "已就绪" : "待启用")
-                tone: !page.serviceConnected ? "error" : (page.fcitxReady ? "ok" : "warn")
-            }
-            StatusTile {
-                label: "词库引擎"
-                value: !page.serviceConnected ? "未知" : (page.lexiconReady ? "健康" : "异常")
-                tone: !page.serviceConnected ? "error" : (page.lexiconReady ? "ok" : "error")
-            }
-            StatusTile {
-                label: "离线语音"
-                value: !page.serviceConnected ? "未知"
-                     : (!page.voiceModelReady ? "未下载模型" : (page.micReady ? "已就绪" : "麦克风未就绪"))
-                tone: !page.serviceConnected ? "error" : (page.voiceModelReady && page.micReady ? "ok" : "warn")
-            }
-        }
+        title: settings.connected ? "检查输入法环境" : "重新连接本地服务"
+        visible: !page.waiting && !page.canEnable
 
         Text {
-            visible: !page.fcitxReady
             Layout.fillWidth: true
-            text: "点击「启用 Modern IME」只会在当前输入法组缺失时补回 Modern IME，不会重置、删除或重排你已有的其他输入法。"
-            color: "#9aa7be"
-            font.pixelSize: 12
+            text: {
+                if (!settings.connected)
+                    return "在终端中执行下方命令，再点击「重新连接」。若服务无法启动，请确认安装已完成，并检查用户会话是否支持 systemd。"
+                if (!page.running)
+                    return "请将 Fcitx 5 设为桌面输入法框架，然后注销并重新登录。KDE Wayland 用户还需在系统设置的「虚拟键盘」中选择 Fcitx 5。"
+                if (!page.registered)
+                    return "打开 Fcitx5 配置，在「附加组件」中确认已启用 Modern IME。若列表中找不到它，请检查安装包和 Fcitx5 的版本。"
+                return "系统暂时无法读取输入法组。为保护已有配置，Modern IME 会等待当前组可用后再启用。"
+            }
+            color: "#bccbe4"
+            font.pixelSize: 13
             wrapMode: Text.Wrap
-        }
-    }
-
-    SectionCard {
-        title: "快速试打"
-        subtitle: "切换到 Modern IME 后可在此直接体验中英混输、英文补全、拆字与特殊模式"
-
-        headerRight: [
-            DarkButton {
-                text: "清空"
-                variant: "ghost"
-                implicitHeight: 30
-                onClicked: scratchArea.text = ""
-            }
-        ]
-
-        Flow {
-            Layout.fillWidth: true
-            spacing: 8
-
-            Repeater {
-                model: [
-                    { hint: "nihao → 你好", prompt: "现在直接敲 nihao + 空格，体验基础中文输入…" },
-                    { hint: "kuber → kubernetes", prompt: "现在直接敲 kuber，按数字 2 选择英文补全 kubernetes…" },
-                    { hint: "rq → 当前日期", prompt: "现在直接敲 rq，在候选中选择今日日期格式…" },
-                    { hint: "v1+2*3 → 算式", prompt: "现在直接敲 v1+2*3 或 v123.45，体验 v 模式算式与金额…" },
-                    { hint: "ujinjinjin → 鑫", prompt: "现在直接敲 ujinjinjin，体验全拼部首拆字反查…" },
-                    { hint: "ujt → 箭头符号", prompt: "现在直接敲 ujt（箭头）或 usx（数学符号）…" }
-                ]
-                delegate: Rectangle {
-                    radius: 6
-                    color: chipMouse.containsMouse ? "#1f2a3d" : "#151c29"
-                    implicitWidth: chipText.implicitWidth + 16
-                    implicitHeight: 26
-                    Text {
-                        id: chipText
-                        anchors.centerIn: parent
-                        text: modelData.hint
-                        color: chipMouse.containsMouse ? "#dbe8ff" : "#9db0d1"
-                        font.pixelSize: 12
-                    }
-                    MouseArea {
-                        id: chipMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            scratchArea.placeholderText = modelData.prompt
-                            scratchArea.forceActiveFocus()
-                        }
-                    }
-                }
-            }
         }
 
         TextArea {
-            id: scratchArea
+            visible: !settings.connected
             Layout.fillWidth: true
-            Layout.preferredHeight: 170
+            text: "systemctl --user start modern-ime-service.service"
+            Accessible.name: "启动本地服务的命令"
+            color: "#d7e6ff"
+            font.family: "monospace"
+            font.pixelSize: 13
+            wrapMode: TextEdit.Wrap
+            readOnly: true
+            selectByMouse: true
             padding: 12
-            placeholderText: "点击这里开始试打：试试输入 nihao、git status、kuber 或按住 F8 说话…"
-            color: "#eef2fa"
-            placeholderTextColor: "#6c7a93"
-            selectionColor: "#355a9c"
-            selectedTextColor: "#ffffff"
-            font.pixelSize: 14
-            wrapMode: TextArea.Wrap
             background: Rectangle {
-                radius: 10
-                color: "#10141c"
-                border.color: scratchArea.activeFocus ? "#6ea1ff" : "#323d52"
-                border.width: scratchArea.activeFocus ? 1.5 : 1
+                color: "#101620"
+                radius: 8
+                border.color: parent.activeFocus ? "#86b3ff" : "#334259"
+            }
+        }
+    }
+
+    DarkButton {
+        visible: page.lexiconIssue
+        Layout.fillWidth: true
+        variant: "danger"
+        text: "个人词库异常，点击查看诊断"
+        onClicked: page.navigate(6)
+    }
+
+    TypingPractice {
+        id: practice
+        visible: page.canEnable
+        ready: page.added
+        editorHeight: Math.min(200, Math.max(118, page.height - 482))
+        config: settings.config
+    }
+
+    GridLayout {
+        Layout.fillWidth: true
+        visible: settings.connected
+        columns: 3
+        columnSpacing: page.narrow ? 8 : 12
+
+        QuickLink {
+            iconName: "input"
+            label: "输入方式"
+            value: settings.config.input_mode === "chinese" ? "中文优先"
+                  : (settings.config.input_mode === "english" ? "英文直输" : "智能混合")
+            onClicked: page.navigate(1)
+        }
+        QuickLink {
+            iconName: "appearance"
+            label: "候选窗"
+            value: page.nativePanel ? "原生面板" : page.themeName
+            onClicked: page.navigate(4)
+        }
+        QuickLink {
+            iconName: "voice"
+            label: "离线听写"
+            value: !page.diag.selected_model_available ? "选装模型"
+                 : (!page.diag.selected_microphone_available ? "检查麦克风" : "已配置")
+            onClicked: page.navigate(3)
+        }
+    }
+
+    component QuickLink: Button {
+        id: link
+        required property string iconName
+        required property string label
+        required property string value
+
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        implicitHeight: 72
+        horizontalPadding: page.narrow ? 10 : 16
+        hoverEnabled: true
+        Accessible.name: label + "，" + value
+
+        background: Rectangle {
+            radius: 10
+            color: link.hovered ? "#222c3e" : "#181e2a"
+            border.color: link.visualFocus ? "#8bb6ff" : (link.hovered ? "#415881" : "#293244")
+        }
+
+        contentItem: RowLayout {
+            spacing: 12
+            NavIcon {
+                visible: !page.narrow
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 16
+                name: link.iconName
+                strokeColor: "#93baff"
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text {
+                    text: link.label
+                    font.pixelSize: 12
+                    color: "#a2b1cc"
+                }
+                Text {
+                    text: link.value
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                    color: "#eef3ff"
+                }
+            }
+            Text {
+                text: "›"
+                font.pixelSize: 20
+                color: "#92a7c9"
             }
         }
     }

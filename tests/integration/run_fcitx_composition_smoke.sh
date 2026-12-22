@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export MODERN_IME_TEST_UI_STATUS=1
 
 if [[ $# -ne 5 ]]; then
   printf 'usage: %s SOURCE_DIR ENGINE_LIBRARY CLIENT_EXECUTABLE CANDIDATE_UI_EXECUTABLE SERVICE_EXECUTABLE\n' "$0" >&2

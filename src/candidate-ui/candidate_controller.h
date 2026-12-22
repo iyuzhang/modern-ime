@@ -23,6 +23,8 @@ class CandidateController final : public QObject, protected QDBusContext {
     Q_PROPERTY(bool previousPageAvailable READ previousPageAvailable NOTIFY changed)
     Q_PROPERTY(bool nextPageAvailable READ nextPageAvailable NOTIFY changed)
     Q_PROPERTY(bool voiceActive READ voiceActive NOTIFY changed)
+    Q_PROPERTY(bool listening READ listening NOTIFY changed)
+    Q_PROPERTY(qreal voiceLevel READ voiceLevel NOTIFY voiceLevelChanged)
     Q_PROPERTY(int windowWidth READ windowWidth NOTIFY changed)
     Q_PROPERTY(int windowHeight READ windowHeight NOTIFY changed)
     Q_PROPERTY(int windowHeightLimit READ windowHeightLimit NOTIFY changed)
@@ -44,6 +46,8 @@ public:
     bool previousPageAvailable() const;
     bool nextPageAvailable() const;
     bool voiceActive() const;
+    bool listening() const;
+    qreal voiceLevel() const;
     Q_INVOKABLE void selectCandidate(int index, const QString &token);
     Q_INVOKABLE void forgetCandidate(int index, const QString &token);
     Q_INVOKABLE void changePage(bool forward, const QString &token);
@@ -57,6 +61,7 @@ public slots:
 signals:
     void changed();
     void candidatesChanged();
+    void voiceLevelChanged();
 private:
     struct LogicalCursor {
         std::optional<QPoint> position;

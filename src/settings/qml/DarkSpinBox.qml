@@ -15,13 +15,21 @@ Rectangle {
     implicitHeight: 36
     radius: 8
     color: "#10141c"
-    border.color: "#323d52"
+    activeFocusOnTab: true
+    Accessible.role: Accessible.SpinBox
+    Accessible.description: value + " " + suffix
+    Accessible.onIncreaseAction: adjust(stepSize)
+    Accessible.onDecreaseAction: adjust(-stepSize)
+    Keys.onUpPressed: adjust(stepSize)
+    Keys.onDownPressed: adjust(-stepSize)
+    Keys.onRightPressed: adjust(stepSize)
+    Keys.onLeftPressed: adjust(-stepSize)
+    border.color: activeFocus ? "#91baff" : "#323d52"
     border.width: 1
 
     function adjust(delta) {
         const next = Math.max(from, Math.min(to, value + delta))
         if (next !== value) {
-            value = next
             valueModified(next)
         }
     }

@@ -3,74 +3,126 @@
 #include <QObject>
 #include <QProcess>
 #include <QString>
-#include <QVariantList>
+#include <QVariant>
+
+#include <functional>
 
 namespace modernime {
 
 class SettingsController final : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString configJson READ configJson NOTIFY changed)
-    Q_PROPERTY(QString diagnostics READ diagnostics NOTIFY changed)
-    Q_PROPERTY(QVariantList lexemes READ lexemes NOTIFY changed)
-    Q_PROPERTY(QVariantList microphones READ microphones NOTIFY changed)
-    Q_PROPERTY(QVariantList voiceModels READ voiceModels NOTIFY changed)
-    Q_PROPERTY(QVariantList dictionaries READ dictionaries NOTIFY changed)
-    Q_PROPERTY(QString userDictDir READ userDictDir NOTIFY changed)
+    Q_PROPERTY(QVariantMap config READ config NOTIFY configChanged)
+    Q_PROPERTY(QVariantMap diagnostics READ diagnostics NOTIFY statusChanged)
+    Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
+    Q_PROPERTY(bool refreshing READ refreshing NOTIFY statusChanged)
+    Q_PROPERTY(bool saving READ saving NOTIFY savingChanged)
+    Q_PROPERTY(QVariantList lexemes READ lexemes NOTIFY lexemesChanged)
+    Q_PROPERTY(QVariantList microphones READ microphones NOTIFY voiceChanged)
+    Q_PROPERTY(QVariantList voiceModels READ voiceModels NOTIFY voiceChanged)
+    Q_PROPERTY(QVariantList dictionaries READ dictionaries NOTIFY dictionariesChanged)
+    Q_PROPERTY(QString userDictDir READ userDictDir NOTIFY dictionariesChanged)
+    Q_PROPERTY(QString backupPath READ backupPath CONSTANT)
     Q_PROPERTY(bool voiceModelInstallRunning READ voiceModelInstallRunning NOTIFY voiceModelInstallChanged)
     Q_PROPERTY(QString voiceModelInstallStatus READ voiceModelInstallStatus NOTIFY voiceModelInstallChanged)
+    Q_PROPERTY(bool voiceModelInstallFailed READ voiceModelInstallFailed NOTIFY voiceModelInstallChanged)
     Q_PROPERTY(bool dictInstallRunning READ dictInstallRunning NOTIFY dictInstallChanged)
     Q_PROPERTY(QString dictInstallStatus READ dictInstallStatus NOTIFY dictInstallChanged)
+    Q_PROPERTY(bool dictInstallFailed READ dictInstallFailed NOTIFY dictInstallChanged)
 
 public:
     explicit SettingsController(QObject *parent = nullptr);
-    QString configJson() const;
-    QString diagnostics() const;
+    ~SettingsController() override;
+    QVariantMap config() const;
+    QVariantMap diagnostics() const;
+    bool connected() const;
+    bool refreshing() const;
+    bool saving() const;
     QVariantList lexemes() const;
     QVariantList microphones() const;
     QVariantList voiceModels() const;
     QVariantList dictionaries() const;
     QString userDictDir() const;
+    QString backupPath() const;
     bool voiceModelInstallRunning() const;
     QString voiceModelInstallStatus() const;
+    bool voiceModelInstallFailed() const;
     bool dictInstallRunning() const;
     QString dictInstallStatus() const;
+    bool dictInstallFailed() const;
 
 public slots:
     void refresh();
+    void refreshVoice();
+    void saveConfig(const QVariantMap &updates);
+    void repairFcitx();
+    void switchForTyping();
+    void copyDiagnostics();
     void searchLexemes(const QString &query);
-    bool saveConfig(const QString &serialized);
-    bool addLexeme(const QString &reading, const QString &output, bool pinned);
-    bool deleteLexeme(qlonglong id);
-    bool clearLearned();
-    QString exportLexicon();
-    bool importLexicon(const QString &serialized);
-    bool exportLexiconToBackup();
-    bool importLexiconFromBackup();
-    bool repairFcitx();
+    void addLexeme(const QString &reading, const QString &output, bool pinned);
+    void deleteLexeme(qlonglong id);
+    void clearLearned();
+    void exportLexiconToBackup();
+    void importLexiconFromBackup();
     bool installVoiceModel();
     bool installDictionary(const QString &packId);
-    bool deleteDictionary(const QString &name);
-    bool reloadDictionaries();
+    void stopVoiceModelInstall();
+    void stopDictionaryInstall();
+    void refreshDictionaries();
+    void deleteDictionary(const QString &name);
+    void reloadDictionaries();
 
 signals:
-    void changed();
-    void notification(const QString &message);
+    void configChanged();
+    void configSaved(bool success);
+    void statusChanged();
+    void savingChanged();
+    void voiceChanged();
+    void lexiconUpdated();
+    void lexemesChanged();
+    void lexemeAdded();
+    void dictionariesChanged();
+    void notification(const QString &message, bool error = false);
     void voiceModelInstallChanged();
     void dictInstallChanged();
 
+private slots:
+    void syncConfig(qulonglong version, const QString &serialized);
+    void onFcitxChanged();
+    void onLexiconChanged();
+
 private:
-    QString config_json_;
-    QString diagnostics_;
-    QString lexeme_query_;
+    using Completion = std::function<void(const QVariant &)>;
+    struct Installer {
+        QProcess process;
+        QString status;
+        bool failed = false;
+        bool stopping = false;
+    };
+
+    void watchServices();
+    void disconnectService();
+    void refreshDiagnostics(quint64 requestId, int retries);
+    void request(const QString &method, const QVariantList &args, Completion done, int timeout = 5'000);
+    void submit(const QString &method, const QVariantList &args, Completion done);
+    void changeLexicon(const QString &method, const QVariantList &args, const QString &success);
+    void configureInstaller(Installer &installer, bool voice);
+    bool startInstaller(Installer &installer, const QString &script, const QStringList &arguments);
+    void stopInstaller(Installer &installer);
+
+    QVariantMap config_;
+    QVariantMap diagnostics_;
+    bool refreshing_ = false;
+    bool saving_ = false;
+    quint64 connection_epoch_ = 0;
+    quint64 refresh_request_ = 0;
+    quint64 lexeme_request_ = 0;
     QVariantList lexemes_;
     QVariantList microphones_;
     QVariantList voice_models_;
     QVariantList dictionaries_;
     QString user_dict_dir_;
-    QProcess voice_model_installer_;
-    QString voice_model_install_status_;
-    QProcess dict_installer_;
-    QString dict_install_status_;
+    Installer voice_installer_;
+    Installer dict_installer_;
 };
 
 } // namespace modernime

@@ -1,35 +1,28 @@
 #include "settings/settings_controller.h"
 
 #include <QCommandLineParser>
-#include <QFont>
-#include <QFontDatabase>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QPalette>
 #include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickItem>
 #include <QQuickView>
+#include <QScreen>
 #include <QTimer>
 
-int main(int argc, char **argv) {
-    QGuiApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("Modern IME 设置"));
-    const QStringList installedFonts = QFontDatabase().families();
-    for (const auto &family : {QStringLiteral("Noto Color Emoji"), QStringLiteral("Twemoji"),
-                               QStringLiteral("Segoe UI Emoji"), QStringLiteral("Apple Color Emoji"),
-                               QStringLiteral("EmojiOne Color"), QStringLiteral("Noto Emoji")}) {
-        if (installedFonts.contains(family, Qt::CaseInsensitive)) {
-            QFont::insertSubstitution(app.font().family(), family);
-            QFont::insertSubstitution(QStringLiteral("Sans Serif"), family);
-            break;
-        }
-    }
-    QCommandLineParser parser;
-    parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render the settings window, then exit")});
-    parser.addOption({QStringLiteral("smoke-test-model-installer"),
-                      QStringLiteral("Run the configured model installer and verify asynchronous completion")});
-    parser.process(app);
+namespace {
 
+QSize sizeForScreen(QScreen *screen) {
+    const QSize available = screen->availableGeometry().size();
+    const QSize target(1120, 720);
+    const QSize usable = (available - QSize(24, 56)).expandedTo(QSize(320, 240));
+    return target.boundedTo(usable).boundedTo(available);
+}
+
+void applyPalette(QGuiApplication &app) {
     QPalette palette;
-    palette.setColor(QPalette::Window, QColor(QStringLiteral("#111318")));
+    palette.setColor(QPalette::Window, QColor(QStringLiteral("#11151e")));
     palette.setColor(QPalette::WindowText, QColor(QStringLiteral("#f4f7ff")));
     palette.setColor(QPalette::Base, QColor(QStringLiteral("#10141d")));
     palette.setColor(QPalette::AlternateBase, QColor(QStringLiteral("#1a1d25")));
@@ -40,32 +33,57 @@ int main(int argc, char **argv) {
     palette.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#ffffff")));
     palette.setColor(QPalette::PlaceholderText, QColor(QStringLiteral("#9aa8c2")));
     app.setPalette(palette);
+}
+
+} // namespace
+
+int main(int argc, char **argv) {
+    QGuiApplication app(argc, argv);
+    app.setApplicationName(QStringLiteral("modern-ime-settings"));
+    app.setApplicationDisplayName(QStringLiteral("Modern IME 设置"));
+    app.setApplicationVersion(QStringLiteral(MODERN_IME_VERSION));
+    app.setDesktopFileName(QStringLiteral("modern-ime-settings"));
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/modern-ime.svg")));
+    applyPalette(app);
+
+    QCommandLineParser parser;
+    parser.addHelpOption();
+    parser.addVersionOption();
+    parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render the settings window, then exit")});
+    parser.addOption({QStringLiteral("smoke-test-model-installer"),
+                      QStringLiteral("Run the configured model installer and verify asynchronous completion")});
+    parser.process(app);
 
     modernime::SettingsController controller;
+    bool qmlWarnings = false;
     QQuickView view;
+    QObject::connect(view.engine(), &QQmlEngine::quit, &app, &QCoreApplication::quit);
+    QObject::connect(view.engine(), &QQmlEngine::warnings, &view, [&] { qmlWarnings = true; });
+    view.setTitle(app.applicationDisplayName());
+    view.setResizeMode(QQuickView::SizeRootObjectToView);
+    const QSize initialSize = sizeForScreen(view.screen());
+    view.setMinimumSize(QSize(620, 360).boundedTo(initialSize));
+    view.resize(initialSize);
     view.rootContext()->setContextProperty(QStringLiteral("settings"), &controller);
     view.setSource(QUrl(QStringLiteral("qrc:/qml/SettingsWindow.qml")));
     if (view.status() == QQuickView::Error || !view.rootObject()) return 2;
-    view.setTitle(QStringLiteral("Modern IME"));
-    view.setResizeMode(QQuickView::SizeRootObjectToView);
-    view.resize(1120, 720);
     view.show();
 
     if (parser.isSet(QStringLiteral("smoke-test-model-installer"))) {
         QObject::connect(&controller, &modernime::SettingsController::voiceModelInstallChanged, &app, [&] {
             if (!controller.voiceModelInstallRunning() &&
                 controller.voiceModelInstallStatus().contains(QStringLiteral("安装完成"))) {
-                app.exit(0);
+                app.exit(qmlWarnings ? 3 : 0);
             }
         });
         if (!controller.installVoiceModel()) return 4;
         QTimer::singleShot(3'000, &app, [&] { app.exit(5); });
     } else if (parser.isSet(QStringLiteral("smoke-test"))) {
         QTimer::singleShot(50, &app, [&] {
-            app.exit(view.isVisible() && view.width() == 1120 && view.height() == 720 &&
-                             !controller.voiceModelInstallRunning()
-                         ? 0
-                         : 3);
+            const auto delta = view.size() - initialSize;
+            const bool sized = qAbs(delta.width()) <= 1 && qAbs(delta.height()) <= 1 &&
+                               view.rootObject()->size().toSize() == view.size();
+            app.exit(view.isVisible() && sized && !qmlWarnings && !controller.voiceModelInstallRunning() ? 0 : 3);
         });
     }
     return app.exec();

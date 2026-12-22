@@ -1,157 +1,122 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
+import "KeyNames.js" as KeyNames
 
 PageScroll {
     id: page
     required property var config
     signal saveField(string field, var value)
 
-    pageTitle: "语音"
-    pageSubtitle: "全本地离线语音输入，音频仅在内存中处理，绝不上传云端"
+    pageTitle: "离线听写"
+    pageSubtitle: "在本机识别语音。音频只在内存中处理，听写时无需联网。"
+    readonly property bool toggleMode: config.voice_trigger === "toggle"
+    readonly property string voiceKey: KeyNames.format(config.voice_hotkey || "F8")
+    readonly property string cancelKey: KeyNames.format(config.cancel_hotkey || "Escape")
+    readonly property string commitKey: KeyNames.format(config.commit_raw_hotkey || "Return")
+    readonly property var model: findModel()
+    readonly property bool installed: settings.voiceModels.length > 0
+    readonly property bool hasMicrophone: settings.microphones.length > 0
 
-    function microphoneIndex() {
-        const selected = config.microphone || ""
-        for (let i = 0; i < settings.microphones.length; ++i) {
-            if (settings.microphones[i].name === selected) return i
+    onVisibleChanged: {
+        if (visible) settings.refreshVoice()
+        else downloadPrompt.close()
+    }
+
+    ConfirmationDialog {
+        id: downloadPrompt
+        detailsUrl: "https://huggingface.co/yuekai/icefall-asr-multi-zh-hans-zipformer-large"
+    }
+
+    function confirmDownload() {
+        const action = page.installed ? "校验与修复" : "确认下载"
+        downloadPrompt.ask(page.installed ? "校验并修复语音组件？" : "下载离线语音模型？",
+            "将从 GitHub 下载并校验缺失或损坏的模型和运行时。首次约 207 MB，建议预留 600 MB。\n\n普通话模型由第三方提供，权重许可尚未核实。请先查阅上游说明，确认适用于你的用途。",
+            action, false, function() { settings.installVoiceModel() })
+    }
+
+    function findModel() {
+        for (const item of settings.voiceModels) {
+            if (item.id === config.model_id) return item
+        }
+        return null
+    }
+
+    function selectedIndex(items, field, value) {
+        for (let i = 0; i < items.length; ++i) {
+            if (items[i][field] === value) return i
         }
         return -1
-    }
-    function voiceModelIndex() {
-        const selected = config.model_id || ""
-        for (let i = 0; i < settings.voiceModels.length; ++i) {
-            if (settings.voiceModels[i].id === selected) return i
-        }
-        return -1
-    }
-    function currentModelDescription() {
-        const idx = voiceModelIndex()
-        if (idx < 0 || idx >= settings.voiceModels.length) {
-            return "尚未安装本地语音模型，点击下方按钮即可下载并自动校验。"
-        }
-        const rawDesc = settings.voiceModels[idx].description || "本地离线语音模型"
-        return rawDesc.replace(/；权重许可待发布审查/g, "")
     }
 
     SectionCard {
-        title: "麦克风设备"
-        subtitle: "系统会自动过滤输出监听通道，仅列出真实可用的语音输入设备"
+        title: "麦克风"
+        subtitle: "只使用你指定的输入设备。取消选择后，听写将停用。"
 
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 10
 
-            Text { text: "输入麦克风"; color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
-
-            RowLayout {
+            DarkComboBox {
                 Layout.fillWidth: true
-                spacing: 10
-
-                DarkComboBox {
-                    id: micCombo
-                    Layout.fillWidth: true
-                    model: settings.microphones
-                    textRole: "label"
-                    valueRole: "name"
-                    currentIndex: page.microphoneIndex()
-                    displayText: currentIndex >= 0 ? currentText : "未选择麦克风"
-                    onActivated: page.saveField("microphone", currentValue)
-                }
-
-                DarkButton {
-                    text: "刷新设备"
-                    onClicked: settings.refresh()
-                }
+                Accessible.name: "输入麦克风"
+                enabled: page.hasMicrophone
+                model: settings.microphones
+                textRole: "label"
+                valueRole: "name"
+                currentIndex: page.selectedIndex(settings.microphones, "name", page.config.microphone)
+                displayText: currentIndex >= 0 ? currentText : (page.config.microphone ? "所选设备离线" : "未选择麦克风")
+                onActivated: page.saveField("microphone", currentValue)
             }
-        }
-
-        Rectangle {
-            visible: settings.microphones.length === 0
-            Layout.fillWidth: true
-            implicitHeight: noMicRow.implicitHeight + 20
-            radius: 8
-            color: "#2b2016"
-            border.color: "#735329"
-
-            RowLayout {
-                id: noMicRow
-                anchors.fill: parent
-                anchors.margins: 10
-                spacing: 10
-
-                Rectangle {
-                    Layout.preferredWidth: 3
-                    Layout.fillHeight: true
-                    radius: 1.5
-                    color: "#e5a93c"
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "未检测到可用麦克风。请在系统“声音”设置中启用设备；蓝牙耳机需先切换为“通话模式（HFP）”后再刷新。"
-                    color: "#f5d79c"
-                    font.pixelSize: 12
-                    wrapMode: Text.Wrap
+            DarkButton {
+                visible: !!page.config.microphone
+                text: "取消选择"
+                onClicked: page.saveField("microphone", "")
+            }
+            DarkButton {
+                text: settings.refreshing ? "检查中…" : "刷新设备"
+                enabled: !settings.refreshing
+                onClicked: {
+                    settings.refreshVoice()
+                    settings.refresh()
                 }
             }
         }
 
         Text {
-            visible: settings.microphones.length > 0
             Layout.fillWidth: true
-            text: "提示：蓝牙耳机需在系统声音设置中切换为“通话模式（HFP）”，才能作为语音输入麦克风使用。"
-            color: "#8190ab"
+            text: page.hasMicrophone ? "蓝牙耳机若未出现，可在系统声音设置中切换到通话模式（HFP）。"
+                  : "未检测到麦克风。请先在系统声音设置中启用设备，确认 pactl 可用后刷新。"
+            color: page.hasMicrophone ? "#a2b1cc" : "#f5d79c"
             font.pixelSize: 12
             wrapMode: Text.Wrap
         }
     }
 
     SectionCard {
-        title: "本地离线语音模型"
-        subtitle: "首次下载需要联网，下载并通过 SHA-256 校验后即可完全离线使用"
+        title: "普通话识别模型"
+        subtitle: "首次从 GitHub 下载约 207 MB，包含运行时和标点模型。请预留 600 MB 空间。"
 
-        headerRight: [
-            Rectangle {
-                radius: 5
-                color: settings.voiceModels.length > 0 ? "#153024" : "#2b2416"
-                border.color: settings.voiceModels.length > 0 ? "#2b634b" : "#6b5326"
-                implicitWidth: modelBadgeText.implicitWidth + 14
-                implicitHeight: 24
-                Text {
-                    id: modelBadgeText
-                    anchors.centerIn: parent
-                    text: settings.voiceModels.length > 0 ? "✓ 已就绪" : "未安装"
-                    color: settings.voiceModels.length > 0 ? "#5fd19d" : "#f0c36d"
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
-                }
-            }
-        ]
-
-        ColumnLayout {
+        DarkComboBox {
             Layout.fillWidth: true
-            spacing: 6
+            visible: page.installed
+            Accessible.name: "识别模型"
+            model: settings.voiceModels
+            textRole: "label"
+            valueRole: "id"
+            currentIndex: page.selectedIndex(settings.voiceModels, "id", page.config.model_id)
+            displayText: currentIndex >= 0 ? currentText : "请选择已安装的模型"
+            onActivated: page.saveField("model_id", currentValue)
+        }
 
-            Text { text: "识别模型"; color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
-
-            DarkComboBox {
-                id: modelCombo
-                Layout.fillWidth: true
-                model: settings.voiceModels
-                textRole: "label"
-                valueRole: "id"
-                currentIndex: page.voiceModelIndex()
-                displayText: currentIndex >= 0 ? currentText : "没有已安装的语音模型"
-                onActivated: page.saveField("model_id", currentValue)
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: page.currentModelDescription()
-                color: "#8f9eb8"
-                font.pixelSize: 12
-                wrapMode: Text.Wrap
-            }
+        Text {
+            visible: !!page.model
+            Layout.fillWidth: true
+            text: page.model ? page.model.description : ""
+            textFormat: Text.PlainText
+            color: "#c7d4ea"
+            font.pixelSize: 13
+            wrapMode: Text.Wrap
         }
 
         RowLayout {
@@ -160,62 +125,48 @@ PageScroll {
 
             DarkButton {
                 enabled: !settings.voiceModelInstallRunning
-                variant: settings.voiceModels.length > 0 ? "secondary" : "primary"
-                text: settings.voiceModelInstallRunning
-                      ? "正在下载与校验…"
-                      : (settings.voiceModels.length > 0 ? "校验或更新语音模型" : "下载离线语音模型")
-                onClicked: settings.installVoiceModel()
+                variant: page.installed ? "secondary" : "primary"
+                text: settings.voiceModelInstallRunning ? "正在安装…"
+                      : (page.installed ? "校验与修复" : "下载离线语音模型")
+                onClicked: page.confirmDownload()
             }
-
-            BusyIndicator {
-                width: 28
-                height: 28
-                running: settings.voiceModelInstallRunning
-                visible: running
-            }
-        }
-
-        Rectangle {
-            visible: settings.voiceModelInstallStatus.length > 0
-            Layout.fillWidth: true
-            implicitHeight: installStatusLabel.implicitHeight + 18
-            radius: 8
-            color: settings.voiceModelInstallRunning ? "#16243d" : "#142a22"
-            border.color: settings.voiceModelInstallRunning ? "#345994" : "#2b634b"
             Text {
-                id: installStatusLabel
-                anchors.fill: parent
-                anchors.margins: 9
-                text: settings.voiceModelInstallStatus
-                color: settings.voiceModelInstallRunning ? "#a9c7ff" : "#7ee0b0"
+                Layout.fillWidth: true
+                text: "下载后校验 SHA-256。第三方普通话模型的权重许可尚未核实。"
+                color: "#a2b1cc"
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
             }
         }
+
+        InstallStatus {
+            onStopRequested: settings.stopVoiceModelInstall()
+            running: settings.voiceModelInstallRunning
+            failed: settings.voiceModelInstallFailed
+            message: settings.voiceModelInstallStatus
+        }
     }
 
     SectionCard {
-        title: "语音输入交互"
+        title: "听写快捷键"
+        subtitle: page.toggleMode
+                  ? ("按 " + page.voiceKey + " 开始，再按一次结束。"
+                     + (page.config.voice_auto_commit ? "识别后自动提交。" : "识别后按 " + page.commitKey + " 确认。")
+                     + "按 " + page.cancelKey + " 取消。")
+                  : "按住 " + page.voiceKey + " 说话，松开自动提交。松开前按 " + page.cancelKey + " 取消。"
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 24
-
-            ColumnLayout {
-                spacing: 6
-                Text { text: "触发方式（默认按键 F8）"; color: "#b7c4db"; font.pixelSize: 12; font.weight: Font.Medium }
-                SegmentedControl {
-                    model: ["按住说话", "点击切换"]
-                    currentIndex: page.config.voice_trigger === "toggle" ? 1 : 0
-                    onActivated: function(idx) {
-                        page.saveField("voice_trigger", idx === 1 ? "toggle" : "push_to_talk")
-                    }
-                }
+            columns: page.narrow ? 1 : 2
+            columnSpacing: 20
+            rowSpacing: 8
+            SegmentedControl {
+                model: ["按住说话", "按键切换"]
+                currentIndex: page.toggleMode ? 1 : 0
+                onActivated: function(idx) { page.saveField("voice_trigger", idx === 1 ? "toggle" : "push_to_talk") }
             }
-
-            Item { Layout.fillWidth: true }
-
             DarkSwitch {
+                visible: page.toggleMode
                 text: "焦点未变化时自动提交"
                 checked: page.config.voice_auto_commit === true
                 onToggled: page.saveField("voice_auto_commit", checked)

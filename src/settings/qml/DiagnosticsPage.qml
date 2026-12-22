@@ -4,145 +4,142 @@ import QtQuick.Layouts 1.15
 
 PageScroll {
     id: page
-    required property var diagData
-    required property string rawDiagnostics
-    required property bool serviceConnected
-    property bool showRawJson: false
-    signal notifyToast(string message)
+    readonly property var diag: settings.diagnostics
+    readonly property bool running: settings.connected && diag.fcitx_running !== false
+    property bool showLocal: false
 
     pageTitle: "诊断"
-    pageSubtitle: "查看后台服务、Fcitx5 接入、词库与本地数据路径，支持一键复制排障信息"
+    pageSubtitle: settings.connected ? "复制的摘要只包含版本、显示平台和状态，不含路径、设备名和输入内容。"
+                                     : "请先在「概览」中重新连接后台服务。"
+    onVisibleChanged: {
+        if (!visible) showLocal = false
+        else if (settings.connected && !settings.refreshing) settings.refresh()
+    }
 
     pageHeaderRight: [
         DarkButton {
-            text: "复制诊断信息"
-            onClicked: {
-                clipboardHelper.text = page.prettyDiagnostics
-                clipboardHelper.selectAll()
-                clipboardHelper.copy()
-                page.notifyToast("已复制格式化诊断信息到剪贴板")
-            }
+            text: "复制诊断摘要"
+            enabled: settings.connected
+            onClicked: settings.copyDiagnostics()
         },
         DarkButton {
-            text: "刷新"
+            text: settings.refreshing ? "检查中…" : "刷新"
+            enabled: !settings.refreshing
             variant: "primary"
             onClicked: settings.refresh()
         }
     ]
 
-    readonly property string prettyDiagnostics: {
-        if (!rawDiagnostics) return "{}"
-        try {
-            return JSON.stringify(JSON.parse(rawDiagnostics), null, 2)
-        } catch (e) {
-            return rawDiagnostics
-        }
-    }
+    component CheckRow: RowLayout {
+        id: row
+        required property string label
+        required property string value
+        property string tone: "normal"
 
-    TextEdit {
-        id: clipboardHelper
-        visible: false
-    }
-
-    component CheckRow: Rectangle {
-        property string label: ""
-        property string value: ""
-        property string tone: "neutral" // "ok" | "warn" | "error" | "neutral"
         Layout.fillWidth: true
-        implicitHeight: 40
-        radius: 8
-        color: "#141923"
-        border.color: "#232c3d"
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 14
-            spacing: 12
-
-            Text {
-                Layout.preferredWidth: 150
-                text: label
-                color: "#9aa7be"
-                font.pixelSize: 13
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: value
-                color: tone === "error" ? "#ff9fa4" : (tone === "warn" ? "#f5cf86" : (tone === "ok" ? "#7ee0b0" : "#eef2fa"))
-                font.pixelSize: 13
-                elide: Text.ElideMiddle
-            }
+        spacing: 12
+        Text {
+            Layout.preferredWidth: page.narrow ? 108 : 156
+            text: row.label
+            font.pixelSize: 13
+            color: "#a3b4cf"
+            wrapMode: Text.Wrap
+        }
+        Text {
+            Layout.fillWidth: true
+            text: row.value
+            textFormat: Text.PlainText
+            font.pixelSize: 13
+            color: row.tone === "error" ? "#ffadb7" : (row.tone === "warn" ? "#f5ce83"
+                  : (row.tone === "ok" ? "#75dfb0" : "#eef4ff"))
+            wrapMode: Text.Wrap
         }
     }
 
     SectionCard {
-        title: "系统健康检查"
+        title: "输入环境"
 
         CheckRow {
-            label: "后台服务进程"
-            value: page.serviceConnected ? ("运行中（PID " + (page.diagData.service_pid || "-") + "）") : "未连接"
-            tone: page.serviceConnected ? "ok" : "error"
+            label: "设置版本"
+            value: "Modern IME " + Qt.application.version + "   ·   " + Qt.platform.pluginName
         }
         CheckRow {
-            label: "Fcitx5 插件注册"
-            value: !page.serviceConnected ? "未知" : (page.diagData.fcitx_registers_modernime ? "已注册 modernime" : "未检测到注册")
-            tone: !page.serviceConnected ? "error" : (page.diagData.fcitx_registers_modernime ? "ok" : "error")
+            label: "本地服务"
+            value: settings.connected ? ("运行中" + (page.diag.version ? "   ·   v" + page.diag.version : ""))
+                  : (settings.refreshing ? "正在连接…" : "未连接")
+            tone: settings.connected ? "ok" : (settings.refreshing ? "normal" : "error")
         }
         CheckRow {
-            label: "Fcitx5 输入法组"
-            value: !page.serviceConnected ? "未知" : (page.diagData.profile_contains_modernime ? "已包含 Modern IME" : "当前配置缺失 Modern IME")
-            tone: !page.serviceConnected ? "error" : (page.diagData.profile_contains_modernime ? "ok" : "warn")
+            visible: settings.connected
+            label: "Fcitx5 插件"
+            value: !page.running ? "Fcitx5 未运行" : (page.diag.fcitx_registers_modernime ? "已加载" : "未加载，请在 Fcitx5 配置中检查附加组件")
+            tone: page.running && page.diag.fcitx_registers_modernime ? "ok" : "warn"
         }
         CheckRow {
-            label: "个人词库状态"
-            value: !page.serviceConnected ? "未知" : (page.diagData.lexicon_healthy ? "正常" : ("异常：" + (page.diagData.lexicon_error || "无法读取")))
-            tone: !page.serviceConnected ? "error" : (page.diagData.lexicon_healthy ? "ok" : "error")
+            visible: page.running
+            label: "当前输入法组"
+            value: page.diag.fcitx_group_available === false ? "无法读取当前分组"
+                  : (page.diag.profile_contains_modernime ? "已包含 Modern IME" : "尚未添加，请在「概览」中启用")
+            tone: page.diag.profile_contains_modernime ? "ok" : "warn"
         }
         CheckRow {
-            label: "离线语音模型"
-            value: !page.serviceConnected ? "未知" : (page.diagData.selected_model_available ? ("已就绪 · " + (page.diagData.model_id || "")) : "未下载模型")
-            tone: !page.serviceConnected ? "error" : (page.diagData.selected_model_available ? "ok" : "warn")
+            visible: page.running && page.diag.profile_contains_modernime === true && page.diag.fcitx_active !== undefined
+            label: "检查时的输入法"
+            value: page.diag.fcitx_active ? "正在使用 Modern IME" : "其他输入法或键盘布局"
         }
         CheckRow {
-            label: "麦克风状态"
-            value: !page.serviceConnected ? "未知"
-                 : (page.diagData.selected_microphone_available
-                    ? ("在线 · " + (page.diagData.selected_microphone || ""))
-                    : (page.diagData.selected_microphone ? ("当前离线 · " + page.diagData.selected_microphone) : "尚未选择麦克风"))
-            tone: !page.serviceConnected ? "error" : (page.diagData.selected_microphone_available ? "ok" : "warn")
+            label: "设置文件"
+            visible: settings.connected && page.diag.config_healthy !== undefined
+            value: page.diag.config_healthy ? "可用" :
+                   "config.json 已被修改、无法读取或版本不兼容。已保留原文件并暂停写入。请先备份，核对权限、内容和版本，修复后重启本地服务。"
+            tone: page.diag.config_healthy ? "ok" : "error"
+        }
+        CheckRow {
+            visible: settings.connected
+            label: "个人词库"
+            value: page.diag.lexicon_healthy ? "可用" : "词库异常，请先保留原文件并检查下方详细信息。"
+            tone: page.diag.lexicon_healthy ? "ok" : "error"
         }
     }
 
     SectionCard {
-        title: "本地数据目录"
-
-        CheckRow { label: "配置目录"; value: page.diagData.config_path || "-" }
-        CheckRow { label: "数据与词库目录"; value: page.diagData.data_path || "-" }
-        CheckRow { label: "运行日志目录"; value: page.diagData.state_path || "-" }
+        visible: settings.connected
+        title: "离线听写"
+        subtitle: "听写需要模型和麦克风。未配置时仍可正常使用键盘输入。"
+        CheckRow {
+            label: "识别模型"
+            value: page.diag.selected_model_available ? "所选模型已安装" : "所选模型不可用"
+        }
+        CheckRow {
+            label: "麦克风"
+            value: !page.diag.selected_microphone ? "未选择" : (page.diag.selected_microphone_available ? "在线" : "所选设备离线")
+        }
+        CheckRow {
+            label: "语音进程"
+            value: page.diag.voice_worker_running ? "运行中" : "未运行"
+        }
     }
 
     SectionCard {
-        title: "原始诊断信息（JSON）"
-        subtitle: "提交问题反馈时可点击右上角「复制诊断信息」附在 Issue 中"
-
+        visible: settings.connected
+        title: "本地详细信息"
+        subtitle: "包含个人路径和设备标识。仅供本机排查，请勿将完整内容或截图公开。"
         headerRight: [
             DarkButton {
-                text: page.showRawJson ? "收起 JSON" : "展开 JSON"
-                variant: "ghost"
-                implicitHeight: 30
-                onClicked: page.showRawJson = !page.showRawJson
+                text: page.showLocal ? "收起" : "查看详情"
+                onClicked: page.showLocal = !page.showLocal
             }
         ]
 
         TextArea {
-            visible: page.showRawJson
+            visible: page.showLocal
             Layout.fillWidth: true
-            Layout.preferredHeight: 260
             readOnly: true
-            text: page.prettyDiagnostics
-            color: "#c8d5eb"
+            selectByMouse: true
+            text: page.showLocal ? JSON.stringify(page.diag, null, 2) : ""
+            textFormat: TextEdit.PlainText
+            Accessible.name: "本地详细诊断信息"
+            color: "#d0ddf4"
             selectionColor: "#355a9c"
             selectedTextColor: "#ffffff"
             font.family: "monospace"

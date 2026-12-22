@@ -17,7 +17,9 @@ Rectangle {
 
     ColumnLayout {
         id: cardLayout
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
         anchors.margins: 15
         spacing: 12
 
@@ -34,7 +36,7 @@ Rectangle {
                     Layout.fillWidth: true
                     text: card.title
                     color: "#eef2fa"
-                    font.pixelSize: 15
+                    font.pixelSize: 16
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -42,7 +44,7 @@ Rectangle {
                     visible: card.subtitle.length > 0
                     Layout.fillWidth: true
                     text: card.subtitle
-                    color: "#8f9eb8"
+                    color: "#a2b1cc"
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
                 }

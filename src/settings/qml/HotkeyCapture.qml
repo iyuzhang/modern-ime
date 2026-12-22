@@ -1,0 +1,106 @@
+import QtQuick 2.15
+import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
+import "KeyNames.js" as KeyNames
+
+Popup {
+    id: popup
+    property string title: ""
+    property string field: ""
+    property string message: ""
+
+    function start(action) {
+        title = action.title
+        field = action.field
+        message = ""
+        open()
+    }
+
+    function record(event) {
+        event.accepted = true
+        if (settings.saving) return
+        if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) {
+            close()
+            return
+        }
+        const binding = KeyNames.capture(event)
+        if (binding === null) return
+        if (!binding) {
+            message = "这个按键暂不支持，请换一个组合键。"
+            return
+        }
+        const globalKeys = ["mode_toggle_hotkey", "punctuation_toggle_hotkey", "traditional_toggle_hotkey", "voice_hotkey"]
+        const modifier = event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
+        if (globalKeys.indexOf(field) >= 0 && !modifier && event.key >= Qt.Key_Space && event.key <= Qt.Key_AsciiTilde) {
+            message = "为避免打字时误触，请搭配 Ctrl、Alt 或 Super 使用。"
+            return
+        }
+        if (field === "mode_toggle_hotkey" && binding.indexOf("+") === -1) {
+            message = "切换临时中文需要搭配 Ctrl、Shift、Alt 或 Super。"
+            return
+        }
+        const update = {}
+        update[field] = binding
+        settings.saveConfig(update)
+    }
+
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(440, parent ? parent.width - 36 : 440)
+    padding: 22
+    modal: true
+    focus: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    onOpened: prompt.forceActiveFocus()
+
+    Overlay.modal: Rectangle { color: "#a600050e" }
+
+    Connections {
+        target: settings
+        enabled: popup.visible
+        function onConfigSaved(success) {
+            if (success) popup.close()
+            else popup.message = "未能保存，请检查快捷键冲突或配置文件权限。"
+        }
+    }
+
+    background: Rectangle {
+        radius: 14
+        color: "#1b2230"
+        border.color: "#425375"
+    }
+
+    contentItem: ColumnLayout {
+        id: prompt
+        spacing: 14
+        Keys.onPressed: function(event) { popup.record(event) }
+
+        Text {
+            Layout.fillWidth: true
+            text: popup.title
+            color: "#f2f6ff"
+            font.pixelSize: 18
+            font.weight: Font.DemiBold
+        }
+        Text {
+            Layout.fillWidth: true
+            text: "直接按下新组合键即可保存。按 Esc 取消录入。"
+            color: "#c4d1e9"
+            font.pixelSize: 14
+            wrapMode: Text.Wrap
+        }
+        Text {
+            visible: popup.message.length > 0
+            Layout.fillWidth: true
+            text: popup.message
+            color: "#ffa3ad"
+            font.pixelSize: 13
+            wrapMode: Text.Wrap
+        }
+        DarkButton {
+            Layout.alignment: Qt.AlignRight
+            text: "取消录入"
+            onClicked: popup.close()
+        }
+    }
+}

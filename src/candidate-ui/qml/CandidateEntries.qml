@@ -7,6 +7,7 @@ Flickable {
     required property color selTopColor
     required property color selBottomColor
     required property color mutedColor
+    required property color preeditColor
     required property color candidateColor
     required property color selectedColor
     required property color badgeTextColor
@@ -164,10 +165,14 @@ Flickable {
                                    + (inlineHint.visible ? inlineHint.implicitWidth + 6 : 0)
                     height: Math.max(root.candidateRowHeight, labels.implicitHeight + 10)
                     radius: 9
+                    Accessible.role: voice ? Accessible.StaticText : Accessible.ListItem
+                    Accessible.name: (voice ? "" : modelData.number + " ") + modelData.text
+                    Accessible.description: modelData.annotation
+                    Accessible.selected: selected
                     color: !selected && pointer.containsMouse
                            ? root.highlight(root.isDarkTheme ? 0.16 : 0.12)
                            : "transparent"
-                    Behavior on color { ColorAnimation { duration: 75 } }
+                    Behavior on color { enabled: root.motionEnabled; ColorAnimation { duration: 75 } }
 
                     // Staggered spring "pop-out" entrance via transforms so layout/contentY stay deterministic.
                     transform: [
@@ -185,7 +190,7 @@ Flickable {
                     ]
 
                     Component.onCompleted: {
-                        if (root.motionEnabled) {
+                        if (!entry.voice && root.motionEnabled) {
                             entryPopAnim.start()
                         }
                     }
@@ -253,7 +258,7 @@ Flickable {
                                 radius: 5
                                 anchors.verticalCenter: candidateLabel.verticalCenter
                                 color: entry.selected ? root.accentColor : root.highlight(root.isDarkTheme ? 0.14 : 0.10)
-                                Behavior on color { ColorAnimation { duration: 100 } }
+                                Behavior on color { enabled: root.motionEnabled; ColorAnimation { duration: 100 } }
 
                                 scale: entry.selected && root.popMode ? 1.05 : 1.0
                                 Behavior on scale {
@@ -265,9 +270,9 @@ Flickable {
                                     id: numberLabel
                                     anchors.centerIn: parent
                                     text: modelData.number
-                                    color: entry.selected ? root.badgeTextColor : root.mutedColor
-                                    font.pixelSize: Math.max(10, controller.fontSize - 3)
-                                    font.bold: entry.selected
+                                    color: entry.selected ? root.badgeTextColor : root.preeditColor
+                                    font.pixelSize: Math.max(11, controller.fontSize - 3)
+                                    font.weight: entry.selected ? Font.Bold : Font.DemiBold
                                 }
                             }
 
@@ -279,7 +284,8 @@ Flickable {
                                 text: modelData.text
                                 color: entry.selected ? root.selectedColor : root.candidateColor
                                 font.pixelSize: controller.fontSize + 1
-                                font.weight: entry.selected ? Font.DemiBold : Font.Normal
+                                font.family: modelData.emoji ? emojiFontFamily : Qt.application.font.family
+                                font.weight: entry.selected && !modelData.emoji ? Font.DemiBold : Font.Normal
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
                                 maximumLineCount: entry.voice ? 8 : 2

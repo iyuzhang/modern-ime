@@ -10,6 +10,7 @@ ComboBox {
         leftPadding: 12
         rightPadding: 28
         text: control.displayText
+        textFormat: Text.PlainText
         color: control.enabled ? "#eef2fa" : "#6c7a93"
         font.pixelSize: 13
         elide: Text.ElideRight
@@ -37,6 +38,7 @@ ComboBox {
         highlighted: control.highlightedIndex === index
         contentItem: Text {
             text: control.textRole ? (modelData[control.textRole] !== undefined ? modelData[control.textRole] : modelData) : modelData
+            textFormat: Text.PlainText
             color: parent.highlighted ? "#ffffff" : "#dde5f4"
             font.pixelSize: 13
             elide: Text.ElideRight

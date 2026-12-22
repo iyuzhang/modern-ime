@@ -1,300 +1,256 @@
 #include "settings/settings_controller.h"
 
-#include "contracts/xdg.h"
+#include "contracts/contracts.h"
 
-#include <QCoreApplication>
-#include <QDBusInterface>
-#include <QDBusReply>
-#include <QFile>
+#include <QClipboard>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusServiceWatcher>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSaveFile>
-#include <QStandardPaths>
+#include <QTimer>
 
 namespace modernime {
 namespace {
 
-QDBusInterface service() {
-    return {QStringLiteral("org.modernime.Service1"),
-            QStringLiteral("/org/modernime/Service1"),
-            QStringLiteral("org.modernime.Service1")};
+const auto serviceName = QStringLiteral("org.modernime.Service1");
+const auto servicePath = QStringLiteral("/org/modernime/Service1");
+const auto fcitxName = QStringLiteral("org.fcitx.Fcitx5");
+const auto fcitxController = QStringLiteral("org.fcitx.Fcitx.Controller1");
+
+QVariantMap parseSnapshot(const QVariant &reply) {
+    const auto object = QJsonDocument::fromJson(reply.toString().toUtf8()).object();
+    if (object.value(QStringLiteral("protocol_version")).toInt() != static_cast<int>(kProtocolVersion)) return {};
+    return object.toVariantMap();
 }
 
-QString backupFilePath() {
-    const auto paths = xdgPaths();
-    ensureXdgDirectories(paths);
-    return QString::fromStdString((paths.data / "lexicon-backup.json").string());
+QDBusMessage fcitxCall(const QString &method) {
+    auto message = QDBusMessage::createMethodCall(fcitxName, QStringLiteral("/controller"), fcitxController, method);
+    message.setAutoStartService(false);
+    return message;
 }
 
 } // namespace
 
 SettingsController::SettingsController(QObject *parent) : QObject(parent) {
-    voice_model_installer_.setProcessChannelMode(QProcess::MergedChannels);
-    connect(&voice_model_installer_, &QProcess::readyReadStandardOutput, this, [this] {
-        const auto output = QString::fromUtf8(voice_model_installer_.readAllStandardOutput()).trimmed();
-        if (!output.isEmpty()) {
-            const auto lines = output.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-            voice_model_install_status_ = lines.isEmpty() ? output : lines.constLast().trimmed();
-            emit voiceModelInstallChanged();
-        }
-    });
-    connect(&voice_model_installer_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
-        voice_model_install_status_ = QStringLiteral("无法启动语音模型安装程序：%1").arg(voice_model_installer_.errorString());
-        emit voiceModelInstallChanged();
-    });
-    connect(&voice_model_installer_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
-            [this](int exitCode, QProcess::ExitStatus exitStatus) {
-                const bool success = exitStatus == QProcess::NormalExit && exitCode == 0;
-                voice_model_install_status_ = success
-                    ? QStringLiteral("语音模型安装完成，可以选择本地语音模型了。")
-                    : QStringLiteral("语音模型安装失败（退出码 %1），请检查网络连接后重试。").arg(exitCode);
-                refresh();
-                emit voiceModelInstallChanged();
-                emit notification(voice_model_install_status_);
-            });
-    dict_installer_.setProcessChannelMode(QProcess::MergedChannels);
-    connect(&dict_installer_, &QProcess::readyReadStandardOutput, this, [this] {
-        const auto output = QString::fromUtf8(dict_installer_.readAllStandardOutput()).trimmed();
-        if (!output.isEmpty()) {
-            const auto lines = output.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-            dict_install_status_ = lines.isEmpty() ? output : lines.constLast().trimmed();
-            emit dictInstallChanged();
-        }
-    });
-    connect(&dict_installer_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
-        dict_install_status_ = QStringLiteral("无法启动词库安装程序：%1").arg(dict_installer_.errorString());
-        emit dictInstallChanged();
-    });
-    connect(&dict_installer_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
-            [this](int exitCode, QProcess::ExitStatus exitStatus) {
-                const bool success = exitStatus == QProcess::NormalExit && exitCode == 0;
-                if (success) {
-                    service().call(QStringLiteral("ReloadDictionaries"));
-                    dict_install_status_ = QStringLiteral("扩展词库安装完成，输入引擎已热重载生效。");
-                } else {
-                    dict_install_status_ = QStringLiteral("词库安装失败（退出码 %1），请检查网络连接后重试。").arg(exitCode);
-                }
-                refresh();
-                emit dictInstallChanged();
-                emit notification(dict_install_status_);
-            });
+    configureInstaller(voice_installer_, true);
+    configureInstaller(dict_installer_, false);
+    watchServices();
     refresh();
 }
 
-QString SettingsController::configJson() const { return config_json_; }
-QString SettingsController::diagnostics() const { return diagnostics_; }
-QVariantList SettingsController::lexemes() const { return lexemes_; }
+SettingsController::~SettingsController() {
+    for (auto *process : {&voice_installer_.process, &dict_installer_.process}) {
+        process->disconnect(this);
+        if (process->state() == QProcess::NotRunning) continue;
+        process->terminate();
+        if (!process->waitForFinished(3'000)) {
+            process->kill();
+            process->waitForFinished(1'000);
+        }
+    }
+}
+
+QVariantMap SettingsController::config() const { return config_; }
+QVariantMap SettingsController::diagnostics() const { return diagnostics_; }
+bool SettingsController::connected() const { return !config_.isEmpty() && !diagnostics_.isEmpty(); }
+bool SettingsController::refreshing() const { return refreshing_; }
+bool SettingsController::saving() const { return saving_; }
 QVariantList SettingsController::microphones() const { return microphones_; }
 QVariantList SettingsController::voiceModels() const { return voice_models_; }
-QVariantList SettingsController::dictionaries() const { return dictionaries_; }
-QString SettingsController::userDictDir() const { return user_dict_dir_; }
-bool SettingsController::voiceModelInstallRunning() const { return voice_model_installer_.state() != QProcess::NotRunning; }
-QString SettingsController::voiceModelInstallStatus() const { return voice_model_install_status_; }
-bool SettingsController::dictInstallRunning() const { return dict_installer_.state() != QProcess::NotRunning; }
-QString SettingsController::dictInstallStatus() const { return dict_install_status_; }
 
 void SettingsController::refresh() {
-    auto api = service();
-    const auto config = api.call(QStringLiteral("GetConfig"));
-    const auto diagnostics = api.call(QStringLiteral("Diagnostics"));
-    const auto lexemes = api.call(QStringLiteral("ListLexemes"), lexeme_query_);
-    const auto microphones = api.call(QStringLiteral("ListMicrophones"));
-    const auto voiceModels = api.call(QStringLiteral("ListVoiceModels"));
-    const auto dicts = api.call(QStringLiteral("ListDictionaries"));
-
-    if (config.type() == QDBusMessage::ReplyMessage) config_json_ = config.arguments().at(0).toString();
-    if (diagnostics.type() == QDBusMessage::ReplyMessage) diagnostics_ = diagnostics.arguments().at(0).toString();
-
-    lexemes_.clear();
-    if (lexemes.type() == QDBusMessage::ReplyMessage) {
-        const auto object = QJsonDocument::fromJson(lexemes.arguments().at(0).toString().toUtf8()).object();
-        for (const auto value : object.value(QStringLiteral("entries")).toArray()) {
-            lexemes_.push_back(value.toObject().toVariantMap());
+    const auto id = ++refresh_request_;
+    refreshing_ = true;
+    emit statusChanged();
+    request(QStringLiteral("GetConfig"), {}, [this, id](const QVariant &reply) {
+        if (id != refresh_request_) return;
+        const auto snapshot = parseSnapshot(reply);
+        if (!snapshot.contains(QStringLiteral("input_mode"))) return disconnectService();
+        if (snapshot != config_) {
+            config_ = snapshot;
+            emit configChanged();
         }
-    }
+        refreshDiagnostics(id, 2);
+    });
+}
 
+void SettingsController::refreshVoice() {
+    if (!connected()) return;
+    request(QStringLiteral("ListMicrophones"), {}, [this](const QVariant &reply) {
+        microphones_ = QJsonDocument::fromJson(reply.toString().toUtf8()).array().toVariantList();
+        emit voiceChanged();
+    });
+    request(QStringLiteral("ListVoiceModels"), {}, [this](const QVariant &reply) {
+        voice_models_ = QJsonDocument::fromJson(reply.toString().toUtf8()).array().toVariantList();
+        emit voiceChanged();
+    });
+}
+
+void SettingsController::saveConfig(const QVariantMap &updates) {
+    auto next = config_;
+    next.insert(updates);
+    const auto payload = QJsonDocument::fromVariant(next).toJson(QJsonDocument::Compact);
+    submit(QStringLiteral("UpdateConfig"), {QString::fromUtf8(payload)}, [this](const QVariant &reply) {
+        const bool ok = reply.toBool();
+        if (!ok) emit configChanged();
+        if (reply.isValid() && (!ok || !diagnostics_.value(QStringLiteral("config_healthy"), true).toBool())) refresh();
+        emit configSaved(ok);
+        if (!reply.isValid()) return;
+        emit notification(ok ? QStringLiteral("设置已保存")
+                             : QStringLiteral("未保存，已请求刷新。请核对最新设置、快捷键冲突和写入权限。"), !ok);
+    });
+}
+
+void SettingsController::repairFcitx() {
+    submit(QStringLiteral("RepairFcitx"), {}, [this](const QVariant &reply) {
+        if (!reply.isValid()) return;
+        const bool ok = reply.toBool();
+        emit notification(ok ? QStringLiteral("已加入当前输入法组。现在可以切换并试打。")
+                             : QStringLiteral("启用失败。请在「诊断」检查 Fcitx5 和当前输入法组。"), !ok);
+        refresh();
+    });
+}
+
+void SettingsController::switchForTyping() {
+    if (!connected() || !QGuiApplication::focusWindow() ||
+        !diagnostics_.value(QStringLiteral("profile_contains_modernime")).toBool()) return;
+    auto bus = QDBusConnection::sessionBus();
+    auto message = fcitxCall(QStringLiteral("SetCurrentIM"));
+    message << QStringLiteral("modernime");
+    bus.send(message);
+    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(fcitxCall(QStringLiteral("CurrentInputMethod")), 2'000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        if (watcher->reply().arguments().value(0).toString() != QStringLiteral("modernime")) {
+            emit notification(QStringLiteral("未能自动切换，请在 Fcitx5 菜单中选择 Modern 输入法。"), true);
+        }
+        refresh();
+    });
+}
+
+void SettingsController::copyDiagnostics() {
+    if (!connected()) return;
+    QJsonObject report{{QStringLiteral("settings_version"), QGuiApplication::applicationVersion()},
+                       {QStringLiteral("qt_version"), QString::fromLatin1(qVersion())},
+                       {QStringLiteral("platform"), QGuiApplication::platformName()},
+                       {QStringLiteral("protocol_version"), static_cast<int>(kProtocolVersion)}};
+    // Include only known booleans so future fields cannot expose user or device data.
+    for (const auto *name : {"fcitx_running", "fcitx_registers_modernime", "fcitx_group_available",
+                             "profile_contains_modernime", "fcitx_active", "config_healthy", "lexicon_healthy",
+                             "voice_worker_running", "selected_microphone_available", "selected_model_available"}) {
+        const auto key = QString::fromLatin1(name);
+        const auto value = diagnostics_.value(key);
+        if (value.typeId() == QMetaType::Bool) report.insert(key, value.toBool());
+    }
+    QGuiApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(report).toJson()));
+    emit notification(QStringLiteral("已复制诊断摘要，不含路径、设备名或输入内容。"));
+}
+
+void SettingsController::watchServices() {
+    auto bus = QDBusConnection::sessionBus();
+    auto *watcher = new QDBusServiceWatcher(serviceName, bus, QDBusServiceWatcher::WatchForOwnerChange, this);
+    watcher->addWatchedService(fcitxName);
+    connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
+            [this](const QString &name, const QString &oldOwner, const QString &newOwner) {
+                if (name == fcitxName) return onFcitxChanged();
+                if (!oldOwner.isEmpty()) disconnectService();
+                if (!newOwner.isEmpty() && !refreshing_) refresh();
+            });
+    bus.connect(serviceName, servicePath, serviceName, QStringLiteral("ConfigChanged"),
+                this, SLOT(syncConfig(qulonglong,QString)));
+    bus.connect(serviceName, servicePath, serviceName, QStringLiteral("LexiconChanged"),
+                this, SLOT(onLexiconChanged()));
+    bus.connect(serviceName, servicePath, serviceName, QStringLiteral("DictionariesChanged"),
+                this, SLOT(refreshDictionaries()));
+    bus.connect(fcitxName, QStringLiteral("/controller"), fcitxController, QStringLiteral("InputMethodGroupsChanged"),
+                this, SLOT(onFcitxChanged()));
+}
+
+void SettingsController::disconnectService() {
+    ++connection_epoch_;
+    refreshing_ = false;
+    config_.clear();
+    diagnostics_.clear();
+    lexemes_.clear();
     microphones_.clear();
-    if (microphones.type() == QDBusMessage::ReplyMessage) {
-        for (const auto value : QJsonDocument::fromJson(microphones.arguments().at(0).toString().toUtf8()).array()) {
-            microphones_.push_back(value.toObject().toVariantMap());
-        }
-    }
-
     voice_models_.clear();
-    if (voiceModels.type() == QDBusMessage::ReplyMessage) {
-        for (const auto value : QJsonDocument::fromJson(voiceModels.arguments().at(0).toString().toUtf8()).array()) {
-            voice_models_.push_back(value.toObject().toVariantMap());
-        }
-    }
-
     dictionaries_.clear();
-    user_dict_dir_ = QString::fromStdString((xdgPaths().data / "dicts").string());
-    if (dicts.type() == QDBusMessage::ReplyMessage) {
-        const auto object = QJsonDocument::fromJson(dicts.arguments().at(0).toString().toUtf8()).object();
-        if (object.contains(QStringLiteral("user_dict_dir"))) {
-            user_dict_dir_ = object.value(QStringLiteral("user_dict_dir")).toString();
+    user_dict_dir_.clear();
+    if (saving_) {
+        saving_ = false;
+        emit savingChanged();
+        emit notification(QStringLiteral("服务已断开，请重新连接后核对修改是否生效。"), true);
+    }
+    emit statusChanged();
+    emit configChanged();
+    emit lexemesChanged();
+    emit voiceChanged();
+    emit dictionariesChanged();
+}
+
+void SettingsController::refreshDiagnostics(quint64 requestId, int retries) {
+    if (requestId != refresh_request_ || !refreshing_) return;
+    request(QStringLiteral("Diagnostics"), {}, [this, requestId, retries](const QVariant &reply) {
+        if (requestId != refresh_request_) return;
+        const auto snapshot = parseSnapshot(reply);
+        if (!snapshot.contains(QStringLiteral("fcitx_registers_modernime"))) return disconnectService();
+        // Allow Fcitx to finish loading its add-ons after it acquires the bus name.
+        if (retries > 0 && snapshot.value(QStringLiteral("fcitx_running")).toBool() &&
+            !snapshot.value(QStringLiteral("fcitx_group_available"), true).toBool()) {
+            QTimer::singleShot(500, this, [this, requestId, retries] { refreshDiagnostics(requestId, retries - 1); });
+            return;
         }
-        for (const auto value : object.value(QStringLiteral("dictionaries")).toArray()) {
-            dictionaries_.push_back(value.toObject().toVariantMap());
+        diagnostics_ = snapshot;
+        refreshing_ = false;
+        emit statusChanged();
+    });
+}
+
+void SettingsController::syncConfig(qulonglong, const QString &serialized) {
+    if (!connected()) return;
+    const auto snapshot = parseSnapshot(serialized);
+    if (!snapshot.contains(QStringLiteral("input_mode"))) return;
+    const bool voiceSelectionChanged = snapshot.value(QStringLiteral("microphone")) != config_.value(QStringLiteral("microphone")) ||
+                              snapshot.value(QStringLiteral("model_id")) != config_.value(QStringLiteral("model_id"));
+    config_ = snapshot;
+    emit configChanged();
+    if (voiceSelectionChanged) refresh();
+}
+
+void SettingsController::onFcitxChanged() {
+    if (connected()) QTimer::singleShot(100, this, [this] { if (connected()) refresh(); });
+}
+
+void SettingsController::request(const QString &method, const QVariantList &args, Completion done, int timeout) {
+    auto message = QDBusMessage::createMethodCall(serviceName, servicePath, serviceName, method);
+    message.setArguments(args);
+    const auto epoch = connection_epoch_;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, timeout), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, epoch, done = std::move(done)] {
+        watcher->deleteLater();
+        if (epoch != connection_epoch_) return;
+        const auto reply = watcher->reply();
+        done(reply.type() == QDBusMessage::ReplyMessage ? reply.arguments().value(0) : QVariant{});
+    });
+}
+
+void SettingsController::submit(const QString &method, const QVariantList &args, Completion done) {
+    if (!connected() || saving_) return;
+    saving_ = true;
+    emit savingChanged();
+    request(method, args, [this, done = std::move(done)](const QVariant &reply) {
+        saving_ = false;
+        emit savingChanged();
+        if (!reply.isValid()) {
+            emit notification(QStringLiteral("服务没有响应，请刷新后核对修改是否生效。"), true);
+            refresh();
         }
-    }
-    emit changed();
-}
-
-void SettingsController::searchLexemes(const QString &query) {
-    lexeme_query_ = query.trimmed();
-    auto api = service();
-    const auto lexemes = api.call(QStringLiteral("ListLexemes"), lexeme_query_);
-    lexemes_.clear();
-    if (lexemes.type() == QDBusMessage::ReplyMessage) {
-        const auto object = QJsonDocument::fromJson(lexemes.arguments().at(0).toString().toUtf8()).object();
-        for (const auto value : object.value(QStringLiteral("entries")).toArray()) {
-            lexemes_.push_back(value.toObject().toVariantMap());
-        }
-    }
-    emit changed();
-}
-
-bool SettingsController::saveConfig(const QString &serialized) {
-    auto api = service();
-    const auto reply = api.call(QStringLiteral("UpdateConfig"), serialized);
-    const bool result = reply.type() == QDBusMessage::ReplyMessage && reply.arguments().at(0).toBool();
-    if (result) {
-        refresh();
-        emit notification(QStringLiteral("设置已保存，输入引擎已重载"));
-    } else {
-        emit notification(QStringLiteral("未保存：服务不可用，或快捷键无效/重复"));
-    }
-    return result;
-}
-
-bool SettingsController::addLexeme(const QString &reading, const QString &output, bool pinned) {
-    const auto input = QJsonDocument(QJsonObject{{QStringLiteral("reading"), reading},
-                                                 {QStringLiteral("output"), output},
-                                                 {QStringLiteral("pinned"), pinned},
-                                                 {QStringLiteral("kind"), QStringLiteral("manual")}})
-                           .toJson(QJsonDocument::Compact);
-    auto reply = service().call(QStringLiteral("UpsertLexeme"), QString::fromUtf8(input));
-    const bool result = reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().at(0).toString().isEmpty();
-    if (result) refresh();
-    return result;
-}
-
-bool SettingsController::deleteLexeme(qlonglong id) {
-    auto reply = service().call(QStringLiteral("DeleteLexeme"), id);
-    const bool result = reply.type() == QDBusMessage::ReplyMessage && reply.arguments().at(0).toBool();
-    if (result) refresh();
-    return result;
-}
-
-bool SettingsController::clearLearned() {
-    auto reply = service().call(QStringLiteral("ClearLearned"));
-    const bool result = reply.type() == QDBusMessage::ReplyMessage && reply.arguments().at(0).toBool();
-    if (result) refresh();
-    return result;
-}
-
-QString SettingsController::exportLexicon() {
-    auto reply = service().call(QStringLiteral("ExportLexicon"));
-    return reply.type() == QDBusMessage::ReplyMessage ? reply.arguments().at(0).toString() : QString{};
-}
-
-bool SettingsController::importLexicon(const QString &serialized) {
-    auto reply = service().call(QStringLiteral("ImportLexicon"), serialized);
-    const bool result = reply.type() == QDBusMessage::ReplyMessage && reply.arguments().at(0).toBool();
-    if (result) refresh();
-    return result;
-}
-
-bool SettingsController::exportLexiconToBackup() {
-    const auto payload = exportLexicon();
-    if (payload.isEmpty()) {
-        emit notification(QStringLiteral("导出失败：无法读取个人词库"));
-        return false;
-    }
-    const auto path = backupFilePath();
-    QSaveFile file(path);
-    const auto bytes = payload.toUtf8();
-    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
-        emit notification(QStringLiteral("导出失败：无法写入备份文件"));
-        return false;
-    }
-    emit notification(QStringLiteral("已导出个人词库到 %1").arg(path));
-    return true;
-}
-
-bool SettingsController::importLexiconFromBackup() {
-    const auto path = backupFilePath();
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        emit notification(QStringLiteral("导入失败：未找到 %1").arg(path));
-        return false;
-    }
-    const bool ok = importLexicon(QString::fromUtf8(file.readAll()));
-    emit notification(ok ? QStringLiteral("已从 %1 导入词库").arg(path)
-                         : QStringLiteral("导入失败：备份文件格式无效"));
-    return ok;
-}
-
-bool SettingsController::repairFcitx() {
-    auto reply = service().call(QStringLiteral("RepairFcitx"));
-    const bool result = reply.type() == QDBusMessage::ReplyMessage && reply.arguments().at(0).toBool();
-    emit notification(result ? QStringLiteral("已将 Modern IME 加回当前 Fcitx 组")
-                             : QStringLiteral("修复失败；请在诊断页查看状态"));
-    return result;
-}
-
-bool SettingsController::installVoiceModel() {
-    if (voice_model_installer_.state() != QProcess::NotRunning) return false;
-    const auto installer = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
-                                                  QStringLiteral("modern-ime/install-voice-model.sh"),
-                                                  QStandardPaths::LocateFile);
-    if (installer.isEmpty()) {
-        voice_model_install_status_ = QStringLiteral("未找到语音模型安装程序，请重新安装 Modern IME。");
-        emit voiceModelInstallChanged();
-        return false;
-    }
-    voice_model_install_status_ = QStringLiteral("正在准备下载离线语音运行时和模型…");
-    emit voiceModelInstallChanged();
-    voice_model_installer_.start(installer, {});
-    return true;
-}
-
-bool SettingsController::installDictionary(const QString &packId) {
-    if (dict_installer_.state() != QProcess::NotRunning) return false;
-    const auto installer = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
-                                                  QStringLiteral("modern-ime/install-dictionary.sh"),
-                                                  QStandardPaths::LocateFile);
-    if (installer.isEmpty()) {
-        dict_install_status_ = QStringLiteral("未找到词库安装程序，请重新安装 Modern IME。");
-        emit dictInstallChanged();
-        return false;
-    }
-    dict_install_status_ = QStringLiteral("正在准备下载并校验开源扩展词库 (%1)…").arg(packId);
-    emit dictInstallChanged();
-    dict_installer_.start(installer, {packId});
-    return true;
-}
-
-bool SettingsController::deleteDictionary(const QString &name) {
-    auto reply = service().call(QStringLiteral("DeleteDictionary"), name);
-    const bool result = reply.type() == QDBusMessage::ReplyMessage && reply.arguments().at(0).toBool();
-    if (result) {
-        refresh();
-        emit notification(QStringLiteral("已移除扩展词库 %1，引擎已热重载").arg(name));
-    }
-    return result;
-}
-
-bool SettingsController::reloadDictionaries() {
-    auto reply = service().call(QStringLiteral("ReloadDictionaries"));
-    const bool result = reply.type() == QDBusMessage::ReplyMessage && reply.arguments().at(0).toBool();
-    if (result) {
-        refresh();
-        emit notification(QStringLiteral("已重新扫描并热重载所有扩展词库"));
-    }
-    return result;
+        done(reply);
+    }, 15'000);
 }
 
 } // namespace modernime

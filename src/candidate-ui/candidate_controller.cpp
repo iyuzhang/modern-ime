@@ -1,13 +1,19 @@
 #include "candidate-ui/candidate_controller.h"
 #include "candidate-ui/candidate_geometry.h"
+#include "contracts/xdg.h"
+#include <QFile>
 #include <QDBusConnection>
-#include <QDBusInterface>
+#include <QDBusServiceWatcher>
 #include <QDBusMessage>
 #include <QGuiApplication>
 #include <QFontMetrics>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QScreen>
+
+#include <algorithm>
+#include <cmath>
+
 namespace modernime {
 namespace {
 constexpr int kMascotTopInset = 66;
@@ -32,6 +38,11 @@ CandidateController::CandidateController(QObject *parent) : QObject(parent) {
     bus.connect(QStringLiteral("org.modernime.Service1"), QStringLiteral("/org/modernime/Service1"),
                 QStringLiteral("org.modernime.Service1"), QStringLiteral("ConfigChanged"), this,
                 SLOT(ApplyConfig(qulonglong,QString)));
+    auto *watcher = new QDBusServiceWatcher(QStringLiteral("org.modernime.Service1"), bus,
+                                           QDBusServiceWatcher::WatchForUnregistration, this);
+    connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this, [this] {
+        if (voiceActive()) HideSession(QString::fromStdString(voice_.session_id));
+    });
     loadAppearance();
     error_timer_.setSingleShot(true);
     error_timer_.setInterval(6'000);
@@ -55,14 +66,25 @@ QString CandidateController::displayPreedit() const {
     }
     return QString::fromUtf8(source);
 }
-QString CandidateController::mode() const { if (voice_.state == VoiceState::Starting) return QStringLiteral("↻ 正在连接麦克风"); if (voice_.state == VoiceState::Listening) return QStringLiteral("● 聆听中"); if (voice_.state == VoiceState::Finalizing) return QStringLiteral("⌛ 识别中"); if (voice_.state == VoiceState::Review) return QStringLiteral("✓ 识别完成"); if (voice_.state == VoiceState::Error) return QStringLiteral("! 语音错误"); return QString::fromUtf8(snapshot_.mode); }
+QString CandidateController::mode() const {
+    switch (voice_.state) {
+    case VoiceState::Starting: return QStringLiteral("↻ 正在连接麦克风");
+    case VoiceState::Listening: return QStringLiteral("聆听中");
+    case VoiceState::Finalizing: return QStringLiteral("正在整理");
+    case VoiceState::Review: return QStringLiteral("识别完成");
+    case VoiceState::Error: return QStringLiteral("! 语音错误");
+    default: return QString::fromStdString(snapshot_.mode);
+    }
+}
+
 QVariantList CandidateController::candidates() const {
     QVariantList result;
     const bool showingVoice = voice_.state == VoiceState::Starting || voice_.state == VoiceState::Listening || voice_.state == VoiceState::Finalizing || voice_.state == VoiceState::Review || voice_.state == VoiceState::Error;
     std::vector<Candidate> voiceItems;
     const auto *items = &snapshot_.candidates;
     if (showingVoice) {
-        const auto text = voice_.text.empty() ? (voice_.state == VoiceState::Error ? voiceErrorText().toUtf8().toStdString() : "…") : voice_.text;
+        const auto text = voice_.text.empty() ? (voice_.state == VoiceState::Error ? voiceErrorText().toStdString() :
+                                                listening() ? "请说话…" : "…") : voice_.text;
         const auto annotation = voice_.state == VoiceState::Review ? "Enter 提交  Esc 取消" : voice_.state == VoiceState::Error ? voiceErrorHint().toUtf8().toStdString() : "Esc 取消";
         voiceItems.push_back({text, annotation, false, false});
         items = &voiceItems;
@@ -72,9 +94,15 @@ QVariantList CandidateController::candidates() const {
         const bool showTag = showingVoice || candidate.literal || candidate.pinned ||
                              (!candidate.annotation.empty() && candidate.annotation != "拼音" &&
                               candidate.annotation != "个人词库" && candidate.annotation != "表情");
+        const auto text = QString::fromStdString(candidate.text);
+        const bool pictograph = candidate.annotation == "表情" ||
+                                (text.size() >= 2 && text.front().isHighSurrogate() && text.at(1).isLowSurrogate() &&
+                                 QChar::surrogateToUcs4(text.front(), text.at(1)) >= 0x1F000 &&
+                                 QChar::surrogateToUcs4(text.front(), text.at(1)) <= 0x1FAFF);
         result.push_back(QVariantMap{
             {QStringLiteral("number"), index++ + 1},
-            {QStringLiteral("text"), QString::fromUtf8(candidate.text)},
+            {QStringLiteral("text"), text},
+            {QStringLiteral("emoji"), pictograph},
             {QStringLiteral("annotation"), showTag ? QString::fromUtf8(candidate.annotation) : QString{}},
             {QStringLiteral("pinned"), candidate.pinned},
         });
@@ -92,6 +120,11 @@ QString CandidateController::actionToken() const {
 bool CandidateController::previousPageAvailable() const { return !actionToken().isEmpty() && snapshot_.page > 1; }
 bool CandidateController::nextPageAvailable() const { return !actionToken().isEmpty() && snapshot_.page < snapshot_.pages; }
 bool CandidateController::voiceActive() const { return voice_.state != VoiceState::Idle; }
+bool CandidateController::listening() const { return voice_.state == VoiceState::Listening; }
+qreal CandidateController::voiceLevel() const {
+    if (!listening() || !std::isfinite(voice_.level) || voice_.level <= 0) return 0;
+    return std::clamp(std::sqrt(static_cast<qreal>(voice_.level)) * 2.5, 0.0, 1.0);
+}
 
 void CandidateController::selectCandidate(int index, const QString &token) {
     if (index < 0 || static_cast<size_t>(index) >= snapshot_.candidates.size()) return;
@@ -122,6 +155,7 @@ int CandidateController::windowWidth() const {
     return area.isEmpty() ? preferredWidth : std::min(preferredWidth, area.width());
 }
 int CandidateController::preferredWindowWidth() const {
+    if (voiceActive()) return hasMascot(appearance_.theme) ? 560 : 440;
     if (vertical()) return 420;
     const auto textWidth = [](const QString &text, int pixelSize, bool bold = false) {
         QFont font;
@@ -198,17 +232,9 @@ QPoint CandidateController::placeWindow(const QSize &size) {
 }
 
 void CandidateController::loadAppearance() {
-    auto request = QDBusMessage::createMethodCall(QStringLiteral("org.modernime.Service1"),
-                                                   QStringLiteral("/org/modernime/Service1"),
-                                                   QStringLiteral("org.modernime.Service1"),
-                                                   QStringLiteral("GetConfig"));
-    // The service owns the candidate UI lifecycle. If startup ordering is
-    // temporarily inverted, do not make the UI activate a second service;
-    // ConfigChanged will apply the appearance once the owner is available.
-    request.setAutoStartService(false);
-    const auto reply = QDBusConnection::sessionBus().call(request);
-    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().empty()) return;
-    if (const auto config = parseConfigSnapshot(reply.arguments().front().toString().toUtf8().toStdString())) appearance_ = *config;
+    QFile file(QString::fromStdString((xdgPaths().config / "config.json").string()));
+    if (!file.open(QIODevice::ReadOnly)) return;
+    if (const auto config = parseConfigSnapshot(file.readAll().toStdString())) appearance_ = *config;
 }
 
 void CandidateController::ApplyConfig(qulonglong, const QString &serialized) {
@@ -238,7 +264,10 @@ QString CandidateController::voiceErrorHint() const {
     switch (voice_.error.value_or(ErrorCode::InvalidRequest)) {
     case ErrorCode::AudioDeviceMissing: return QStringLiteral("检查麦克风；蓝牙需切到 HFP/HSP");
     case ErrorCode::AudioStreamSilent: return QStringLiteral("蓝牙连接假在线；重连耳机或改用内置麦克风");
-    case ErrorCode::EmptySpeech: return QStringLiteral("靠近麦克风说话；蓝牙请保持 HFP/HSP 通话模式");
+    case ErrorCode::EmptySpeech: return QStringLiteral("靠近麦克风说话，或检查输入音量");
+    case ErrorCode::ModelMissing:
+    case ErrorCode::ModelCorrupt:
+    case ErrorCode::ModelLoadFailed: return QStringLiteral("在设置的「语音」页重新下载并校验模型");
     case ErrorCode::RecognizerNoResult: return QStringLiteral("短词或专名可加入个人词库后重试");
     default: return QStringLiteral("Esc 关闭");
     }
@@ -312,7 +341,9 @@ void CandidateController::ShowVoiceEvent(const QString &serialized) {
     if (QString::fromUtf8(value->session_id) == hidden_voice_session_) return;
     const bool changedVisually = voice_.state != value->state || voice_.text != value->text || voice_.error != value->error;
     const bool wasVisible = visible_;
+    const auto level = voiceLevel();
     voice_ = *value;
+    if (voiceLevel() != level) emit voiceLevelChanged();
     if (voice_.state == VoiceState::Error) error_timer_.start(); else error_timer_.stop();
     visible_ = snapshot_.visible || voice_.state != VoiceState::Idle;
     if (changedVisually) emit candidatesChanged();
@@ -321,7 +352,9 @@ void CandidateController::ShowVoiceEvent(const QString &serialized) {
 QString CandidateController::Status() const {
     QJsonObject value;
     value.insert(QStringLiteral("visible"), visible_);
-    value.insert(QStringLiteral("preedit"), preedit());
+    if (qEnvironmentVariableIntValue("MODERN_IME_TEST_UI_STATUS") == 1) {
+        value.insert(QStringLiteral("preedit"), preedit());
+    }
     value.insert(QStringLiteral("candidate_count"), candidates().size());
     value.insert(QStringLiteral("selected"), selected());
     value.insert(QStringLiteral("page"), snapshot_.page);
