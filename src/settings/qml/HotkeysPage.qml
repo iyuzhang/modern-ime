@@ -10,7 +10,7 @@ PageScroll {
     onVisibleChanged: if (!visible) { capture.close(); confirmation.close() }
 
     pageTitle: qsTr("快捷键")
-    pageSubtitle: qsTr("选择一个按键来更改绑定，按 Esc 取消录入。")
+    pageSubtitle: qsTr("如果快捷键与编辑器冲突，可以更改或停用简繁、标点和语音快捷键。")
 
     pageHeaderRight: [
         DarkButton {
@@ -65,7 +65,8 @@ PageScroll {
                 delegate: Rectangle {
                     readonly property var binding: page.hotkeyItems[index]
                     readonly property bool recording: page.recording && capture.field === binding.field
-                    readonly property string currentVal: page.config[binding.field] || binding.fallback
+                    readonly property string currentVal: typeof page.config[binding.field] === "string"
+                                                         ? page.config[binding.field] : binding.fallback
                     readonly property bool modified: currentVal !== binding.fallback
 
                     Layout.fillWidth: true
@@ -126,7 +127,8 @@ PageScroll {
                             Accessible.description: bindingHint.text
                             implicitHeight: 32
                             variant: recording ? "primary" : "secondary"
-                            text: recording ? qsTr("请按下新组合键…") : KeyNames.format(currentVal)
+                            text: recording ? qsTr("请按下新组合键…")
+                                            : (currentVal ? KeyNames.format(currentVal) : qsTr("已停用"))
                             onClicked: capture.start(binding)
                         }
                     }

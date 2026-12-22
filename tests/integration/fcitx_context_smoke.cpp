@@ -53,8 +53,15 @@ void FcitxContextClient::checkNativePanel() {
     key(FcitxKey_Escape);
     await([&] { return candidates_.empty(); }, "Native panel stayed visible");
 
-    require(key(FcitxKey_F8), "Voice hotkey leaked to the application");
+    const auto voiceKey = [&](KeyState state, bool release) {
+        return context("ProcessKeyEvent", {uint(FcitxKey_F8), 74u, static_cast<uint>(state), release, ++time_}).toBool();
+    };
+    require(voiceKey(KeyState::NoState, false), "Voice hotkey leaked to the application");
     await([&] { return auxUp_.contains("麦克风") && auxUp_.contains("未找到"); }, "Missing native microphone error");
+    require(voiceKey(KeyState::Repeat, false), "Repeated voice hotkey leaked to the application");
+    require(voiceKey(KeyState::NoState, true), "Voice release leaked to the application");
+    QCoreApplication::processEvents();
+    require(auxUp_.contains("麦克风"), "Key repeat dismissed the microphone error");
     require(clientPreedit_.isEmpty() && committed_.isEmpty(), "Voice feedback reached the document");
     type("nihao");
     await([&] { return !candidates_.empty() && !auxUp_.contains("麦克风"); }, "Voice feedback hid a new composition");
@@ -122,6 +129,17 @@ void FcitxContextClient::checkComposition() {
 
 void FcitxContextClient::checkFocusAndModeChanges() {
     config_.traditional_chinese = false;
+    config_.voice_hotkey.clear();
+    config_.traditional_toggle_hotkey.clear();
+    config_.punctuation_toggle_hotkey.clear();
+    configure();
+    require(!key(FcitxKey_F, KeyState::Ctrl_Shift), "Disabled shortcut intercepted editor search");
+    require(!key(FcitxKey_period, KeyState::Ctrl), "Disabled shortcut intercepted quick fixes");
+    require(!key(FcitxKey_F8), "Disabled shortcut intercepted problem navigation");
+    const ConfigSnapshot defaults;
+    config_.voice_hotkey = defaults.voice_hotkey;
+    config_.traditional_toggle_hotkey = defaults.traditional_toggle_hotkey;
+    config_.punctuation_toggle_hotkey = defaults.punctuation_toggle_hotkey;
     configure();
     type("nihao");
     context("FocusOut");

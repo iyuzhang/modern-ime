@@ -304,6 +304,11 @@ void ModernEngine::reloadConfig() {
     instance_->inputContextManager().foreach([this, &previous](fcitx::InputContext *context) {
         auto *current = state(context);
         if (!config_.learn_from_input) current->discardPendingCommit();
+        if (previous.voice_hotkey != config_.voice_hotkey || previous.voice_trigger != config_.voice_trigger) {
+            current->voice_pressed_key.reset();
+            current->pending_voice_release.reset();
+            cancelVoice(context);
+        }
         if (previous.input_mode != config_.input_mode || !config_.shift_tap_toggle) {
             current->shift_mode_override = false;
         }
@@ -440,8 +445,13 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     auto *current = state(context);
     const auto key = event.key();
     applyConfig(current);
+    // Distinguish a repeat from a virtual keyboard reusing the released keycode for a new symbol.
+    const bool matchesPressedVoiceKey = current->voice_pressed_key &&
+        samePhysicalKey(*current->voice_pressed_key, event.origKey()) &&
+        (!current->pending_voice_release || current->voice_pressed_key->sym() == event.origKey().sym());
     if (!event.isRelease() && !key.isModifier() && current->voice_notice_timeout &&
-        current->voice_notice_timeout->isEnabled()) {
+        current->voice_notice_timeout->isEnabled() && !matchesPressedVoiceKey &&
+        !(isRepeatedKey(event) && matchesHotkey(event, config_.voice_hotkey))) {
         clear(context);
         if (matchesHotkey(event, config_.cancel_hotkey)) {
             event.filterAndAccept();
@@ -479,10 +489,6 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if (handleModeToggles(context, event)) return;
 
     // Handle voice input hotkey (press/release with X11 repeat debounce).
-    // Distinguish a repeat from a virtual keyboard reusing the released keycode for a new symbol.
-    const bool matchesPressedVoiceKey = current->voice_pressed_key &&
-        samePhysicalKey(*current->voice_pressed_key, event.origKey()) &&
-        (!current->pending_voice_release || current->voice_pressed_key->sym() == event.origKey().sym());
     if (!isPrivateInput(context) &&
         (matchesPressedVoiceKey || (!event.isRelease() && matchesHotkey(event, config_.voice_hotkey)))) {
         if (isRepeatedKey(event)) {

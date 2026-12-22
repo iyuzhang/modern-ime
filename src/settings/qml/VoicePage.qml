@@ -154,7 +154,9 @@ PageScroll {
 
     SectionCard {
         title: qsTr("听写快捷键")
-        subtitle: page.toggleMode
+        subtitle: page.config.voice_hotkey === ""
+                  ? qsTr("语音快捷键已停用。请在「快捷键」页重新绑定后再听写。")
+                  : page.toggleMode
                   ? (page.config.voice_auto_commit
                      ? qsTr("按 %1 开始，再按一次结束。识别后自动提交。按 %2 取消。").arg(page.voiceKey).arg(page.cancelKey)
                      : qsTr("按 %1 开始，再按一次结束。识别后按 %2 确认。按 %3 取消。").arg(page.voiceKey).arg(page.commitKey).arg(page.cancelKey))

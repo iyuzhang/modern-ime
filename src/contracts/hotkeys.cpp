@@ -30,6 +30,7 @@ constexpr std::array bindings{
 };
 
 bool safeBinding(const std::string &value, Scope scope) {
+    if (value.empty()) return scope == Scope::Global;
     if (value.size() > 128 || value.find('\0') != std::string::npos) return false;
     const fcitx::Key key(value);
     if (!key.isValid() || key.isModifier() || key.code()) return false;
@@ -61,6 +62,7 @@ bool restoreInvalidHotkeys(ConfigSnapshot &config) {
         bool conflict = false;
         for (const auto &binding : bindings) {
             const Field field = binding.value;
+            if ((config.*field).empty()) continue;
             const auto key = fcitx::Key(config.*field).normalize().toString();
             auto [position, inserted] = seen.emplace(key, field);
             if (inserted) continue;

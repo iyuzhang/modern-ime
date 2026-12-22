@@ -369,10 +369,10 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
         result.mode_toggle_hotkey = ss(object.value(QStringLiteral("mode_toggle_hotkey")).toString());
     }
     if (object.contains(QStringLiteral("punctuation_toggle_hotkey"))) {
-        result.punctuation_toggle_hotkey = ss(object.value(QStringLiteral("punctuation_toggle_hotkey")).toString());
+        result.punctuation_toggle_hotkey = ss(object.value(QStringLiteral("punctuation_toggle_hotkey")).toString(qs(result.punctuation_toggle_hotkey)));
     }
     if (object.contains(QStringLiteral("traditional_toggle_hotkey"))) {
-        result.traditional_toggle_hotkey = ss(object.value(QStringLiteral("traditional_toggle_hotkey")).toString());
+        result.traditional_toggle_hotkey = ss(object.value(QStringLiteral("traditional_toggle_hotkey")).toString(qs(result.traditional_toggle_hotkey)));
     }
     result.insert_spacing = object.value(QStringLiteral("insert_spacing")).toBool(true);
     result.candidate_count = std::clamp(object.value(QStringLiteral("candidate_count")).toInt(7), 3, 9);
@@ -388,7 +388,7 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     }
     result.voice_trigger = parseTrigger(object.value(QStringLiteral("voice_trigger")).toString());
     result.voice_auto_commit = object.value(QStringLiteral("voice_auto_commit")).toBool();
-    if (object.contains(QStringLiteral("voice_hotkey"))) result.voice_hotkey = ss(object.value(QStringLiteral("voice_hotkey")).toString());
+    if (object.contains(QStringLiteral("voice_hotkey"))) result.voice_hotkey = ss(object.value(QStringLiteral("voice_hotkey")).toString(qs(result.voice_hotkey)));
     if (object.contains(QStringLiteral("cancel_hotkey"))) result.cancel_hotkey = ss(object.value(QStringLiteral("cancel_hotkey")).toString());
     if (object.contains(QStringLiteral("commit_raw_hotkey"))) result.commit_raw_hotkey = ss(object.value(QStringLiteral("commit_raw_hotkey")).toString());
     if (object.contains(QStringLiteral("previous_page_hotkey"))) result.previous_page_hotkey = ss(object.value(QStringLiteral("previous_page_hotkey")).toString());

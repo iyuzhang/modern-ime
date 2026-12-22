@@ -324,6 +324,30 @@ TEST_CASE("restoreInvalidHotkeys_keepsNormalKeysAndValidCustomBindings") {
     REQUIRE_FALSE(modernime::restoreInvalidHotkeys(config));
 }
 
+TEST_CASE("restoreInvalidHotkeys_allowsDisablingGlobalActionsWithoutLosingCompositionKeys") {
+    modernime::ConfigSnapshot input;
+    input.voice_hotkey.clear();
+    input.punctuation_toggle_hotkey.clear();
+    input.traditional_toggle_hotkey.clear();
+    auto config = modernime::parseConfigSnapshot(modernime::serialize(input));
+    REQUIRE(config);
+    REQUIRE_FALSE(modernime::restoreInvalidHotkeys(*config));
+    CHECK(config->voice_hotkey.empty());
+    CHECK(config->punctuation_toggle_hotkey.empty());
+    CHECK(config->traditional_toggle_hotkey.empty());
+    config->cancel_hotkey.clear();
+    config->commit_raw_hotkey.clear();
+    config->mode_toggle_hotkey.clear();
+    REQUIRE(modernime::restoreInvalidHotkeys(*config));
+    CHECK(config->cancel_hotkey == "Escape");
+    CHECK(config->commit_raw_hotkey == "Return");
+    CHECK(config->mode_toggle_hotkey == input.mode_toggle_hotkey);
+    CHECK(config->voice_hotkey.empty());
+    auto malformed = modernime::parseConfigSnapshot(R"({"protocol_version":1,"voice_hotkey":false})");
+    REQUIRE(malformed);
+    CHECK(malformed->voice_hotkey == "F8");
+}
+
 TEST_CASE("restoreInvalidHotkeys_resolvesNormalizedConflictsAndCascadingRepairs") {
     modernime::ConfigSnapshot config;
     config.cancel_hotkey = "Control+x";

@@ -86,7 +86,9 @@ PageScroll {
 
     SectionCard {
         title: qsTr("核心输入方式")
-        subtitle: qsTr("智能标点会保留小数点、时间与代码中的半角符号。按 %1 可切换中英文标点。").arg(KeyNames.format(page.config.punctuation_toggle_hotkey))
+        subtitle: page.config.punctuation_toggle_hotkey === ""
+                  ? qsTr("智能标点会保留小数点、时间与代码中的半角符号。切换快捷键已停用。")
+                  : qsTr("智能标点会保留小数点、时间与代码中的半角符号。按 %1 可切换中英文标点。").arg(KeyNames.format(page.config.punctuation_toggle_hotkey))
 
         GridLayout {
             Layout.fillWidth: true
@@ -229,7 +231,9 @@ PageScroll {
             }
             ToggleRow {
                 title: qsTr("繁体中文输出")
-                desc: qsTr("需安装 OpenCC，可按 %1 切换").arg(KeyNames.format(page.config.traditional_toggle_hotkey))
+                desc: page.config.traditional_toggle_hotkey === ""
+                      ? qsTr("使用本机 OpenCC 转换，切换快捷键已停用")
+                      : qsTr("使用本机 OpenCC 转换，可按 %1 切换").arg(KeyNames.format(page.config.traditional_toggle_hotkey))
                 field: "traditional_chinese"
                 defaultOn: false
             }

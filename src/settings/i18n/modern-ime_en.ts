@@ -590,16 +590,20 @@
         <source>为避免打字时误触，请使用 F1 至 F35，或搭配 Ctrl、Alt 或 Super。</source>
         <translation>Use F1 through F35 or include Ctrl, Alt or Super to avoid triggering this shortcut while typing.</translation>
     </message>
+    <message>
+        <source>按下新组合键即可保存。按退格键停用此快捷键，按 Esc 取消。</source>
+        <translation>Press a shortcut to save it, Backspace to disable it, or Esc to cancel.</translation>
+    </message>
+    <message>
+        <source>停用快捷键</source>
+        <translation>Disable shortcut</translation>
+    </message>
 </context>
 <context>
     <name>HotkeysPage</name>
     <message>
         <source>快捷键</source>
         <translation>Shortcuts</translation>
-    </message>
-    <message>
-        <source>选择一个按键来更改绑定，按 Esc 取消录入。</source>
-        <translation>Select a shortcut to change it. Press Esc to cancel.</translation>
     </message>
     <message>
         <source>全部恢复默认</source>
@@ -785,6 +789,14 @@
         <source>旧快捷键可能影响正常输入，已恢复默认值。请核对下方设置。</source>
         <translation>Previous shortcuts could interfere with typing and were reset to their defaults. Review your shortcuts below.</translation>
     </message>
+    <message>
+        <source>如果快捷键与编辑器冲突，可以更改或停用简繁、标点和语音快捷键。</source>
+        <translation>If your editor uses the same shortcuts, you can change or disable the shortcuts for Chinese conversion, punctuation and dictation.</translation>
+    </message>
+    <message>
+        <source>已停用</source>
+        <translation>Disabled</translation>
+    </message>
 </context>
 <context>
     <name>InputPage</name>
@@ -969,10 +981,6 @@
         <translation>Traditional Chinese</translation>
     </message>
     <message>
-        <source>需安装 OpenCC，可按 %1 切换</source>
-        <translation>Requires OpenCC. Press %1 to switch.</translation>
-    </message>
-    <message>
         <source>上屏后显示联想词预测</source>
         <translation>Suggest the next word</translation>
     </message>
@@ -1011,6 +1019,18 @@
     <message>
         <source>X11 强制使用现代悬浮窗</source>
         <translation>Force floating panel on X11</translation>
+    </message>
+    <message>
+        <source>智能标点会保留小数点、时间与代码中的半角符号。切换快捷键已停用。</source>
+        <translation>Smart punctuation keeps decimals, times and code in ASCII. The toggle shortcut is disabled.</translation>
+    </message>
+    <message>
+        <source>使用本机 OpenCC 转换，切换快捷键已停用</source>
+        <translation>Converts locally with OpenCC. The toggle shortcut is disabled.</translation>
+    </message>
+    <message>
+        <source>使用本机 OpenCC 转换，可按 %1 切换</source>
+        <translation>Converts locally with OpenCC. Press %1 to switch.</translation>
     </message>
 </context>
 <context>
@@ -1836,6 +1856,10 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>焦点未变化时自动提交</source>
         <translation>Insert if focus stays in the same field</translation>
+    </message>
+    <message>
+        <source>语音快捷键已停用。请在「快捷键」页重新绑定后再听写。</source>
+        <translation>Dictation shortcut disabled. Assign a key on the Shortcuts page to use dictation.</translation>
     </message>
 </context>
 <context>

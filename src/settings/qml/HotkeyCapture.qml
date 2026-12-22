@@ -10,12 +10,20 @@ ModalPopup {
     property string title: ""
     property string field: ""
     property string message: ""
+    readonly property bool optionalBinding: ["punctuation_toggle_hotkey", "traditional_toggle_hotkey",
+                                              "voice_hotkey"].indexOf(field) >= 0
 
     function start(action) {
         title = action.title
         field = action.field
         message = ""
         open()
+    }
+
+    function saveBinding(key) {
+        const update = {}
+        update[field] = key
+        settings.saveConfig(update)
     }
 
     function record(event) {
@@ -25,18 +33,26 @@ ModalPopup {
             close()
             return
         }
+        if (optionalBinding && event.key === Qt.Key_Backspace && event.modifiers === Qt.NoModifier) {
+            if (!event.isAutoRepeat) saveBinding("")
+            return
+        }
+        if (optionalBinding && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
+                && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            event.accepted = false
+            return
+        }
         const binding = KeyNames.capture(event)
         if (binding === null) return
         if (!binding) {
             message = qsTr("这个按键暂不支持，请换一个组合键。")
             return
         }
-        const globalKeys = ["mode_toggle_hotkey", "punctuation_toggle_hotkey", "traditional_toggle_hotkey", "voice_hotkey"]
         const modifier = event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
         const typingKey = event.key === Qt.Key_Space || (event.key >= Qt.Key_A && event.key <= Qt.Key_Z)
                           || (event.key >= Qt.Key_0 && event.key <= Qt.Key_9)
         const functionKey = event.key >= Qt.Key_F1 && event.key <= Qt.Key_F35
-        if (globalKeys.indexOf(field) >= 0 && !modifier && !functionKey) {
+        if ((optionalBinding || field === "mode_toggle_hotkey") && !modifier && !functionKey) {
             message = qsTr("为避免打字时误触，请使用 F1 至 F35，或搭配 Ctrl、Alt 或 Super。")
             return
         }
@@ -48,9 +64,7 @@ ModalPopup {
             message = qsTr("切换临时中文需要搭配 Ctrl、Shift、Alt 或 Super。")
             return
         }
-        const update = {}
-        update[field] = binding
-        settings.saveConfig(update)
+        saveBinding(binding)
     }
 
     width: Math.min(440, parent ? parent.width - 36 : 440)
@@ -85,7 +99,9 @@ ModalPopup {
             id: help
             Accessible.role: Accessible.StaticText
             Accessible.name: text
-            text: qsTr("直接按下新组合键即可保存。按 Esc 取消录入。")
+            text: popup.optionalBinding
+                  ? qsTr("按下新组合键即可保存。按退格键停用此快捷键，按 Esc 取消。")
+                  : qsTr("直接按下新组合键即可保存。按 Esc 取消录入。")
             color: "#c4d1e9"
             font.pixelSize: 14
             wrapMode: Text.Wrap
@@ -100,10 +116,21 @@ ModalPopup {
             font.pixelSize: 13
             wrapMode: Text.Wrap
         }
-        DarkButton {
-            Layout.alignment: Qt.AlignRight
-            text: qsTr("取消录入")
-            onClicked: popup.close()
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            DarkButton {
+                visible: popup.optionalBinding
+                enabled: !settings.saving
+                variant: "ghost"
+                text: qsTr("停用快捷键")
+                onClicked: popup.saveBinding("")
+            }
+            Item { Layout.fillWidth: true }
+            DarkButton {
+                text: qsTr("取消录入")
+                onClicked: popup.close()
+            }
         }
     }
 }

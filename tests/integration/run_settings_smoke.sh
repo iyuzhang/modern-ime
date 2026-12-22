@@ -178,5 +178,9 @@ keys a shift+a space ctrl+shift+f
 sleep 0.2
 keys ctrl+shift+k
 wait_for '"voice_hotkey":"Control+Shift+K"' service GetConfig
+keys alt+6 Tab Tab Tab Tab space BackSpace
+wait_for '"traditional_toggle_hotkey":""' service GetConfig
+keys alt+6 Tab Tab Tab Tab space
+wait_for '"traditional_toggle_hotkey":"Control+Shift+F"' service GetConfig
 if grep -q 'qrc:/qml/' "$root/settings.log"; then exit 1; fi
 printf 'Verified scaled settings, first use, trial typing, dictionary keyboard navigation, redaction, backup, failed-save recovery and shortcut capture.\n'
