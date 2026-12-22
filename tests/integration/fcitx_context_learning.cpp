@@ -6,6 +6,8 @@
 #include <sqlite3.h>
 
 #include <memory>
+#include <stdexcept>
+#include <string>
 
 namespace modernime::test {
 
@@ -17,10 +19,17 @@ int preferenceCount() {
     const auto rc = sqlite3_open_v2(path.c_str(), &db, SQLITE_OPEN_READONLY, nullptr);
     const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> handle(db, sqlite3_close);
     require(rc == SQLITE_OK, "Could not open the test profile");
+    require(sqlite3_busy_timeout(db, 1000) == SQLITE_OK, "Could not configure the test profile reader");
+    const auto check = [db](int result, int expected, const char *operation) {
+        if (result == expected) return;
+        throw std::runtime_error(std::string(operation) + " (SQLite " +
+                                 std::to_string(sqlite3_extended_errcode(db)) + "): " + sqlite3_errmsg(db));
+    };
     sqlite3_stmt *query = nullptr;
     const auto prepared = sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM input_preference WHERE scope=''", -1, &query, nullptr);
     const std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(query, sqlite3_finalize);
-    require(prepared == SQLITE_OK && sqlite3_step(query) == SQLITE_ROW, "Could not read preference count");
+    check(prepared, SQLITE_OK, "Could not prepare preference count");
+    check(sqlite3_step(query), SQLITE_ROW, "Could not read preference count");
     return sqlite3_column_int(query, 0);
 }
 
