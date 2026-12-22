@@ -37,6 +37,27 @@ void FcitxContextClient::checkDigitRouting() {
     expectCommit("qt6");
     key(FcitxKey_space);
 
+    for (const auto *prefix : {"arm", "aarch", "sqlite"}) {
+        type(prefix);
+        await([&] { return clientPreedit_ == prefix && auxUp_.contains("数字直输"); },
+              qPrintable(QString("Missing direct digit hint for %1").arg(prefix)));
+        const bool sqlite = std::string_view(prefix) == "sqlite";
+        key(sqlite ? FcitxKey_3 : FcitxKey_6);
+        expectSingleCommit(QString::fromLatin1(prefix) + (sqlite ? "3" : "6"));
+        direct(sqlite ? " " : "4 ");
+    }
+    type("v2r");
+    expectSingleCommit("v2r");
+    direct("ay ");
+    type("v2");
+    key(FcitxKey_Return);
+    expectSingleCommit("v2");
+    type("md");
+    await([&] { return candidates_.size() >= 5 && candidates_[4].first.startsWith('5'); },
+          "Common Chinese initials lost digit selection");
+    const auto fifth = candidates_[4].second;
+    key(FcitxKey_5);
+    expectCommit(fifth);
     checkCandidateRefresh();
 
     for (const auto navigation : {FcitxKey_Right, FcitxKey_Page_Down, FcitxKey_equal, FcitxKey_Tab, FcitxKey_Home}) {

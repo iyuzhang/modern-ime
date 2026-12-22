@@ -292,7 +292,9 @@ const std::unordered_map<std::string_view, std::vector<std::string_view>> &emoji
 bool SpecialInputResolver::isVModeInput(std::string_view input) {
     if (input.size() < 2 || input.front() != 'v') return false;
     const unsigned char second = static_cast<unsigned char>(input[1]);
-    return std::isdigit(second) != 0 || second == '(';
+    if (!std::isdigit(second) && second != '(') return false;
+    // Let identifiers such as v2ray leave the numeric expression as soon as a letter is typed.
+    return input.find_first_not_of("0123456789+-*/.()", 2) == std::string_view::npos;
 }
 
 std::vector<Candidate> SpecialInputResolver::resolveVMode(std::string_view input) {

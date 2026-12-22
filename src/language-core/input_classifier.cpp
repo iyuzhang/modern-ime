@@ -147,9 +147,18 @@ bool InputClassifier::hasLearnedChinesePreference(std::string_view input, const 
     return learned.has_value() && !*learned;
 }
 
-bool InputClassifier::shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const {
+bool InputClassifier::shouldAppendDigit(std::string_view input, const InputContextFeatures &features,
+                                        bool shuangpin) const {
     if (features.mode != InputMode::Auto || input.empty()) return false;
     if (features.code_context || hasDeveloperStructure(input)) return true;
+    const bool architecture = input == "aarch" || input == "arm";
+    if (architecture || input == "md" || input == "amd" || input == "sqlite") {
+        if (features.terminal || input == "sqlite" || (architecture && !shuangpin)) {
+            return !hasLearnedChinesePreference(input, features);
+        }
+        // Require explicit English intent for common initials and ambiguous Shuangpin readings.
+        return learnedLiteralPreference(input, features, PreferenceRule::RepeatedLiteral).value_or(false);
+    }
     static constexpr std::string_view kVersionedPrefixes[]{
         "css", "ecma", "es", "gpt", "html", "http", "https", "ipv", "llama", "node",
         "npm", "python", "qt", "sha", "tls", "utf", "vue",

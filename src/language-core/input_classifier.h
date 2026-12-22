@@ -56,7 +56,7 @@ public:
     bool hasLearnedChinesePreference(std::string_view input, const InputContextFeatures &features) const;
 
     // Reports whether a digit should be appended to the token instead of selecting a candidate.
-    bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const;
+    bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features, bool shuangpin) const;
 
     // Reports whether input is a recognized developer word or shell command.
     static bool isDeveloperWord(std::string_view input);

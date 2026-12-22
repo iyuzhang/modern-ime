@@ -73,6 +73,26 @@ bool lexemeBetter(const Lexeme &left, const Lexeme &right, int64_t now) {
     return left.output < right.output;
 }
 
+void retainTechnicalAlternatives(PinyinDecodeResult &decoded, std::string_view raw, const PinyinEngine &engine) {
+    // Protect abbreviations, including zero-initial syllables such as the "a" in "app".
+    if (raw.find_first_of("aeiouv") == std::string_view::npos || decoded.sentences.empty()) return;
+    const auto &top = decoded.sentences.front();
+    if (!top.full_pinyin.empty() && engine.isCleanPinyinMatch(raw, top.text, top.full_pinyin)) return;
+
+    // Keep the leading phrase if a complete dictionary word also supports this reading.
+    const bool hasWord = std::ranges::any_of(decoded.sentences, [&](const Candidate &item) {
+        return item.source == CandidateSource::Pinyin && item.consumed_input == raw.size() &&
+               item.word_segments.size() == 1 && isAllHan(item.text);
+    });
+    std::erase_if(decoded.sentences, [&](const Candidate &item) {
+        if (item.source != CandidateSource::Pinyin) return false;
+        if (item.consumed_input != raw.size() || !isAllHan(item.text)) return true;
+        return item.word_segments.size() != 1 && !(hasWord && item.text == decoded.top_sentence);
+    });
+    decoded.prefixes.clear();
+    decoded.top_sentence = decoded.sentences.empty() ? std::string(raw) : decoded.sentences.front().text;
+}
+
 void appendLeadingPrefixes(const std::vector<Candidate> &prefixes, std::string_view sentence, const auto &append) {
     // A prefix scored in isolation may disagree with the best complete sentence.
     // Keep both a matching word and a single-character correction within reach.
@@ -388,7 +408,9 @@ DigitAction LanguageCore::digitAction(std::string_view input, const InputContext
             return DigitAction::AppendExpression;
         }
     }
-    if (!classifier_.shouldAppendDigit(input, features)) return DigitAction::Select;
+    if (!enable_quick_expressions_ && input == "v" && !isShuangpin() && features.mode == InputMode::Auto &&
+        (recommended ? recommended->literal : !hasPromotedUserLexeme(input))) return DigitAction::AppendLiteral;
+    if (!classifier_.shouldAppendDigit(input, features, isShuangpin())) return DigitAction::Select;
     if (!recommended && hasPromotedUserLexeme(input)) return DigitAction::Select;
     if (!features.terminal && !features.code_context && (!recommended || !recommended->literal) &&
         isCompleteShuangpinSyllable(input)) return DigitAction::Select;
@@ -456,6 +478,11 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
 
     // Decode pinyin first so user lexicon entries inherit full_pinyin and word_segments.
     const bool pinyinEligible = pinyin_ && pinyin_->ready() && pinyin_->acceptsInput(raw);
+    const bool technicalMatch = pinyinEligible && features.mode == InputMode::Auto && !singleCharOnly &&
+                                !isShuangpin() && ((preferLiteral && InputClassifier::isDeveloperWord(raw)) ||
+                                                   (enable_english_completion_ && english_.hasBuiltinMatch(raw))) &&
+                                !InputClassifier::hasCompletePinyinReading(raw);
+    bool pinyinMatchedSentence = false;
     PinyinDecodeResult decoded;
     std::unordered_map<std::string, const Candidate *> decodedByText;
     if (pinyinEligible) {
@@ -464,6 +491,11 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
             !features.terminal && !features.email && !features.url && !features.code_context &&
             !user_lexicon_index_.contains(normRaw)) {
             pinyin_->recoverIncompleteSentence(raw, decoded, kLeadingSentenceCandidates);
+        }
+        pinyinMatchedSentence = !decoded.sentences.empty();
+        if (technicalMatch && !user_lexicon_index_.contains(normRaw) &&
+            !classifier_.hasLearnedChinesePreference(raw, features)) {
+            retainTechnicalAlternatives(decoded, raw, *pinyin_);
         }
         response.syllable_boundaries = std::move(decoded.syllable_boundaries);
         if (!decoded.top_sentence.empty()) {
@@ -523,21 +555,18 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     for (auto &curated : matchedUser.curated) append(std::move(curated));
     for (auto &promoted : matchedUser.promoted_learned) append(std::move(promoted));
 
-    const bool pinyinMatchedSentence = pinyinEligible && !decoded.sentences.empty();
     if (pinyinEligible) {
         const bool strongEnglishMatch = !preferLiteral && features.mode == InputMode::Auto &&
                                         enable_english_completion_ && !singleCharOnly &&
-                                        (features.subcommands.contains(raw) ||
-                                         (!isShuangpin() && english_.hasBuiltinMatch(raw) &&
-                                          !InputClassifier::hasCompletePinyinReading(raw))) &&
+                                        (features.subcommands.contains(raw) || technicalMatch) &&
                                         !hasPromotedUserLexeme(raw) &&
                                         !classifier_.hasLearnedChinesePreference(raw, features);
 
         if (!preferLiteral && features.mode == InputMode::Auto && includeLiteral &&
-            (decoded.sentences.empty() || strongEnglishMatch)) {
+            (!pinyinMatchedSentence || strongEnglishMatch)) {
             preferLiteral = true;
             append({raw, features.terminal ? "终端原文" : "原文", false, true, raw.size(), {}, {}, raw, CandidateSource::Literal});
-            appendEnglishCompletions(4, decoded.sentences.empty() ? Vocabulary::All : Vocabulary::Builtin);
+            appendEnglishCompletions(4, pinyinMatchedSentence ? Vocabulary::Builtin : Vocabulary::All);
         }
 
         if (singleCharOnly) {
