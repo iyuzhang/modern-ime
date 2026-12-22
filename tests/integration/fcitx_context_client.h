@@ -111,6 +111,7 @@ private:
     void checkComposition();
     void checkInlinePreedit();
     void checkSmartPairs();
+    void checkDirectPairEdits();
     void checkFocusAndModeChanges();
     void checkMixedCommands();
     void direct(std::string_view text);

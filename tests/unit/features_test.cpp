@@ -85,9 +85,12 @@ TEST_CASE("punctuationEngine_pairsSmartDelimitersAcrossLanguageChanges") {
     auto ascii = neutral;
     ascii.after_ascii_word = true;
     CHECK(engine.map('(', chinese) == "（");
+    CHECK(engine.hasOpenPair());
     CHECK(engine.map('"', neutral) == "“");
     CHECK(engine.map('"', ascii) == "”");
+    CHECK(engine.hasOpenPair());
     CHECK(engine.map(')', ascii) == "）");
+    CHECK_FALSE(engine.hasOpenPair());
     CHECK(engine.map('(', ascii) == "(");
     CHECK(engine.map('"', neutral) == "\"");
     CHECK(engine.map('"', chinese) == "\"");

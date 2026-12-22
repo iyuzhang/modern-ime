@@ -245,6 +245,7 @@ if(BUILD_TESTING)
         tests/integration/fcitx_context_client.h
         tests/integration/fcitx_context_learning.cpp
         tests/integration/fcitx_context_passthrough.cpp
+        tests/integration/fcitx_context_punctuation.cpp
         tests/integration/fcitx_context_smoke.cpp)
     target_link_libraries(modern-ime-fcitx-context-smoke PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Fcitx5::Utils SQLite::SQLite3)
     modern_ime_target_defaults(modern-ime-fcitx-context-smoke)

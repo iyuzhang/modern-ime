@@ -19,6 +19,10 @@ constexpr auto kContinuationTimeout = std::chrono::milliseconds(500);
 constexpr std::string_view kCodeSymbols = "._-/@:+#>=\\";
 constexpr std::string_view kUrlSymbols = "?&=%~!$'()*,;[]";
 
+bool isPairEdit(char ch) {
+    return (ch >= '0' && ch <= '9') || std::string_view(" .,:").find(ch) != std::string_view::npos;
+}
+
 bool isTokenByte(char ch, bool url) {
     return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
            kCodeSymbols.find(ch) != std::string_view::npos ||
@@ -44,6 +48,12 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     }
     if (surrounding.cursor() <= start.cursor) return false;
     const auto length = surrounding.cursor() - start.cursor;
+    // Check both offsets before inspecting only the token, even in a large document.
+    const std::string_view text = surrounding.text();
+    if (text.size() != start.byte_offset + length + start.following_bytes) return false;
+    auto suffix = text.substr(start.byte_offset, length);
+    if (!token.length) return length == 1 && isPairEdit(suffix.front());
+
     // Allow just the first direct keystroke to overlap an unacknowledged
     // CommitString. Reject a move back into already confirmed text.
     const bool delayed = length != token.length;
@@ -51,10 +61,6 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
         return false;
     }
 
-    // Check both offsets before inspecting only the token, even in a large document.
-    const std::string_view text = surrounding.text();
-    if (text.size() != start.byte_offset + length + start.following_bytes) return false;
-    auto suffix = text.substr(start.byte_offset, length);
     if (token.colon && suffix[std::min(token.colon, length) - 1] != ':') return false;
     if (token.isUrl() && suffix.substr(token.colon, 2) != "//") return false;
     const bool variable = suffix.starts_with('$');
@@ -107,17 +113,13 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
 void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyEvent &event) {
     auto *current = state(context);
     const auto key = event.key();
-    if (key.digitSelection() >= 0) {
-        // Keep decimal punctuation without forcing code mode in text such as "3个".
-        current->last_commit_was_digit = true;
-        current->last_commit_was_ascii_word = false;
-        return;
-    }
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
-    if (text.size() == 1 && std::ispunct(static_cast<unsigned char>(text.front()))) {
+    const bool punctuation = text.size() == 1 && std::ispunct(static_cast<unsigned char>(text.front()));
+    const bool pairEdit = current->punctuation.hasOpenPair() && text.size() == 1 && isPairEdit(text.front());
+    const auto position = punctuation || pairEdit ? caretPosition(context) : std::nullopt;
+    if (punctuation) {
         const char ch = text.front();
         const bool automatic = effectiveInputMode(current) == InputMode::Auto;
-        const auto position = caretPosition(context);
         const auto previous = characterBeforeCursor(context, position);
         const bool prefix = automatic && !isHanChar(previous) &&
                             std::string_view("/-@$").find(ch) != std::string_view::npos;
@@ -133,8 +135,11 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
             beginLiteral(context, text, position ? position : caretPosition(context, kMaxLiteralScanBytes));
         }
     }
+    // Some clients reset on every direct digit or space. Keep just the caret
+    // for this edit, with no literal bytes, so that "3个" still accepts pinyin.
+    if (pairEdit && !current->literal.length) current->literal.start = position;
     current->last_commit_was_ascii_word = false;
-    current->last_commit_was_digit = false;
+    current->last_commit_was_digit = key.digitSelection() >= 0;
 }
 
 bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event,
@@ -158,7 +163,10 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
          (!token.length && key.check(FcitxKey_BackSpace)))) {
         current->punctuation.resetPairs();
     }
-    if (!token.length) return false;
+    if (!token.length) {
+        token.start.reset();
+        return false;
+    }
 
     if (!token.start) {
         if (auto caret = caretPosition(context); caret && caret->cursor >= token.length) {

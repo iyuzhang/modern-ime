@@ -29,6 +29,9 @@ public:
     // Discards unmatched delimiters after a focus change or an external edit.
     void resetPairs();
 
+    // Reports whether a smart quote or parenthesis is waiting for its closing key.
+    bool hasOpenPair() const { return depth_ != 0; }
+
     // Reports whether the given character has a Chinese punctuation mapping.
     static bool isMappable(char ascii);
 
