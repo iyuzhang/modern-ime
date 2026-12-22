@@ -27,9 +27,8 @@ std::string joinFullPinyin(const std::vector<CompositionState::SelectedSegment> 
     return result;
 }
 
-std::string withContextSpacing(fcitx::InputContext *context, std::string text, bool enabled) {
-    if (!enabled || text.empty()) return text;
-    const auto previous = characterBeforeCursor(context);
+std::string withContextSpacing(uint32_t previous, std::string text) {
+    if (text.empty()) return text;
     const auto first = fcitx::utf8::getChar(text);
     const bool previousAsciiWord = previous < 128 && std::isalnum(static_cast<unsigned char>(previous));
     const bool firstAsciiWord = first < 128 && std::isalnum(static_cast<unsigned char>(first));
@@ -204,10 +203,12 @@ void ModernEngine::update(fcitx::InputContext *context, bool allowAutoCommit) {
 
     if (allowAutoCommit && current->selected_text.empty() &&
         language_.shouldAutoCommitLiteral(current->buffer, features, current->candidates)) {
-        const auto text = withContextSpacing(context, language_.normalizeForCommit(current->buffer), config_.insert_spacing);
+        const auto start = caretPosition(context, kMaxLiteralScanBytes);
+        auto text = language_.normalizeForCommit(current->buffer);
+        if (config_.insert_spacing) text = withContextSpacing(characterBeforeCursor(context, start), std::move(text));
         clear(context);
-        beginLiteral(context, text);
-        if (current->literal.start_cursor) current->literal.unconfirmed_commit = current->literal.length;
+        beginLiteral(context, text, start);
+        if (start) current->literal.unconfirmed_commit = current->literal.length;
         current->last_commit_was_ascii_word = true;
         current->last_commit_was_digit = false;
         context->commitString(text);
@@ -283,7 +284,7 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     auto *current = state(context);
     // A Unicode lookup for ux20 explicitly requests a space.
     if (text != " ") text = language_.normalizeForCommit(text);
-    text = withContextSpacing(context, std::move(text), config_.insert_spacing);
+    if (config_.insert_spacing) text = withContextSpacing(characterBeforeCursor(context), std::move(text));
 
     if (isChinese && !text.empty() && !isPrivateInput(context)) {
         if (!wordSegments.empty()) {

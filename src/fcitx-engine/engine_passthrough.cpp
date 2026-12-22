@@ -14,7 +14,7 @@
 namespace modernime {
 namespace {
 
-constexpr size_t kMaxSurroundingBytes = 16 * 1024;
+constexpr size_t kMaxTokenBytes = 16 * 1024;
 constexpr auto kContinuationTimeout = std::chrono::milliseconds(500);
 constexpr std::string_view kCodeSymbols = "._-/@:+#>=\\";
 constexpr std::string_view kUrlSymbols = "?&=%~!$'()*,;[]";
@@ -25,42 +25,36 @@ bool isTokenByte(char ch, bool url) {
            (url && kUrlSymbols.find(ch) != std::string_view::npos);
 }
 
-bool hasCaret(const fcitx::InputContext *context) {
-    if (!context->hasFocus() || isPrivateInput(context) ||
-        !context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) return false;
-    const auto &surrounding = context->surroundingText();
-    return surrounding.isValid() && surrounding.cursor() == surrounding.anchor() &&
-           surrounding.text().size() <= kMaxSurroundingBytes;
-}
-
 void confirmCommit(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
-    if (!token.unconfirmed_commit || !token.start_cursor || !hasCaret(context)) return;
-    if (context->surroundingText().cursor() >= *token.start_cursor + token.unconfirmed_commit) {
+    if (!token.unconfirmed_commit || !token.start || !hasCaret(context)) return;
+    if (context->surroundingText().cursor() >= token.start->cursor + token.unconfirmed_commit) {
         token.unconfirmed_commit = 0;
-        token.starts_line = false;
+        token.start->starts_line = false;
     }
 }
 
 bool matchesContinuation(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
-    if (!token.start_cursor || !hasCaret(context)) return false;
+    if (!token.start || !hasCaret(context) || token.length > kMaxTokenBytes) return false;
     const auto &surrounding = context->surroundingText();
+    auto &start = *token.start;
     // Rebase only a token typed immediately after a newline when the client
     // switches from reporting the previous line to reporting just this token.
-    if (token.starts_line && surrounding.cursor() == token.length && surrounding.text().size() == token.length) {
-        token.start_cursor = 0;
+    if (start.starts_line && surrounding.cursor() == token.length && surrounding.text().size() == token.length) {
+        start = {};
     }
-    if (surrounding.cursor() <= *token.start_cursor) return false;
-    const auto length = surrounding.cursor() - *token.start_cursor;
+    if (surrounding.cursor() <= start.cursor) return false;
+    const auto length = surrounding.cursor() - start.cursor;
     // Allow just the first direct keystroke to overlap an unacknowledged
     // CommitString. Reject a move back into already confirmed text.
     const bool delayed = length != token.length;
-    if (delayed && (length != token.unconfirmed_commit || token.length != length + 1)) return false;
+    if (delayed && (length != token.unconfirmed_commit || token.length != length + 1 || start.following_bytes)) {
+        return false;
+    }
 
-    // Convert Fcitx character offsets to locate the ASCII suffix at the caret.
+    // Check both offsets before inspecting only the token, even in a large document.
     const std::string_view text = surrounding.text();
-    const auto end = static_cast<size_t>(fcitx::utf8::ncharByteLength(text.begin(), surrounding.cursor()));
-    if (end < length || end > text.size() || (delayed && end != text.size())) return false;
-    auto suffix = text.substr(end - length, length);
+    if (text.size() != start.byte_offset + length + start.following_bytes) return false;
+    auto suffix = text.substr(start.byte_offset, length);
     if (token.colon && suffix[std::min(token.colon, length) - 1] != ':') return false;
     if (token.isUrl() && suffix.substr(token.colon, 2) != "//") return false;
     const bool variable = suffix.starts_with('$');
@@ -71,7 +65,7 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
 
 } // namespace
 
-void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view text) {
+void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view text, std::optional<CaretPosition> start) {
     // Anchor the token before committing. A client may report several edits at once,
     // and the optional space between Chinese and ASCII belongs outside the token.
     auto &token = state(context)->literal;
@@ -79,17 +73,17 @@ void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view t
     const size_t spacing = text.starts_with(' ') ? 1 : 0;
     token.length = text.size() - spacing;
     token.colon = text.ends_with(':') ? token.length : 0;
-    if (hasCaret(context)) {
-        const auto &surrounding = context->surroundingText();
-        token.start_cursor = surrounding.cursor() + spacing;
-        token.starts_line = surrounding.text().ends_with('\n') && characterBeforeCursor(context) == '\n';
+    if (start) {
+        start->cursor += spacing;
+        start->byte_offset += spacing;
+        token.start = start;
     }
 }
 
 std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLiteral(fcitx::InputContextEvent &event) {
     auto *context = event.inputContext();
     const auto &token = state(context)->literal;
-    if (event.type() != fcitx::EventType::InputContextReset || !token.start_cursor ||
+    if (event.type() != fcitx::EventType::InputContextReset || !token.start ||
         !context->hasFocus() || isPrivateInput(context)) return std::nullopt;
     if (context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) && !hasCaret(context)) {
         return std::nullopt;
@@ -121,7 +115,8 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     if (text.size() == 1 && std::ispunct(static_cast<unsigned char>(text.front()))) {
         const char ch = text.front();
         const bool automatic = effectiveInputMode(current) == InputMode::Auto;
-        const auto previous = characterBeforeCursor(context);
+        const auto position = caretPosition(context);
+        const auto previous = characterBeforeCursor(context, position);
         const bool prefix = automatic && !isHanChar(previous) &&
                             std::string_view("/-@$").find(ch) != std::string_view::npos;
         // Allow ./ and ~/ at a word boundary without changing punctuation after Chinese.
@@ -133,7 +128,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
         if (!prefix && !pathStart && handlePunctuationKey(context, event, nullptr)) return;
         if (prefix || pathStart || (automatic && current->last_commit_was_ascii_word &&
                        kCodeSymbols.find(ch) != std::string_view::npos)) {
-            beginLiteral(context, text);
+            beginLiteral(context, text, position ? position : caretPosition(context, kMaxLiteralScanBytes));
         }
     }
     current->last_commit_was_ascii_word = false;
@@ -152,12 +147,17 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         matchesContinuation(context, hint->token)) {
         token = hint->token;
         token.unconfirmed_commit = 0;
-        token.starts_line = false;
+        token.start->starts_line = false;
     }
     if (!token.length) return false;
 
-    if (!token.start_cursor && hasCaret(context) && context->surroundingText().cursor() >= token.length) {
-        token.start_cursor = context->surroundingText().cursor() - token.length;
+    if (!token.start) {
+        if (auto caret = caretPosition(context); caret && caret->cursor >= token.length) {
+            caret->cursor -= token.length;
+            caret->byte_offset -= token.length;
+            caret->starts_line = false;
+            token.start = caret;
+        }
     }
 
     const auto text = fcitx::Key::keySymToUTF8(key.sym());

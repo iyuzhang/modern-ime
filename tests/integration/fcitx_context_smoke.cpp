@@ -42,6 +42,7 @@ public:
         checkClientReset();
         checkBatchedClientEdits();
         checkLineBoundaries();
+        checkLongClientText();
         checkPathsAndUrls();
         checkTerminalPunctuation();
         checkShuangpin();
@@ -484,6 +485,55 @@ private:
             context("SetSurroundingText", {prefix + "helloWo", offset + 7u, offset + 7u});
             direct("rld ");
         }
+        context("SetSurroundingText", {"", 0u, 0u});
+    }
+
+    void checkLongClientText() {
+        for (const auto bytes : {16383, 16384, 16385, 50 * 1024, 250 * 1024, 1024 * 1024}) {
+            const auto count = (bytes - 8) / 3;
+            const auto prefix = QStringLiteral("文").repeated(count) + QString(bytes - 7 - 3 * count, ' ');
+            const auto setText = [&](const QString &value) {
+                const auto offset = static_cast<uint>(prefix.size() + value.size());
+                context("SetSurroundingText", {prefix + value, offset, offset});
+            };
+            setText("");
+            type("helloW");
+            expectCommit("helloW");
+            setText("helloW");
+            direct("o");
+            context("Reset");
+            setText("helloWo");
+            direct("r");
+            context("Reset");
+            setText("helloWor");
+            direct("ld ");
+        }
+        const auto insertBeforeTail = [&] {
+            context("SetSurroundingText", {"🙂中後", 2u, 2u});
+            type("helloW");
+            expectCommit(" helloW");
+            context("SetSurroundingText", {"🙂中 helloW後", 9u, 9u});
+            direct("o");
+            context("Reset");
+        };
+        insertBeforeTail();
+        context("SetSurroundingText", {"🙂中 helloWo後", 10u, 10u});
+        direct("rld ");
+        for (const auto edited : {"abcHelloWo後", "🙂中 helloWo"}) {
+            insertBeforeTail();
+            context("SetSurroundingText", {edited, 10u, 10u});
+            require(key(FcitxKey_n), "An edited UTF-8 prefix or tail reused an old byte offset");
+            key(FcitxKey_Escape);
+        }
+        const auto oversized = QStringLiteral("文").repeated(350000) + ' ';
+        context("SetSurroundingText", {oversized, 350001u, 350001u});
+        type("helloW");
+        expectCommit("helloW");
+        direct("o");
+        context("Reset");
+        context("SetSurroundingText", {oversized + "helloWo", 350008u, 350008u});
+        require(key(FcitxKey_n), "A client reset exceeded the UTF-8 scan limit");
+        key(FcitxKey_Escape);
         context("SetSurroundingText", {"", 0u, 0u});
     }
 

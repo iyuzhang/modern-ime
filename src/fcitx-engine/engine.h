@@ -26,6 +26,13 @@ class InputContext;
 
 namespace modernime {
 
+struct CaretPosition {
+    size_t cursor;
+    size_t byte_offset;
+    size_t following_bytes;
+    bool starts_line;
+};
+
 class CompositionState final : public fcitx::InputContextProperty {
 public:
     struct RawCommitKey {
@@ -35,9 +42,8 @@ public:
     struct LiteralToken {
         size_t length = 0;
         size_t colon = 0;
-        std::optional<size_t> start_cursor;
+        std::optional<CaretPosition> start;
         size_t unconfirmed_commit = 0;
-        bool starts_line = false;
 
         bool isUrl() const { return colon && length >= colon + 2; }
     };
@@ -175,7 +181,7 @@ private:
                            int index);
 
     // Tracks direct ASCII typing across client resets (engine_passthrough.cpp).
-    void beginLiteral(fcitx::InputContext *context, std::string_view text);
+    void beginLiteral(fcitx::InputContext *context, std::string_view text, std::optional<CaretPosition> start);
     std::optional<CompositionState::InterruptedLiteral> interruptedLiteral(fcitx::InputContextEvent &event);
     void noteSurroundingTextUpdate(fcitx::InputContext *context);
     void handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyEvent &event);
