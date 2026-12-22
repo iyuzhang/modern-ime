@@ -6,10 +6,15 @@
 #include <libime/pinyin/pinyindictionary.h>
 #include <QTemporaryDir>
 #include <catch2/catch_test_macros.hpp>
+#include <sqlite3.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <future>
+#include <memory>
 #include <sstream>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -85,6 +90,50 @@ TEST_CASE("lexiconStore_createsPrivateFilesWithoutChangingExistingModes") {
     REQUIRE(reopened.healthy());
     REQUIRE(reopened.list().size() == 1);
     REQUIRE(fs::status(path).permissions() == existingMode);
+}
+
+TEST_CASE("lexiconStore_recoversAfterAnInitialWriterReleasesTheDatabase") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const auto database = dir.filePath("user.db").toStdString();
+    sqlite3 *writer = nullptr;
+    const int opened = sqlite3_open(database.c_str(), &writer);
+    const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> connection(writer, sqlite3_close);
+    REQUIRE(opened == SQLITE_OK);
+    REQUIRE(sqlite3_exec(writer, "BEGIN EXCLUSIVE", nullptr, nullptr, nullptr) == SQLITE_OK);
+
+    SECTION("transient lock") {
+        auto opening = std::async(std::launch::async, [&] {
+            return std::make_unique<modernime::LexiconStore>(database);
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        REQUIRE(sqlite3_exec(writer, "ROLLBACK", nullptr, nullptr, nullptr) == SQLITE_OK);
+        const auto store = opening.get();
+        REQUIRE(store->healthy());
+        REQUIRE(store->lastError().empty());
+        REQUIRE(store->recordSelection("nihao", "你好"));
+    }
+    SECTION("persistent lock") {
+        modernime::LexiconStore blocked(database);
+        REQUIRE_FALSE(blocked.healthy());
+        REQUIRE_FALSE(blocked.lastError().empty());
+        REQUIRE_FALSE(blocked.recordSelection("nihao", "你好"));
+        REQUIRE(sqlite3_exec(writer, "ROLLBACK", nullptr, nullptr, nullptr) == SQLITE_OK);
+        modernime::LexiconStore recovered(database);
+        REQUIRE(recovered.healthy());
+        REQUIRE(recovered.list().empty());
+    }
+}
+
+TEST_CASE("lexiconStore_keepsUnrecognizedFilesIntact") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const auto path = dir.filePath("user.db").toStdString();
+    std::ofstream(path) << "unrecognized";
+    modernime::LexiconStore store(path);
+    REQUIRE_FALSE(store.healthy());
+    REQUIRE_FALSE(store.lastError().empty());
+    REQUIRE(modelFile(path) == "unrecognized");
 }
 
 TEST_CASE("lexiconStore_preservesOtherFilesWhenAProfileContainsLinks") {

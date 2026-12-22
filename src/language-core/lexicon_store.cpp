@@ -87,11 +87,8 @@ LexiconStore::LexiconStore(std::filesystem::path database) {
         setError(database_handle_ ? sqlite3_errmsg(database_handle_) : "cannot open database");
         return;
     }
-    // Apply busy_timeout first so concurrent readers/writers do not fail during WAL/FK setup.
-    if (!execute("PRAGMA busy_timeout=1000") || !execute("PRAGMA journal_mode=WAL") ||
-        !execute("PRAGMA foreign_keys=ON") || !migrate()) {
-        return;
-    }
+    if (!enableWriteAheadLogging() || !execute("PRAGMA busy_timeout=1000") ||
+        !execute("PRAGMA foreign_keys=ON") || !migrate()) return;
     initialized_ = true;
 }
 
@@ -128,6 +125,24 @@ bool LexiconStore::executeQuiet(const char *sql) const {
     const bool ok = database_handle_ != nullptr && sqlite3_exec(database_handle_, sql, nullptr, nullptr, &error) == SQLITE_OK;
     sqlite3_free(error);
     return ok;
+}
+
+bool LexiconStore::enableWriteAheadLogging() {
+    // SQLite may skip a busy handler when concurrent readers both try to upgrade
+    // their locks. Retry only this startup operation, before any transaction.
+    using Clock = std::chrono::steady_clock;
+    const auto deadline = Clock::now() + std::chrono::seconds(1);
+    int delayMs = 1;
+    while (!execute("PRAGMA journal_mode=WAL")) {
+        if (sqlite3_errcode(database_handle_) != SQLITE_BUSY) return false;
+        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now());
+        if (remaining.count() <= 0) return false;
+        sqlite3_sleep(std::min(delayMs, static_cast<int>(remaining.count())));
+        if (Clock::now() >= deadline) return false;
+        delayMs = std::min(delayMs * 2, 16);
+    }
+    clearError();
+    return true;
 }
 
 bool LexiconStore::migrate() {

@@ -85,6 +85,7 @@ private:
     bool importEntriesLocked(const std::vector<Lexeme> &entries);
     bool execute(const char *sql) const;
     bool executeQuiet(const char *sql) const;
+    bool enableWriteAheadLogging();
     bool migrate();
     bool pruneLearnedLocked(size_t maxLearned, int64_t staleSeconds, bool quiet);
     void maybeMaintainLocked();

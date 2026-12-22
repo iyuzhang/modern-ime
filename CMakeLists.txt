@@ -224,6 +224,11 @@ if(BUILD_TESTING)
     target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)
     modern_ime_target_defaults(modern-ime-tests)
     add_test(NAME modern-ime-unit COMMAND modern-ime-tests)
+    add_executable(modern-ime-lexicon-startup tests/integration/lexicon_startup.cpp)
+    target_link_libraries(modern-ime-lexicon-startup PRIVATE modern-ime-language-core)
+    modern_ime_target_defaults(modern-ime-lexicon-startup)
+    add_test(NAME modern-ime-lexicon-startup COMMAND modern-ime-lexicon-startup)
+    set_tests_properties(modern-ime-lexicon-startup PROPERTIES TIMEOUT 15)
 
     add_executable(modern-ime-fcitx-theme-smoke
         tests/integration/fcitx_theme_smoke.cpp src/settings/classic_theme.cpp src/settings/classic_theme.qrc)
