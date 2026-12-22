@@ -74,7 +74,7 @@ bool isTerminalClient(std::string_view program, fcitx::CapabilityFlags flags) {
     // VTE panes can omit Terminal. Exclude ordinary entries such as terminal search boxes.
     if (flags.test(fcitx::CapabilityFlag::SurroundingText)) return false;
     static constexpr std::string_view names[]{
-        "gnome-terminal", "gnome-terminal-server", "kgx", "lxterminal", "mate-terminal",
+        "gnome-terminal", "gnome-terminal-server", "org.gnome.terminal", "kgx", "lxterminal", "mate-terminal",
         "ptyxis", "terminator", "tilix", "xfce4-terminal",
     };
     return std::ranges::find(names, program) != std::end(names);

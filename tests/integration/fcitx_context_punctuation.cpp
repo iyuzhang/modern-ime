@@ -210,21 +210,25 @@ void FcitxContextClient::checkDirectPairEdits() {
 
 void FcitxContextClient::checkTerminalPunctuation() {
     context("DestroyIC");
-    connectToFcitx("xfce4-terminal");
-    capabilities(CapabilityFlag::NoFlag, false);
-    type("zhongwen ");
-    expectCommit("中文");
-    require(!key(FcitxKey_comma), "An unmarked terminal pane received Chinese punctuation");
-    capabilities();
-    type("yingwen ");
-    expectCommit("英文");
-    key(FcitxKey_period);
-    expectCommit("。");
-    capabilities(CapabilityFlag::Terminal);
-    type("zhongwen ");
-    expectCommit("中文");
-    require(!key(FcitxKey_period), "An explicit terminal capability was ignored");
-    context("DestroyIC");
+    for (const auto *program : {"xfce4-terminal", "org.gnome.Terminal"}) {
+        connectToFcitx(program);
+        capabilities(CapabilityFlag::NoFlag, false);
+        type("zhongwen ");
+        expectCommit("中文");
+        require(!key(FcitxKey_comma), "An unmarked terminal pane received Chinese punctuation");
+        type("nihao,");
+        expectSingleCommit("你好,");
+        capabilities();
+        type("yingwen ");
+        expectCommit("英文");
+        key(FcitxKey_period);
+        expectCommit("。");
+        capabilities(CapabilityFlag::Terminal);
+        type("zhongwen ");
+        expectCommit("中文");
+        require(!key(FcitxKey_period), "An explicit terminal capability was ignored");
+        context("DestroyIC");
+    }
     connectToFcitx();
 }
 
