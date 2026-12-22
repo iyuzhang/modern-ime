@@ -174,7 +174,7 @@ int main(int argc, char **argv) {
     view.setResizeMode(QQuickView::SizeViewToRootObject);
     view.rootContext()->setContextProperty(QStringLiteral("controller"), &controller);
     view.rootContext()->setContextProperty(QStringLiteral("emojiFontFamily"), emojiFontFamily(app));
-    view.setSource(QUrl(QStringLiteral("qrc:/qml/CandidateWindow.qml")));
+    view.setSource(QUrl(QStringLiteral(MODERN_IME_QML_URL)));
     auto *root = view.rootObject();
     if (view.status() == QQuickView::Error || !root) return 2;
 

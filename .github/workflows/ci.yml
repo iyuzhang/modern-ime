@@ -61,6 +61,9 @@ jobs:
             upstream=${version%-*}
             [[ "v${upstream/\~/-}" == "$GITHUB_REF_NAME" ]]
           fi
+      - name: Check upgrades with a populated Qt 6.4 disk cache
+        if: matrix.suite == 'ubuntu-24.04'
+        run: runuser -u builder -- bash tests/integration/run_qml_upgrade_smoke.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: modern-ime-${{ matrix.suite }}-amd64

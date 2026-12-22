@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
     view.resize(initialSize);
     view.rootContext()->setContextProperty(QStringLiteral("settings"), &controller);
     view.rootContext()->setContextProperty(QStringLiteral("uiLanguage"), &language);
-    view.setSource(QUrl(QStringLiteral("qrc:/qml/SettingsWindow.qml")));
+    view.setSource(QUrl(QStringLiteral(MODERN_IME_QML_URL)));
     if (view.status() == QQuickView::Error || !view.rootObject()) return 2;
     view.show();
 

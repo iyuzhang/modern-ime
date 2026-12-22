@@ -141,7 +141,7 @@ endif()
 add_executable(modern-ime-candidate-ui
     src/candidate-ui/main.cpp
     src/candidate-ui/candidate_controller.cpp
-    src/candidate-ui/candidate_ui.qrc
+    src/shared/appearance.qrc
 )
 target_link_libraries(modern-ime-candidate-ui PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 modern_ime_target_defaults(modern-ime-candidate-ui)
@@ -154,13 +154,14 @@ add_executable(modern-ime-settings
     src/settings/classic_theme.qrc
     src/settings/settings_controller_lexicon.cpp
     src/settings/settings_controller_installer.cpp
-    src/settings/settings.qrc
+    src/shared/appearance.qrc
 )
 target_link_libraries(modern-ime-settings PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 target_compile_definitions(modern-ime-settings PRIVATE
     MODERN_IME_INSTALLER_DIRECTORY="${CMAKE_INSTALL_FULL_DATADIR}/modern-ime")
 modern_ime_target_defaults(modern-ime-settings)
 include(cmake/SettingsTranslations.cmake)
+include(cmake/QuickResources.cmake)
 
 add_library(modern-ime-engine-addon MODULE
     src/fcitx-engine/engine.cpp
