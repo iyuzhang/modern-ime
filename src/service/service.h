@@ -53,6 +53,7 @@ public slots:
 
 signals:
     void ConfigChanged(qulonglong version, const QString &serialized);
+    void CommitApplied();
     void LexiconChanged();
     void LearnedCleared();
     void DictionariesChanged();
@@ -81,7 +82,6 @@ private:
     bool refreshVoiceHotwords();
     void restartVoiceWorkerForModelConfig();
     bool selectedMicrophoneAvailable() const;
-    bool validHotkeys(const ConfigSnapshot &config) const;
     void publishVoiceEvent(const VoiceEvent &event);
     QString lexemeJson(const Lexeme &lexeme) const;
     XdgPaths paths_;
@@ -89,6 +89,7 @@ private:
     ConfigSnapshot config_;
     QByteArray config_source_;
     bool config_healthy_ = false;
+    bool shortcuts_reset_ = false;
     QProcess voice_worker_;
     QTimer voice_hotword_refresh_timer_;
     QDBusServiceWatcher voice_client_watcher_;

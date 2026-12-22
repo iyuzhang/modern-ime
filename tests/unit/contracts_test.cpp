@@ -1,4 +1,5 @@
 #include "contracts/contracts.h"
+#include "contracts/hotkeys.h"
 #include "contracts/audio_health.h"
 #include "contracts/voice_model.h"
 #include <QDir>
@@ -295,4 +296,59 @@ TEST_CASE("learnedLexemeEffectiveScore_appliesProbationDecayCapAndFreshComposeBo
     CHECK(modernime::isLearnedLexemeProbation(composed, kNow + 48 * 3600));
     composed.negative_count = 1;
     CHECK_FALSE(modernime::isLearnedLexemePromoted(composed, kNow));
+}
+
+TEST_CASE("restoreInvalidHotkeys_keepsNormalKeysAndValidCustomBindings") {
+    modernime::ConfigSnapshot config;
+    REQUIRE_FALSE(modernime::restoreInvalidHotkeys(config));
+    config.voice_hotkey = "Shift+F8";
+    config.traditional_toggle_hotkey = "Control+Shift+B";
+    config.next_page_hotkey = "bracketright";
+    config.commit_raw_hotkey = "KP_Enter";
+    REQUIRE_FALSE(modernime::restoreInvalidHotkeys(config));
+    config.voice_hotkey = "BackSpace";
+    config.previous_page_hotkey = "Shift+x";
+    config.cancel_hotkey = "space";
+    config.next_candidate_hotkey = "3";
+    REQUIRE(modernime::restoreInvalidHotkeys(config));
+    REQUIRE(config.voice_hotkey == "F8");
+    REQUIRE(config.traditional_toggle_hotkey == "Control+Shift+B");
+    REQUIRE(config.next_page_hotkey == "bracketright");
+    REQUIRE(config.commit_raw_hotkey == "KP_Enter");
+    REQUIRE(config.previous_page_hotkey == "Page_Up");
+    REQUIRE(config.cancel_hotkey == "Escape");
+    REQUIRE(config.next_candidate_hotkey == "Right");
+    REQUIRE_FALSE(modernime::restoreInvalidHotkeys(config));
+}
+
+TEST_CASE("restoreInvalidHotkeys_resolvesNormalizedConflictsAndCascadingRepairs") {
+    modernime::ConfigSnapshot config;
+    config.cancel_hotkey = "Control+x";
+    config.commit_raw_hotkey = "Control+X";
+    config.previous_page_hotkey = "Escape";
+    config.next_page_hotkey = "Page_Up";
+    config.next_candidate_hotkey = "F7";
+    REQUIRE(modernime::restoreInvalidHotkeys(config));
+    REQUIRE(config.cancel_hotkey == "Escape");
+    REQUIRE(config.commit_raw_hotkey == "Return");
+    REQUIRE(config.previous_page_hotkey == "Page_Up");
+    REQUIRE(config.next_page_hotkey == "Page_Down");
+    REQUIRE(config.next_candidate_hotkey == "F7");
+    REQUIRE_FALSE(modernime::restoreInvalidHotkeys(config));
+}
+
+TEST_CASE("parseConfigSnapshot_respectsLearningChoiceAndRejectsInvalidVersions") {
+    const auto previous = modernime::parseConfigSnapshot(R"({"protocol_version":1})");
+    REQUIRE(previous);
+    REQUIRE(previous->learn_from_input);
+    modernime::ConfigSnapshot paused;
+    paused.learn_from_input = false;
+    const auto saved = modernime::parseConfigSnapshot(modernime::serialize(paused));
+    REQUIRE(saved);
+    REQUIRE_FALSE(saved->learn_from_input);
+    const auto invalid = modernime::parseConfigSnapshot(R"({"protocol_version":1,"learn_from_input":"false"})");
+    REQUIRE(invalid);
+    REQUIRE_FALSE(invalid->learn_from_input);
+    REQUIRE_FALSE(modernime::parseConfigSnapshot(R"({"protocol_version":1,"version":-1})"));
+    REQUIRE_FALSE(modernime::parseConfigSnapshot(R"({"protocol_version":1,"version":1.5})"));
 }

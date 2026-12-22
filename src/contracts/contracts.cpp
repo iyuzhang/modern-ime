@@ -286,6 +286,7 @@ std::string serialize(const ConfigSnapshot &snapshot) {
     object.insert(QStringLiteral("traditional_chinese"), snapshot.traditional_chinese);
     object.insert(QStringLiteral("bracket_select_char"), snapshot.bracket_select_char);
     object.insert(QStringLiteral("minus_equal_page"), snapshot.minus_equal_page);
+    object.insert(QStringLiteral("learn_from_input"), snapshot.learn_from_input);
     object.insert(QStringLiteral("enable_prediction"), snapshot.enable_prediction);
     object.insert(QStringLiteral("enable_emoji"), snapshot.enable_emoji);
     object.insert(QStringLiteral("enable_quick_expressions"), snapshot.enable_quick_expressions);
@@ -324,7 +325,11 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
         return std::nullopt;
     }
     ConfigSnapshot result;
-    result.version = object.value(QStringLiteral("version")).toInteger(1);
+    if (object.contains(QStringLiteral("version"))) {
+        const auto version = object.value(QStringLiteral("version")).toInteger(-1);
+        if (version < 0) return std::nullopt;
+        result.version = static_cast<uint64_t>(version);
+    }
     result.chinese_mode = object.value(QStringLiteral("chinese_mode")).toBool(true);
     if (object.contains(QStringLiteral("input_mode"))) {
         result.input_mode = parseInputMode(object.value(QStringLiteral("input_mode")).toString());
@@ -345,6 +350,8 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     result.traditional_chinese = object.value(QStringLiteral("traditional_chinese")).toBool(false);
     result.bracket_select_char = object.value(QStringLiteral("bracket_select_char")).toBool(true);
     result.minus_equal_page = object.value(QStringLiteral("minus_equal_page")).toBool(true);
+    result.learn_from_input = !object.contains(QStringLiteral("learn_from_input")) ||
+                              object.value(QStringLiteral("learn_from_input")).toBool(false);
     result.enable_prediction = object.value(QStringLiteral("enable_prediction")).toBool(false);
     result.enable_emoji = object.value(QStringLiteral("enable_emoji")).toBool(true);
     result.enable_quick_expressions = object.value(QStringLiteral("enable_quick_expressions")).toBool(true);

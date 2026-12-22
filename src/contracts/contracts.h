@@ -11,6 +11,7 @@ namespace modernime {
 
 inline constexpr uint32_t kProtocolVersion = 1;
 inline constexpr uint32_t kLexiconFormatVersion = 1;
+inline constexpr size_t kMaxConfigBytes = 64 * 1024;
 inline constexpr size_t kMaxLexiconBackupBytes = 32 * 1024 * 1024;
 
 enum class ErrorCode {
@@ -176,6 +177,7 @@ struct ConfigSnapshot {
     bool traditional_chinese = false;
     bool bracket_select_char = true;
     bool minus_equal_page = true;
+    bool learn_from_input = true;
     bool enable_prediction = false;
     bool enable_emoji = true;
     bool enable_quick_expressions = true;

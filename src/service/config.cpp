@@ -1,5 +1,6 @@
 #include "service/service.h"
 
+#include "contracts/hotkeys.h"
 #include "contracts/voice_model.h"
 #include "service/fcitx_controller.h"
 
@@ -7,16 +8,15 @@
 #include <QJsonDocument>
 #include <QSaveFile>
 
-#include <fcitx-utils/key.h>
-
-#include <array>
 #include <limits>
-#include <set>
 
 namespace modernime {
 namespace {
 
-constexpr qsizetype kConfigLimit = 64 * 1024;
+constexpr qsizetype kConfigLimit = kMaxConfigBytes;
+
+bool validMicrophone(const std::string &name);
+void preserveExtensions(QJsonObject &next, const QJsonObject &original);
 
 QJsonObject asObject(const ConfigSnapshot &snapshot);
 bool applyChanges(QJsonObject &target, const QJsonObject &changes);
@@ -45,7 +45,8 @@ bool Service::UpdateConfig(const QString &serialized) {
     auto next = asObject(config_);
     if (!applyChanges(next, changes)) return false;
     auto parsed = parseConfigSnapshot(QJsonDocument(next).toJson(QJsonDocument::Compact).toStdString());
-    if (!parsed || !validHotkeys(*parsed)) return false;
+    if (!parsed || restoreInvalidHotkeys(*parsed) || !validMicrophone(parsed->microphone) ||
+        !isValidVoiceModelId(QString::fromStdString(parsed->model_id))) return false;
     next.insert(QStringLiteral("chinese_mode"), parsed->chinese_mode);
     if (asObject(*parsed) != next) return false;
     const bool deviceChanged = parsed->microphone != config_.microphone || parsed->model_id != config_.model_id;
@@ -67,6 +68,8 @@ bool Service::loadConfig() {
     const auto parsed = parseConfigSnapshot(config_source_.toStdString());
     if (!parsed || parsed->version >= std::numeric_limits<qint64>::max()) return false;
     config_ = *parsed;
+    shortcuts_reset_ = restoreInvalidHotkeys(config_);
+    if (!validMicrophone(config_.microphone)) config_.microphone.clear();
     if (!isValidVoiceModelId(QString::fromStdString(config_.model_id))) config_.model_id = kDefaultVoiceModel;
     return true;
 }
@@ -80,50 +83,38 @@ bool Service::configFileMatches() const {
 bool Service::saveConfig(ConfigSnapshot updated) {
     if (config_.version >= std::numeric_limits<qint64>::max() || !configFileMatches()) return false;
     updated.version = config_.version + 1;
-    const auto bytes = QByteArray::fromStdString(serialize(updated));
+    auto document = asObject(updated);
+    preserveExtensions(document, QJsonDocument::fromJson(config_source_).object());
+    const auto bytes = QJsonDocument(document).toJson(QJsonDocument::Compact);
+    if (bytes.size() > kConfigLimit) return false;
     QSaveFile file(QString::fromStdString((paths_.config / "config.json").string()));
     if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner) ||
         file.write(bytes) != bytes.size() || !file.commit()) return false;
     config_source_ = bytes;
+    shortcuts_reset_ = false;
     config_ = std::move(updated);
     return true;
 }
 
-bool Service::validHotkeys(const ConfigSnapshot &config) const {
-    if (!isValidVoiceModelId(QString::fromStdString(config.model_id)) || config.microphone.ends_with(".monitor") ||
-        config.microphone.size() > 1024 || config.microphone.find('\0') != std::string::npos) return false;
-    const fcitx::Key modeKey(config.mode_toggle_hotkey);
-    if (!modeKey.isValid() || modeKey.isModifier() ||
-        !(modeKey.states().test(fcitx::KeyState::Ctrl) || modeKey.states().test(fcitx::KeyState::Alt) ||
-          modeKey.states().test(fcitx::KeyState::Shift) || modeKey.states().test(fcitx::KeyState::Super))) return false;
-    for (const auto *binding : {&config.mode_toggle_hotkey, &config.punctuation_toggle_hotkey,
-                                &config.traditional_toggle_hotkey, &config.voice_hotkey}) {
-        const fcitx::Key key(*binding);
-        const auto states = key.states();
-        if (!states.test(fcitx::KeyState::Ctrl) && !states.test(fcitx::KeyState::Alt) &&
-            !states.test(fcitx::KeyState::Super) && QChar::isPrint(fcitx::Key::keySymToUnicode(key.sym()))) return false;
-    }
-    const std::array<std::string, 10> bindings{
-        config.mode_toggle_hotkey,
-        config.punctuation_toggle_hotkey,
-        config.traditional_toggle_hotkey,
-        config.voice_hotkey,
-        config.cancel_hotkey,
-        config.commit_raw_hotkey,
-        config.previous_page_hotkey,
-        config.next_page_hotkey,
-        config.previous_candidate_hotkey,
-        config.next_candidate_hotkey,
-    };
-    std::set<std::string> seen;
-    for (const auto &binding : bindings) {
-        const fcitx::Key key(binding);
-        if (!key.isValid() || key.isModifier() || !seen.insert(key.normalize().toString()).second) return false;
-    }
-    return true;
+namespace {
+
+bool validMicrophone(const std::string &name) {
+    return !name.ends_with(".monitor") && name.size() <= 1024 && name.find('\0') == std::string::npos;
 }
 
-namespace {
+void preserveExtensions(QJsonObject &next, const QJsonObject &original) {
+    for (auto it = original.begin(); it != original.end(); ++it) {
+        if (it.key() == QStringLiteral("shift_mode_toggle")) continue;
+        const auto known = next.value(it.key());
+        if (known.isUndefined()) {
+            next.insert(it.key(), it.value());
+        } else if (known.isObject() && it.value().isObject()) {
+            auto nested = known.toObject();
+            preserveExtensions(nested, it.value().toObject());
+            next.insert(it.key(), nested);
+        }
+    }
+}
 
 QJsonObject asObject(const ConfigSnapshot &snapshot) {
     return QJsonDocument::fromJson(QByteArray::fromStdString(serialize(snapshot))).object();

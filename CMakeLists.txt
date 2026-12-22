@@ -54,13 +54,14 @@ endfunction()
 add_library(modern-ime-contracts
     src/contracts/audio_health.cpp
     src/contracts/contracts.cpp
+    src/contracts/hotkeys.cpp
     src/contracts/xdg.cpp
     src/contracts/logging.cpp
     src/contracts/voice_model.cpp
 )
 target_include_directories(modern-ime-contracts PUBLIC src)
 target_compile_definitions(modern-ime-contracts PUBLIC MODERN_IME_VERSION="${MODERN_IME_VERSION}")
-target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core)
+target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core PRIVATE Fcitx5::Utils)
 modern_ime_target_defaults(modern-ime-contracts)
 
 add_library(modern-ime-language-core

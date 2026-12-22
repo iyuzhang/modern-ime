@@ -180,6 +180,7 @@ bool Service::ClearLearned() {
     return complete;
 }
 bool Service::RecordSelection(const QString &reading, const QString &output) {
+    if (!config_healthy_ || !config_.learn_from_input) return false;
     const auto readingValue = toString(reading);
     const auto outputValue = toString(output);
     const bool result = lexicon_.recordSelection(readingValue, outputValue);
@@ -194,6 +195,7 @@ bool Service::RecordSelection(const QString &reading, const QString &output) {
     return true;
 }
 bool Service::RecordInputPreference(const QString &token, const QString &scope, bool literal) {
+    if (!config_healthy_ || !config_.learn_from_input) return false;
     const auto normalizedToken = token.trimmed().toLower();
     const auto normalizedScope = scope.trimmed().toLower();
     const bool result = lexicon_.recordInputPreference(toString(normalizedToken), toString(normalizedScope), literal);
@@ -206,11 +208,19 @@ bool Service::RecordCommit(const QString &reading, const QString &output, const 
 }
 bool Service::RecordCommitV2(const QString &reading, const QString &output, const QString &scope,
                              bool literal, bool recordLexeme, double baseWeight) {
+    if (!config_healthy_ || !config_.learn_from_input) return false;
     const auto readingValue = toString(reading.trimmed().toLower());
     const auto outputValue = toString(output);
     const auto scopeValue = toString(scope.trimmed().toLower());
     const bool result = lexicon_.recordCommit(readingValue, outputValue, scopeValue, literal, recordLexeme, baseWeight);
     if (!result) return false;
+    // Only the committing engine already applied this change. Deliver the
+    // acknowledgement and the public invalidation in order on one connection.
+    if (calledFromDBus()) {
+        connection().send(QDBusMessage::createTargetedSignal(
+            message().service(), QStringLiteral("/org/modernime/Service1"),
+            QStringLiteral("org.modernime.Service1"), QStringLiteral("CommitApplied")));
+    }
     emit LexiconChanged();
     if (!literal && recordLexeme) {
         const auto entries = lexicon_.matching(readingValue);
@@ -223,6 +233,7 @@ bool Service::RecordCommitV2(const QString &reading, const QString &output, cons
     return true;
 }
 bool Service::PenalizeLexeme(const QString &reading, const QString &output) {
+    if (!config_healthy_ || !config_.learn_from_input) return false;
     const auto readingValue = toString(reading.trimmed().toLower());
     const auto outputValue = toString(output);
     const bool result = lexicon_.penalizeEntry(readingValue, outputValue);
@@ -302,6 +313,7 @@ QString Service::Diagnostics() {
     result.insert(QStringLiteral("protocol_version"), static_cast<int>(kProtocolVersion));
     result.insert(QStringLiteral("service_pid"), QCoreApplication::applicationPid());
     result.insert(QStringLiteral("config_healthy"), config_healthy_ && configFileMatches());
+    result.insert(QStringLiteral("shortcuts_reset"), shortcuts_reset_);
     result.insert(QStringLiteral("config_path"), pathString(config));
     result.insert(QStringLiteral("data_path"), pathString(data));
     result.insert(QStringLiteral("state_path"), pathString(state));
