@@ -101,6 +101,7 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
 
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
+    if (!current->hasComposition()) current->unconfirmed_chinese_bytes = 0;
     confirmCommit(context, current->literal);
     auto &hint = current->interrupted_literal;
     if (!hint) return;
@@ -148,6 +149,9 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     const auto key = event.key();
     auto &token = current->literal;
     if (key.isModifier()) return token.length != 0;
+    if (shortcutModifier || (!current->hasComposition() && !key.isLAZ() && !key.isUAZ())) {
+        current->unconfirmed_chinese_bytes = 0;
+    }
 
     if (auto hint = std::exchange(current->interrupted_literal, std::nullopt);
         hint && hint->received_update && !shortcutModifier && effectiveInputMode(current) == InputMode::Auto &&

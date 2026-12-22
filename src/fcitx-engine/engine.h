@@ -68,6 +68,7 @@ public:
 
     std::string buffer;
     std::optional<PreeditOrigin> preedit_origin;
+    size_t unconfirmed_chinese_bytes = 0;
     PinyinSession pinyin_session;
     size_t buffer_cursor = 0;
     std::string segmented_preedit;

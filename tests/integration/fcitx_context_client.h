@@ -112,6 +112,7 @@ private:
     void checkComposition();
     void checkDigitRouting();
     void checkInlinePreedit();
+    void checkDelayedCommit();
     void checkSmartPairs();
     void checkDirectPairEdits();
     void checkFocusAndModeChanges();

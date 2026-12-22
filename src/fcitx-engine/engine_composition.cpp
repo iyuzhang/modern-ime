@@ -27,27 +27,46 @@ std::string joinFullPinyin(const std::vector<CompositionState::SelectedSegment> 
     return result;
 }
 
+bool matchesRecentWords(std::string_view inserted, const std::vector<std::string> &recent) {
+    if (inserted.starts_with(' ')) inserted.remove_prefix(1);
+    if (recent.empty() || !isAllHan(inserted)) return false;
+    for (auto word = recent.rbegin(); word != recent.rend(); ++word) {
+        if (!inserted.ends_with(*word)) return false;
+        inserted.remove_suffix(word->size());
+        if (inserted.empty()) return true;
+    }
+    return false;
+}
+
 std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const CompositionState &current,
                                             size_t scanLimit = kMaxContextScanBytes) {
     if (!current.hasComposition()) return caretPosition(context, scanLimit);
-    if (!current.preedit_origin || !hasCaret(context)) return std::nullopt;
+    if (!hasCaret(context) || (!current.preedit_origin && !current.unconfirmed_chinese_bytes)) return std::nullopt;
 
-    // Exclude an inline preedit reported as document text by clients such as
-    // LibreOffice. Only accept growth at the original caret matching our preedit.
-    const auto origin = *current.preedit_origin;
+    // A client may report text for the first time after the first commit.
+    // In that case require the entire reported text to match our output.
+    const auto origin = current.preedit_origin.value_or(CompositionState::PreeditOrigin{});
     const auto &surrounding = context->surroundingText();
     const std::string_view text = surrounding.text();
     if (text.size() < origin.document_bytes) return std::nullopt;
     const auto added = text.size() - origin.document_bytes;
-    if (!added && surrounding.cursor() != origin.cursor) return std::nullopt;
+    if (!added && (current.unconfirmed_chinese_bytes || surrounding.cursor() != origin.cursor)) return std::nullopt;
     auto point = caretPosition(context, scanLimit, origin.cursor);
     if (!point || !added) return point;
     if (added > kMaxContextScanBytes || added > point->following_bytes) return std::nullopt;
     const auto inserted = text.substr(point->byte_offset, added);
     const auto length = fcitx::utf8::lengthValidated(inserted);
-    if (length == fcitx::utf8::INVALID_LENGTH || surrounding.cursor() > origin.cursor + length ||
-        !context->inputPanel().clientPreedit().toString().starts_with(inserted)) return std::nullopt;
+    if (length == fcitx::utf8::INVALID_LENGTH || surrounding.cursor() > origin.cursor + length) return std::nullopt;
     point->following_bytes -= added;
+    // Exclude the inline preedit when a client reports it as document text.
+    if (context->inputPanel().clientPreedit().toString().starts_with(inserted)) return point;
+
+    // Accept a late acknowledgment of our previous commit only at its end.
+    if (added != current.unconfirmed_chinese_bytes || surrounding.cursor() != origin.cursor + length ||
+        !matchesRecentWords(inserted, current.recent_chinese_words)) return std::nullopt;
+    point->cursor = surrounding.cursor();
+    point->byte_offset += added;
+    point->starts_line = false;
     return point;
 }
 
@@ -94,6 +113,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     auto *current = state(context);
     current->buffer.clear();
     current->preedit_origin.reset();
+    current->unconfirmed_chinese_bytes = 0;
     current->pinyin_session.reset();
     current->buffer_cursor = 0;
     current->segmented_preedit.clear();
@@ -345,6 +365,7 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     const bool endedDigit = !isChinese && !text.empty() && std::isdigit(static_cast<unsigned char>(text.back()));
     // GTK can move focus inside a commit handler and submit any remaining client preedit.
     clear(context);
+    if (!current->recent_chinese_words.empty()) current->unconfirmed_chinese_bytes = text.size();
     current->last_commit_was_ascii_word = endedAsciiWord;
     current->last_commit_was_digit = endedDigit;
     context->commitString(text);

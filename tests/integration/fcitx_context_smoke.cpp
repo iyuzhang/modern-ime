@@ -20,6 +20,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkDigitRouting();
     checkFocusAndModeChanges();
     checkInlinePreedit();
+    checkDelayedCommit();
     checkMixedCommands();
     checkClientReset();
     checkBatchedClientEdits();
@@ -202,6 +203,62 @@ void FcitxContextClient::checkInlinePreedit() {
     key(FcitxKey_space);
     expectCommit("你好");
     report("");
+}
+
+void FcitxContextClient::checkDelayedCommit() {
+    context("DestroyIC");
+    connectToFcitx();
+    type("n");
+    context("SetSurroundingTextPosition", {0u, 0u});
+    type("ihao ");
+    expectCommit("你好");
+    type("g");
+    context("SetSurroundingText", {"你好", 2u, 2u});
+    type("it ");
+    expectCommit(" git ");
+    context("SetSurroundingText", {"🙂你好", 2u, 2u});
+    type("shijie ");
+    expectCommit("世界");
+    type("g");
+    context("SetSurroundingText", {"🙂你世界好", 4u, 4u});
+    type("it ");
+    expectCommit(" git ");
+    context("SetSurroundingText", {"API", 3u, 3u});
+    type("nihao ");
+    expectCommit(" 你好");
+    type("g");
+    context("SetSurroundingText", {"API 你好", 6u, 6u});
+    type("it ");
+    expectCommit(" git ");
+
+    const auto reject = [&](const QString &text, uint cursor, uint anchor) {
+        context("SetSurroundingText", {"", 0u, 0u});
+        type("nihao ");
+        expectCommit("你好");
+        type("g");
+        if (!text.isNull()) context("SetSurroundingText", {text, cursor, anchor});
+        type("it ");
+        expectCommit("git ");
+    };
+    reject("你", 1, 1);
+    reject("欢迎", 2, 2);
+    reject("你好你好", 4, 4);
+    reject("你好", 2, 1);
+    reject({}, 0, 0);
+    for (const auto &reply : {QStringLiteral("好"), QStringLiteral("你好")}) {
+        context("SetSurroundingText", {"", 0u, 0u});
+        type("nihao");
+        key(FcitxKey_Tab);
+        key(FcitxKey_space);
+        key(FcitxKey_space);
+        expectCommit("你好");
+        type("g");
+        const auto cursor = static_cast<uint>(reply.size());
+        context("SetSurroundingText", {reply, cursor, cursor});
+        type("it ");
+        expectCommit(reply == "你好" ? " git " : "git ");
+    }
+    context("SetSurroundingText", {"", 0u, 0u});
 }
 
 void FcitxContextClient::checkShuangpin() {
