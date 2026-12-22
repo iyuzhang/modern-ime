@@ -32,13 +32,25 @@ public:
         fcitx::Key key;
         int release_time = 0;
     };
+    struct InterruptedLiteral {
+        size_t length;
+        size_t expected_cursor;
+        std::chrono::steady_clock::time_point expires;
+        bool confirmed = false;
+    };
 
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }
     bool hasVisibleCandidates() const { return hasComposition() || prediction_active; }
+    void discardPendingCommit() {
+        pending_commit_timer.reset();
+        pending_commit.reset();
+    }
 
     std::string buffer;
+    PinyinSession pinyin_session;
     size_t buffer_cursor = 0;
     std::string segmented_preedit;
+    std::vector<size_t> syllable_boundaries;
     std::string selected_text;
     std::string selected_canonical_text;
     std::string selected_reading;
@@ -90,14 +102,16 @@ public:
     bool shift_pressed_alone = false;
     std::chrono::steady_clock::time_point shift_press_time{};
     bool manual_chinese = false;
-    bool english_override = false;
+    bool shift_mode_override = false;
     std::optional<bool> punctuation_chinese_override;
     std::optional<bool> traditional_override;
     bool literal_prefix = false;
     bool literal_passthrough = false;
     size_t passthrough_length = 0;
+    std::optional<InterruptedLiteral> interrupted_literal;
     bool last_commit_was_ascii_word = false;
     bool last_commit_was_digit = false;
+    SubcommandHints subcommands;
     PunctuationEngine punctuation;
     std::unique_ptr<fcitx::EventSource> pending_voice_release;
     std::unique_ptr<fcitx::EventSource> pending_voice_commit;
@@ -118,6 +132,7 @@ public:
     void keyEvent(const fcitx::InputMethodEntry &entry, fcitx::KeyEvent &event) override;
     void activate(const fcitx::InputMethodEntry &entry, fcitx::InputContextEvent &event) override;
     void reset(const fcitx::InputMethodEntry &entry, fcitx::InputContextEvent &event) override;
+    const fcitx::Configuration *getConfig() const override;
     void reloadConfig() override;
     std::string subMode(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
     std::string subModeIconImpl(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
@@ -131,18 +146,34 @@ private:
     void eraseComposition(fcitx::InputContext *context, bool wholeSyllable = false);
     void deleteForward(fcitx::InputContext *context);
     bool movePreeditCursor(fcitx::InputContext *context, int delta, bool toEdge = false, bool bySyllable = false);
-    bool forgetCandidateAt(fcitx::InputContext *context,
-                           const std::shared_ptr<fcitx::CandidateList> &list,
-                           int index);
+    bool applyCandidate(fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex);
     void insertIntoBuffer(fcitx::InputContext *context, const fcitx::Key &key, bool uppercaseLetter = false);
     void commitComposition(fcitx::InputContext *context, std::string text, bool isChinese = true,
                            const std::vector<std::string> &wordSegments = {},
                            std::string lastFullPinyin = {});
-    void queuePendingCommit(fcitx::InputContext *context, CompositionState::PendingCommit commit);
-    void flushPendingCommit(fcitx::InputContext *context);
-    bool handlePendingCommitKey(fcitx::InputContext *context, const fcitx::KeyEvent &event, bool shortcutModifier);
     void showPredictions(fcitx::InputContext *context);
     void dismissPredictions(fcitx::InputContext *context);
+
+    // Tracks deferred learning and explicit forget operations (engine_learning.cpp).
+    bool canLearn(const fcitx::InputContext *context) const;
+    std::optional<CompositionState::PendingCommit> literalLearning(
+        fcitx::InputContext *context, std::string_view word);
+    std::optional<CompositionState::PendingCommit> candidateLearning(
+        fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex,
+        const CompositionAdvance &advance, const std::vector<std::string> &segments);
+    void queuePendingCommit(fcitx::InputContext *context, CompositionState::PendingCommit commit);
+    void flushPendingCommit(fcitx::InputContext *context);
+    void handlePendingCommitKey(fcitx::InputContext *context, const fcitx::KeyEvent &event, bool shortcutModifier);
+    bool forgetCandidateAt(fcitx::InputContext *context,
+                           const std::shared_ptr<fcitx::CandidateList> &list,
+                           int index);
+
+    // Tracks direct ASCII typing across client resets (engine_passthrough.cpp).
+    std::optional<CompositionState::InterruptedLiteral> interruptedLiteral(fcitx::InputContextEvent &event);
+    void confirmLiteralContinuation(fcitx::InputContext *context);
+    bool handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event, bool shortcutModifier);
+
+    // Handles editing and candidate navigation shortcuts (engine_shortcuts.cpp).
     bool handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEvent &event);
     bool handleModeToggles(fcitx::InputContext *context, fcitx::KeyEvent &event);
     bool handleCompositionEditKeys(fcitx::InputContext *context, fcitx::KeyEvent &event);
@@ -152,6 +183,7 @@ private:
                                     const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleMinusEqualPaging(fcitx::InputContext *context, fcitx::KeyEvent &event,
                                 const std::shared_ptr<fcitx::CandidateList> &list);
+    bool commitBeforePunctuation(fcitx::InputContext *context, const std::shared_ptr<fcitx::CandidateList> &list);
     bool handlePunctuationKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                               const std::shared_ptr<fcitx::CandidateList> &list);
     bool navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list);
@@ -160,8 +192,12 @@ private:
                                                std::optional<bool> committedLiteral = std::nullopt) const;
 
     // UI bridge and Wayland/X11 publishing helpers (engine_ui.cpp)
+    bool wantsModernUi(fcitx::InputContext *context) const;
     bool shouldUseModernUi(fcitx::InputContext *context) const;
     void installInputPanelCallback(fcitx::InputContext *context);
+    void renderCandidates(fcitx::InputContext *context, bool preservePosition = false);
+    void refreshInputPanel(fcitx::InputContext *context);
+    void handleCandidateUiOwner(const std::string &owner);
     void publish(fcitx::InputContext *context, bool visible);
     void trackCandidatePage(fcitx::InputContext *context,
                             const std::shared_ptr<fcitx::CandidateList> &list,
@@ -172,6 +208,7 @@ private:
     std::string modeBadge(const CompositionState *current) const;
 
     // Voice session helpers (engine_voice.cpp)
+    void watchVoiceService();
     void requestVoice(fcitx::InputContext *context);
     void stopVoice(fcitx::InputContext *context);
     void cancelVoice(fcitx::InputContext *context);
@@ -179,6 +216,10 @@ private:
     void handleVoiceEvent(const VoiceEvent &event);
 
     // State, config, and persistence helpers (engine.cpp)
+    void resetContext(fcitx::InputContext *context);
+    void handleCapabilityChange(const fcitx::CapabilityChangedEvent &event);
+    void handleLearningReset();
+    void refreshCompositions();
     void applyConfig(CompositionState *current) const;
     InputMode effectiveInputMode(const CompositionState *current) const;
     PunctuationMode effectivePunctuationMode(const CompositionState *current) const;
@@ -196,13 +237,15 @@ private:
 
     fcitx::Instance *instance_;
     fcitx::dbus::Bus bus_;
-    fcitx::FactoryFor<CompositionState> factory_;
     LanguageCore language_;
+    fcitx::FactoryFor<CompositionState> factory_;
     fcitx::dbus::ServiceWatcher service_watcher_;
+    std::unique_ptr<fcitx::dbus::Slot> commit_applied_slot_;
     std::unique_ptr<fcitx::dbus::Slot> lexicon_changed_slot_;
     std::unique_ptr<fcitx::dbus::Slot> learned_cleared_slot_;
     std::unique_ptr<fcitx::dbus::Slot> dictionaries_changed_slot_;
     std::unique_ptr<fcitx::dbus::Slot> voice_updated_slot_;
+    std::unique_ptr<fcitx::dbus::ServiceWatcherEntry> voice_service_watch_;
     std::unique_ptr<fcitx::dbus::Slot> candidate_action_slot_;
     std::unique_ptr<fcitx::dbus::ServiceWatcherEntry> candidate_ui_watch_;
     std::string candidate_ui_owner_;
@@ -216,9 +259,10 @@ private:
     std::string producer_id_;
     uint64_t next_sequence_ = 0;
     std::unique_ptr<fcitx::HandlerTableEntry<fcitx::EventHandler>> cursor_rect_watcher_;
+    std::unique_ptr<fcitx::HandlerTableEntry<fcitx::EventHandler>> capability_watcher_;
+    std::unique_ptr<fcitx::HandlerTableEntry<fcitx::EventHandler>> surrounding_text_watcher_;
     std::chrono::steady_clock::time_point last_candidate_ui_start_{};
-    std::chrono::steady_clock::time_point last_local_commit_{};
-    size_t pending_local_lexicon_events_ = 0;
+    std::string acknowledged_commit_sender_;
 };
 
 class ModernEngineFactory final : public fcitx::AddonFactory {

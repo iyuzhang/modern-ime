@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fcitx-engine/engine.h"
+#include "language-core/han.h"
 
 #include <fcitx/candidatelist.h>
 #include <fcitx/inputcontext.h>
@@ -33,6 +34,10 @@ private:
     size_t global_index_ = 0;
 };
 
+inline const std::string &canonicalTextOf(const Candidate &candidate) {
+    return candidate.canonical_text.empty() ? candidate.text : candidate.canonical_text;
+}
+
 inline const Candidate *candidateDataAt(const std::shared_ptr<fcitx::CandidateList> &list, int index) {
     if (!list || index < 0 || index >= list->size()) return nullptr;
     const auto *modern = dynamic_cast<const ModernCandidate *>(&list->candidate(index));
@@ -61,7 +66,13 @@ inline bool isRepeatedKey(const fcitx::KeyEvent &event) {
     return (event.key().states() | event.rawKey().states() | event.origKey().states()).test(fcitx::KeyState::Repeat);
 }
 
-inline uint32_t characterBeforeCursor(const fcitx::SurroundingText &surrounding) {
+inline bool isPrivateInput(const fcitx::InputContext *context) {
+    return context->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive);
+}
+
+inline uint32_t characterBeforeCursor(const fcitx::InputContext *context) {
+    if (isPrivateInput(context)) return fcitx::utf8::INVALID_CHAR;
+    const auto &surrounding = context->surroundingText();
     // Bound surrounding-text scanning on the key-event hot path.
     if (!surrounding.isValid() || surrounding.cursor() == 0 || surrounding.text().size() > 16 * 1024) {
         return fcitx::utf8::INVALID_CHAR;
@@ -73,12 +84,6 @@ inline uint32_t characterBeforeCursor(const fcitx::SurroundingText &surrounding)
         previous = character;
     }
     return previous;
-}
-
-inline bool isHanChar(uint32_t character) {
-    return (character >= 0x3400 && character <= 0x9FFF) ||
-           (character >= 0xF900 && character <= 0xFAFF) ||
-           (character >= 0x20000 && character <= 0x323AF);
 }
 
 } // namespace modernime

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export MODERN_IME_TEST_UI_STATUS=1
 
 if [[ $# -ne 5 ]]; then
   printf 'usage: %s SOURCE_DIR ENGINE_LIBRARY CLIENT_EXECUTABLE CANDIDATE_UI_EXECUTABLE SERVICE_EXECUTABLE\n' "$0" >&2
@@ -39,6 +38,10 @@ install -m 0644 "$source_dir/data/fcitx5/modernime-inputmethod.conf" \
   "$smoke_root/data/fcitx5/inputmethod/modernime.conf"
 ln -s "$candidate_ui_executable" "$smoke_root/bin/modern-ime-candidate-ui"
 
+export HOME="$smoke_root"
+export MODERN_IME_TEST_UI_STATUS=1
+export XDG_SESSION_TYPE=x11
+unset WAYLAND_DISPLAY SESSION_MANAGER
 export XDG_CONFIG_HOME="$smoke_root/config"
 export XDG_DATA_HOME="$smoke_root/data"
 export XDG_STATE_HOME="$smoke_root/state"
@@ -145,6 +148,18 @@ assert_candidate_status() {
   exit 14
 }
 
+select_candidate_word() {
+  local word=$1 status pattern
+  pattern="\"$word\":([1-9])"
+  status=$(gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
+    --method org.modernime.UI1.Status)
+  if [[ ! $status =~ $pattern ]]; then
+    printf 'Expected candidate %s on the first page, got %s\n' "$word" "$status" >&2
+    exit 21
+  fi
+  xdotool key --window "$window_id" "${BASH_REMATCH[1]}"
+}
+
 move_to_candidate_popup() {
   local x_offset=$1 y_offset=$2 status popup_x popup_y popup_width scale mouse_x mouse_y
   status=$(gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
@@ -180,7 +195,7 @@ assert_candidate_status '"page":2'
 move_to_candidate_popup -26 25
 xdotool mouseup 1 sleep 0.1 key --window "$window_id" Page_Up
 assert_candidate_status '"page":1'
-xdotool key --window "$window_id" 4
+select_candidate_word 妙
 assert_candidate_status '"preedit":"妙kongchumoban"'
 xdotool key --window "$window_id" --repeat 12 --delay 2 BackSpace
 assert_candidate_status '"preedit":"妙"'
@@ -189,7 +204,8 @@ assert_candidate_status '"preedit":"miao"'
 xdotool key --window "$window_id" Escape
 
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
-xdotool key --window "$window_id" 4
+assert_candidate_status '"preedit":"miaokongchumoban"'
+select_candidate_word 妙
 xdotool key --window "$window_id" --repeat 12 --delay 2 BackSpace
 xdotool type --window "$window_id" --delay 10 nihao
 assert_candidate_status '"preedit":"妙nihao"'
@@ -197,7 +213,10 @@ click_candidate_popup 33 60
 assert_candidate_status '"visible":false'
 
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
-xdotool key --window "$window_id" 4 7
+assert_candidate_status '"preedit":"miaokongchumoban"'
+select_candidate_word 妙
+assert_candidate_status '"preedit":"妙kongchumoban"'
+select_candidate_word 控触摸板
 
 # The segmented commit must also learn the complete reading/output pair and
 # refresh the running engine. Wait until the asynchronous D-Bus write is
@@ -408,12 +427,14 @@ fi
 sleep 0.2
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 assert_candidate_status '"preedit":"miaokongchumoban"'
-xdotool key --window "$window_id" Down Down
+xdotool key --window "$window_id" Down
 assert_candidate_status '"selected":1'
 assert_candidate_status '"page":1'
 xdotool key --window "$window_id" Escape
 
-xdotool key --window "$window_id" F8
+# Resolve the physical key to avoid synthesizing Alt+F8 with newer XKB maps.
+f8_keycode=$(xkbcomp -w 0 -xkb "$DISPLAY" - | awk '$1 == "<FK08>" && $2 == "=" {sub(/;$/, "", $3); print $3}')
+xdotool key --window "$window_id" "$f8_keycode"
 assert_candidate_status '"voice_error":"AudioDeviceMissing"'
 
 # Explicit English mode remains available as a predictable escape hatch and
@@ -429,6 +450,7 @@ if [[ $updated != *true* ]]; then
 fi
 sleep 0.2
 xdotool type --window "$window_id" --delay 10 EnglishMode
+xdotool key --window "$window_id" F12
 
 wait "$client_pid"
 client_pid=

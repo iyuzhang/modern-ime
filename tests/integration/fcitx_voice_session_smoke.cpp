@@ -76,6 +76,12 @@ public slots:
         return true;
     }
 
+    bool RestartService() {
+        auto bus = QDBusConnection::sessionBus();
+        const auto name = QStringLiteral("org.modernime.Service1");
+        return bus.unregisterService(name) && bus.registerService(name);
+    }
+
     QString Status() const {
         const auto *focused = QGuiApplication::focusWindow();
         const QJsonObject status{

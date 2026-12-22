@@ -36,6 +36,21 @@ void hideVoiceSession(fcitx::dbus::Bus &bus, const std::string &session) {
 }
 }
 
+void ModernEngine::watchVoiceService() {
+    voice_service_watch_ = service_watcher_.watchService(SERVICE_NAME, [this](const auto &, const auto &oldOwner, const auto &) {
+        if (oldOwner.empty()) return;
+        // Drop orphaned toggle sessions without sending CancelVoice to a replacement service.
+        instance_->inputContextManager().foreachFocused([this](fcitx::InputContext *context) {
+            auto *current = state(context);
+            if (!current->voice_session_id.empty()) {
+                hideVoiceSession(bus_, current->voice_session_id);
+                clearVoiceSession(*current);
+            }
+            return true;
+        });
+    });
+}
+
 void ModernEngine::requestVoice(fcitx::InputContext *context) {
     if (!acceptsVoice(*context)) return;
     auto *current = state(context);

@@ -23,19 +23,9 @@
 #include <fcitx/instance.h>
 
 #include <algorithm>
-#include <cstdlib>
 
 namespace modernime {
 namespace {
-
-bool isWaylandFrontend(const fcitx::InputContext *context) {
-    if (!context) return false;
-    const auto frontend = context->frontendName();
-    if (frontend.find("wayland") != std::string::npos) return true;
-    const char *sessionType = std::getenv("XDG_SESSION_TYPE");
-    const char *display = std::getenv("DISPLAY");
-    return sessionType && std::string_view(sessionType) == "wayland" && (!display || *display == '\0');
-}
 
 const char *shuangpinShortLabel(PinyinScheme scheme) {
     switch (scheme) {
@@ -51,24 +41,6 @@ const char *shuangpinShortLabel(PinyinScheme scheme) {
 }
 
 } // namespace
-
-bool ModernEngine::shouldUseModernUi(fcitx::InputContext *context) const {
-    if (config_.candidate_ui_mode == CandidateUiMode::Modern) return true;
-    if (config_.candidate_ui_mode == CandidateUiMode::Native) return false;
-    // Automatically yield to Fcitx5 native InputPanel on Wayland frontends so
-    // the compositor places the candidate popup accurately at the caret.
-    return !isWaylandFrontend(context);
-}
-
-void ModernEngine::installInputPanelCallback(fcitx::InputContext *context) {
-    if (!shouldUseModernUi(context)) {
-        context->inputPanel().setCustomInputPanelCallback({});
-        return;
-    }
-    context->inputPanel().setCustomInputPanelCallback([this](fcitx::InputContext *input) {
-        publish(input, state(input)->hasVisibleCandidates());
-    });
-}
 
 std::string ModernEngine::modeBadge(const CompositionState *current) const {
     const auto mode = effectiveInputMode(current);
@@ -92,17 +64,18 @@ std::string ModernEngine::modeBadge(const CompositionState *current) const {
 }
 
 void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
-    if (!shouldUseModernUi(context)) {
-        if (candidate_snapshot_ && candidate_snapshot_->visible) {
-            CandidateSnapshot hidden;
-            hidden.producer_id = producer_id_;
-            hidden.sequence = ++next_sequence_;
-            hidden.visible = false;
-            candidate_snapshot_ = std::move(hidden);
-            sendCandidateSnapshot();
-        }
+    if (!visible || !shouldUseModernUi(context)) {
+        if (!candidate_snapshot_ || !candidate_snapshot_->visible ||
+            (candidate_context_.get() && candidate_context_.get() != context)) return;
+        candidate_context_.unwatch();
+        candidate_list_.reset();
+        candidate_snapshot_.emplace();
+        candidate_snapshot_->producer_id = producer_id_;
+        candidate_snapshot_->sequence = ++next_sequence_;
+        sendCandidateSnapshot();
         return;
     }
+    if (!context->hasFocus() || instance_->inputMethod(context) != "modernime") return;
 
     auto *current = state(context);
     CandidateSnapshot snapshot;
@@ -149,10 +122,6 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
     trackCandidatePage(context, list, snapshot);
     candidate_snapshot_ = std::move(snapshot);
 
-    if (candidate_ui_owner_.empty()) {
-        if (visible) ensureCandidateUi();
-        return;
-    }
     if (candidate_ui_publish_ && candidate_ui_publish_->isEnabled()) return;
     candidate_ui_publish_ = instance_->eventLoop().addDeferEvent([this](fcitx::EventSource *) {
         sendCandidateSnapshot();
@@ -196,7 +165,7 @@ void ModernEngine::handleCandidateAction(fcitx::dbus::Message &message) {
 
     auto *context = candidate_context_.get();
     if (!context || !context->hasFocus() || instance_->lastFocusedInputContext() != context ||
-        instance_->inputMethod(context) != "modernime") {
+        instance_->inputMethod(context) != "modernime" || !shouldUseModernUi(context)) {
         return;
     }
     auto *current = state(context);

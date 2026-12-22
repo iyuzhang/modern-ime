@@ -17,6 +17,10 @@ option(MODERN_IME_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(MODERN_IME_INSTALL_TEST_TOOLS "Install ASR smoke test and latency benchmark programs" ON)
 option(MODERN_IME_ENABLE_DEB_PACKAGING "Generate CPack configuration for the Ubuntu Debian package" OFF)
 option(MODERN_IME_REQUIRE_X11_TESTS "Fail configuration when X11 test tools are missing" OFF)
+option(MODERN_IME_ENABLE_WAYLAND_TESTS "Exercise native Wayland input under Sway 1.10 or newer" OFF)
+if(MODERN_IME_ENABLE_WAYLAND_TESTS AND NOT BUILD_TESTING)
+    message(FATAL_ERROR "Wayland tests require BUILD_TESTING=ON")
+endif()
 
 # User units and D-Bus activation files contain the final executable path.
 # Configuring them, rather than shipping a path tied to one installation
@@ -136,11 +140,17 @@ add_library(modern-ime-engine-addon MODULE
     src/fcitx-engine/engine.cpp
     src/fcitx-engine/engine_composition.cpp
     src/fcitx-engine/engine_factory.cpp
+    src/fcitx-engine/engine_learning.cpp
+    src/fcitx-engine/engine_panel.cpp
+    src/fcitx-engine/engine_passthrough.cpp
+    src/fcitx-engine/engine_shortcuts.cpp
     src/fcitx-engine/engine_ui.cpp
     src/fcitx-engine/engine_voice.cpp
 )
 set_target_properties(modern-ime-engine-addon PROPERTIES PREFIX "lib" OUTPUT_NAME "modernime")
 target_link_libraries(modern-ime-engine-addon PRIVATE modern-ime-language-core Qt6::Core Fcitx5::Core Fcitx5::Utils)
+target_compile_definitions(modern-ime-engine-addon PRIVATE
+    MODERN_IME_SETTINGS_EXECUTABLE="${CMAKE_INSTALL_FULL_BINDIR}/modern-ime-settings")
 modern_ime_target_defaults(modern-ime-engine-addon)
 
 add_library(modern-ime-ui-addon MODULE src/fcitx-ui-bridge/ui_bridge.cpp)
@@ -198,6 +208,12 @@ if(BUILD_TESTING)
     target_link_libraries(modern-ime-fcitx-voice-session-smoke PRIVATE modern-ime-contracts Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick)
     modern_ime_target_defaults(modern-ime-fcitx-voice-session-smoke)
 
+    add_executable(modern-ime-fcitx-context-smoke
+        tests/integration/fcitx_context_client.h
+        tests/integration/fcitx_context_smoke.cpp)
+    target_link_libraries(modern-ime-fcitx-context-smoke PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Fcitx5::Utils SQLite::SQLite3)
+    modern_ime_target_defaults(modern-ime-fcitx-context-smoke)
+
     find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
     set(MODERN_IME_ISOLATED_DBUS_ARGS --config-file=${CMAKE_SOURCE_DIR}/tests/fixtures/dbus-session-isolated.conf --)
     add_executable(modern-ime-service-voice-smoke tests/integration/service_voice_smoke.cpp)
@@ -231,9 +247,49 @@ if(BUILD_TESTING)
     find_program(XVFB_RUN_EXECUTABLE xvfb-run)
     find_program(XAUTH_EXECUTABLE xauth)
     find_program(XDOTOOL_EXECUTABLE xdotool)
+    find_program(XKBCOMP_EXECUTABLE xkbcomp)
     find_program(FCITX5_EXECUTABLE fcitx5)
     find_program(FCITX5_REMOTE_EXECUTABLE fcitx5-remote)
     find_program(GDBUS_EXECUTABLE gdbus)
+    find_program(DBUS_DAEMON_EXECUTABLE dbus-daemon REQUIRED)
+    if(GDBUS_EXECUTABLE)
+        add_test(NAME modern-ime-session-shutdown-smoke
+            COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/run_session_shutdown_smoke.sh
+                $<TARGET_FILE:modern-ime-service> $<TARGET_FILE:modern-ime-candidate-ui>)
+        set_tests_properties(modern-ime-session-shutdown-smoke PROPERTIES TIMEOUT 16)
+    endif()
+    if(MODERN_IME_ENABLE_WAYLAND_TESTS)
+        find_program(SWAY_EXECUTABLE sway REQUIRED)
+        find_program(WTYPE_EXECUTABLE wtype REQUIRED)
+        find_program(GRIM_EXECUTABLE grim REQUIRED)
+        find_program(WAYLAND_TEST_PYTHON python3 HINTS /usr/bin REQUIRED)
+        execute_process(COMMAND ${SWAY_EXECUTABLE} --version OUTPUT_VARIABLE SWAY_VERSION_TEXT)
+        if(NOT SWAY_VERSION_TEXT MATCHES "sway version ([0-9]+[.][0-9]+)" OR CMAKE_MATCH_1 VERSION_LESS 1.10)
+            message(FATAL_ERROR "Wayland tests require Sway >= 1.10 to render input method popups")
+        endif()
+        execute_process(COMMAND ${WAYLAND_TEST_PYTHON} -I -c
+            "import gi; gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0')"
+            RESULT_VARIABLE GTK_IMPORT_RESULT)
+        if(NOT GTK_IMPORT_RESULT EQUAL 0)
+            message(FATAL_ERROR "Wayland tests require Python GI and GTK 3 introspection")
+        endif()
+        if(NOT FCITX5_EXECUTABLE OR NOT FCITX5_REMOTE_EXECUTABLE)
+            message(FATAL_ERROR "Wayland tests require fcitx5 and fcitx5-remote")
+        endif()
+        find_path(FCITX_RUNTIME_ADDONS libwaylandim.so HINTS "${FCITX_INSTALL_ADDONDIR}"
+            "/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}/fcitx5" /usr/lib/fcitx5 /usr/lib64/fcitx5 REQUIRED)
+        foreach(module dbus classicui wayland waylandim)
+            if(NOT EXISTS "${FCITX_RUNTIME_ADDONS}/lib${module}.so")
+                message(FATAL_ERROR "Wayland tests require the Fcitx ${module} addon")
+            endif()
+        endforeach()
+        add_test(NAME modern-ime-fcitx-wayland-smoke
+            COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_wayland_smoke.sh
+                    ${CMAKE_SOURCE_DIR} $<TARGET_FILE:modern-ime-engine-addon> $<TARGET_FILE:modern-ime-service>
+                    ${WAYLAND_TEST_PYTHON} ${SWAY_EXECUTABLE} ${WTYPE_EXECUTABLE} ${GRIM_EXECUTABLE}
+                    ${FCITX5_EXECUTABLE} ${FCITX5_REMOTE_EXECUTABLE})
+        set_tests_properties(modern-ime-fcitx-wayland-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 35)
+    endif()
     if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE)
         add_test(NAME modern-ime-candidate-ui-x11-smoke
             COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
@@ -242,7 +298,7 @@ if(BUILD_TESTING)
             ENVIRONMENT "QT_QPA_PLATFORM=xcb"
             TIMEOUT 10)
     endif()
-    if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE AND XDOTOOL_EXECUTABLE
+    if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE AND XDOTOOL_EXECUTABLE AND XKBCOMP_EXECUTABLE
        AND FCITX5_EXECUTABLE AND FCITX5_REMOTE_EXECUTABLE AND GDBUS_EXECUTABLE)
         add_test(NAME modern-ime-fcitx-composition-smoke
             COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
@@ -284,11 +340,18 @@ if(BUILD_TESTING)
                         $<TARGET_FILE:modern-ime-settings> $<TARGET_FILE:modern-ime-service>)
             set_tests_properties(modern-ime-settings-english-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 35)
         endif()
-        set_tests_properties(modern-ime-fcitx-composition-smoke modern-ime-fcitx-voice-session-smoke PROPERTIES
-            ENVIRONMENT "LC_ALL=C.UTF-8"
-            TIMEOUT 20)
+        add_test(NAME modern-ime-fcitx-context-smoke
+            COMMAND ${XVFB_RUN_EXECUTABLE} -a bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_context_smoke.sh
+                    ${CMAKE_SOURCE_DIR}
+                    $<TARGET_FILE:modern-ime-engine-addon>
+                    $<TARGET_FILE:modern-ime-fcitx-context-smoke>
+                    $<TARGET_FILE:modern-ime-candidate-ui>
+                    $<TARGET_FILE:modern-ime-service>)
+        set_tests_properties(modern-ime-fcitx-context-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 30)
+        set_tests_properties(modern-ime-fcitx-composition-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 35)
+        set_tests_properties(modern-ime-fcitx-voice-session-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 20)
     elseif(MODERN_IME_REQUIRE_X11_TESTS)
-        message(FATAL_ERROR "X11 tests require xvfb-run, xauth, xdotool, fcitx5, fcitx5-remote and gdbus")
+        message(FATAL_ERROR "X11 tests require xvfb-run, xauth, xdotool, xkbcomp, fcitx5, fcitx5-remote and gdbus")
     endif()
     add_test(NAME modern-ime-keyboard-latency COMMAND modern-ime-latency-benchmark)
 endif()

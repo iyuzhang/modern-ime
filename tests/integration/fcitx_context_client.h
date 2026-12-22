@@ -1,0 +1,176 @@
+#pragma once
+
+#include "contracts/contracts.h"
+
+#include <fcitx-utils/capabilityflags.h>
+#include <fcitx-utils/keysym.h>
+
+#include <QCoreApplication>
+#include <QDBusArgument>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDeadlineTimer>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QThread>
+
+#include <stdexcept>
+#include <string_view>
+
+namespace modernime::test {
+using fcitx::CapabilityFlag;
+using fcitx::KeyState;
+using StringPair = QPair<QString, QString>;
+using TextList = QList<QPair<QString, int>>;
+constexpr auto kFcitx = "org.fcitx.Fcitx5";
+constexpr auto kContext = "org.fcitx.Fcitx.InputContext1";
+constexpr auto kService = "org.modernime.Service1";
+constexpr auto kUi = "org.modernime.UI1";
+
+inline void require(bool condition, const char *message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+inline void await(const auto &condition, const char *failure) {
+    QDeadlineTimer timer(3000);
+    do {
+        QCoreApplication::processEvents();
+        if (condition()) return;
+        QThread::msleep(10);
+    } while (!timer.hasExpired());
+    throw std::runtime_error(failure);
+}
+
+inline bool registered(const QString &name) {
+    return QDBusConnection::sessionBus().interface()->isServiceRegistered(name).value();
+}
+
+inline QVariant call(const QString &name, const QString &path, const QString &interface,
+              const QString &method, const QVariantList &args = {}) {
+    auto request = QDBusMessage::createMethodCall(name, path, interface, method);
+    request.setArguments(args);
+    const auto reply = QDBusConnection::sessionBus().call(request, QDBus::Block, 3000);
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        throw std::runtime_error((method + ": " + reply.errorMessage()).toStdString());
+    }
+    return reply.arguments().value(0);
+}
+
+inline QVariant service(const QString &method, const QVariantList &args = {}) {
+    return call(kService, "/org/modernime/Service1", kService, method, args);
+}
+
+inline QJsonObject popup() {
+    const auto status = call(kUi, "/org/modernime/UI1", kUi, "Status");
+    return QJsonDocument::fromJson(status.toString().toUtf8()).object();
+}
+
+class FcitxContextClient : public QObject {
+    Q_OBJECT
+public:
+    ~FcitxContextClient() override {
+        if (ui_.state() != QProcess::NotRunning) {
+            ui_.terminate();
+            ui_.waitForFinished(2000);
+        }
+    }
+
+private slots:
+    void committed(const QString &text) { committed_ += text; }
+    void panelUpdated(const QDBusMessage &message) {
+        const auto args = message.arguments();
+        preedit_.clear();
+        for (const auto &part : qdbus_cast<TextList>(args.at(0))) preedit_ += part.first;
+        candidates_ = qdbus_cast<QList<StringPair>>(args.at(4));
+        selected_ = args.at(5).toInt();
+        pageHasPrevious_ = args.at(7).toBool();
+    }
+
+protected:
+    void connectToFcitx(const QString &program = QStringLiteral("modern-ime-context-smoke")) {
+        await([] { return registered("org.freedesktop.portal.Fcitx"); }, "Fcitx frontend unavailable");
+        qDBusRegisterMetaType<StringPair>();
+        qDBusRegisterMetaType<QList<StringPair>>();
+        const QList<StringPair> options{{"program", program}};
+        path_ = call(kFcitx, "/org/freedesktop/portal/inputmethod", "org.fcitx.Fcitx.InputMethod1",
+                     "CreateInputContext", {QVariant::fromValue(options)}).value<QDBusObjectPath>().path();
+        auto bus = QDBusConnection::sessionBus();
+        require(bus.connect(kFcitx, path_, kContext, "CommitString", this, SLOT(committed(QString))),
+                "Could not connect CommitString");
+        require(bus.connect(kFcitx, path_, kContext, "UpdateClientSideUI", this, SLOT(panelUpdated(QDBusMessage))),
+                "Could not connect UpdateClientSideUI");
+        capabilities();
+        context("FocusIn");
+        controller("Activate");
+        controller("SetCurrentIM", {"modernime"});
+        require(controller("CurrentInputMethod") == "modernime", "Could not activate Modern IME");
+    }
+
+    void configure() {
+        const auto snapshot = modernime::parseConfigSnapshot(service("GetConfig").toString().toStdString());
+        require(snapshot.has_value(), "Could not read configuration version");
+        config_.version = snapshot->version;
+        require(service("UpdateConfig", {QString::fromStdString(modernime::serialize(config_))}).toBool(),
+                "Configuration rejected");
+        controller("ReloadAddonConfig", {"modernime"});
+    }
+
+    void startPopup(const QString &executable) {
+        ui_.start(executable);
+        require(ui_.waitForStarted(), "Popup failed to start");
+        await([] { return registered(kUi); }, "Popup failed to acquire its name");
+    }
+
+    void stopPopup() {
+        ui_.terminate();
+        require(ui_.waitForFinished(2000), "Popup failed to exit");
+        await([] { return !registered(kUi); }, "Popup retained its name");
+    }
+
+    void capabilities(CapabilityFlag additional = CapabilityFlag::NoFlag, bool surroundingText = true) {
+        fcitx::CapabilityFlags flags{CapabilityFlag::ClientSideInputPanel, CapabilityFlag::Preedit,
+                                     CapabilityFlag::FormattedPreedit, additional};
+        if (surroundingText) flags |= CapabilityFlag::SurroundingText;
+        context("SetCapability", {QVariant::fromValue<qulonglong>(flags.toInteger())});
+    }
+
+    void type(std::string_view text) {
+        for (const auto ch : text) key(static_cast<uint>(ch));
+    }
+
+    bool key(uint sym, KeyState state = KeyState::NoState) {
+        const auto event = [&](bool release) {
+            return context("ProcessKeyEvent", {sym, 0u, static_cast<uint>(state), release, ++time_}).toBool();
+        };
+        const bool handled = event(false);
+        event(true);
+        return handled;
+    }
+
+    void expectCommit(const QString &text) {
+        await([&] { return committed_ == text; }, qPrintable("Expected commit " + text));
+        committed_.clear();
+    }
+
+    QVariant controller(const QString &method, const QVariantList &args = {}) {
+        return call(kFcitx, "/controller", "org.fcitx.Fcitx.Controller1", method, args);
+    }
+
+    QVariant context(const QString &method, const QVariantList &args = {}) {
+        return call(kFcitx, path_, kContext, method, args);
+    }
+
+    QString path_;
+    modernime::ConfigSnapshot config_;
+    QProcess ui_;
+    QString committed_;
+    QString preedit_;
+    QList<StringPair> candidates_;
+    int selected_ = -1;
+    bool pageHasPrevious_ = false;
+    uint time_ = 1;
+};
+
+} // namespace modernime::test

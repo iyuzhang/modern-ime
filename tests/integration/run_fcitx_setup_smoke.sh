@@ -98,6 +98,12 @@ next=$(service GetConfig)
 [[ $(service UpdateConfig '{"protocol_version":1,"traditional_toggle_hotkey":"Shift+A"}') == '(false,)' ]]
 [[ $(service UpdateConfig '{"protocol_version":1,"voice_hotkey":"space"}') == '(false,)' ]]
 [[ $(service GetConfig) == "$next" ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"next_page_hotkey":"2"}') == '(false,)' ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"cancel_hotkey":"Shift+x"}') == '(false,)' ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"voice_hotkey":"BackSpace"}') == '(false,)' ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"voice_hotkey":"<38>"}') == '(false,)' ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"voice_hotkey":"Control+period"}') == '(false,)' ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"microphone":"speaker.monitor"}') == '(false,)' ]]
 cp "$config" "$root/working-config"
 printf '%s\n' '{"protocol_version":999,"unknown":true}' > "$config"
 cp "$config" "$root/future-config"
@@ -108,11 +114,39 @@ start_service "$3"
 [[ $(service UpdateConfig '{"protocol_version":1,"font_size":15}') == '(false,)' ]]
 cmp "$config" "$root/future-config"
 stop_service
+cat > "$config" <<'LEGACY'
+{"protocol_version":1,"version":7,"font_size":19,"voice_hotkey":"q","cancel_hotkey":"Control+Escape","future":{"keep":true},"fuzzy_pinyin":{"future":42}}
+LEGACY
+cp "$config" "$root/legacy-config"
+start_service "$3"
+[[ $(service Diagnostics) == *'"shortcuts_reset":true'* ]]
+recovered=$(service GetConfig)
+[[ $recovered == *'"font_size":19'* && $recovered == *'"voice_hotkey":"F8"'* ]]
+[[ $recovered == *'"cancel_hotkey":"Control+Escape"'* ]]
+cmp "$config" "$root/legacy-config"
+[[ $(service UpdateConfig '{"protocol_version":1,"font_size":21}') == '(true,)' ]]
+[[ $(service Diagnostics) == *'"shortcuts_reset":false'* ]]
+grep -Fq '"future":{"keep":true}' "$config"
+grep -Fq '"future":42' "$config"
+grep -Fq '"voice_hotkey":"F8"' "$config"
+stop_service
 mv "$root/working-config" "$config"
 start_service "$3"
 [[ $(service GetConfig) == "$next" ]]
 
 [[ $(service UpsertLexeme '{"reading":"guding","output":"固定","pinned":true}') == *'"pinned":true'* ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"learn_from_input":false}') == '(true,)' ]]
+stop_service
+start_service "$3"
+[[ $(service GetConfig) == *'"learn_from_input":false'* ]]
+[[ $(service RecordSelection xuexi 学习) == '(false,)' ]]
+[[ $(service RecordInputPreference keyi editor true) == '(false,)' ]]
+[[ $(service RecordCommit xuexi 学习 editor false) == '(false,)' ]]
+[[ $(service RecordCommitV2 xuexi 学习 editor false true 1.0) == '(false,)' ]]
+[[ $(service PenalizeLexeme guding 固定) == '(false,)' ]]
+[[ $(service ListLexemes xuexi) == *'"entries":[]'* ]]
+[[ $(service UpsertLexeme '{"reading":"shoudong","output":"手动"}') == *'"output":"手动"'* ]]
+[[ $(service UpdateConfig '{"protocol_version":1,"learn_from_input":true}') == '(true,)' ]]
 [[ $(service RecordSelection xuexi 学习) == '(true,)' ]]
 [[ $(service ListLexemes xuexi) == *'"output":"学习"'* ]]
 for path in .model_v2 user.dict user.history user.dict.tmp user.history.tmp; do
@@ -164,6 +198,13 @@ PROFILE
 fcitx5 -D --disable=all --enable=modernime,dbus,dbusfrontend,keyboard > "$root/fcitx.log" 2>&1 &
 fcitx_pid=$!
 wait_for_name org.fcitx.Fcitx5
+for section in inputmethod addon; do
+    settings=$(controller GetConfig "fcitx://config/$section/modernime")
+    [[ $settings == *"'External'"* && $settings == *'/modern-ime-settings'* ]]
+    if [[ $2 == installed ]]; then
+        [[ $settings == *"'/usr/bin/modern-ime-settings'"* && -x /usr/bin/modern-ime-settings ]]
+    fi
+done
 group='Work 中文'
 controller SwitchInputMethodGroup "$group" > /dev/null
 [[ $(controller CurrentInputMethodGroup) == *"$group"* ]]

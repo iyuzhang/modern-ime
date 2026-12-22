@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export MODERN_IME_TEST_UI_STATUS=1
 
 if [[ $# -ne 4 ]]; then
   printf 'usage: %s SOURCE_DIR ENGINE_LIBRARY FIXTURE_EXECUTABLE CANDIDATE_UI_EXECUTABLE\n' "$0" >&2
   exit 64
+fi
+
+# Symbolic F8 can make xdotool synthesize Alt+F8 on newer XKB keymaps.
+# Resolve the physical F8 in this private X server and keep Ctrl explicit.
+f8_keycode=$(xkbcomp -w 0 -xkb "$DISPLAY" - | awk '$1 == "<FK08>" && $2 == "=" {sub(/;$/, "", $3); print $3}')
+if [[ ! $f8_keycode =~ ^[0-9]+$ ]]; then
+  printf 'Could not locate F8 in the X11 keymap.\n' >&2
+  exit 1
 fi
 
 source_dir=$1
@@ -110,6 +117,10 @@ sed "s|^Library=.*|Library=$engine_library|" "$source_dir/data/fcitx5/modernime.
 install -m 0644 "$source_dir/data/fcitx5/modernime-inputmethod.conf" "$smoke_root/data/fcitx5/inputmethod/modernime.conf"
 ln -s "$candidate_ui_executable" "$smoke_root/bin/modern-ime-candidate-ui"
 
+export MODERN_IME_TEST_UI_STATUS=1
+export HOME="$smoke_root"
+export XDG_SESSION_TYPE=x11
+unset WAYLAND_DISPLAY SESSION_MANAGER
 export XDG_CONFIG_HOME="$smoke_root/config"
 export XDG_DATA_HOME="$smoke_root/data"
 export XDG_STATE_HOME="$smoke_root/state"
@@ -137,9 +148,9 @@ xdotool windowfocus --sync "$first_window"
 wait_for 'first Qt window focus' fixture_has '"activeWindow":"Modern IME voice smoke A"'
 wait_for 'Modern IME in the first input context' activate_modernime
 
-xdotool keydown F8
+xdotool keydown "$f8_keycode"
 wait_for 'pending first voice start' fixture_has '"starts":1'
-xdotool keyup F8
+xdotool keyup "$f8_keycode"
 xdotool key ctrl+slash
 wait_for 'application shortcut while StartVoice is pending' fixture_has '"firstShortcuts":1'
 # Let the debounced release reach the engine while the fake StartVoice is still pending.
@@ -151,7 +162,7 @@ wait_for 'application shortcut while StopVoice is pending' fixture_has '"firstSh
 finish_request CompleteStop 1 '语音测试'
 wait_for 'first voice transcript' fixture_has '"firstText":"语音测试"'
 
-xdotool key F8
+xdotool key "$f8_keycode"
 wait_for 'pending second voice start' fixture_has '"starts":2'
 sleep 0.25
 xdotool type --delay 10 nihao
@@ -163,10 +174,10 @@ wait_for 'first composition preserved after a stale start' fixture_has '"firstTe
 fixture_has '"stops":1'
 
 set_voice_trigger toggle
-xdotool key F8
+xdotool key "$f8_keycode"
 wait_for 'pending toggle voice start' fixture_has '"starts":3'
 finish_request CompleteStart 3
-xdotool key F8
+xdotool key "$f8_keycode"
 wait_for 'pending toggle voice stop' fixture_has '"stops":2'
 finish_request CompleteStop 2 '手动语音'
 fcitx_controller CurrentInputMethod >/dev/null
@@ -176,10 +187,10 @@ wait_for 'manual transcript after Enter' fixture_has '"firstText":"语音测试�
 fixture_has '"firstReturns":0'
 
 set_voice_trigger push_to_talk Control+F8
-xdotool keydown Control_L keydown F8
+xdotool keydown Control_L keydown "$f8_keycode"
 wait_for 'pending voice start with Ctrl+F8' fixture_has '"starts":4'
 finish_request CompleteStart 4
-xdotool keyup Control_L keyup F8
+xdotool keyup Control_L keyup "$f8_keycode"
 wait_for 'voice stop after releasing Ctrl before F8' fixture_has '"stops":3'
 finish_request AcknowledgeStop 3
 xdotool key Return
@@ -191,20 +202,46 @@ xdotool key Return
 wait_for 'forwarded Enter after the voice result timeout' fixture_has '"firstReturns":1'
 fixture_has '"firstText":"语音测试你好手动语音"'
 
-set_voice_trigger push_to_talk
-xdotool key F8
-wait_for 'pending voice start before the focus switch' fixture_has '"starts":5'
+set_voice_trigger toggle
+xdotool key "$f8_keycode"
+wait_for 'toggle session before Escape' fixture_has '"starts":5'
 finish_request CompleteStart 5
-wait_for 'pending voice stop before the focus switch' fixture_has '"stops":4'
+xdotool key Escape
+wait_for 'cancellation with Escape' fixture_has '"cancels":3'
+finish_request PublishResult 5 '取消后的结果'
+xdotool key Return
+wait_for 'forwarded Enter after Escape' fixture_has '"firstReturns":2'
+fixture_has '"firstText":"语音测试你好手动语音"'
+
+xdotool key "$f8_keycode"
+wait_for 'toggle session before service restart' fixture_has '"starts":6'
+finish_request CompleteStart 6
+finish_request RestartService
+xdotool key Return
+wait_for 'forwarded Enter after service restart' fixture_has '"firstReturns":3'
+xdotool key "$f8_keycode"
+wait_for 'fresh session after service restart' fixture_has '"starts":7'
+finish_request CompleteStart 7
+xdotool key "$f8_keycode"
+wait_for 'stop in the restarted service' fixture_has '"stops":4'
+finish_request CompleteStop 4 '恢复输入'
+xdotool key Return
+wait_for 'review after service restart' fixture_has '"firstText":"语音测试你好手动语音恢复输入"'
+
+set_voice_trigger push_to_talk
+xdotool key "$f8_keycode"
+wait_for 'pending voice start before the focus switch' fixture_has '"starts":8'
+finish_request CompleteStart 8
+wait_for 'pending voice stop before the focus switch' fixture_has '"stops":5'
 xdotool windowfocus --sync "$second_window"
 wait_for 'second Qt window focus' fixture_has '"activeWindow":"Modern IME voice smoke B"'
-wait_for 'cancellation in the old focus' fixture_has '"cancels":3'
+wait_for 'cancellation in the old focus' fixture_has '"cancels":4'
 xdotool key ctrl+slash
 wait_for 'second window shortcut while the old stop is pending' fixture_has '"secondShortcuts":1'
-finish_request CompleteStop 4 '过期结束'
+finish_request CompleteStop 5 '过期结束'
 fcitx_controller CurrentInputMethod >/dev/null
 xdotool key ctrl+slash
 wait_for 'second window shortcut after a stale stop' fixture_has '"secondShortcuts":2'
 fixture_has '"secondText":""'
-fixture_has '"firstText":"语音测试你好手动语音"'
-printf 'Fcitx voice start/stop responsiveness and stale-session isolation verified.\n'
+fixture_has '"firstText":"语音测试你好手动语音恢复输入"'
+printf 'Fcitx voice responsiveness, cancellation, service recovery and stale-session isolation verified.\n'

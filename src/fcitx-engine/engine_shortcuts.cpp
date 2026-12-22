@@ -1,0 +1,284 @@
+#include "fcitx-engine/engine.h"
+
+#include "fcitx-engine/engine_candidate.h"
+
+#include <fcitx/candidatelist.h>
+#include <fcitx/inputcontext.h>
+#include <fcitx-utils/keysym.h>
+#include <fcitx-utils/utf8.h>
+
+#include <algorithm>
+#include <chrono>
+
+namespace modernime {
+namespace {
+
+constexpr auto kShiftTapMaxDuration = std::chrono::milliseconds(300);
+
+std::string firstUtf8Char(std::string_view text) {
+    for (const auto ch : fcitx::utf8::MakeUTF8CharRange(text)) {
+        return fcitx::utf8::UCS4ToUTF8(ch);
+    }
+    return {};
+}
+
+std::string lastUtf8Char(std::string_view text) {
+    uint32_t last = 0;
+    bool found = false;
+    for (const auto ch : fcitx::utf8::MakeUTF8CharRange(text)) {
+        last = ch;
+        found = true;
+    }
+    return found ? fcitx::utf8::UCS4ToUTF8(last) : std::string{};
+}
+
+int shiftedDigitIndex(const fcitx::Key &raw) {
+    const auto digit = fcitx::Key(raw.sym()).digitSelection();
+    if (digit >= 0 && digit < 9) return digit;
+    // X11 clients can send the shifted symbol instead of the digit keysym.
+    const auto text = fcitx::Key::keySymToUTF8(raw.sym());
+    if (text.size() != 1) return -1;
+    const auto index = std::string_view("!@#$%^&*(").find(text.front());
+    if (index == std::string_view::npos) return -1;
+    constexpr int kFirstNumberRowCode = 10;
+    const int selection = static_cast<int>(index);
+    return !raw.code() || raw.code() == selection + kFirstNumberRowCode ? selection : -1;
+}
+
+} // namespace
+
+bool ModernEngine::handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEvent &event) {
+    if (!isShiftKey(event.rawKey()) && !isShiftKey(event.key())) return false;
+    auto *current = state(context);
+    if (!event.isRelease()) {
+        current->shift_pressed = true;
+        if (!hasShortcutModifier(event) && !isRepeatedKey(event)) {
+            current->shift_pressed_alone = true;
+            current->shift_press_time = std::chrono::steady_clock::now();
+        } else {
+            current->shift_pressed_alone = false;
+        }
+        return true;
+    }
+
+    current->shift_pressed = false;
+    const bool validTap = current->shift_pressed_alone && config_.shift_tap_toggle &&
+                          (std::chrono::steady_clock::now() - current->shift_press_time <= kShiftTapMaxDuration);
+    current->shift_pressed_alone = false;
+    if (!validTap) return true;
+
+    if (current->hasComposition()) {
+        const auto text = language_.normalizeForCommit(current->selected_text + current->buffer);
+        commitComposition(context, text, false);
+    } else if (current->prediction_active) {
+        dismissPredictions(context);
+    }
+    current->shift_mode_override = !current->shift_mode_override;
+    current->interrupted_literal.reset();
+    current->manual_chinese = false;
+    current->literal_prefix = false;
+    current->literal_passthrough = false;
+    current->passthrough_length = 0;
+    context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+    instance_->showInputMethodInformation(context);
+    return true;
+}
+
+bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEvent &event) {
+    if (event.isRelease()) return false;
+    auto *current = state(context);
+
+    // Toggle Auto vs Temporary Chinese override.
+    if (config_.control_mode_toggle && config_.input_mode == InputMode::Auto &&
+        matchesHotkey(event, config_.mode_toggle_hotkey)) {
+        if (!isRepeatedKey(event)) {
+            current->shift_mode_override = false;
+            current->manual_chinese = !current->manual_chinese;
+            current->literal_prefix = false;
+            current->literal_passthrough = false;
+            current->passthrough_length = 0;
+            if (!current->voice_session_id.empty()) cancelVoice(context);
+            if (current->hasComposition()) update(context);
+            else clear(context);
+            context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+            instance_->showInputMethodInformation(context);
+        }
+        event.filterAndAccept();
+        return true;
+    }
+
+    if (effectiveInputMode(current) == InputMode::English) return false;
+
+    // Toggle Chinese / ASCII punctuation (default Ctrl+.).
+    if (matchesHotkey(event, config_.punctuation_toggle_hotkey)) {
+        if (!isRepeatedKey(event)) {
+            const bool currentlyChinese = effectivePunctuationMode(current) != PunctuationMode::English;
+            current->punctuation_chinese_override = !currentlyChinese;
+            if (current->hasComposition()) refreshInputPanel(context);
+            context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+        }
+        event.filterAndAccept();
+        return true;
+    }
+
+    // Toggle Simplified / Traditional Chinese (default Ctrl+Shift+F).
+    if (matchesHotkey(event, config_.traditional_toggle_hotkey)) {
+        if (!isRepeatedKey(event)) {
+            current->traditional_override = !effectiveTraditional(current);
+            if (current->hasComposition()) update(context, false);
+            context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+        }
+        event.filterAndAccept();
+        return true;
+    }
+
+    return false;
+}
+
+bool ModernEngine::handleCompositionEditKeys(fcitx::InputContext *context, fcitx::KeyEvent &event) {
+    auto *current = state(context);
+    if (!current->hasComposition()) return false;
+
+    const auto key = event.key();
+    const bool ctrlOnly = event.key().states() == fcitx::KeyState::Ctrl ||
+                          event.rawKey().states() == fcitx::KeyState::Ctrl;
+
+    if (ctrlOnly && key.sym() == FcitxKey_Left) {
+        movePreeditCursor(context, -1, false, true);
+        event.filterAndAccept();
+        return true;
+    }
+    if (ctrlOnly && key.sym() == FcitxKey_Right) {
+        movePreeditCursor(context, 1, false, true);
+        event.filterAndAccept();
+        return true;
+    }
+    if (ctrlOnly && key.sym() == FcitxKey_BackSpace) {
+        eraseComposition(context, true);
+        event.filterAndAccept();
+        return true;
+    }
+    if (!hasShortcutModifier(event) && key.check(FcitxKey_Home)) {
+        movePreeditCursor(context, -1, true);
+        event.filterAndAccept();
+        return true;
+    }
+    if (!hasShortcutModifier(event) && key.check(FcitxKey_End)) {
+        movePreeditCursor(context, 1, true);
+        event.filterAndAccept();
+        return true;
+    }
+    if (!hasShortcutModifier(event) && key.check(FcitxKey_Delete)) {
+        deleteForward(context);
+        event.filterAndAccept();
+        return true;
+    }
+    return false;
+}
+
+bool ModernEngine::handleForgetCandidateKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                                            const std::shared_ptr<fcitx::CandidateList> &list) {
+    auto *current = state(context);
+    if (!list || list->size() == 0 || current->buffer.empty() || isPrivateInput(context)) return false;
+
+    const auto states = (event.key().states() | event.rawKey().states() | event.origKey().states()) &
+                        fcitx::KeyState::SimpleMask;
+    int targetIndex = -1;
+    if (states == fcitx::KeyState::Ctrl && event.key().sym() == FcitxKey_Delete) {
+        targetIndex = std::max(0, list->cursorIndex());
+    } else if (states == fcitx::KeyState::Ctrl_Shift) {
+        targetIndex = shiftedDigitIndex(event.rawKey());
+    }
+    if (targetIndex < 0 || targetIndex >= list->size()) return false;
+    if (!isRepeatedKey(event) && !forgetCandidateAt(context, list, targetIndex)) return false;
+
+    event.filterAndAccept();
+    return true;
+}
+
+bool ModernEngine::handleBracketCharSelection(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                                              const std::shared_ptr<fcitx::CandidateList> &list) {
+    if (!config_.bracket_select_char || hasShortcutModifier(event)) return false;
+    auto *current = state(context);
+    if (current->buffer.empty() || !list || list->size() == 0) return false;
+
+    const auto key = event.key();
+    const bool selectFirst = key.check(FcitxKey_bracketleft);
+    const bool selectLast = key.check(FcitxKey_bracketright);
+    if (!selectFirst && !selectLast) return false;
+
+    // Respect explicit user hotkey bindings if they mapped brackets to paging.
+    if (matchesHotkey(event, config_.previous_page_hotkey) || matchesHotkey(event, config_.next_page_hotkey)) {
+        return false;
+    }
+
+    const int selected = std::max(0, list->cursorIndex());
+    const auto *choice = candidateDataAt(list, selected);
+    if (!choice || choice->literal || fcitx::utf8::length(choice->text) < 2) return false;
+
+    Candidate singleChar = *choice;
+    singleChar.text = selectFirst ? firstUtf8Char(choice->text) : lastUtf8Char(choice->text);
+    singleChar.canonical_text = singleChar.text;
+    singleChar.full_pinyin.clear();
+    singleChar.annotation = "定字";
+    singleChar.source = CandidateSource::Special;
+    selectCandidate(context, std::move(singleChar), static_cast<size_t>(selected));
+    event.filterAndAccept();
+    return true;
+}
+
+bool ModernEngine::handleMinusEqualPaging(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                                          const std::shared_ptr<fcitx::CandidateList> &list) {
+    if (!config_.minus_equal_page || hasShortcutModifier(event)) return false;
+    auto *current = state(context);
+    if (current->buffer.empty() || !list || list->size() == 0) return false;
+
+    const auto key = event.key();
+    const bool isPrev = key.check(FcitxKey_minus);
+    const bool isNext = key.check(FcitxKey_equal);
+    if (!isPrev && !isNext) return false;
+
+    if (language_.isSpecialInput(current->buffer)) return false;
+    const auto features = inputFeatures(context, current);
+    if (features.code_context) return false;
+    const auto *recommended = candidateDataAt(list, 0);
+    if (recommended && recommended->literal) return false;
+
+    if (auto *pageable = list->toPageable()) {
+        if (isPrev) pageable->prev();
+        else pageable->next();
+        refreshInputPanel(context);
+        event.filterAndAccept();
+        return true;
+    }
+    return false;
+}
+
+bool ModernEngine::navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list) {
+    const auto key = event.key();
+    bool previousPage = matchesHotkey(event, config_.previous_page_hotkey);
+    bool nextPage = matchesHotkey(event, config_.next_page_hotkey);
+    bool previousCandidate = matchesHotkey(event, config_.previous_candidate_hotkey);
+    bool nextCandidate = matchesHotkey(event, config_.next_candidate_hotkey);
+    if (!previousPage && !nextPage && !previousCandidate && !nextCandidate && !hasShortcutModifier(event)) {
+        previousPage = key.check(FcitxKey_Page_Up) || key.check(FcitxKey_Up) ||
+                       (!config_.bracket_select_char && key.check(FcitxKey_bracketleft));
+        nextPage = key.check(FcitxKey_Page_Down) || key.check(FcitxKey_Down) ||
+                   (!config_.bracket_select_char && key.check(FcitxKey_bracketright));
+        previousCandidate = key.check(FcitxKey_Left);
+        nextCandidate = key.check(FcitxKey_Right);
+    }
+    if (auto *pageable = list.toPageable(); pageable && (previousPage || nextPage)) {
+        if (previousPage) pageable->prev();
+        else pageable->next();
+        return true;
+    }
+    if (auto *movable = list.toCursorMovable(); movable && (previousCandidate || nextCandidate)) {
+        if (previousCandidate) movable->prevCandidate();
+        else movable->nextCandidate();
+        return true;
+    }
+    return false;
+}
+
+} // namespace modernime

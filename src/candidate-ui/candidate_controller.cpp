@@ -354,6 +354,14 @@ QString CandidateController::Status() const {
     value.insert(QStringLiteral("visible"), visible_);
     if (qEnvironmentVariableIntValue("MODERN_IME_TEST_UI_STATUS") == 1) {
         value.insert(QStringLiteral("preedit"), preedit());
+        QJsonObject keys;
+        if (visible_ && !voiceActive()) {
+            int index = 1;
+            for (const auto &candidate : snapshot_.candidates) {
+                keys.insert(QString::fromStdString(candidate.text), index++);
+            }
+        }
+        value.insert(QStringLiteral("candidate_keys"), keys);
     }
     value.insert(QStringLiteral("candidate_count"), candidates().size());
     value.insert(QStringLiteral("selected"), selected());
