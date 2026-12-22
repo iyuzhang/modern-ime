@@ -76,5 +76,5 @@ for major in 3 4; do
     client=
     printf 'GTK %s committed Chinese and passed password input through.\n' "$major"
 done
-grep -F "$prefix/lib/" "/proc/$fcitx_pid/maps" | grep -F '/fcitx5/libmodernime.so' >/dev/null
+grep -F -e "$prefix/lib/" -e "$prefix/lib64/" "/proc/$fcitx_pid/maps" | grep -F '/fcitx5/libmodernime.so' >/dev/null
 printf 'Loaded the installed Fcitx plugin and activated the local D-Bus service.\n'

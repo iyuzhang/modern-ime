@@ -56,6 +56,9 @@ endif()
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
 find_package(SQLite3 3.31 REQUIRED)
+if(NOT TARGET SQLite3::SQLite3)
+    add_library(SQLite3::SQLite3 ALIAS SQLite::SQLite3)
+endif()
 find_package(Fcitx5Utils CONFIG REQUIRED)
 find_package(Fcitx5Config CONFIG REQUIRED)
 find_package(Fcitx5Core CONFIG REQUIRED)
@@ -76,7 +79,8 @@ function(modern_ime_target_defaults target)
     endif()
 endfunction()
 
-add_library(modern-ime-contracts
+# Private to the binaries and plugin, also when the distribution sets BUILD_SHARED_LIBS.
+add_library(modern-ime-contracts STATIC
     src/contracts/audio_health.cpp
     src/contracts/contracts.cpp
     src/contracts/hotkeys.cpp
@@ -89,7 +93,7 @@ target_compile_definitions(modern-ime-contracts PUBLIC MODERN_IME_VERSION="${MOD
 target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core PRIVATE Fcitx5::Utils)
 modern_ime_target_defaults(modern-ime-contracts)
 
-add_library(modern-ime-language-core
+add_library(modern-ime-language-core STATIC
     src/language-core/dictionary_files.cpp
     src/language-core/english_completer.cpp
     src/language-core/input_classifier.cpp
@@ -105,7 +109,7 @@ add_library(modern-ime-language-core
 )
 set_target_properties(modern-ime-contracts modern-ime-language-core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(modern-ime-language-core PUBLIC src)
-target_link_libraries(modern-ime-language-core PUBLIC modern-ime-contracts SQLite::SQLite3 LibIME::Pinyin PRIVATE PkgConfig::OPENCC)
+target_link_libraries(modern-ime-language-core PUBLIC modern-ime-contracts SQLite3::SQLite3 LibIME::Pinyin PRIVATE PkgConfig::OPENCC)
 modern_ime_target_defaults(modern-ime-language-core)
 
 add_executable(modern-ime-service
@@ -253,7 +257,7 @@ if(BUILD_TESTING)
         tests/integration/fcitx_context_passthrough.cpp
         tests/integration/fcitx_context_punctuation.cpp
         tests/integration/fcitx_context_smoke.cpp)
-    target_link_libraries(modern-ime-fcitx-context-smoke PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Fcitx5::Utils SQLite::SQLite3)
+    target_link_libraries(modern-ime-fcitx-context-smoke PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Fcitx5::Utils SQLite3::SQLite3)
     modern_ime_target_defaults(modern-ime-fcitx-context-smoke)
 
     find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
