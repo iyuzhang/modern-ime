@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 iyuzhang
 #include "voice-worker/sherpa_api.h"
 
 #include <vector>

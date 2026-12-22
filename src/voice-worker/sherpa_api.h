@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Minimal ABI declarations derived from sherpa-onnx c-api.h v1.13.2.
-// The full upstream API is available at https://github.com/k2-fsa/sherpa-onnx.
+// Copyright (c) 2023 Xiaomi Corporation
+// Copyright (c) 2026 iyuzhang
+// Adapted from sherpa-onnx v1.13.2 c-api.h. Only the declarations used by
+// the Modern IME runtime loader are retained, in the modernime namespace.
+// https://github.com/k2-fsa/sherpa-onnx/blob/v1.13.2/sherpa-onnx/c-api/c-api.h
 #pragma once
 
 #include <QLibrary>
