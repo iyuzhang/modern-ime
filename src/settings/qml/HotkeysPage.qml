@@ -1,6 +1,5 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
-import "KeyNames.js" as KeyNames
 
 PageScroll {
     id: page
@@ -95,7 +94,7 @@ PageScroll {
                         Text {
                             id: bindingHint
                             width: parent.width
-                            text: modified ? qsTr("%1（默认 %2）").arg(binding.hint).arg(KeyNames.format(binding.fallback))
+                            text: modified ? qsTr("%1（默认 %2）").arg(binding.hint).arg(settings.formatHotkey(binding.fallback))
                                            : binding.hint
                             color: "#9aabc9"
                             font.pixelSize: 12
@@ -128,7 +127,7 @@ PageScroll {
                             implicitHeight: 32
                             variant: recording ? "primary" : "secondary"
                             text: recording ? qsTr("请按下新组合键…")
-                                            : (currentVal ? KeyNames.format(currentVal) : qsTr("已停用"))
+                                            : (currentVal ? settings.formatHotkey(currentVal) : qsTr("已停用"))
                             onClicked: capture.start(binding)
                         }
                     }

@@ -1,6 +1,7 @@
 #include "contracts/contracts.h"
 #include "contracts/hotkeys.h"
 #include "contracts/audio_health.h"
+#include "contracts/voice_feedback.h"
 #include "contracts/voice_model.h"
 #include <QDir>
 #include <QFile>
@@ -322,6 +323,26 @@ TEST_CASE("restoreInvalidHotkeys_keepsNormalKeysAndValidCustomBindings") {
     REQUIRE(config.cancel_hotkey == "Escape");
     REQUIRE(config.next_candidate_hotkey == "Right");
     REQUIRE_FALSE(modernime::restoreInvalidHotkeys(config));
+}
+
+TEST_CASE("voiceControlHint_describesTheConfiguredShortcutsInBothPanels") {
+    using namespace modernime;
+    ConfigSnapshot config;
+    CHECK(voiceControlHint(VoiceState::Review, config) == "Enter 提交  Esc 取消");
+    CHECK(voiceControlHint(VoiceState::Listening, config) == "松开 F8 结束  Esc 取消");
+    config.voice_trigger = VoiceTriggerMode::Toggle;
+    config.voice_hotkey = "Control+Shift+k";
+    config.commit_raw_hotkey = "Control+Return";
+    config.cancel_hotkey = "Alt+Escape";
+    CHECK(hotkeyLabel(config.voice_hotkey, " + ") == "Ctrl + Shift + K");
+    CHECK(hotkeyLabel("Control+period") == "Ctrl+.");
+    CHECK(hotkeyLabel("Shift+Page_Down") == "Shift+PgDn");
+    CHECK(hotkeyLabel("bracketleft") == "[");
+    CHECK(voiceControlHint(VoiceState::Review, config) == "Ctrl+Enter 提交  Alt+Esc 取消");
+    CHECK(voiceControlHint(VoiceState::Listening, config) == "再按 Ctrl+Shift+K 结束  Alt+Esc 取消");
+    CHECK(voiceControlHint(VoiceState::Finalizing, config) == "Alt+Esc 取消");
+    config.voice_hotkey.clear();
+    CHECK(voiceControlHint(VoiceState::Listening, config) == "Alt+Esc 取消");
 }
 
 TEST_CASE("restoreInvalidHotkeys_allowsDisablingGlobalActionsWithoutLosingCompositionKeys") {

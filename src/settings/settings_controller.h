@@ -65,6 +65,7 @@ public slots:
     void repairFcitx();
     void switchForTyping();
     void checkInputMethod();
+    QString formatHotkey(const QString &key) const;
     QVariantMap exportFcitxTheme(const QVariantMap &theme);
     void openFcitxSettings();
     void copyDiagnostics();

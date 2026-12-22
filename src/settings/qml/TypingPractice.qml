@@ -1,7 +1,6 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
-import "KeyNames.js" as KeysHelper
 import "PinyinSchemes.js" as Schemes
 
 SectionCard {
@@ -51,7 +50,7 @@ SectionCard {
         const english = config.input_mode === "english"
         const mixed = config.input_mode === "auto"
         const full = config.pinyin_scheme === "full_pinyin"
-        const rawKey = KeysHelper.format(config.commit_raw_hotkey || "Return")
+        const rawKey = settings.formatHotkey(config.commit_raw_hotkey || "Return")
         const result = []
         if (!english) {
             const keys = Schemes.helloKeys[config.pinyin_scheme] || "nihao"

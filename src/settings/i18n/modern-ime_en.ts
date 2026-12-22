@@ -1045,13 +1045,6 @@
     </message>
 </context>
 <context>
-    <name>KeyNames</name>
-    <message>
-        <source>未设置</source>
-        <translation>Unassigned</translation>
-    </message>
-</context>
-<context>
     <name>LexiconList</name>
     <message>
         <source>已屏蔽</source>
@@ -2143,6 +2136,10 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>已保存 X11 主题。当前原生面板的配色未更改。</source>
         <translation>X11 theme saved. The native panel still uses its current colors.</translation>
+    </message>
+    <message>
+        <source>未设置</source>
+        <translation>Unassigned</translation>
     </message>
 </context>
 <context>

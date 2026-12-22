@@ -1,6 +1,5 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
-import "KeyNames.js" as KeyNames
 import "PinyinSchemes.js" as Schemes
 
 PageScroll {
@@ -88,7 +87,7 @@ PageScroll {
         title: qsTr("核心输入方式")
         subtitle: page.config.punctuation_toggle_hotkey === ""
                   ? qsTr("智能标点会保留小数点、时间与代码中的半角符号。切换快捷键已停用。")
-                  : qsTr("智能标点会保留小数点、时间与代码中的半角符号。按 %1 可切换中英文标点。").arg(KeyNames.format(page.config.punctuation_toggle_hotkey))
+                  : qsTr("智能标点会保留小数点、时间与代码中的半角符号。按 %1 可切换中英文标点。").arg(settings.formatHotkey(page.config.punctuation_toggle_hotkey || ""))
 
         GridLayout {
             Layout.fillWidth: true
@@ -233,7 +232,7 @@ PageScroll {
                 title: qsTr("繁体中文输出")
                 desc: page.config.traditional_toggle_hotkey === ""
                       ? qsTr("使用本机 OpenCC 转换，切换快捷键已停用")
-                      : qsTr("使用本机 OpenCC 转换，可按 %1 切换").arg(KeyNames.format(page.config.traditional_toggle_hotkey))
+                      : qsTr("使用本机 OpenCC 转换，可按 %1 切换").arg(settings.formatHotkey(page.config.traditional_toggle_hotkey || ""))
                 field: "traditional_chinese"
                 defaultOn: false
             }
@@ -245,7 +244,7 @@ PageScroll {
             }
             ToggleRow {
                 title: qsTr("快捷键切换临时中文")
-                desc: qsTr("在智能混合模式中按 %1 切换").arg(KeyNames.format(page.config.mode_toggle_hotkey))
+                desc: qsTr("在智能混合模式中按 %1 切换").arg(settings.formatHotkey(page.config.mode_toggle_hotkey || ""))
                 field: "control_mode_toggle"
             }
         }

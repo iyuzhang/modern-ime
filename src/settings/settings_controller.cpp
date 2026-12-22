@@ -2,6 +2,7 @@
 
 #include "contracts/contracts.h"
 #include "contracts/fcitx_bus.h"
+#include "contracts/hotkeys.h"
 #include "contracts/voice_model.h"
 
 #include <QClipboard>
@@ -110,6 +111,10 @@ void SettingsController::refreshVoice() {
         voice_models_ = QJsonDocument::fromJson(reply.toString().toUtf8()).array().toVariantList();
         emit voiceChanged();
     });
+}
+
+QString SettingsController::formatHotkey(const QString &key) const {
+    return key.isEmpty() ? tr("未设置") : QString::fromStdString(hotkeyLabel(key.toStdString(), " + "));
 }
 
 void SettingsController::saveConfig(const QVariantMap &updates) {

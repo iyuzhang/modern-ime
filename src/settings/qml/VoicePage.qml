@@ -1,7 +1,6 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
-import "KeyNames.js" as KeyNames
 
 PageScroll {
     id: page
@@ -11,9 +10,9 @@ PageScroll {
     pageTitle: qsTr("离线听写")
     pageSubtitle: qsTr("在本机识别语音。音频只在内存中处理，听写时无需联网。")
     readonly property bool toggleMode: config.voice_trigger === "toggle"
-    readonly property string voiceKey: KeyNames.format(config.voice_hotkey || "F8")
-    readonly property string cancelKey: KeyNames.format(config.cancel_hotkey || "Escape")
-    readonly property string commitKey: KeyNames.format(config.commit_raw_hotkey || "Return")
+    readonly property string voiceKey: settings.formatHotkey(config.voice_hotkey || "F8")
+    readonly property string cancelKey: settings.formatHotkey(config.cancel_hotkey || "Escape")
+    readonly property string commitKey: settings.formatHotkey(config.commit_raw_hotkey || "Return")
     readonly property var model: findModel()
     readonly property bool installed: settings.voiceModels.length > 0
     readonly property bool hasMicrophone: settings.microphones.length > 0

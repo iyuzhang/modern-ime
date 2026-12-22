@@ -1,5 +1,6 @@
 #include "candidate-ui/candidate_controller.h"
 #include "candidate-ui/candidate_geometry.h"
+#include "contracts/hotkeys.h"
 #include "contracts/voice_feedback.h"
 #include "contracts/xdg.h"
 #include <QFile>
@@ -85,8 +86,8 @@ QVariantList CandidateController::candidates() const {
         const auto error = voice_.error.value_or(ErrorCode::InvalidRequest);
         const auto text = voice_.text.empty() ? (voice_.state == VoiceState::Error ? voiceErrorText(error) :
                                                 listening() ? "请说话…" : "…") : voice_.text;
-        const auto *annotation = voice_.state == VoiceState::Review ? "Enter 提交  Esc 取消" :
-                                 voice_.state == VoiceState::Error ? voiceErrorHint(error) : "Esc 取消";
+        const auto annotation = voice_.state == VoiceState::Error ? voiceErrorHint(error)
+                                                                  : voiceControlHint(voice_.state, appearance_);
         voiceItems.push_back({text, annotation, false, false});
         items = &voiceItems;
     }
@@ -240,13 +241,18 @@ void CandidateController::loadAppearance() {
     if (userFileState(path) != UserFileState::Regular) return;
     QFile file(QString::fromStdString(path.string()));
     if (!file.open(QIODevice::ReadOnly) || file.size() > static_cast<qint64>(kMaxConfigBytes)) return;
-    if (const auto config = parseConfigSnapshot(file.readAll().toStdString())) appearance_ = *config;
+    if (const auto config = parseConfigSnapshot(file.readAll().toStdString())) {
+        appearance_ = *config;
+        restoreInvalidHotkeys(appearance_);
+    }
 }
 
 void CandidateController::ApplyConfig(qulonglong, const QString &serialized) {
     const auto config = parseConfigSnapshot(serialized.toUtf8().toStdString());
     if (!config) return;
     appearance_ = *config;
+    restoreInvalidHotkeys(appearance_);
+    if (voiceActive()) emit candidatesChanged();
     emit changed();
 }
 CandidateController::LogicalCursor CandidateController::logicalCursor() const {

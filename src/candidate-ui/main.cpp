@@ -254,6 +254,14 @@ int main(int argc, char **argv) {
             voice.level = 0.25F;
             controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(voice)));
             voiceStartingVisible = voiceStartingVisible && controller.listening() && controller.voiceLevel() > 0;
+            controller.ApplyConfig(2, QStringLiteral(R"({"protocol_version":1,"commit_raw_hotkey":"Control+Return","cancel_hotkey":"Alt+Escape"})"));
+            voice.state = modernime::VoiceState::Review;
+            voice.text = "你好";
+            controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(voice)));
+            const auto review = controller.candidates().value(0).toMap();
+            voiceStartingVisible = voiceStartingVisible &&
+                review.value(QStringLiteral("annotation")).toString() == QStringLiteral("Ctrl+Enter 提交  Alt+Esc 取消");
+            voice.text.clear();
             voice.state = modernime::VoiceState::Error;
             voice.error = modernime::ErrorCode::AudioStreamSilent;
             controller.ShowVoiceEvent(QString::fromUtf8(modernime::serialize(voice)));

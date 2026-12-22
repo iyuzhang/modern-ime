@@ -57,12 +57,13 @@ void setNativeFeedback(fcitx::InputContext *context, const std::string &title, c
     context->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
 }
 
-void showNativeProgress(fcitx::InputContext *context, VoiceState state, std::string_view text = {}) {
+void showNativeProgress(fcitx::InputContext *context, const ConfigSnapshot &config,
+                        VoiceState state, std::string_view text = {}) {
     const auto *label = voiceStatusText(state);
     if (!label) return;
     std::string title = label;
     if (!text.empty()) title += "  " + voiceExcerpt(text);
-    setNativeFeedback(context, title, state == VoiceState::Review ? "Enter 提交  Esc 取消" : "Esc 取消");
+    setNativeFeedback(context, title, voiceControlHint(state, config));
 }
 
 } // namespace
@@ -96,7 +97,7 @@ void ModernEngine::requestVoice(fcitx::InputContext *context) {
     current->voice_session_id = session;
     current->voice_state = VoiceState::Starting;
     current->voice_native_panel = !wantsModernUi(context);
-    if (current->voice_native_panel) showNativeProgress(context, VoiceState::Starting);
+    if (current->voice_native_panel) showNativeProgress(context, config_, VoiceState::Starting);
     const auto *method = current->voice_native_panel ? "StartVoiceForInputPanel" : "StartVoice";
     auto message = bus_.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, method);
     message << session << generation;
@@ -113,7 +114,7 @@ void ModernEngine::requestVoice(fcitx::InputContext *context) {
                 return true;
             }
             latest->voice_state = VoiceState::Listening;
-            if (latest->voice_native_panel) showNativeProgress(target, VoiceState::Listening);
+            if (latest->voice_native_panel) showNativeProgress(target, config_, VoiceState::Listening);
             if (latest->voice_stop_requested) stopVoice(target);
             return true;
         });
@@ -129,7 +130,7 @@ void ModernEngine::stopVoice(fcitx::InputContext *context) {
     if (current->voice_state != VoiceState::Listening) return;
     current->voice_stop_requested = false;
     current->voice_state = VoiceState::Finalizing;
-    if (current->voice_native_panel) showNativeProgress(context, VoiceState::Finalizing);
+    if (current->voice_native_panel) showNativeProgress(context, config_, VoiceState::Finalizing);
     const auto session = current->voice_session_id;
     auto message = bus_.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, "StopVoice");
     message << session;
@@ -202,10 +203,10 @@ void ModernEngine::handleVoiceEvent(const VoiceEvent &event) {
             if (current->voice_commit_requested || current->voice_trigger == VoiceTriggerMode::PushToTalk || current->voice_auto_commit) {
                 commitVoiceResult(context);
             } else if (current->voice_native_panel) {
-                showNativeProgress(context, VoiceState::Review, event.text);
+                showNativeProgress(context, config_, VoiceState::Review, event.text);
             }
         } else if (current->voice_native_panel && current->voice_state == event.state) {
-            showNativeProgress(context, event.state, event.text);
+            showNativeProgress(context, config_, event.state, event.text);
         }
         return false;
     });

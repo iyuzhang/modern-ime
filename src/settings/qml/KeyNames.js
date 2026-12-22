@@ -1,19 +1,5 @@
 .pragma library
 
-function format(value) {
-    if (!value) return qsTr("未设置")
-    const labels = {
-        "Control": "Ctrl", "space": "Space", "Return": "Enter", "KP_Enter": "NumEnter",
-        "Escape": "Esc", "Left": "←", "Right": "→", "Up": "↑", "Down": "↓",
-        "Page_Up": "PgUp", "Page_Down": "PgDn", "bracketleft": "[", "bracketright": "]",
-        "period": ".", "comma": ",", "minus": "-", "equal": "="
-    }
-    return value.split("+").map(function(p) {
-        if (/^[a-z]$/.test(p)) return p.toUpperCase()
-        return labels[p] || p
-    }).join(" + ")
-}
-
 function capture(event) {
     if (event.isAutoRepeat || [Qt.Key_Control, Qt.Key_Alt, Qt.Key_Shift, Qt.Key_Meta, Qt.Key_AltGr].indexOf(event.key) !== -1)
         return null

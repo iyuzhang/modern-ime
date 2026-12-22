@@ -29,6 +29,21 @@ constexpr std::array bindings{
     Binding{&ConfigSnapshot::next_candidate_hotkey, Scope::Composition},
 };
 
+std::string_view keyLabel(std::string_view token) {
+    struct Label { std::string_view name; std::string_view label; };
+    static constexpr Label names[] = {
+        {"Control", "Ctrl"}, {"space", "Space"}, {"Return", "Enter"}, {"KP_Enter", "NumEnter"},
+        {"Escape", "Esc"}, {"BackSpace", "Backspace"}, {"Left", "←"}, {"Right", "→"},
+        {"Up", "↑"}, {"Down", "↓"}, {"Page_Up", "PgUp"}, {"Page_Down", "PgDn"},
+        {"bracketleft", "["}, {"bracketright", "]"}, {"period", "."}, {"comma", ","},
+        {"minus", "-"}, {"equal", "="},
+    };
+    for (const auto &[name, label] : names) {
+        if (token == name) return label;
+    }
+    return token;
+}
+
 bool safeBinding(const std::string &value, Scope scope) {
     if (value.empty()) return scope == Scope::Global;
     if (value.size() > 128 || value.find('\0') != std::string::npos) return false;
@@ -76,6 +91,23 @@ bool restoreInvalidHotkeys(ConfigSnapshot &config) {
         if (!conflict) break;
     }
     return repaired;
+}
+
+std::string hotkeyLabel(std::string_view binding, std::string_view separator) {
+    std::string result;
+    while (!binding.empty()) {
+        const auto next = binding.find('+');
+        const auto part = binding.substr(0, next);
+        if (!result.empty()) result += separator;
+        if (part.size() == 1 && part.front() >= 'a' && part.front() <= 'z') {
+            result += static_cast<char>(part.front() - 'a' + 'A');
+        } else {
+            result += keyLabel(part);
+        }
+        if (next == std::string_view::npos) break;
+        binding.remove_prefix(next + 1);
+    }
+    return result;
 }
 
 } // namespace modernime
