@@ -96,7 +96,11 @@ void FcitxContextClient::checkComposition() {
     type("nihao");
     key(FcitxKey_Tab);
     key(FcitxKey_comma);
-    expectCommit("你好，");
+    expectSingleCommit("你好，");
+    type("nihao,");
+    expectSingleCommit("你好，");
+    type("shijie.");
+    expectSingleCommit("世界。");
     type("nihao");
     key(FcitxKey_Tab);
     key(FcitxKey_space);
@@ -342,7 +346,7 @@ void FcitxContextClient::checkLongComposition() {
     expectCommit(QStringLiteral("你好").repeated(16));
     for (int i = 0; i < 24; ++i) type("nihao");
     key(FcitxKey_comma);
-    expectCommit(QStringLiteral("你好").repeated(24) + "，");
+    expectSingleCommit(QStringLiteral("你好").repeated(24) + "，");
     for (int i = 0; i < 24; ++i) type("nihao");
     key(FcitxKey_space);
     key(FcitxKey_Escape);

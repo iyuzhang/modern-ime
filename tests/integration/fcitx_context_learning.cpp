@@ -135,7 +135,7 @@ void FcitxContextClient::checkStructuredInput() {
     commitRaw("key");
     commitRaw("keyi");
     type("git ");
-    expectCommit("git ");
+    expectSingleCommit("git ");
     key(FcitxKey_Escape);
     await([] { return preferenceCount() == 3; }, "Short editable English choices stopped learning");
     require(service("ClearLearned").toBool(), "Could not clear the English preference fixture");
@@ -209,7 +209,7 @@ void FcitxContextClient::checkPausedLearningAndExit() {
           "Paused raw commits changed in-memory preferences");
     key(FcitxKey_Escape);
     type("git ");
-    expectCommit("git ");
+    expectSingleCommit("git ");
     type("nihao ");
     expectCommit("你好");
     context("Reset");

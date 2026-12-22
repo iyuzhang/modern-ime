@@ -89,6 +89,7 @@ private slots:
     void committed(const QString &text) {
         committedWithPreedit_ |= !clientPreedit_.isEmpty();
         committed_ += text;
+        lastCommit_ = text;
     }
     void preeditUpdated(const QDBusMessage &message) {
         clientPreedit_ = plainText(message.arguments().at(0));
@@ -193,6 +194,11 @@ private:
         return handled;
     }
 
+    void expectSingleCommit(const QString &text) {
+        expectCommit(text);
+        require(lastCommit_ == text, "One key produced multiple CommitString events");
+    }
+
     void expectCommit(const QString &text) {
         await([&] { return committed_ == text; }, qPrintable("Expected commit " + text));
         require(!committedWithPreedit_, "The engine committed before clearing the client preedit");
@@ -211,6 +217,7 @@ private:
     modernime::ConfigSnapshot config_;
     QProcess ui_;
     QString committed_;
+    QString lastCommit_;
     QString clientPreedit_;
     bool committedWithPreedit_ = false;
     QString preedit_;

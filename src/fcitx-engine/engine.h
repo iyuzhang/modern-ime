@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -168,11 +169,13 @@ private:
     void eraseComposition(fcitx::InputContext *context, bool wholeSyllable = false);
     void deleteForward(fcitx::InputContext *context);
     bool movePreeditCursor(fcitx::InputContext *context, int delta, bool toEdge = false, bool bySyllable = false);
-    bool applyCandidate(fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex);
+    void selectWithSpace(fcitx::InputContext *context, const fcitx::CandidateList &list);
+    bool applyCandidate(fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex,
+                        std::optional<char> separator = {});
     void insertIntoBuffer(fcitx::InputContext *context, const fcitx::Key &key, bool uppercaseLetter = false);
     void commitComposition(fcitx::InputContext *context, std::string text, bool isChinese = true,
                            const std::vector<std::string> &wordSegments = {},
-                           std::string lastFullPinyin = {});
+                           std::string lastFullPinyin = {}, std::string_view suffix = {});
     void showPredictions(fcitx::InputContext *context);
     void dismissPredictions(fcitx::InputContext *context);
 
@@ -207,13 +210,15 @@ private:
                                     const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleMinusEqualPaging(fcitx::InputContext *context, fcitx::KeyEvent &event,
                                 const std::shared_ptr<fcitx::CandidateList> &list);
-    bool commitBeforePunctuation(fcitx::InputContext *context, const std::shared_ptr<fcitx::CandidateList> &list);
+    void commitBeforePunctuation(fcitx::InputContext *context, const std::shared_ptr<fcitx::CandidateList> &list,
+                                 char punctuation);
+    std::string commitSuffix(fcitx::InputContext *context, std::optional<char> separator,
+                             bool literal, std::string_view word);
     bool handlePunctuationKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                               const std::shared_ptr<fcitx::CandidateList> &list);
     bool navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list);
     PunctuationContext buildPunctuationContext(fcitx::InputContext *context,
-                                               const CompositionState *current,
-                                               std::optional<bool> committedLiteral = std::nullopt) const;
+                                               const CompositionState *current) const;
 
     // UI bridge and Wayland/X11 publishing helpers (engine_ui.cpp)
     bool wantsModernUi(fcitx::InputContext *context) const;

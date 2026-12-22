@@ -282,7 +282,31 @@ void ModernEngine::selectCandidate(fcitx::InputContext *context, Candidate candi
     if (applyCandidate(context, candidate, globalIndex) && state(context)->hasComposition()) update(context);
 }
 
-bool ModernEngine::applyCandidate(fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex) {
+void ModernEngine::selectWithSpace(fcitx::InputContext *context, const fcitx::CandidateList &list) {
+    auto *current = state(context);
+    const auto &selected = list.candidate(std::max(0, list.cursorIndex()));
+    const auto *choice = dynamic_cast<const ModernCandidate *>(&selected);
+    if (!choice || !choice->candidate().literal || effectiveInputMode(current) != InputMode::Auto) {
+        selected.select(context);
+        return;
+    }
+
+    const auto generation = current->focus_generation;
+    const auto next = current->selected_text.empty() && !isPrivateInput(context)
+        ? SubcommandHints(choice->candidate().text) : SubcommandHints{};
+    if (!applyCandidate(context, choice->candidate(), choice->globalIndex(), ' ')) return;
+    if (current->focus_generation != generation) return;
+    if (current->hasComposition()) {
+        update(context);
+        return;
+    }
+    current->subcommands = next;
+    // Keep an immediate command argument such as the dot in "git add ." ASCII.
+    current->last_commit_was_ascii_word = true;
+}
+
+bool ModernEngine::applyCandidate(fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex,
+                                  std::optional<char> separator) {
     auto *current = state(context);
 
     // Handle prediction selection cleanly without touching pinyin composition state.
@@ -332,15 +356,19 @@ bool ModernEngine::applyCandidate(fcitx::InputContext *context, const Candidate 
             ? trailingWordFullPinyin(candidate.full_pinyin, committedSegments.back())
             : std::string{};
     const bool chineseWord = !candidate.literal && candidate.source != CandidateSource::Special;
-    commitComposition(context, advance->composed_text, chineseWord, committedSegments, lastWordPinyin);
-    if (deferred) queuePendingCommit(context, std::move(*deferred));
-    if (chineseWord && config_.enable_prediction) showPredictions(context);
+    const auto suffix = commitSuffix(context, separator, candidate.literal, advance->composed_text);
+    commitComposition(context, advance->composed_text, chineseWord, committedSegments, lastWordPinyin, suffix);
+    if (deferred) {
+        deferred->trailing_punc_chars = fcitx::utf8::length(suffix);
+        queuePendingCommit(context, std::move(*deferred));
+    }
+    if (chineseWord && !separator && config_.enable_prediction) showPredictions(context);
     return true;
 }
 
 void ModernEngine::commitComposition(fcitx::InputContext *context, std::string text, bool isChinese,
                                      const std::vector<std::string> &wordSegments,
-                                     std::string lastFullPinyin) {
+                                     std::string lastFullPinyin, std::string_view suffix) {
     auto *current = state(context);
     // A Unicode lookup for ux20 explicitly requests a space.
     if (text != " ") text = language_.normalizeForCommit(text);
@@ -369,9 +397,12 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     const bool endedDigit = !isChinese && !text.empty() && std::isdigit(static_cast<unsigned char>(text.back()));
     // GTK can move focus inside a commit handler and submit any remaining client preedit.
     clear(context);
-    if (!current->recent_chinese_words.empty()) current->unconfirmed_chinese_bytes = text.size();
-    current->last_commit_was_ascii_word = endedAsciiWord;
-    current->last_commit_was_digit = endedDigit;
+    if (suffix.empty() && !current->recent_chinese_words.empty()) current->unconfirmed_chinese_bytes = text.size();
+    current->last_commit_was_ascii_word = suffix.empty() && endedAsciiWord;
+    current->last_commit_was_digit = suffix.empty() && endedDigit;
+    // Send a single commit to Wayland clients that retain only the final string per transaction.
+    // Keep the suffix out of normalization, spacing and language history.
+    text.append(suffix);
     context->commitString(text);
 }
 
@@ -399,8 +430,7 @@ void ModernEngine::dismissPredictions(fcitx::InputContext *context) {
 }
 
 PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *context,
-                                                         const CompositionState *current,
-                                                         std::optional<bool> committedLiteral) const {
+                                                         const CompositionState *current) const {
     const auto features = inputFeatures(context, current);
 
     PunctuationContext pctx;
@@ -410,29 +440,33 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.url = features.url;
     pctx.email = features.email;
     pctx.code_context = features.code_context;
-    if (committedLiteral.has_value()) {
-        // Rely on the just-committed candidate type instead of surroundingText,
-        // which has not yet refreshed asynchronously on the client side.
-        pctx.after_ascii_word = *committedLiteral;
-        pctx.after_chinese_word = !*committedLiteral;
-        pctx.after_digit = *committedLiteral && current->last_commit_was_digit;
-    } else {
-        const auto prevChar = characterBeforeCursor(context);
-        pctx.after_ascii_word = current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
-        pctx.after_chinese_word = isHanChar(prevChar) ||
-                                  (prevChar == fcitx::utf8::INVALID_CHAR && !current->recent_chinese_words.empty());
-        pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
-    }
+    const auto prevChar = characterBeforeCursor(context);
+    pctx.after_ascii_word = current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
+    pctx.after_chinese_word = isHanChar(prevChar) ||
+                              (prevChar == fcitx::utf8::INVALID_CHAR && !current->recent_chinese_words.empty());
+    pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
     return pctx;
 }
 
-bool ModernEngine::commitBeforePunctuation(fcitx::InputContext *context,
-                                           const std::shared_ptr<fcitx::CandidateList> &list) {
+std::string ModernEngine::commitSuffix(fcitx::InputContext *context, std::optional<char> separator,
+                                       bool literal, std::string_view word) {
+    if (!separator) return {};
+    if (*separator == ' ') return " ";
     auto *current = state(context);
-    const int selected = std::max(0, list->cursorIndex());
-    const auto *choice = dynamic_cast<const ModernCandidate *>(&list->candidate(selected));
-    bool literal = choice && choice->candidate().literal;
-    bool advanced = choice && applyCandidate(context, choice->candidate(), choice->globalIndex());
+    auto pctx = buildPunctuationContext(context, current);
+    // Prefer the current candidate to stale surrounding text from the client.
+    pctx.after_ascii_word = literal;
+    pctx.after_chinese_word = !literal;
+    pctx.after_digit = literal && !word.empty() && isDigitChar(word.back());
+    return current->punctuation.map(*separator, pctx).value_or(std::string(1, *separator));
+}
+
+void ModernEngine::commitBeforePunctuation(fcitx::InputContext *context,
+                                           const std::shared_ptr<fcitx::CandidateList> &list, char punctuation) {
+    auto *current = state(context);
+    const auto *choice = list && list->size() ? dynamic_cast<const ModernCandidate *>(
+        &list->candidate(std::max(0, list->cursorIndex()))) : nullptr;
+    bool advanced = choice && applyCandidate(context, choice->candidate(), choice->globalIndex(), punctuation);
 
     // Finish a selected prefix and any further decoder windows before punctuation.
     // Each successful step consumes input. Do not publish intermediate preedits.
@@ -440,15 +474,14 @@ bool ModernEngine::commitBeforePunctuation(fcitx::InputContext *context,
         const auto next = language_.query(current->buffer, 1, inputFeatures(context, current),
                                           false, &current->pinyin_session);
         if (next.candidates.empty()) break;
-        literal = next.candidates.front().literal;
-        advanced = applyCandidate(context, next.candidates.front(), 0);
+        advanced = applyCandidate(context, next.candidates.front(), 0, punctuation);
     }
     if (current->hasComposition()) {
-        literal = !current->buffer.empty();
-        commitComposition(context, current->selected_text + current->buffer, !literal);
+        const bool literal = !current->buffer.empty();
+        auto text = current->selected_text + current->buffer;
+        const auto suffix = commitSuffix(context, punctuation, literal, text);
+        commitComposition(context, std::move(text), !literal, {}, {}, suffix);
     }
-    dismissPredictions(context);
-    return literal;
 }
 
 bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
@@ -458,21 +491,8 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
     if (utf8.size() != 1) return false;
     const char ascii = utf8.front();
 
-    if (list && list->size() > 0 && !current->buffer.empty()) {
-        const bool wasLiteral = commitBeforePunctuation(context, list);
-        const auto pctx = buildPunctuationContext(context, current, wasLiteral);
-        if (const auto mapped = current->punctuation.map(ascii, pctx)) {
-            context->commitString(*mapped);
-        } else {
-            // Commit ASCII punctuation on the same FIFO channel as the preceding
-            // candidate text to prevent X11 out-of-order character delivery.
-            context->commitString(std::string(1, ascii));
-        }
-        if (current->pending_commit) {
-            ++current->pending_commit->trailing_punc_chars;
-        }
-        current->last_commit_was_ascii_word = false;
-        current->last_commit_was_digit = false;
+    if (current->hasComposition()) {
+        commitBeforePunctuation(context, list, ascii);
         event.filterAndAccept();
         return true;
     }

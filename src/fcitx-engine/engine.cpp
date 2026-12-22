@@ -619,8 +619,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
             return;
         }
         if (isAsciiPunctuationKey(key)) {
-            commitComposition(context, current->selected_text, true);
-            if (handlePunctuationKey(context, event, nullptr)) return;
+            handlePunctuationKey(context, event, nullptr);
             return;
         }
     }
@@ -671,19 +670,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     }
 
     if (key.check(FcitxKey_space) && candidateList && candidateList->size()) {
-        const int selected = std::max(0, candidateList->cursorIndex());
-        const auto *choice = candidateDataAt(candidateList, selected);
-        const bool literal = choice && choice->literal;
-        const auto next = literal && current->selected_text.empty() && !isPrivateInput(context)
-            ? SubcommandHints(choice->text) : SubcommandHints{};
-        candidateList->candidate(selected).select(context);
-        if (literal && !current->hasComposition() && effectiveInputMode(current) == InputMode::Auto) {
-            context->commitString(" ");
-            current->subcommands = next;
-            // Keep an immediate command argument such as the dot in "git add ." ASCII.
-            current->last_commit_was_ascii_word = true;
-            current->last_commit_was_digit = false;
-        }
+        selectWithSpace(context, *candidateList);
         event.filterAndAccept();
         return;
     }

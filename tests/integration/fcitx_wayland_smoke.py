@@ -111,11 +111,17 @@ def exercise_client(wtype, grim, remote):
     expect(lambda: not preedits[-1], "Escape did not cancel composition")
     expect(lambda: not changed(empty, capture_panel()), "Escape did not dismiss the popup")
 
+    type_keys("git", "-k", "space")
+    expect(lambda: editor.get_text() == "你好中国。git ", "Space dropped the preceding command")
+    type_keys("nihao", "-k", "comma", "shijie", "-k", "period")
+    expected = "你好中国。git 你好，世界。"
+    expect(lambda: editor.get_text() == expected, "Punctuation replaced the word in a single commit")
+
     password.grab_focus()
     expect(password.has_focus, "Password field did not receive focus")
     type_keys("xyz")
     expect(lambda: password.get_text() == "xyz", "Password characters were intercepted")
-    if any(private_preedits) or editor.get_text() != "你好中国。":
+    if any(private_preedits) or editor.get_text() != expected:
         raise RuntimeError("Composition crossed the password boundary")
     if (Path.home() / "external-popup").exists():
         raise RuntimeError("Auto mode tried to start the external popup on Wayland")
