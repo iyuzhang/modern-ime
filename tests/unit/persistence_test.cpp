@@ -125,6 +125,44 @@ TEST_CASE("lexiconStore_recoversAfterAnInitialWriterReleasesTheDatabase") {
     }
 }
 
+TEST_CASE("lexiconStore_startsTwoWritersDuringAConcurrentReadOrWalWrite") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const auto database = dir.filePath("user.db").toStdString();
+    sqlite3 *peer = nullptr;
+    const int opened = sqlite3_open(database.c_str(), &peer);
+    const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> connection(peer, sqlite3_close);
+    REQUIRE(opened == SQLITE_OK);
+    SECTION("reader during the first journal mode change") {
+        REQUIRE(sqlite3_exec(peer, "BEGIN; SELECT count(*) FROM sqlite_master", nullptr, nullptr, nullptr) == SQLITE_OK);
+    }
+    SECTION("writer while opening an existing WAL database") {
+        REQUIRE(sqlite3_exec(peer, "PRAGMA journal_mode=WAL; BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK);
+    }
+    auto record = [&](const char *reading, const char *output) {
+        modernime::LexiconStore store(database);
+        return store.healthy() && store.lastError().empty() && store.recordSelection(reading, output);
+    };
+    auto engine = std::async(std::launch::async, record, "nihao", "你好");
+    auto service = std::async(std::launch::async, record, "shijie", "世界");
+    std::this_thread::sleep_for(std::chrono::milliseconds(40));
+    REQUIRE(sqlite3_exec(peer, "ROLLBACK", nullptr, nullptr, nullptr) == SQLITE_OK);
+    REQUIRE(engine.get());
+    REQUIRE(service.get());
+    REQUIRE(sqlite3_exec(peer, "SELECT count(*) FROM lexeme", nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_stmt *statement = nullptr;
+    REQUIRE(sqlite3_prepare_v2(peer, "PRAGMA journal_mode", -1, &statement, nullptr) == SQLITE_OK);
+    std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> mode(statement, sqlite3_finalize);
+    REQUIRE(sqlite3_step(statement) == SQLITE_ROW);
+    REQUIRE(std::string(reinterpret_cast<const char *>(sqlite3_column_text(statement, 0))) == "wal");
+    mode.reset();
+    modernime::LexiconStore reopened(database);
+    const auto words = reopened.list();
+    REQUIRE(words.size() == 2);
+    CHECK(words[0].select_count == 1);
+    CHECK(words[1].select_count == 1);
+}
+
 TEST_CASE("lexiconStore_keepsUnrecognizedFilesIntact") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());

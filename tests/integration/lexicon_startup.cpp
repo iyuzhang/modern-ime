@@ -43,12 +43,13 @@ namespace {
 bool record(const std::filesystem::path &database, bool engine) {
     ::umask(engine ? 0022 : 0077);
     modernime::LexiconStore store(database);
-    if (store.healthy() && store.lastError().empty() &&
-        store.recordSelection(engine ? "nihao" : "shijie", engine ? "你好" : "世界")) {
-        return true;
+    const auto *role = engine ? "Engine" : "Service";
+    if (!store.healthy() || !store.lastError().empty()) {
+        std::fprintf(stderr, "%s failed to initialize: %s\n", role, store.lastError().c_str());
+        return false;
     }
-    std::fprintf(stderr, "%s failed to initialize or write: %s\n", engine ? "Engine" : "Service",
-                 store.lastError().c_str());
+    if (store.recordSelection(engine ? "nihao" : "shijie", engine ? "你好" : "世界")) return true;
+    std::fprintf(stderr, "%s failed on first write: %s\n", role, store.lastError().c_str());
     return false;
 }
 

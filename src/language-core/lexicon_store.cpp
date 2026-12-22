@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cmath>
 #include <string>
+#include <utility>
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -85,11 +86,12 @@ LexiconStore::LexiconStore(std::filesystem::path database) {
     }
     if (sqlite3_open_v2(database.c_str(), &database_handle_, flags, nullptr) != SQLITE_OK) {
         setError(database_handle_ ? sqlite3_errmsg(database_handle_) : "cannot open database");
+    } else if (enableWriteAheadLogging() && execute("PRAGMA busy_timeout=1000") &&
+               execute("PRAGMA foreign_keys=ON") && migrate()) {
+        initialized_ = true;
         return;
     }
-    if (!enableWriteAheadLogging() || !execute("PRAGMA busy_timeout=1000") ||
-        !execute("PRAGMA foreign_keys=ON") || !migrate()) return;
-    initialized_ = true;
+    if (database_handle_) sqlite3_close_v2(std::exchange(database_handle_, nullptr));
 }
 
 LexiconStore::~LexiconStore() {
@@ -128,21 +130,31 @@ bool LexiconStore::executeQuiet(const char *sql) const {
 }
 
 bool LexiconStore::enableWriteAheadLogging() {
-    // SQLite may skip a busy handler when concurrent readers both try to upgrade
-    // their locks. Retry only this startup operation, before any transaction.
+    // Let the writer with the RESERVED lock wait for the other reader to exit.
+    // The reader may get BUSY without a callback, so it must retry the pragma.
+    // Both paths share one deadline and neither replays a migration or a write.
     using Clock = std::chrono::steady_clock;
     const auto deadline = Clock::now() + std::chrono::seconds(1);
+    const auto remainingMs = [deadline] {
+        return static_cast<int>(std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now()).count());
+    };
     int delayMs = 1;
-    while (!execute("PRAGMA journal_mode=WAL")) {
+    for (;;) {
+        if (sqlite3_busy_timeout(database_handle_, std::max(1, remainingMs())) != SQLITE_OK) {
+            setError(sqlite3_errmsg(database_handle_));
+            return false;
+        }
+        if (execute("PRAGMA journal_mode=WAL")) {
+            clearError();
+            return true;
+        }
         if (sqlite3_errcode(database_handle_) != SQLITE_BUSY) return false;
-        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now());
-        if (remaining.count() <= 0) return false;
-        sqlite3_sleep(std::min(delayMs, static_cast<int>(remaining.count())));
+        const int remaining = remainingMs();
+        if (remaining <= 0) return false;
+        sqlite3_sleep(std::min(delayMs, remaining));
         if (Clock::now() >= deadline) return false;
         delayMs = std::min(delayMs * 2, 16);
     }
-    clearError();
-    return true;
 }
 
 bool LexiconStore::migrate() {
