@@ -144,20 +144,40 @@ void SettingsController::repairFcitx() {
     });
 }
 
-void SettingsController::switchForTyping() {
-    if (!connected() || !QGuiApplication::focusWindow() ||
-        !diagnostics_.value(QStringLiteral("profile_contains_modernime")).toBool()) return;
+void SettingsController::switchForTyping() { queryInputMethod(true); }
+
+void SettingsController::checkInputMethod() {
+    if (!checking_input_method_ && !refreshing_) queryInputMethod(false);
+}
+
+void SettingsController::queryInputMethod(bool switchToModernIme) {
+    const auto *window = QGuiApplication::focusWindow();
+    if (!connected() || !window || !diagnostics_.value(QStringLiteral("profile_contains_modernime")).toBool()) return;
+
     auto bus = QDBusConnection::sessionBus();
-    auto message = fcitxCall(QStringLiteral("SetCurrentIM"));
-    message << QStringLiteral("modernime");
-    bus.send(message);
+    if (switchToModernIme) {
+        auto message = fcitxCall(QStringLiteral("SetCurrentIM"));
+        message << QStringLiteral("modernime");
+        bus.send(message);
+    }
+
+    // A switch supersedes a pending check. Fcitx reports the most recently focused input context.
+    const auto id = ++input_method_request_;
+    checking_input_method_ = true;
     auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(fcitxCall(QStringLiteral("CurrentInputMethod")), 2'000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, id, window, switchToModernIme] {
         watcher->deleteLater();
-        if (watcher->reply().arguments().value(0).toString() != QStringLiteral("modernime")) {
+        if (id != input_method_request_) return;
+        checking_input_method_ = false;
+        if (!connected() || window != QGuiApplication::focusWindow()) return;
+        const bool active = watcher->reply().arguments().value(0).toString() == QStringLiteral("modernime");
+        if (switchToModernIme && !active) {
             emit notification(tr("未能自动切换，请在 Fcitx5 菜单中选择 Modern 输入法。"), true);
         }
-        refresh();
+        const auto key = QStringLiteral("fcitx_active");
+        if (diagnostics_.value(key) == active) return;
+        diagnostics_.insert(key, active);
+        emit statusChanged();
     });
 }
 
@@ -202,6 +222,8 @@ void SettingsController::watchServices() {
 
 void SettingsController::disconnectService() {
     ++connection_epoch_;
+    ++input_method_request_;
+    checking_input_method_ = false;
     refreshing_ = false;
     config_.clear();
     diagnostics_.clear();

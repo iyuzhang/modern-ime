@@ -60,6 +60,7 @@ public slots:
     void saveConfig(const QVariantMap &updates);
     void repairFcitx();
     void switchForTyping();
+    void checkInputMethod();
     void copyDiagnostics();
     void searchLexemes(const QString &query);
     void addLexeme(const QString &reading, const QString &output, bool pinned);
@@ -107,6 +108,7 @@ private:
     };
 
     void watchServices();
+    void queryInputMethod(bool switchToModernIme);
     void disconnectService();
     void refreshDiagnostics(quint64 requestId, int retries);
     void request(const QString &method, const QVariantList &args, Completion done, int timeout = 5'000);
@@ -128,6 +130,8 @@ private:
     quint64 connection_epoch_ = 0;
     quint64 refresh_request_ = 0;
     quint64 lexeme_request_ = 0;
+    quint64 input_method_request_ = 0;
+    bool checking_input_method_ = false;
     QVariantList lexemes_;
     QVariantList microphones_;
     QVariantList voice_models_;
