@@ -691,19 +691,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         return;
     }
 
-    const int selection = key.digitSelection();
-    if (selection >= 0 && current->digit_action != DigitAction::Select) {
-        insertIntoBuffer(context, key);
-        update(context, UpdateReason::Typing);
-        event.filterAndAccept();
-        return;
-    }
-    if (selection >= 0 && candidateList && candidateList->size()) {
-        // Keep out-of-range numbers from appearing in the document ahead of the preedit.
-        if (selection < candidateList->size()) candidateList->candidate(selection).select(context);
-        event.filterAndAccept();
-        return;
-    }
+    if (handleDigitKey(context, event, candidateList)) return;
 
     if (key.check(FcitxKey_apostrophe)) {
         insertIntoBuffer(context, key);

@@ -113,6 +113,7 @@ private:
     void checkStructuredInput();
     void checkComposition();
     void checkDigitRouting();
+    void checkUnboundDigits();
     void checkCandidateRefresh();
     void checkInlinePreedit();
     void checkDigitSpacing();

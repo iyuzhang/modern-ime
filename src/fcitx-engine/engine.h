@@ -221,6 +221,8 @@ private:
     bool handleCompositionEditKeys(fcitx::InputContext *context, fcitx::KeyEvent &event);
     bool handleForgetCandidateKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                                   const std::shared_ptr<fcitx::CandidateList> &list);
+    bool handleDigitKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                        const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleBracketCharSelection(fcitx::InputContext *context, fcitx::KeyEvent &event,
                                     const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleMinusEqualPaging(fcitx::InputContext *context, fcitx::KeyEvent &event,

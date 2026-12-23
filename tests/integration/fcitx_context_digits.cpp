@@ -58,6 +58,7 @@ void FcitxContextClient::checkDigitRouting() {
     const auto fifth = candidates_[4].second;
     key(FcitxKey_5);
     expectCommit(fifth);
+    checkUnboundDigits();
     checkCandidateRefresh();
 
     for (const auto navigation : {FcitxKey_Right, FcitxKey_Page_Down, FcitxKey_equal, FcitxKey_Tab, FcitxKey_Home}) {
@@ -122,6 +123,46 @@ void FcitxContextClient::checkDigitRouting() {
     key(FcitxKey_2);
     expectCommit(choice);
 
+    config_ = saved;
+    configure();
+}
+
+void FcitxContextClient::checkUnboundDigits() {
+    const auto saved = config_;
+    const auto start = [&](int size) {
+        config_.candidate_count = size;
+        configure();
+        type("x");
+        await([&] { return clientPreedit_ == "x" && candidates_.size() == size; },
+              "Missing x candidates");
+    };
+    const auto choose = [&](int number) {
+        const auto item = candidates_[number - 1];
+        require(item.first.startsWith(QString::number(number)), "Missing digit selection label");
+        require(key(FcitxKey_0 + number), "A visible candidate shortcut was not handled");
+        expectCommit(item.second);
+    };
+
+    start(7);
+    key(FcitxKey_8);
+    expectSingleCommit("x8");
+    direct("6_64 ");
+    start(5);
+    key(FcitxKey_6);
+    expectSingleCommit("x6");
+    direct("4 ");
+    start(7);
+    choose(6);
+    start(9);
+    choose(8);
+    start(7);
+    key(FcitxKey_Right);
+    require(key(FcitxKey_8), "An unbound digit escaped after navigation");
+    choose(2);
+    config_.input_mode = InputMode::Chinese;
+    start(7);
+    require(key(FcitxKey_8), "An unbound digit escaped in Chinese mode");
+    choose(2);
     config_ = saved;
     configure();
 }

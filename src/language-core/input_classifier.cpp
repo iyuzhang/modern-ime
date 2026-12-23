@@ -168,6 +168,13 @@ bool InputClassifier::shouldAppendDigit(std::string_view input, const InputConte
     return learnedLiteralPreference(input, features, PreferenceRule::RepeatedChinese).value_or(true);
 }
 
+bool InputClassifier::startsNumberedIdentifier(std::string_view input, char digit) {
+    static constexpr std::string_view identifiers[]{"x86", "x64", "arm64", "aarch64", "amd64", "md5"};
+    return std::ranges::any_of(identifiers, [&](std::string_view word) {
+        return word.size() > input.size() && word[input.size()] == digit && word.starts_with(input);
+    });
+}
+
 bool InputClassifier::isDeveloperWord(std::string_view value) {
     static const std::unordered_set<std::string> kWords{
         // Shell commands and common aliases that do not form useful complete

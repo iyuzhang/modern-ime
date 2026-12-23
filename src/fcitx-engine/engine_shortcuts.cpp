@@ -45,6 +45,19 @@ int shiftedDigitIndex(const fcitx::Key &raw) {
     return !raw.code() || raw.code() == selection + kFirstNumberRowCode ? selection : -1;
 }
 
+bool canExtendIdentifier(const CompositionState &state, const std::shared_ptr<fcitx::CandidateList> &list,
+                         const fcitx::Key &key) {
+    if (state.single_char_only || !state.selected_text.empty() || state.buffer_cursor != state.buffer.size()) return false;
+    const auto *pages = list->toPageable();
+    if (!pages || pages->currentPage() != 0 || list->cursorIndex() != 0) return false;
+    const auto *first = candidateDataAt(list, 0);
+    if (!first || first->source == CandidateSource::UserCurated || first->source == CandidateSource::LearnedPromoted) {
+        return false;
+    }
+    const auto text = fcitx::Key::keySymToUTF8(key.sym());
+    return text.size() == 1 && InputClassifier::startsNumberedIdentifier(state.buffer, text.front());
+}
+
 } // namespace
 
 bool ModernEngine::handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEvent &event) {
@@ -191,6 +204,26 @@ bool ModernEngine::handleForgetCandidateKey(fcitx::InputContext *context, fcitx:
     if (targetIndex < 0 || targetIndex >= list->size()) return false;
     if (!isRepeatedKey(event) && !forgetCandidateAt(context, list, targetIndex)) return false;
 
+    event.filterAndAccept();
+    return true;
+}
+
+bool ModernEngine::handleDigitKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                                  const std::shared_ptr<fcitx::CandidateList> &list) {
+    const auto key = event.key();
+    const int index = key.digitSelection();
+    if (index < 0) return false;
+    const auto *current = state(context);
+    const bool select = current->digit_action == DigitAction::Select;
+    if (select && (!list || !list->size())) return false;
+    if (select && index < list->size()) {
+        list->candidate(index).select(context);
+    } else if (!select || (effectiveInputMode(current) == InputMode::Auto && canExtendIdentifier(*current, list, key))) {
+        // Use an unbound digit in x86 or x64 without taking a displayed shortcut.
+        insertIntoBuffer(context, key);
+        update(context, UpdateReason::Typing);
+    }
+    // Keep other out-of-range digits from reaching the document ahead of the preedit.
     event.filterAndAccept();
     return true;
 }
