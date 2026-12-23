@@ -490,7 +490,8 @@ void ModernEngine::dismissPredictions(fcitx::InputContext *context) {
 }
 
 PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *context,
-                                                         const CompositionState *current) const {
+                                                         const CompositionState *current, char separator,
+                                                         std::string_view pending) const {
     const auto features = inputFeatures(context, current);
 
     PunctuationContext pctx;
@@ -506,6 +507,16 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
                               (current->hasInlineEcho() && current->inline_commit->han_ending.bytes) ||
                               (prevChar == fcitx::utf8::INVALID_CHAR && !current->recent_chinese_words.empty());
     pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
+    using fcitx::CapabilityFlag;
+    static constexpr fcitx::CapabilityFlags numeric{CapabilityFlag::Digit, CapabilityFlag::Number, CapabilityFlag::Dialable};
+    if (separator == ',' && pctx.mode == PunctuationMode::Smart && pctx.input_mode == InputMode::Auto &&
+        !pctx.terminal && !pctx.url && !pctx.email && !pctx.code_context && !current->hasInlineEcho() &&
+        !context->capabilityFlags().testAny(numeric)) {
+        if (const auto point = insertionPoint(context, *current)) {
+            const std::string_view text = context->surroundingText().text();
+            pctx.after_mixed_term = PunctuationEngine::followsMixedTerm(text.substr(0, point->byte_offset), pending);
+        }
+    }
     return pctx;
 }
 
@@ -514,7 +525,7 @@ std::string ModernEngine::commitSuffix(fcitx::InputContext *context, std::option
     if (!separator) return {};
     if (*separator == ' ') return " ";
     auto *current = state(context);
-    auto pctx = buildPunctuationContext(context, current);
+    auto pctx = buildPunctuationContext(context, current, *separator, word);
     // Prefer the current candidate to stale surrounding text from the client.
     pctx.after_ascii_word = literal;
     pctx.after_chinese_word = !literal;
@@ -558,7 +569,7 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
         return true;
     }
 
-    const auto pctx = buildPunctuationContext(context, current);
+    const auto pctx = buildPunctuationContext(context, current, ascii);
     if (const auto mapped = current->punctuation.map(ascii, pctx)) {
         current->pending_text.append(context, *mapped);
         context->commitString(*mapped);

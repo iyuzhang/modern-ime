@@ -277,8 +277,8 @@ private:
     bool handlePunctuationKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                               const std::shared_ptr<fcitx::CandidateList> &list);
     bool navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list);
-    PunctuationContext buildPunctuationContext(fcitx::InputContext *context,
-                                               const CompositionState *current) const;
+    PunctuationContext buildPunctuationContext(fcitx::InputContext *context, const CompositionState *current,
+                                               char separator, std::string_view pending = {}) const;
 
     // UI bridge and Wayland/X11 publishing helpers (engine_ui.cpp)
     bool wantsModernUi(fcitx::InputContext *context) const;

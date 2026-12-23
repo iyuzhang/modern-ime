@@ -127,6 +127,7 @@ private:
     void checkDigitEdits();
     void checkSmartPairs();
     void checkDirectPairEdits();
+    void checkMixedCommas();
     void checkFocusAndModeChanges();
     void checkMixedCommands();
     void direct(std::string_view text);

@@ -77,6 +77,32 @@ TEST_CASE("punctuationEngine_smartModeRespectsAsciiDigitTerminalAndCodeContexts"
     REQUIRE_FALSE(engine.map(',', englishPunc).has_value());
 }
 
+TEST_CASE("Mixed Chinese clauses widen only the trailing comma") {
+    using modernime::PunctuationEngine;
+    for (const auto *text : {"请发 PDF", "使用HTTP", "系统是 iOS", "现在是 8:05", "开始：23:59:30", "安装 v2.0.4"}) {
+        CAPTURE(text);
+        CHECK(PunctuationEngine::followsMixedTerm(text));
+    }
+    for (const auto *text : {"PDF", "Look at PDF", "文档 PDF ", "请发 pdf", "符号 X", "格式 key_ID", "表格 A1",
+                             "参数 parseURL", "内容 kABC", "路径 ./中文PDF", "链接 https://example.org/下载PDF",
+                             "地址 10.0.0.1", "请看 a.pdf", "使用 std::ID", "路径 /PDF", "金额 100", "时间 25:01",
+                             "现在 08:61", "今天 8:45:00.1", "列名：id", "版本 v2.", "链接 https://example.org/API"}) {
+        CAPTURE(text);
+        CHECK_FALSE(PunctuationEngine::followsMixedTerm(text));
+    }
+    CHECK(PunctuationEngine::followsMixedTerm("升级到 ", "V2.0"));
+    CHECK_FALSE(PunctuationEngine::followsMixedTerm("升级到 ", "1.0"));
+
+    PunctuationEngine engine;
+    modernime::PunctuationContext context;
+    context.after_digit = context.after_ascii_word = context.after_mixed_term = true;
+    CHECK(engine.map(',', context) == "，");
+    CHECK_FALSE(engine.map('.', context));
+    CHECK_FALSE(engine.map(':', context));
+    context.terminal = true;
+    CHECK_FALSE(engine.map(',', context));
+}
+
 TEST_CASE("punctuationEngine_pairsSmartDelimitersAcrossLanguageChanges") {
     modernime::PunctuationEngine engine;
     modernime::PunctuationContext neutral;

@@ -221,11 +221,11 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         return true;
     }
 
-    // Route paired delimiters back through smart punctuation after a literal.
+    // Route paired delimiters and commas back through smart punctuation after a literal.
     token = {};
     current->unconfirmed_space = !shortcutModifier && key.check(FcitxKey_space);
     if (!shortcutModifier && !url && text.size() == 1 &&
-        std::string_view("()\"").find(text.front()) != std::string_view::npos &&
+        std::string_view("(),\"").find(text.front()) != std::string_view::npos &&
         effectivePunctuationMode(current) == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto) {
         current->last_commit_was_ascii_word = true;
         current->last_commit_was_digit = false;

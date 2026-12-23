@@ -119,6 +119,56 @@ void FcitxContextClient::checkDirectPairEdits() {
     report("");
 }
 
+void FcitxContextClient::checkMixedCommas() {
+    const auto start = [&](const QString &text) {
+        context("Reset");
+        const auto cursor = static_cast<uint>(text.size());
+        context("SetSurroundingText", {text, cursor, cursor});
+    };
+    for (const auto *text : {"请看 PDF", "连接VPN", "现在是 09:30", "开场时间：8:15", "安装 V1.2.3"}) {
+        start(text);
+        require(key(FcitxKey_comma), "Missing comma at the end of a bilingual clause");
+        expectSingleCommit("，");
+    }
+    for (const auto *text : {"PDF", "Next PDF", "支持 CPU/GPU", "链接 https://example.org/PDF",
+                             "使用 std::ID", "价格 1", "数值 3.14", "地址 10.0.0.1", "时间 25:30"}) {
+        start(text);
+        require(!key(FcitxKey_comma), "A technical or numeric comma was changed");
+    }
+    start("版本 ");
+    type("v1.2.3,");
+    expectSingleCommit("v1.2.3，");
+    start("版本 ");
+    type("V");
+    expectSingleCommit("V");
+    direct("1.2.3");
+    const QString typed = QStringLiteral("版本 V1.2.3");
+    const auto cursor = static_cast<uint>(typed.size());
+    context("SetSurroundingText", {typed, cursor, cursor});
+    require(key(FcitxKey_comma), "A literal version hid a Chinese clause boundary");
+    expectSingleCommit("，");
+    for (auto flag : {CapabilityFlag::Url, CapabilityFlag::Email, CapabilityFlag::Terminal,
+                      CapabilityFlag::Digit, CapabilityFlag::Number, CapabilityFlag::Dialable}) {
+        capabilities(flag);
+        start("文档 PDF");
+        require(!key(FcitxKey_comma), "A protected field received a Chinese comma");
+    }
+    capabilities(CapabilityFlag::Sensitive);
+    for (const auto *text : {"文档 PDF", "Next PDF"}) {
+        start(text);
+        require(key(FcitxKey_comma), "A private field consulted its surrounding text");
+        expectSingleCommit("，");
+    }
+    capabilities();
+    config_.punctuation_mode = PunctuationMode::English;
+    configure();
+    start("请看 PDF");
+    require(!key(FcitxKey_comma), "The ASCII punctuation preference was ignored");
+    config_.punctuation_mode = PunctuationMode::Smart;
+    configure();
+    start("");
+}
+
 void FcitxContextClient::checkTerminalPunctuation() {
     context("DestroyIC");
     for (const auto *program : {"xfce4-terminal", "org.gnome.Terminal"}) {

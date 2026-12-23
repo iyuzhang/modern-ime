@@ -5,6 +5,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace modernime {
 
@@ -18,6 +19,7 @@ struct PunctuationContext {
     bool after_ascii_word = false;
     bool after_chinese_word = false;
     bool after_digit = false;
+    bool after_mixed_term = false;
 };
 
 // Maps punctuation according to input mode, context and opening delimiters.
@@ -34,6 +36,9 @@ public:
 
     // Reports whether the given character has a Chinese punctuation mapping.
     static bool isMappable(char ascii);
+
+    // Identifies a Chinese clause ending in an acronym, clock time or version label.
+    static bool followsMixedTerm(std::string_view before, std::string_view pending = {});
 
     static bool isNumberSeparator(char ascii) { return ascii == '.' || ascii == ':' || ascii == ','; }
 

@@ -1,5 +1,8 @@
 #include "language-core/punctuation_engine.h"
 
+#include <QRegularExpression>
+#include <QString>
+
 namespace modernime {
 
 std::optional<std::string> PunctuationEngine::map(char ascii, const PunctuationContext &context) {
@@ -51,6 +54,25 @@ void PunctuationEngine::resetPairs() {
     depth_ = 0;
     double_quote_open_ = false;
     single_quote_open_ = false;
+}
+
+bool PunctuationEngine::followsMixedTerm(std::string_view before, std::string_view pending) {
+    constexpr size_t limit = 64;
+    if (before.empty() || pending.size() > limit) return false;
+    if (before.size() > limit) before.remove_prefix(before.size() - limit);
+    auto text = QString::fromUtf8(before.data(), static_cast<qsizetype>(before.size()));
+    if (!pending.empty()) text += QString::fromUtf8(pending.data(), static_cast<qsizetype>(pending.size()));
+
+    // Require a nearby Han letter. Exclude bare numbers, identifiers, paths and network addresses.
+    static const QRegularExpression ending(QStringLiteral(R"(
+        (?<![\p{L}\p{N}_@./\\])(?:(?=\p{L})\p{Han})+：?[ ]?
+        (?:
+            [A-Z][a-z]*[A-Z][a-zA-Z]* | [a-z][A-Z]{2}
+          | (?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?
+          | [vV][0-9]{1,4}(?:\.[0-9]{1,4}){1,3}
+        )\z
+    )"), QRegularExpression::ExtendedPatternSyntaxOption);
+    return ending.match(text).hasMatch();
 }
 
 bool PunctuationEngine::isMappable(char ascii) {
@@ -110,13 +132,16 @@ bool PunctuationEngine::shouldUseChinese(char ascii, const PunctuationContext &c
     if (!isMappable(ascii)) return false;
     if (context.mode == PunctuationMode::English || context.input_mode == InputMode::English) return false;
 
+    if (context.mode == PunctuationMode::Smart) {
+        if (context.terminal || context.url || context.email || context.code_context) return false;
+        if (ascii == ',' && context.input_mode == InputMode::Auto && context.after_mixed_term) return true;
+    }
+
     // Keep decimal points and time separators ASCII immediately after digits.
     if (context.after_digit && isNumberSeparator(ascii)) return false;
 
     if (context.mode == PunctuationMode::Chinese) return true;
 
-    // Suppress Chinese punctuation in technical or ASCII-word contexts.
-    if (context.terminal || context.url || context.email || context.code_context) return false;
     if (context.input_mode == InputMode::Auto && context.after_ascii_word) return false;
     return true;
 }
