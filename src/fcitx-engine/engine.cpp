@@ -32,7 +32,9 @@
 namespace modernime {
 namespace {
 
-constexpr uint64_t kVoiceReleaseTailUs = 180'000;
+constexpr uint64_t kVoiceReleaseTailUs = 120'000;
+// Bound timer coalescing while the microphone is active. sd-event treats zero as its default tolerance.
+constexpr uint64_t kVoiceReleaseAccuracyUs = 1'000;
 constexpr uint64_t kUserModelSaveDelayUs = 30'000'000;
 constexpr uint64_t kLexiconRefreshDebounceUs = 150'000;
 constexpr auto kServiceName = "org.modernime.Service1";
@@ -507,7 +509,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
             if (matchesPressedVoiceKey && current->voice_trigger == VoiceTriggerMode::PushToTalk) {
                 const auto generation = current->focus_generation;
                 auto release = instance_->eventLoop().addTimeEvent(
-                    CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + kVoiceReleaseTailUs, 0,
+                    CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + kVoiceReleaseTailUs, kVoiceReleaseAccuracyUs,
                     [this, context, generation](fcitx::EventSourceTime *, uint64_t) {
                         auto *latest = state(context);
                         if (latest->focus_generation == generation && latest->voice_pressed_key) {

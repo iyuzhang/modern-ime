@@ -232,9 +232,14 @@ xdotool key Return
 wait_for 'review after service restart' fixture_has "\"firstText\":\"语音测试你好${transcript}恢复输入\""
 
 set_voice_trigger push_to_talk F8 native
-xdotool key "$f8_keycode"
+xdotool keydown "$f8_keycode"
 wait_for 'pending voice start before the focus switch' fixture_has '"starts":8'
 finish_request CompleteStart 8
+# Hold through the initial X11 repeat interval and several subsequent repeats.
+sleep 1
+fixture_has '"starts":8'
+fixture_has '"stops":4'
+xdotool keyup "$f8_keycode"
 wait_for 'pending voice stop before the focus switch' fixture_has '"stops":5'
 xdotool windowfocus --sync "$second_window"
 wait_for 'second Qt window focus' fixture_has '"activeWindow":"Modern IME voice smoke B"'
