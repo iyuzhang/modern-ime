@@ -13,14 +13,17 @@
 namespace modernime {
 namespace {
 
-std::optional<CompositionState::SpacedDigit> spacedDigit(const fcitx::InputContext *context,
-                                                        const CompositionState &state, char digit) {
+bool canTrackDigits(const fcitx::InputContext *context) {
     using fcitx::CapabilityFlag;
     static constexpr fcitx::CapabilityFlags restricted{
         CapabilityFlag::Terminal, CapabilityFlag::Email, CapabilityFlag::Url, CapabilityFlag::Digit,
         CapabilityFlag::Number, CapabilityFlag::Dialable, CapabilityFlag::PasswordOrSensitive,
     };
-    if (context->capabilityFlags().testAny(restricted) || !hasCaret(context)) return std::nullopt;
+    return !context->capabilityFlags().testAny(restricted) && hasCaret(context);
+}
+
+std::optional<CompositionState::SpacedDigit> spacedDigit(const fcitx::InputContext *context,
+                                                        const CompositionState &state, char digit) {
     // Use the confirmed Chinese candidate when the client still reports its
     // preedit at the new caret, until the next key acknowledges the commit.
     if (state.hasInlineEcho()) {
@@ -98,8 +101,9 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // the same surrounding text for several digits in a single input batch.
     const bool digit = key.digitSelection() >= 0;
     const bool inNumber = pending && !pending->acknowledged && (!pending->interrupted || current->last_commit_was_digit);
-    if (digit && !inNumber && !afterSpace && !current->last_commit_was_digit && config_.insert_spacing &&
-        current->voice_session_id.empty() && text.size() == 1 && text.front() >= '0' && text.front() <= '9') {
+    const bool directDigit = digit && text.size() == 1 && text.front() >= '0' && text.front() <= '9' &&
+                             current->voice_session_id.empty() && canTrackDigits(context);
+    if (directDigit && !inNumber && !afterSpace && !current->last_commit_was_digit && config_.insert_spacing) {
         current->spaced_digit = spacedDigit(context, *current, text.front());
         if (current->spaced_digit) {
             current->last_commit_was_ascii_word = false;
@@ -139,6 +143,12 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     const bool separator = punctuation && current->last_commit_was_digit &&
                            PunctuationEngine::isNumberSeparator(text.front());
     if (inNumber && (digit || separator)) current->spaced_digit = pending;
+    // Match a delayed client insertion when the next composition has already started.
+    if (directDigit && !inNumber && current->unconfirmed_number.bytes < 32) {
+        current->unconfirmed_number.append(text);
+    } else {
+        current->unconfirmed_number = {};
+    }
     current->last_commit_was_digit = digit;
 }
 
@@ -167,6 +177,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         current->punctuation.resetPairs();
         current->inline_commit.reset();
         current->unconfirmed_space = false;
+        current->unconfirmed_number = {};
         current->spaced_digit.reset();
     }
     if (!token.length) {

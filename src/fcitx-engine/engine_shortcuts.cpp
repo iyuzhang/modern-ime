@@ -109,8 +109,9 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
             current->punctuation.resetPairs();
             current->literal = {};
             if (!current->voice_session_id.empty()) cancelVoice(context);
+            // Keep pending client acknowledgements across a mode change.
             if (current->hasComposition()) update(context);
-            else clear(context);
+            else dismissPredictions(context);
             context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
             instance_->showInputMethodInformation(context);
         }

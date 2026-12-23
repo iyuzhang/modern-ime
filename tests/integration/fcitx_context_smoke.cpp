@@ -23,6 +23,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkInlinePreedit();
     checkDigitSpacing();
     checkDelayedCommit();
+    checkDelayedNumber();
     checkInlineCommitEcho();
     checkResetBeforeEcho();
     checkDigitReset();
@@ -369,6 +370,49 @@ void FcitxContextClient::checkDelayedCommit() {
         type("it ");
         expectCommit(reply == "你好" ? " git " : "git ");
     }
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    require(key(FcitxKey_space, KeyState::Ctrl_Alt), "Could not switch to Chinese");
+    type("nihao ");
+    expectCommit("你好");
+    key(FcitxKey_space, KeyState::Ctrl_Alt);
+    type("g");
+    context("SetSurroundingText", {"你好", 2u, 2u});
+    type("it ");
+    expectSingleCommit(" git ");
+    context("SetSurroundingText", {"", 0u, 0u});
+}
+
+void FcitxContextClient::checkDelayedNumber() {
+    const auto number = [&](std::string_view keys, const QString &inserted, const QString &expected) {
+        context("Reset");
+        context("SetSurroundingText", {"🙂 。", 2u, 2u});
+        direct(keys);
+        type("n");
+        const auto cursor = static_cast<uint>(inserted.size()) + 2;
+        context("SetSurroundingText", {"🙂 " + inserted + "。", cursor, cursor});
+        type("ian ");
+        expectSingleCommit(expected);
+    };
+    number("3", "3", " 年");
+    number("2026", "2026", " 年");
+    number("3", "7", "年");
+    number("3", "33", "年");
+    number("3", "v", "年");
+
+    context("SetSurroundingText", {"树", 0u, 0u});
+    direct("2");
+    type("k");
+    context("SetSurroundingText", {"2树", 1u, 1u});
+    type("e ");
+    expectSingleCommit(" 棵");
+
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct("3");
+    type("n");
+    context("SetSurroundingText", {"3", 1u, 0u});
+    type("ian ");
+    expectSingleCommit("年");
     context("SetSurroundingText", {"", 0u, 0u});
 }
 

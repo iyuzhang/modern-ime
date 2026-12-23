@@ -229,6 +229,7 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
     if (!current->hasComposition()) {
         current->unconfirmed_space = false;
+        current->unconfirmed_number = {};
         const auto &surrounding = context->surroundingText();
         if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) current->clearChineseContext();
         if (auto &commit = current->inline_commit; !commit || !updateInlineCommit(context, *commit)) {

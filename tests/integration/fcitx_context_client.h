@@ -118,6 +118,7 @@ private:
     void checkInlinePreedit();
     void checkDigitSpacing();
     void checkDelayedCommit();
+    void checkDelayedNumber();
     void checkInlineCommitEcho();
     void checkResetBeforeEcho();
     void checkDigitReset();

@@ -106,6 +106,7 @@ public:
     std::string buffer;
     std::optional<PreeditOrigin> preedit_origin;
     size_t unconfirmed_chinese_bytes = 0;
+    EditFingerprint unconfirmed_number;
     bool unconfirmed_space = false;
     std::optional<SpacedDigit> spaced_digit;
     std::optional<InlineCommit> inline_commit;

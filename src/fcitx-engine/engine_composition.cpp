@@ -84,9 +84,11 @@ std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const 
     // Exclude the inline preedit when a client reports it as document text.
     if (context->inputPanel().clientPreedit().toString().starts_with(inserted)) return point;
 
-    // Accept a late acknowledgment of our previous commit only at its end.
-    if (added != current.unconfirmed_chinese_bytes || surrounding.cursor() != origin.cursor + length ||
-        !matchesRecentWords(inserted, current.recent_chinese_words)) return std::nullopt;
+    // Require both the exact edit and the final caret before using a late acknowledgement.
+    if (surrounding.cursor() != origin.cursor + length) return std::nullopt;
+    const bool digits = added == current.unconfirmed_number.bytes && current.unconfirmed_number.matchesEnd(inserted);
+    if (!digits && (added != current.unconfirmed_chinese_bytes ||
+                    !matchesRecentWords(inserted, current.recent_chinese_words))) return std::nullopt;
     point->cursor = surrounding.cursor();
     point->byte_offset += added;
     point->starts_line = false;
@@ -141,6 +143,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->spaced_digit.reset();
     current->inline_commit.reset();
     current->unconfirmed_chinese_bytes = 0;
+    current->unconfirmed_number = {};
     current->pinyin_session.reset();
     current->buffer_cursor = 0;
     current->segmented_preedit.clear();
