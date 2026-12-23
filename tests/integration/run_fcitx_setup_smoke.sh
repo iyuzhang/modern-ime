@@ -111,6 +111,11 @@ flock -u 8
 exec 8<&-
 [[ $(service DeleteDictionaryIfMatches test.txt "$file_id") == '(true,)' && ! -e $dicts/test.txt ]]
 [[ -L $dicts/link.txt && -f $root/elsewhere/test.txt ]]
+touch "$dicts/zhwiki-20261018.dict"
+[[ $(service ListDictionaries) == *'"pack":"zhwiki"'* ]]
+[[ $(service DeleteDictionary zhwiki.dict) == '(false,)' ]]
+[[ -f $dicts/zhwiki-20261018.dict ]]
+rm "$dicts/zhwiki-20261018.dict"
 printf 'Verified replacement, installer locking and deletion of extension dictionaries.\n'
 
 [[ $(service Diagnostics) == *'"config_healthy":true'* ]]

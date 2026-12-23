@@ -15,6 +15,13 @@ QJsonObject dictionaryInfo(const std::filesystem::path &path, std::uintmax_t byt
             {QStringLiteral("size_kb"), static_cast<qint64>((bytes + 1023) / 1024)}};
 }
 
+QJsonObject extraDictionaryInfo(const DictionaryFile &file, bool user) {
+    auto info = dictionaryInfo(file.path, file.bytes, user ? QStringLiteral("user") : QStringLiteral("fcitx5"));
+    if (user) info.insert(QStringLiteral("file_id"), QString::fromStdString(file.id));
+    if (!file.pack.empty()) info.insert(QStringLiteral("pack"), QString::fromStdString(file.pack));
+    return info;
+}
+
 } // namespace
 
 QString Service::ListDictionaries() {
@@ -25,13 +32,9 @@ QString Service::ListDictionaries() {
         if (!error) dictionaries.append(dictionaryInfo(path, bytes, QStringLiteral("system")));
     }
     const auto userDirectory = paths_.data / "dicts";
-    for (const auto &file : dictionaryFiles(userDirectory)) {
-        auto info = dictionaryInfo(file.path, file.bytes, QStringLiteral("user"));
-        info.insert(QStringLiteral("file_id"), QString::fromStdString(file.id));
-        dictionaries.append(info);
-    }
+    for (const auto &file : dictionaryFiles(userDirectory)) dictionaries.append(extraDictionaryInfo(file, true));
     for (const auto &file : dictionaryFiles(kSharedPinyinDirectory)) {
-        dictionaries.append(dictionaryInfo(file.path, file.bytes, QStringLiteral("fcitx5")));
+        dictionaries.append(extraDictionaryInfo(file, false));
     }
     const QJsonObject result{{QStringLiteral("user_dict_dir"), QString::fromStdString(userDirectory.string())},
                              {QStringLiteral("dictionaries"), dictionaries}};

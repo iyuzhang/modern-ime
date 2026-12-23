@@ -220,6 +220,7 @@ if(BUILD_TESTING)
     add_executable(modern-ime-tests
         tests/unit/contracts_test.cpp
         tests/unit/candidate_list_test.cpp
+        tests/unit/dictionary_packs_test.cpp
         tests/unit/features_test.cpp
         tests/unit/language_core_test.cpp
         tests/unit/lexicon_backup_test.cpp

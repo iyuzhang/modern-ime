@@ -17,6 +17,27 @@ bool isDictionaryName(const std::string &name) {
            fcitx::utf8::validate(name);
 }
 
+std::string dictionaryPack(std::string_view filename) {
+    if (!filename.ends_with(".dict")) return {};
+    filename.remove_suffix(5);
+    if (filename.size() > 9 && filename[filename.size() - 9] == '-' &&
+        filename.substr(filename.size() - 8).find_first_not_of("0123456789") == std::string_view::npos) {
+        filename.remove_suffix(9);
+    }
+    if (filename == "zhwiki" || filename == "web-slang" || filename == "moegirl") return std::string(filename);
+    return {};
+}
+
+bool dictionaryOrder(const DictionaryFile &left, const DictionaryFile &right) {
+    if (left.pack != right.pack) return left.pack < right.pack;
+    if (left.pack.empty()) return left.path < right.path;
+    // Prefer dated copies, newest first, before the unversioned distribution name.
+    if (left.path.native().size() != right.path.native().size()) {
+        return left.path.native().size() > right.path.native().size();
+    }
+    return left.path > right.path;
+}
+
 std::string fileId(const struct stat &info) {
     return std::to_string(info.st_dev) + "-" + std::to_string(info.st_ino) + "-" +
            std::to_string(info.st_size) + "-" + std::to_string(info.st_ctim.tv_sec) + "-" +
@@ -34,13 +55,14 @@ std::vector<DictionaryFile> dictionaryFiles(const std::filesystem::path &directo
     std::filesystem::directory_iterator entry(directory, error), end;
     for (; !error && entry != end; entry.increment(error)) {
         const auto &path = entry->path();
-        if (!isDictionaryName(path.filename().string())) continue;
+        const auto filename = path.filename().string();
+        if (!isDictionaryName(filename)) continue;
         struct stat info{};
         if (::fstatat(AT_FDCWD, path.c_str(), &info, shared ? 0 : AT_SYMLINK_NOFOLLOW) != 0 ||
             !S_ISREG(info.st_mode)) continue;
-        files.push_back({path, static_cast<std::uintmax_t>(info.st_size), fileId(info)});
+        files.push_back({path, static_cast<std::uintmax_t>(info.st_size), fileId(info), dictionaryPack(filename)});
     }
-    std::sort(files.begin(), files.end(), [](const auto &left, const auto &right) { return left.path < right.path; });
+    std::sort(files.begin(), files.end(), dictionaryOrder);
     return files;
 }
 

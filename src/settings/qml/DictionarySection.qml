@@ -25,14 +25,16 @@ SectionCard {
         })
     }
 
-    function dictionarySource(filename) {
-        let shared = false
+    function dictionarySource(pack) {
+        let source = ""
         for (const file of settings.dictionaries) {
-            if (file.name !== filename) continue
-            if (file.source === "user") return "user"
-            if (file.source === "system" || file.source === "fcitx5") shared = true
+            // Repair only the exact file managed by our downloader.
+            if (file.source === "user" && file.name === pack.filename) return "user"
+            if (!file.size_kb || (file.pack !== pack.id && file.name !== pack.filename)) continue
+            if (file.source === "user") source = "custom"
+            else if (!source) source = "system"
         }
-        return shared ? "system" : ""
+        return source
     }
 
     function confirmInstall(pack, local) {
@@ -81,7 +83,7 @@ SectionCard {
             model: entries.length
             delegate: Rectangle {
                 readonly property var pack: packs.entries[index]
-                readonly property string source: section.dictionarySource(pack.filename)
+                readonly property string source: section.dictionarySource(pack)
                 readonly property bool local: source === "user"
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
@@ -141,7 +143,7 @@ SectionCard {
                             Text {
                                 id: installedText
                                 anchors.centerIn: parent
-                                text: local ? qsTr("本地已有") : qsTr("系统已有")
+                                text: source === "system" ? qsTr("系统已有") : qsTr("本地已有")
                                 Accessible.role: Accessible.StaticText
                                 Accessible.name: pack.name + " · " + text
                                 color: "#5fd19d"
@@ -150,7 +152,7 @@ SectionCard {
                             }
                         }
                         DarkButton {
-                            visible: source !== "system"
+                            visible: !source || local
                             anchors.right: parent.right
                             enabled: !settings.dictInstallRunning && !settings.saving
                             implicitHeight: 28

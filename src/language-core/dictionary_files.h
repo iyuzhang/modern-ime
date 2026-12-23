@@ -15,6 +15,7 @@ struct DictionaryFile {
     std::filesystem::path path;
     std::uintmax_t bytes;
     std::string id;
+    std::string pack;
 };
 
 std::vector<DictionaryFile> dictionaryFiles(const std::filesystem::path &directory);

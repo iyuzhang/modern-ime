@@ -653,15 +653,19 @@ bool PinyinEngine::isKnownWord(std::string_view fullPinyin, std::string_view out
 
 void PinyinEngine::loadExtraDictionaries(const std::vector<std::filesystem::path> &extraDictDirs) {
     std::set<std::string> seenFiles;
+    std::set<std::string> loadedPacks;
     for (const auto &dir : extraDictDirs) {
         for (const auto &file : dictionaryFiles(dir)) {
-            if (!file.bytes || !seenFiles.insert(file.id).second) continue;
+            if (!file.bytes || seenFiles.contains(file.id) || loadedPacks.contains(file.pack)) continue;
             const auto format = file.path.extension() == ".txt" ? libime::PinyinDictFormat::Text
                                                                  : libime::PinyinDictFormat::Binary;
             const auto index = ime_->dict()->dictSize();
             try {
                 ime_->dict()->addEmptyDict();
                 ime_->dict()->load(index, file.path.c_str(), format);
+                // Fall back to another version or the system copy if this file cannot load.
+                seenFiles.insert(file.id);
+                if (!file.pack.empty()) loadedPacks.insert(file.pack);
                 loaded_dictionaries_.push_back(file.path.filename().string());
             } catch (const std::exception &) {
                 if (ime_->dict()->dictSize() > index) ime_->dict()->removeFrom(index);
