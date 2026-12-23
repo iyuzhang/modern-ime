@@ -64,7 +64,7 @@
     <name>CandidateLabels</name>
     <message>
         <source>英文</source>
-        <translation>English</translation>
+        <translation>EN</translation>
     </message>
     <message>
         <source>开发词</source>
