@@ -61,7 +61,7 @@ flowchart LR
 13. 中英文偏好使用独立的 `input_preference` 表，按全局和应用作用域同时计数，最近一次选择用于平局裁决。原文选择不得写成拼音词条或进入语音热词。引擎只读取 `LexiconChanged` 后刷新的不可变偏好快照，不得在按键热路径查询 SQLite，也不得持久化光标周边文本。
 14. 用户级桌面启动器不能依赖交互式 shell 的 `PATH`。安装脚本必须把 `modern-ime-settings.desktop` 的 `Exec` 改写为当前用户前缀下的绝对路径，并刷新桌面应用数据库。
 15. 流式 ASR 的中间假设不得送入离线标点模型；只在会话最终化时对完整文本恢复标点。标点推理异常必须降级为原始识别文本，不能越过动态加载的 C API 导致 worker 退出。
-16. 麦克风收到持续数字零不等于用户静音。达到 500 ms 时销毁并重建 PipeWire 流一次；重连后仍为数字零则以 `AudioStreamSilent` 结束会话，不要把蓝牙 SCO 假在线误报为 `EmptySpeech`。
+16. 带降噪门限的设备在开口前可能只传入全零采样。保持听写时，连续 2.5 秒全零才重建一次 PipeWire 流。重连后仍持续 2.5 秒全零则返回 `AudioStreamSilent`。未重连且短按不足 500 毫秒时，无人声按 `EmptySpeech` 处理。
 17. 候选窗把鼠标动作定向发回快照的 D-Bus 发送方。引擎校验候选 UI 的当前总线所有者、producer、候选页版本、焦点和当前 Fcitx 候选列表，再复用正常的选择或翻页流程。候选列表、页码或输入上下文切换会使旧版本失效，光标位置刷新仍可使用同一版本。
 18. 引擎在中文上屏后使用 1.5s 延迟学习缓冲（`pending_commit`）：紧跟退格反悔直接零写入丢弃，对已晋升词条退格删光或改选竞争词则记负反馈降权（不破坏性清空全局 `HistoryBigram`）；仅非默认选词、多段组句或续命已有词条且通过无纠错拼音校验的多字纯汉字才写入 `user.db`，单次选词进试用期第 2 位，确认 2 次或 72 小时内新造词才晋升首位，按 30 天半衰期自然衰减；通过 `RecordCommitV2`/`PenalizeLexeme` 落盘，清空学习通过 `LearnedCleared` 显式清空 `libime` 用户模型；`user.dict` / `user.history` 采用延迟防抖原子落盘，按键热路径零磁盘 I/O。
 19. Wayland 前端在默认 `candidate_ui_mode=auto` 下不接管 `customInputPanelCallback`，把渲染与光标跟随交还 Fcitx5 原生 `InputPanel`，避免客户端窗口无法定位；X11 前端保持使用自绘 Qt Quick 候选窗。

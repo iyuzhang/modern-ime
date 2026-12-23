@@ -190,6 +190,13 @@ def check_silence(api, events):
     assert not api.GetResult("quiet")
     assert status(api)["silent_stream_recoveries"] == 1
 
+    assert api.Start("quick-tap", 6)
+    pump(0.22)
+    assert api.Stop("quick-tap")
+    until(lambda: events and events[-1]["session_id"] == "quick-tap" and events[-1].get("error") == "EmptySpeech",
+          "an early release without speech")
+    assert_paused(api)
+
 
 def capture(api, other, events, pid, index):
     sample = tuple(SAMPLES)[index % len(SAMPLES)]
@@ -198,6 +205,10 @@ def capture(api, other, events, pid, index):
     events.clear()
     assert api.Start(session, generation)
     assert not other.Stop(session)
+    if index == 0:
+        pump(1.6)
+        waiting = status(api)
+        assert waiting["listening"] and waiting["silent_stream_recoveries"] == 1
     play(WAVS / sample)
     assert api.Stop(session)
     until(lambda: events and events[-1]["state"] in ("review", "error"), "final transcript")

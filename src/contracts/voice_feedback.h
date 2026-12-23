@@ -31,7 +31,7 @@ inline const char *voiceErrorText(ErrorCode error) {
     case ErrorCode::AudioDeviceMissing: return "未找到可用麦克风";
     case ErrorCode::AudioPermissionDenied: return "麦克风权限被拒绝";
     case ErrorCode::AudioBufferOverrun: return "录音缓冲区溢出";
-    case ErrorCode::AudioStreamSilent: return "麦克风连接无音频";
+    case ErrorCode::AudioStreamSilent: return "麦克风没有传入声音";
     case ErrorCode::ModelMissing: return "语音模型未安装";
     case ErrorCode::ModelCorrupt: return "语音模型已损坏";
     case ErrorCode::ModelLoadFailed: return "语音模型无法加载";
@@ -47,11 +47,11 @@ inline const char *voiceErrorText(ErrorCode error) {
 inline const char *voiceErrorHint(ErrorCode error) {
     switch (error) {
     case ErrorCode::AudioDeviceMissing: return "请在设置的「语音」页选择麦克风";
-    case ErrorCode::AudioStreamSilent: return "请重连耳机或切换到内置麦克风";
+    case ErrorCode::AudioStreamSilent: return "请检查静音开关，或重连麦克风";
     case ErrorCode::EmptySpeech: return "靠近麦克风说话，或检查输入音量";
     case ErrorCode::ModelMissing:
     case ErrorCode::ModelCorrupt:
-    case ErrorCode::ModelLoadFailed: return "在设置的「语音」页重新下载并校验模型";
+    case ErrorCode::ModelLoadFailed: return "在设置的「语音」页安装或修复模型";
     case ErrorCode::RecognizerNoResult: return "短词或专名可加入个人词库后重试";
     default: return "请稍后重试";
     }

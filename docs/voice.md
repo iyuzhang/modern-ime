@@ -77,7 +77,7 @@
 | --- | --- |
 | 按键没有反应 | 确认当前输入法是 Modern IME，焦点在普通文本框。检查语音快捷键是否与桌面或应用冲突。 |
 | 找不到麦克风，或提示 `AudioDeviceMissing` | 在系统声音设置中选择输入设备，检查 `pactl list short sources` 能否列出它。若使用蓝牙耳机，确认当前配置支持麦克风。 |
-| `AudioStreamSilent` | 设备持续送出全零采样。输入法会在约 500 毫秒后重连一次。检查硬件静音、设备权限或蓝牙连接。 |
+| `AudioStreamSilent` | 设备持续送出全零采样。保持听写时，约 2.5 秒后会重连一次。再次持续 2.5 秒后停止听写。请检查静音开关、设备权限或蓝牙连接。 |
 | `EmptySpeech` 或 `RecognizerNoResult` | 未检测到有效语音或未得到可提交的文字。检查输入音量，等到显示聆听状态后再试。 |
 | `AudioBufferOverrun` 或 `RecognizerTooSlow` | 检查系统负载，待模型预热后重试。 |
 | `ModelMissing`、`ModelCorrupt`、`ModelLoadFailed` 或缺少句内标点 | 确认所选模型已安装，并执行「校验与修复」。标点模型不可用时仍会提交识别文字和基本句末标点。 |

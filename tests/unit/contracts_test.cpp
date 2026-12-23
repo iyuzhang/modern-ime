@@ -103,11 +103,16 @@ TEST_CASE("voice error round trips with a stable error code") { modernime::Voice
 TEST_CASE("recognizer empty output is distinct from missing speech") { modernime::VoiceEvent input; input.session_id = "voice-rare-word"; input.state = modernime::VoiceState::Error; input.error = modernime::ErrorCode::RecognizerNoResult; const auto parsed = modernime::parseVoiceEvent(modernime::serialize(input)); REQUIRE(parsed); REQUIRE(parsed->error == modernime::ErrorCode::RecognizerNoResult); }
 TEST_CASE("digitally silent audio retries once before reporting a broken stream") {
     modernime::SilentCaptureMonitor monitor;
-    REQUIRE(monitor.observe(7'999, 0.0F) == modernime::SilentCaptureAction::None);
-    REQUIRE(monitor.observe(8'000, 0.001F) == modernime::SilentCaptureAction::None);
-    REQUIRE(monitor.observe(8'000, 0.0F) == modernime::SilentCaptureAction::Reconnect);
+    REQUIRE_FALSE(monitor.silentAtStop(7'999, 0.0F));
+    REQUIRE(monitor.silentAtStop(8'000, 0.0F));
+    REQUIRE(monitor.observe(39'999, 0.0F) == modernime::SilentCaptureAction::None);
+    REQUIRE(monitor.observe(40'000, 0.001F) == modernime::SilentCaptureAction::None);
+    REQUIRE(monitor.observe(40'000, 0.0F) == modernime::SilentCaptureAction::Reconnect);
     REQUIRE(monitor.recoveryAttempted());
-    REQUIRE(monitor.observe(16'000, 0.0F) == modernime::SilentCaptureAction::Fail);
+    REQUIRE(monitor.silentAtStop(1, 0.0F));
+    REQUIRE_FALSE(monitor.silentAtStop(40'000, 0.001F));
+    REQUIRE(monitor.observe(39'999, 0.0F) == modernime::SilentCaptureAction::None);
+    REQUIRE(monitor.observe(40'000, 0.0F) == modernime::SilentCaptureAction::Fail);
     monitor.reset();
     REQUIRE_FALSE(monitor.recoveryAttempted());
     REQUIRE(modernime::isDigitallySilentCapture(1'600, 0.0F));

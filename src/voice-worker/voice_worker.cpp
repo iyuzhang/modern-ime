@@ -88,8 +88,7 @@ bool VoiceWorker::Stop(const QString &sessionId) {
     listening_ = false;
     finalizing_ = true;
     publish(VoiceState::Finalizing, previewVoiceTranscript(transcript_));
-    const auto minimum = silent_capture_monitor_.recoveryAttempted() ? 1ULL : 1'600ULL;
-    if (isDigitallySilentCapture(frames_.load(), peak_.load(), minimum)) {
+    if (silent_capture_monitor_.silentAtStop(frames_.load(), peak_.load())) {
         failSession(ErrorCode::AudioStreamSilent);
         return true;
     }

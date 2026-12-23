@@ -6,15 +6,14 @@ namespace modernime {
 
 enum class SilentCaptureAction { None, Reconnect, Fail };
 
-// A real microphone has a noise floor even when the user is silent. PipeWire
-// Bluetooth nodes that survived a broken SCO transport instead deliver long
-// runs of exact digital zeroes. Keep this policy independent of PipeWire so
-// its retry boundary can be covered without recording test audio.
+// Distinguishes digital zeroes from quiet audio without retaining samples.
 bool isDigitallySilentCapture(uint64_t frames, float peak, uint64_t minimumFrames = 1'600);
 
+// Allows a noise gate to open before retrying a possible stalled transport.
 class SilentCaptureMonitor final {
 public:
     SilentCaptureAction observe(uint64_t frames, float peak);
+    bool silentAtStop(uint64_t frames, float peak) const;
     void reset();
     bool recoveryAttempted() const;
 
