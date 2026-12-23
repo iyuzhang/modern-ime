@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 022
 
 project_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=tools/source-common.sh
+source "$project_root/tools/source-common.sh"
 build_dir=${1:-"$project_root/build-package"}
 output_dir=${2:-"$project_root/dist"}
 arch=$(dpkg --print-architecture)
@@ -19,7 +22,7 @@ upstream=${base_version%-*}
 suite=$(
   . /etc/os-release
   case "$ID" in
-    ubuntu) printf 'ubuntu%s' "${VERSION_ID//./}" ;;
+    ubuntu) printf 'u%s' "${VERSION_ID//./}" ;;
     debian) printf 'debian%s' "${VERSION_ID:-${VERSION_CODENAME:-sid}}" ;;
     *) version_id=${VERSION_ID:-}; printf '%s%s' "$ID" "${version_id//./}" ;;
   esac
@@ -37,28 +40,9 @@ if [[ ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
   exit 2
 fi
 
-# Keep local notes, credentials and build products out of source packages.
-# Git selects tracked paths while tar reads the current working copies.
-snapshot=(CMakeLists.txt LICENSE LICENSES CHANGELOG.md CONTRIBUTING.md README.md README.en.md
-          THIRD_PARTY.md assets cmake data docs src tests tools debian)
-for note in PRIVACY.md SECURITY.md; do
-  if [[ -f $note ]]; then snapshot+=("$note"); fi
-done
-mkdir "$sandbox/$source_dir"
-if [[ -e .git ]]; then
-  git -c safe.directory="$project_root" ls-files --cached -z -- "${snapshot[@]}" \
-      | tar -cf - --null -T - | tar -xf - -C "$sandbox/$source_dir"
-else
-  tar --exclude-vcs --exclude='__pycache__' --exclude='*.pyc' --exclude='debian/build' \
-      --exclude='debian/modern-ime' --exclude='debian/.debhelper' -cf - "${snapshot[@]}" \
-      | tar -xf - -C "$sandbox/$source_dir"
-fi
+modern_ime_stage_source "$sandbox/$source_dir" --with-debian
 cd "$sandbox"
-# XZ switched to multithreaded output by default in 5.6. All suites need
-# the same upstream archive to use the same filename in a release.
-tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
-    --mode=u+rwX,go+rX,go-w --exclude="$source_dir/debian" -cf - "$source_dir" \
-    | xz --threads=1 --check=crc64 -6 > "modern-ime_${upstream}.orig.tar.xz"
+modern_ime_archive_source "$source_dir" "modern-ime_${upstream}.orig.tar.xz" "$SOURCE_DATE_EPOCH"
 cd "$source_dir"
 sed -i "1s/([^)]*)/($version)/" debian/changelog
 [[ $(dpkg-parsechangelog -SVersion) == "$version" ]]

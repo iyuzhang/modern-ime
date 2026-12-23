@@ -66,6 +66,17 @@ jobs:
             upstream=${version%-*}
             [[ "v${upstream/\~/-}" == "$GITHUB_REF_NAME" ]]
           fi
+      - name: Rebuild the Debian source package in a different path and time zone
+        if: matrix.suite == 'debian-13' && matrix.arch == 'amd64'
+        run: |
+          runuser -u builder -- dpkg-source -x dist/*.dsc /build/rebuilt
+          runuser -u builder -- env TZ=UTC-8 bash -ec '
+            cd /build/rebuilt
+            dpkg-buildpackage --no-sign --build=full --jobs=2
+          '
+          for file in dist/*.deb dist/*.dsc dist/*.tar.xz; do
+            cmp "$file" "/build/${file##*/}"
+          done
       - name: Check upgrades with a populated Qt 6.4 disk cache
         if: matrix.suite == 'ubuntu-24.04'
         run: runuser -u builder -- bash tests/integration/run_qml_upgrade_smoke.sh
@@ -175,39 +186,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: modern-ime-*
           path: packages
-      - name: Require identical upstream source and unique platform packages
-        run: |
-          mkdir release
-          for dir in packages/*; do
-            (cd "$dir" && sha256sum --strict --check SHA256SUMS)
-            for asset in "$dir"/modern-ime_*; do
-              target="release/${asset##*/}"
-              if [[ -f $target ]]; then
-                [[ $asset == *.orig.tar.xz || $asset == *.debian.tar.xz || $asset == *.dsc ]]
-                cmp "$asset" "$target"
-              else
-                cp "$asset" "$target"
-              fi
-            done
-          done
-          cd release
-          sources=(modern-ime_*.orig.tar.xz)
-          descriptors=(modern-ime_*.dsc)
-          [[ ${#sources[@]} == 1 && ${#descriptors[@]} == 3 ]]
-          for arch in amd64 arm64; do
-            for dsc in "${descriptors[@]}"; do
-              test -s "${dsc%.dsc}_${arch}.deb"
-              test -s "${dsc%.dsc}_${arch}.buildinfo"
-            done
-          done
-          for dsc in *.dsc; do
-            dpkg-source -x --no-check "$dsc" "$RUNNER_TEMP/${dsc%.dsc}"
-          done
-          sha256sum modern-ime_* > SHA256SUMS
+      - name: Verify the six builds and assemble portable release filenames
+        run: tools/assemble-release.sh packages release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-assets
@@ -223,18 +210,25 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-assets
           path: release
+      - name: Check the release contents
+        run: cd release && sha256sum --strict --check SHA256SUMS
+      - name: Attest the packages, archives and checksums built from this tag
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'release/*'
       - name: Create release without overwriting published files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd release
-          sha256sum --strict --check SHA256SUMS
           flags=(--verify-tag --generate-notes)
           if [[ $GITHUB_REF_NAME == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" modern-ime_* SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" modern-ime-* SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --title "Modern IME $GITHUB_REF_NAME" "${flags[@]}"
