@@ -137,6 +137,57 @@ void FcitxContextClient::checkInlineCommitEcho() {
     context("SetSurroundingText", {"", 0u, 0u});
 }
 
+void FcitxContextClient::checkDigitReset() {
+    const auto start = [&] {
+        context("SetSurroundingText", {"", 0u, 0u});
+        type("shijie ");
+        expectSingleCommit("世界");
+    };
+    const auto interrupted = [&] {
+        start();
+        context("SetSurroundingText", {"shijie", 2u, 2u});
+        key(FcitxKey_3);
+        expectSingleCommit(" 3");
+        capabilities(CapabilityFlag::NoFlag, false);
+        context("Reset");
+        context("SetSurroundingText", {"世界", 2u, 2u});
+        capabilities();
+    };
+    interrupted();
+    direct("0");
+    context("Reset");
+    context("SetSurroundingText", {"世界 30", 5u, 5u});
+    type("nian ");
+    expectSingleCommit(" 年");
+    interrupted();
+    context("SetSurroundingText", {"新世界", 3u, 3u});
+    key(FcitxKey_0);
+    expectSingleCommit(" 0");
+    interrupted();
+    context("FocusOut");
+    context("FocusIn");
+    context("SetSurroundingText", {"世界", 2u, 2u});
+    key(FcitxKey_0);
+    expectSingleCommit(" 0");
+
+    start();
+    context("SetSurroundingText", {"shiji", 2u, 2u});
+    context("SetSurroundingText", {"shijie", 6u, 6u});
+    key(FcitxKey_3);
+    expectSingleCommit(" 3");
+    for (const auto &prefix : {"shijX", "shij", "shiji ", "shijie"}) {
+        start();
+        context("SetSurroundingText", {prefix, 2u, 2u});
+        context("SetSurroundingText", {"shijie", 6u, 6u});
+        direct("3");
+    }
+    start();
+    context("SetSurroundingText", {"shiji", 2u, 2u});
+    context("SetSurroundingText", {"shijie", 5u, 5u});
+    direct("3");
+    context("SetSurroundingText", {"", 0u, 0u});
+}
+
 void FcitxContextClient::checkSmartPairs() {
     context("Reset");
     type("nihao(hello)");

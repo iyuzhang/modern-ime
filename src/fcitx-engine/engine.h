@@ -50,7 +50,8 @@ public:
         size_t byte_offset;
         size_t cursor;
         std::string preedit;
-        bool echoed = false;
+        enum class Echo { None, Prefix, Complete };
+        Echo echo = Echo::None;
     };
     struct RawCommitKey {
         fcitx::Key key;
@@ -76,7 +77,7 @@ public:
     };
 
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }
-    bool hasInlineEcho() const { return inline_commit && inline_commit->echoed; }
+    bool hasInlineEcho() const { return inline_commit && inline_commit->echo == InlineCommit::Echo::Complete; }
     bool hasVisibleCandidates() const { return hasComposition() || prediction_active; }
     std::string digitHint() const;
     void clearChineseContext() {

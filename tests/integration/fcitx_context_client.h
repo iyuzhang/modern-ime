@@ -119,6 +119,7 @@ private:
     void checkDigitSpacing();
     void checkDelayedCommit();
     void checkInlineCommitEcho();
+    void checkDigitReset();
     void checkSmartPairs();
     void checkDirectPairEdits();
     void checkFocusAndModeChanges();
@@ -207,7 +208,11 @@ private:
     }
 
     void expectCommit(const QString &text) {
-        await([&] { return committed_ == text; }, qPrintable("Expected commit " + text));
+        try {
+            await([&] { return committed_ == text; }, "Commit timeout");
+        } catch (const std::runtime_error &) {
+            throw std::runtime_error(QString("Expected commit [%1], received [%2]").arg(text, committed_).toStdString());
+        }
         require(!committedWithPreedit_, "The engine committed before clearing the client preedit");
         committed_.clear();
     }

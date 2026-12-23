@@ -23,22 +23,38 @@ constexpr auto kContinuationTimeout = std::chrono::milliseconds(500);
 constexpr std::string_view kCodeSymbols = "._-/@:+#>=\\";
 constexpr std::string_view kUrlSymbols = "?&=%~!$'()*,;[]";
 
-bool matchesInlineCommit(const fcitx::InputContext *context, CompositionState::InlineCommit &commit) {
+bool updateInlineCommit(const fcitx::InputContext *context, CompositionState::InlineCommit &commit) {
+    using Echo = CompositionState::InlineCommit::Echo;
     if (!hasCaret(context)) return false;
     const auto &surrounding = context->surroundingText();
     const std::string_view text = surrounding.text();
-    // Accept a switch to line-local coordinates only when the entire reported
-    // line is our previous preedit and the new caret matches the full commit.
-    if (text == commit.preedit && surrounding.cursor() == commit.cursor - commit.origin.cursor) {
+    const std::string_view preedit = commit.preedit;
+    // Accept line-local coordinates only when the entire reported line is
+    // our previous preedit and the caret matches the full commit.
+    if (text == preedit && surrounding.cursor() == commit.cursor - commit.origin.cursor) {
         commit.cursor = surrounding.cursor();
         commit.byte_offset = 0;
         commit.origin = {};
+    }
+    const auto start = caretPosition(context, kMaxContextScanBytes, commit.origin.cursor);
+    if (!start || start->byte_offset != commit.byte_offset) return false;
+    const auto suffix = text.substr(start->byte_offset);
+
+    // At high typing rates Firefox can echo the penultimate preedit at the
+    // commit boundary, then the complete preedit with the caret at its end.
+    if (commit.echo == Echo::None && surrounding.cursor() == commit.cursor && !suffix.empty() &&
+        suffix.size() + 1 == preedit.size() && preedit.starts_with(suffix)) {
+        commit.echo = Echo::Prefix;
         return true;
     }
-    if (surrounding.cursor() != commit.cursor) return false;
-    const auto start = caretPosition(context, kMaxContextScanBytes, commit.origin.cursor);
-    return start && start->byte_offset == commit.byte_offset &&
-           text.substr(start->byte_offset, commit.preedit.size()) == commit.preedit;
+    if (!suffix.starts_with(preedit)) return false;
+    if (surrounding.cursor() != commit.cursor &&
+        (commit.echo != Echo::Prefix || suffix != preedit ||
+         surrounding.cursor() != commit.origin.cursor + fcitx::utf8::length(preedit))) return false;
+    // A replaced selection or omitted line suffix can change the reported size.
+    commit.origin.document_bytes = text.size() - preedit.size();
+    commit.echo = Echo::Complete;
+    return true;
 }
 
 std::optional<CompositionState::SpacedDigit> spacedDigit(const fcitx::InputContext *context,
@@ -247,12 +263,7 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
         current->unconfirmed_space = false;
         const auto &surrounding = context->surroundingText();
         if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) current->clearChineseContext();
-        if (auto &commit = current->inline_commit; commit && matchesInlineCommit(context, *commit)) {
-            // A replaced selection or an omitted line suffix can change the reported
-            // document size. Keep the prefix position and rebase only the byte count.
-            commit->origin.document_bytes = context->surroundingText().text().size() - commit->preedit.size();
-            commit->echoed = true;
-        } else {
+        if (auto &commit = current->inline_commit; !commit || !updateInlineCommit(context, *commit)) {
             commit.reset();
             current->unconfirmed_chinese_bytes = 0;
         }
@@ -270,13 +281,17 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // Respect a space passed directly to the client even when it reports
     // the new caret only after the next key, as in LibreOffice Writer.
     const bool afterSpace = std::exchange(current->unconfirmed_space, key.check(FcitxKey_space));
-    current->unconfirmed_digit.reset();
+    const auto pending = std::exchange(current->unconfirmed_digit, std::nullopt);
     // Only space the leading digit at a confirmed caret. A client can report
     // the same surrounding text for several digits in a single input batch.
     const bool digit = key.digitSelection() >= 0;
     if (digit && !afterSpace && !current->last_commit_was_digit && config_.insert_spacing &&
         current->voice_session_id.empty() && text.size() == 1 && text.front() >= '0' && text.front() <= '9') {
         current->unconfirmed_digit = spacedDigit(context, *current, text.front());
+        if (current->unconfirmed_digit && pending && current->unconfirmed_digit->cursor == pending->cursor &&
+            current->unconfirmed_digit->following_bytes == pending->following_bytes) {
+            current->unconfirmed_digit.reset();
+        }
         if (current->unconfirmed_digit) {
             current->last_commit_was_ascii_word = false;
             current->last_commit_was_digit = true;
