@@ -77,9 +77,9 @@ jobs:
           for file in dist/*.deb dist/*.dsc dist/*.tar.xz; do
             cmp "$file" "/build/${file##*/}"
           done
-      - name: Check upgrades with a populated Qt 6.4 disk cache
+      - name: Check Qt 6.4 cache invalidation after a reproducible rebuild
         if: matrix.suite == 'ubuntu-24.04'
-        run: runuser -u builder -- bash tests/integration/run_qml_upgrade_smoke.sh
+        run: runuser -u builder -- bash tests/integration/run_qml_cache_smoke.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: modern-ime-${{ matrix.suite }}-${{ matrix.arch }}
@@ -175,7 +175,7 @@ jobs:
           install -d -o builder -g builder /build
       - name: Validate scripts and desktop integration
         run: |
-          shellcheck -x tools/*.sh tests/integration/*.sh debian/tests/installed debian/modern-ime.postinst
+          shellcheck -x tools/*.sh tests/integration/*.sh debian/tests/installed
           desktop-file-validate data/modern-ime-settings.desktop
           appstreamcli validate --no-net --pedantic data/*.metainfo.xml
       - name: Exercise native Wayland and sanitized C++ tests

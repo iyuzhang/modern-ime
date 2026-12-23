@@ -57,11 +57,9 @@ mkdir -p "$prefix/bin" "$config_home/fcitx5" "$data_home/modern-ime/dicts" "$uni
 printf 'old program\n' > "$program"
 printf 'my settings\n' > "$profile"
 printf 'my dictionary\n' > "$user_file"
-modern_ime_legacy_environment | sed 's|^XDG_DATA_DIRS=.*|XDG_DATA_DIRS=/custom|' > "$environment"
-modern_ime_legacy_unit modern-ime-service.service > "$units/modern-ime-service.service"
-modern_ime_legacy_unit modern-ime-ui.service > "$units/modern-ime-ui.service"
-printf 'X-Custom=yes\n' >> "$units/modern-ime-ui.service"
-sha256sum "$profile" "$user_file" "$environment" "$units/modern-ime-ui.service" > "$root/user-files"
+printf 'XDG_DATA_DIRS=/custom\n' > "$environment"
+printf 'X-Custom=yes\n' > "$units/modern-ime-service.service"
+sha256sum "$profile" "$user_file" "$environment" "$units/modern-ime-service.service" > "$root/user-files"
 
 expect_failure() {
   if "$@" > "$root/test.log" 2>&1; then
@@ -88,7 +86,7 @@ expect_failure env FAIL_AT="$data_home/applications/modern-ime-settings.desktop"
 [[ ! -e $prefix/bin/modern-ime-candidate-ui && -e $units/modern-ime-service.service ]]
 
 "${install[@]}"
-[[ $(cat "$program") == 'new program' && -f $addon && ! -e $units/modern-ime-service.service ]]
+[[ $(cat "$program") == 'new program' && -f $addon ]]
 [[ -f $data_home/modern-ime/install-dictionary.sh && -f $data_home/modern-ime/install-voice-model.sh ]]
 sha256sum --status --check "$root/user-files"
 bash "$tools/uninstall-user.sh"

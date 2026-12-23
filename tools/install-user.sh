@@ -22,7 +22,6 @@ main() {
   check_package
   deploy
   changed=()
-  modern_ime_cleanup_legacy
   modern_ime_refresh_desktop
   exec 8<&-
   printf 'Installed Modern IME for this user. Sign out and back in, then open Modern IME settings.\n'
