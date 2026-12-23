@@ -214,6 +214,49 @@ void FcitxContextClient::checkBatchedClientEdits() {
     context("SetSurroundingText", {"", 0u, 0u});
 }
 
+void FcitxContextClient::checkSplitAcknowledgements() {
+    const auto report = [&](const QString &text) {
+        const auto offset = static_cast<uint>(text.size());
+        context("SetSurroundingText", {text, offset, offset});
+    };
+    const auto delayed = [&](const QString &first) {
+        report("中 ");
+        type("helloW");
+        expectCommit("helloW");
+        capabilities(CapabilityFlag::NoFlag, false);
+        report("中 hello");
+        capabilities();
+        direct("o");
+        context("Reset");
+        report(first);
+        context("Reset");
+    };
+    const auto expectFresh = [&] {
+        require(key(FcitxKey_n), "An unrelated second reset retained literal mode");
+        key(FcitxKey_Escape);
+    };
+    delayed("中 helloW");
+    report("中 helloWo");
+    direct("rld ");
+    for (const auto &first : {"中 hello", "中 hellow", "中 helloWo", "中 helloW "}) {
+        delayed(first);
+        report("中 helloWo");
+        expectFresh();
+    }
+    delayed("中 helloW");
+    report("中 helloW");
+    expectFresh();
+    delayed("中 helloW");
+    context("FocusOut");
+    context("FocusIn");
+    report("中 helloWo");
+    expectFresh();
+    delayed("中 helloW");
+    context("SetSurroundingText", {"中 helloWo", 9u, 8u});
+    expectFresh();
+    report("");
+}
+
 void FcitxContextClient::checkLineBoundaries() {
     for (const bool currentLineOnly : {true, false}) {
         context("SetSurroundingText", {"你好\n", 3u, 3u});

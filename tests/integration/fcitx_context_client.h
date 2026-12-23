@@ -126,6 +126,7 @@ private:
     void direct(std::string_view text);
     void checkClientReset();
     void checkBatchedClientEdits();
+    void checkSplitAcknowledgements();
     void checkLineBoundaries();
     void checkLongClientText();
     void checkPathsAndUrls();

@@ -27,6 +27,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkMixedCommands();
     checkClientReset();
     checkBatchedClientEdits();
+    checkSplitAcknowledgements();
     checkLineBoundaries();
     checkLongClientText();
     checkPathsAndUrls();

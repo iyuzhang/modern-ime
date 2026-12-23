@@ -119,6 +119,20 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
            std::ranges::all_of(suffix, [&](char ch) { return isTokenByte(ch, token.isUrl()); });
 }
 
+std::optional<CompositionState::InterruptedLiteral> splitAcknowledgement(
+    const fcitx::InputContext *context, std::optional<CompositionState::InterruptedLiteral> hint) {
+    if (!hint || !hint->received_update || std::chrono::steady_clock::now() > hint->expires) return std::nullopt;
+    auto &token = hint->token;
+    if (!token.start || !token.unconfirmed_commit || token.length != token.unconfirmed_commit + 1 ||
+        context->surroundingText().cursor() != token.start->cursor + token.unconfirmed_commit ||
+        !matchesContinuation(context, token)) return std::nullopt;
+    // Accept a second reset only between the exact commit boundary and the
+    // first direct character. Keep the original deadline and require a new update.
+    token.unconfirmed_commit = 0;
+    hint->received_update = false;
+    return hint;
+}
+
 } // namespace
 
 void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view text, std::optional<CaretPosition> start) {
@@ -140,8 +154,9 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
     auto *context = event.inputContext();
     const auto *current = state(context);
     const auto &token = current->literal;
-    if (event.type() != fcitx::EventType::InputContextReset || !token.start ||
+    if (event.type() != fcitx::EventType::InputContextReset ||
         !context->hasFocus() || isPrivateInput(context)) return std::nullopt;
+    if (!token.start) return splitAcknowledgement(context, current->interrupted_literal);
     if (context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) && !hasCaret(context)) {
         return std::nullopt;
     }
