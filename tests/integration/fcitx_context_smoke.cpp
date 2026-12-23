@@ -29,6 +29,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkBatchedClientEdits();
     checkSplitAcknowledgements();
     checkOverlappingDirectKeys();
+    checkSplitCaretUpdates();
     checkLineBoundaries();
     checkLongClientText();
     checkPathsAndUrls();

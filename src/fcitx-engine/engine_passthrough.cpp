@@ -9,10 +9,14 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <functional>
 #include <utility>
 
 namespace modernime {
 namespace {
+
+using Interrupted = CompositionState::InterruptedLiteral;
+using Reply = Interrupted::Reply;
 
 constexpr size_t kMaxTokenBytes = 16 * 1024;
 constexpr auto kContinuationTimeout = std::chrono::milliseconds(500);
@@ -110,10 +114,14 @@ void recordProgress(const fcitx::InputContext *context, CompositionState::Litera
     if (cursor <= token.start->cursor) return;
     const auto length = cursor - token.start->cursor;
     token.next_acknowledgement = std::max(token.next_acknowledgement, std::min(token.length, length) + 1);
-    if (length >= token.length) token.start->starts_line = false;
+    if (length >= token.length) {
+        token.start->starts_line = false;
+        token.pending_key = 0;
+    }
 }
 
-bool matchesContinuation(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
+bool matchesContinuation(const fcitx::InputContext *context, CompositionState::LiteralToken &token,
+                         bool pendingCaret = false) {
     if (!token.start || !hasCaret(context) || token.length > kMaxTokenBytes) return false;
     const auto &surrounding = context->surroundingText();
     auto &start = *token.start;
@@ -126,8 +134,9 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     const auto length = surrounding.cursor() - start.cursor;
     // Check both offsets before inspecting only the token, even in a large document.
     const std::string_view text = surrounding.text();
-    if (text.size() != start.byte_offset + length + start.following_bytes) return false;
-    auto suffix = text.substr(start.byte_offset, length);
+    const size_t reported = length + (pendingCaret ? 1 : 0);
+    if (text.size() != start.byte_offset + reported + start.following_bytes) return false;
+    auto suffix = text.substr(start.byte_offset, reported);
     if (!token.length) return length == 1 && isPairEdit(suffix.front());
 
     // Firefox can be one key behind throughout a burst on a long line.
@@ -139,7 +148,7 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
 
     if (token.colon && suffix[std::min(token.colon, length) - 1] != ':') return false;
     if (token.isUrl()) {
-        const auto slashes = length == token.colon + 1 ? "/" : "//";
+        const auto slashes = reported == token.colon + 1 ? "/" : "//";
         if (suffix.substr(token.colon, 2) != slashes) return false;
     }
     const bool variable = suffix.starts_with('$');
@@ -150,15 +159,48 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     return true;
 }
 
-std::optional<CompositionState::InterruptedLiteral> splitAcknowledgement(
-    const fcitx::InputContext *context, std::optional<CompositionState::InterruptedLiteral> hint) {
-    if (!hint || !hint->received_update || std::chrono::steady_clock::now() > hint->expires) return std::nullopt;
-    auto &token = hint->token;
-    if (!token.start || token.length < 2 ||
-        context->surroundingText().cursor() != token.start->cursor + token.length - 1 ||
-        !matchesContinuation(context, token)) return std::nullopt;
+bool oneKeyBehind(const fcitx::InputContext *context, const CompositionState::LiteralToken &token) {
+    return token.start && token.length > 1 &&
+           context->surroundingText().cursor() == token.start->cursor + token.length - 1;
+}
+
+bool acceptReply(const fcitx::InputContext *context, Interrupted &hint) {
+    if (std::chrono::steady_clock::now() > hint.expires) return false;
+    const std::string_view text = context->surroundingText().text();
+    const auto &token = hint.token;
+    if (hint.reply == Reply::Waiting) {
+        // Firefox may briefly disable surrounding text. Check a single reply at
+        // the next key, when the capability has been restored.
+        hint.reply = Reply::Received;
+        auto prefix = token;
+        if (token.pending_key && oneKeyBehind(context, token) && matchesContinuation(context, prefix)) {
+            hint.reply = Reply::Prefix;
+            hint.prefix_hash = std::hash<std::string_view>{}(text.substr(token.start->byte_offset));
+        }
+        return true;
+    }
+
+    // Some clients report the last direct character before moving the caret.
+    // Allow only that byte appended to the same prefix, then one position update.
+    if (hint.reply == Reply::Received || !token.start || !hasCaret(context) ||
+        text.size() != token.start->byte_offset + token.length || text.back() != token.pending_key ||
+        std::hash<std::string_view>{}(text.substr(token.start->byte_offset, token.length - 1)) != hint.prefix_hash) {
+        return false;
+    }
+    if (context->surroundingText().cursor() == token.start->cursor + token.length) {
+        hint.reply = Reply::Received;
+        return true;
+    }
+    if (hint.reply != Reply::Prefix || !oneKeyBehind(context, token)) return false;
+    hint.reply = Reply::PendingCaret;
+    return true;
+}
+
+std::optional<Interrupted> splitAcknowledgement(const fcitx::InputContext *context, std::optional<Interrupted> hint) {
+    if (!hint || hint->reply == Reply::Waiting || std::chrono::steady_clock::now() > hint->expires ||
+        !oneKeyBehind(context, hint->token) || !matchesContinuation(context, hint->token)) return std::nullopt;
     // Keep the original deadline and require the missing character on the next update.
-    hint->received_update = false;
+    hint->reply = Reply::Waiting;
     return hint;
 }
 
@@ -213,11 +255,7 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     confirmSpacedDigit(context, *current);
     recordProgress(context, current->literal);
     auto &hint = current->interrupted_literal;
-    if (!hint) return;
-    // Wait until the next key to read the text, as Firefox may briefly disable
-    // surrounding text while reporting it. Reject late replies or additional edits.
-    if (hint->received_update || std::chrono::steady_clock::now() > hint->expires) hint.reset();
-    else hint->received_update = true;
+    if (hint && !acceptReply(context, *hint)) hint.reset();
 }
 
 void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyEvent &event) {
@@ -292,8 +330,8 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     }
 
     if (auto hint = std::exchange(current->interrupted_literal, std::nullopt);
-        hint && hint->received_update && !shortcutModifier && effectiveInputMode(current) == InputMode::Auto &&
-        matchesContinuation(context, hint->token)) {
+        hint && hint->reply != Reply::Waiting && !shortcutModifier && effectiveInputMode(current) == InputMode::Auto &&
+        matchesContinuation(context, hint->token, hint->reply == Reply::PendingCaret)) {
         token = hint->token;
         token.start->starts_line = false;
         current->punctuation = hint->punctuation;
@@ -325,8 +363,13 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     const bool url = token.isUrl() || context->capabilityFlags().test(fcitx::CapabilityFlag::Url);
     if (!shortcutModifier && text.size() == 1 && isTokenByte(text.front(), url)) {
-        if (hasCaret(context)) recordProgress(context, token);
-        else token.next_acknowledgement = token.length + 1;
+        if (hasCaret(context)) {
+            recordProgress(context, token);
+            token.pending_key = text.front();
+        } else {
+            token.next_acknowledgement = token.length + 1;
+            token.pending_key = 0;
+        }
         // Recognize :// across direct key events without storing the address.
         if (!url && text.front() != '/') token.colon = text.front() == ':' ? token.length + 1 : 0;
         ++token.length;
@@ -336,6 +379,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     }
     if (!shortcutModifier && key.check(FcitxKey_BackSpace) && token.length > 1) {
         --token.length;
+        token.pending_key = 0;
         token.next_acknowledgement = token.length + 1;
         if (token.colon > token.length) token.colon = 0;
         return true;

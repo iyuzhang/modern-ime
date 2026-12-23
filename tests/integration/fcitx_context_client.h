@@ -128,6 +128,7 @@ private:
     void checkBatchedClientEdits();
     void checkSplitAcknowledgements();
     void checkOverlappingDirectKeys();
+    void checkSplitCaretUpdates();
     void checkLineBoundaries();
     void checkLongClientText();
     void checkPathsAndUrls();

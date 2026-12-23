@@ -62,6 +62,7 @@ public:
         std::optional<CaretPosition> start;
         // A delayed caret update must reach this offset within the token.
         size_t next_acknowledgement = 0;
+        char pending_key = 0;
 
         bool isUrl() const { return colon && length >= colon + 2; }
     };
@@ -69,7 +70,9 @@ public:
         LiteralToken token;
         std::chrono::steady_clock::time_point expires;
         PunctuationEngine punctuation;
-        bool received_update = false;
+        enum class Reply { Waiting, Received, Prefix, PendingCaret };
+        Reply reply = Reply::Waiting;
+        size_t prefix_hash = 0;
     };
 
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }

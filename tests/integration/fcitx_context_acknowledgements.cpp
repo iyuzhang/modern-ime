@@ -198,6 +198,53 @@ void FcitxContextClient::checkOverlappingDirectKeys() {
     report("");
 }
 
+void FcitxContextClient::checkSplitCaretUpdates() {
+    const auto start = [&] {
+        context("SetSurroundingText", {"中 ", 2u, 2u});
+        type("helloW");
+        expectCommit("helloW");
+        context("SetSurroundingText", {"中 hello", 7u, 7u});
+        direct("o");
+        context("Reset");
+        context("SetSurroundingText", {"中 helloW", 8u, 8u});
+    };
+    const auto expectFresh = [&] {
+        require(key(FcitxKey_n), "An unrelated edit was taken for a delayed caret update");
+        key(FcitxKey_Escape);
+    };
+    start();
+    context("SetSurroundingText", {"中 helloWo", 8u, 8u});
+    direct("r");
+    context("Reset");
+    context("SetSurroundingTextPosition", {9u, 9u});
+    direct("ld ");
+    start();
+    context("SetSurroundingText", {"中 helloWo", 8u, 8u});
+    context("SetSurroundingTextPosition", {9u, 9u});
+    direct("rld ");
+    start();
+    context("SetSurroundingText", {"中 helloWo", 9u, 9u});
+    direct("rld ");
+    for (const auto &changed : {"中 helloW", "中 helloWn", "中 helloWo ", "中 hellowo", "中 helloXo"}) {
+        start();
+        context("SetSurroundingText", {changed, 8u, 8u});
+        expectFresh();
+    }
+    start();
+    context("SetSurroundingText", {"中 helloWo", 8u, 8u});
+    context("SetSurroundingTextPosition", {8u, 9u});
+    expectFresh();
+    start();
+    context("SetSurroundingText", {"中 helloWo", 8u, 8u});
+    context("SetSurroundingTextPosition", {7u, 7u});
+    expectFresh();
+    start();
+    context("SetSurroundingText", {"中 helloWo", 8u, 8u});
+    require(!key(FcitxKey_Left), "A pending caret location intercepted navigation");
+    expectFresh();
+    context("SetSurroundingText", {"", 0u, 0u});
+}
+
 void FcitxContextClient::checkLineBoundaries() {
     for (const bool currentLineOnly : {true, false}) {
         context("SetSurroundingText", {"你好\n", 3u, 3u});
