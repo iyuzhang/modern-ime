@@ -16,10 +16,18 @@ bool loadSymbol(QLibrary &library, Function &target, const char *name, QString *
 }
 
 bool SherpaApi::load(const QString &libraryPath, QString *error) {
+    if (error) error->clear();
     if (ready()) return true;
     library_.setFileName(libraryPath);
     if (!library_.load()) {
         if (error) *error = QStringLiteral("无法载入 sherpa-onnx 运行时: %1").arg(library_.errorString());
+        return false;
+    }
+    // Check the ABI before passing any version-dependent structures to the runtime.
+    const char *(*version)() = nullptr;
+    if (!loadSymbol(library_, version, "SherpaOnnxGetVersionStr", error)) return false;
+    if (qstrcmp(version(), kSherpaVersion) != 0) {
+        if (error) *error = QStringLiteral("需要 sherpa-onnx %1，请校验并修复语音组件。").arg(QString::fromLatin1(kSherpaVersion));
         return false;
     }
     return loadSymbol(library_, createRecognizer, "SherpaOnnxCreateOnlineRecognizer", error) &&

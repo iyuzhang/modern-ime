@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-model=sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30
+model=wenetspeech-zipformer-small
 punctuation=sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8
-runtime=sherpa-onnx-v1.13.2
+runtime=sherpa-onnx-v2.0.4
 
 run_isolated() {
   local script_dir assets
@@ -35,6 +35,7 @@ case "${CURL_MODE:-offline}" in
   disk-full) exit 23 ;;
   corrupt) printf 'broken download' > "$2" ;;
   valid) cp /fixtures/models/silero-vad/silero_vad.onnx "$2" ;;
+  tokens) cp /fixtures/models/wenetspeech-zipformer-small/tokens.txt "$2" ;;
   blocked) echo "$$" > /tmp/pending; exec sleep 60 ;;
 esac
 CURL
@@ -43,7 +44,7 @@ CURL
 
 expect_exit() {
   local code=$1 mode=${2:-offline} result=0
-  CURL_MODE=$mode bash /tmp/install.sh > /tmp/output 2>&1 || result=$?
+  CURL_MODE=$mode bash /tmp/install.sh "${3:-small}" > /tmp/output 2>&1 || result=$?
   if (( result != code )); then
     cat /tmp/output >&2
     printf 'Expected exit %d, got %d during %s\n' "$code" "$result" "$mode" >&2
@@ -54,7 +55,7 @@ expect_exit() {
 
 check_interruption() {
   local pid status=0
-  CURL_MODE=blocked bash /tmp/install.sh > /tmp/output 2>&1 &
+  CURL_MODE=blocked bash /tmp/install.sh small > /tmp/output 2>&1 &
   pid=$!
   for _ in {1..150}; do
     if [[ -s /tmp/pending ]]; then break; fi
@@ -119,6 +120,23 @@ verify_installer() {
     printf 'The installer attempted to fetch an undamaged component.\n' >&2
     exit 1
   fi
+  local tokens="$base/models/$model/tokens.txt"
+  local small=https://huggingface.co/k2-fsa/icefall-asr-zipformer-wenetspeech-streaming-small
+  local large=https://huggingface.co/k2-fsa/icefall-asr-zipformer-wenetspeech-streaming-large
+  rm /tmp/requests
+  printf 'broken tokens' > "$tokens"
+  expect_exit 0 tokens
+  cmp "$tokens" "/fixtures/models/$model/tokens.txt"
+  [[ $(cat /tmp/requests) == "$small/resolve/26e0e0501af3b8b32da2e2a600ae350e114111d2/data/lang_char/tokens.txt" ]]
+  rm /tmp/requests
+  local rc=0
+  bash /tmp/install.sh > /tmp/output 2>&1 || rc=$?
+  [[ $rc == 6 ]]
+  [[ $(cat /tmp/requests) == "$large/resolve/1fceb9230a3d8e25103a7952db4cdb0b3eb7f988/exp/encoder-epoch-12-avg-2-chunk-16-left-256.int8.onnx" ]]
+  [[ ! -e $base/models/wenetspeech-zipformer-large ]]
+  rm /tmp/requests
+  expect_exit 0
+  [[ ! -e /tmp/requests ]]
   printf 'Offline verification, lock, repair, cancellation, failure cleanup and rollback passed.\n'
 }
 

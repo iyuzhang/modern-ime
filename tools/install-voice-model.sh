@@ -2,9 +2,8 @@
 set -euo pipefail
 umask 077
 
-runtime_id=sherpa-onnx-v1.13.2
-model_id=sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30
-model_sha256=5a2832047ea1f97dd0dc595b816c230c4bafad65cfc0341fa57517cadc50afd0
+runtime_id=sherpa-onnx-v2.0.4
+tokens_sha256=8b294db9045d6e5f94647f4c1eec1af4da143a75053c399611444b378ff966ac
 vad_sha256=9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6
 punctuation_id=sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8
 punctuation_sha256=c0d5aa5f8eeb686032345e180bedf39319dc2e0556781c6264bcadba8328a6e1
@@ -22,38 +21,67 @@ targets=()
 touched=0
 
 main() {
+  select_model "$@"
   select_runtime
   prepare_directories
   write_manifests
   stage_component '1/4 语音运行时' "$runtime_root/$runtime_id" runtime runtime.json \
-    "v1.13.2/$runtime_archive" "$runtime_sha256" "$runtime_bytes"
-  stage_component '2/4 普通话识别模型' "$model_root/$model_id" asr model.json \
-    "asr-models/$model_id.tar.bz2" "$model_sha256" 132634597
+    "$download_root/v2.0.4/$runtime_archive" "$runtime_sha256" "$runtime_bytes"
+  stage_component '2/4 普通话识别模型' "$model_root/$model_id" asr model.json
   stage_component '3/4 语音活动检测模型' "$model_root/silero-vad" vad model.json \
-    'asr-models/silero_vad.onnx' "$vad_sha256" 643854
+    "$download_root/asr-models/silero_vad.onnx" "$vad_sha256" 643854
   stage_component '4/4 中英文标点模型' "$model_root/$punctuation_id" punctuation model.json \
-    "punctuation-models/$punctuation_id.tar.bz2" "$punctuation_sha256" 64717756
+    "$download_root/punctuation-models/$punctuation_id.tar.bz2" "$punctuation_sha256" 64717756
   publish_components
   printf '离线语音组件已安装并通过校验。\n'
+}
+
+select_model() {
+  if (( $# > 1 )); then usage; fi
+  local size=${1-large}
+  case "$size" in
+    small)
+      revision=26e0e0501af3b8b32da2e2a600ae350e114111d2
+      encoder_bytes=26246290
+      encoder_sha256=da5009f42dd5af5a26cca798cd9365aafcd5fd85e377df1fcc8a75624ebc2108
+      decoder_sha256=53aee85802b4d57237457382aa92ceb18811b3333650ef008e3864be59abf7ff
+      joiner_sha256=478a56c0d7bc25eaee4f70af5909f836a910da1bae19d41c669a0863e5fee05a
+      ;;
+    large)
+      revision=1fceb9230a3d8e25103a7952db4cdb0b3eb7f988
+      encoder_bytes=154921677
+      encoder_sha256=3db7066751abc6550f4720d983751eea967c58dfc9d63a28f83ee2aba79fccba
+      decoder_sha256=42cd6ca00529e2e5318e041274b91e38ecc3d8a6c1dd047eae81dce20aabf027
+      joiner_sha256=fc77c72fdecfe4df6a54be31f1927ea38b76a3476047477cad1afe713cbfec55
+      ;;
+    *) usage ;;
+  esac
+  model_id="wenetspeech-zipformer-$size"
+  model_repo="https://huggingface.co/k2-fsa/icefall-asr-zipformer-wenetspeech-streaming-$size"
+}
+
+usage() {
+  printf 'usage: %s [large|small]\n' "$0" >&2
+  exit 64
 }
 
 select_runtime() {
   case $(uname -m) in
     x86_64)
       runtime_archive="$runtime_id-linux-x64-shared-no-tts-lib.tar.bz2"
-      runtime_bytes=8522001
-      runtime_sha256=1c66f4ec57cbf6a608f09e373796346943702251f75d08c45e8f47345a960ee6
-      onnx_sha256=88468d42d3381c18a7bd3f99a01f07293ff8c9e38f71fd5bcc5fa08c101d31bf
-      c_sha256=33e09c24dabb94f749cae7f97d9dd3317944695dd68a6c09d316a863b81ea011
-      cxx_sha256=9150abeaa8916b0fa82874413ae021dc39682edf8e66fbc3fb6c12d3ff51de46
+      runtime_bytes=10496079
+      runtime_sha256=dcf27991f0c4becbc631087df6bb7459ebd9a87cbf7d92d5fbd4c77a7ba61293
+      onnx_sha256=4b3607aebd1784b26b6f9b20e4bd974c7ab8287043e4d095cb7d2cb40b5e566e
+      c_sha256=a01f09f095921f3c920d4ab9034d91a8517970741eac6e818fbb8385ce921a3f
+      cxx_sha256=31da55b5482009104eb615db7d5f19a9736adf354288a804ae6b29e540c02b94
       ;;
     aarch64)
       runtime_archive="$runtime_id-linux-aarch64-shared-cpu-lib.tar.bz2"
-      runtime_bytes=11688458
-      runtime_sha256=44449a83f19649b2466c97b4d2df57c158dbede6e1e044f6519cf297df17585c
-      onnx_sha256=7b31d696ba5020ae72c967e499e802af8123778f1540237bff155db15fe0d7d7
-      c_sha256=a216b4031a0e0c8b89ddcf0899dac11b9619ae1f89463da705fd9c68d298bdd6
-      cxx_sha256=8f3ae48680b82623cca522b7a30ca55b0dca0581c1d52a50408cf0293e109014
+      runtime_bytes=13572156
+      runtime_sha256=1d2aa0aa974438cca101bb7cbf54995bf305ac0f6992d058f2b3fe29b5c2008c
+      onnx_sha256=cfc800d4438f15e8d9017521326776ca7117d8783cb847ccccc2fc61ac4d540f
+      c_sha256=4bf81b30ff6d09d789bda03adb2aee16a00bcf80af258ff1715cb1d5557d7be0
+      cxx_sha256=26cf892b67aec0a0abdce7b841c990ce4ef8cc7a99d587d476df57f65d3e4ca8
       ;;
     *)
       printf '当前语音运行时只支持 x86_64 和 ARM64。\n' >&2
@@ -95,10 +123,10 @@ cleanup() {
 
 write_manifests() {
   cat > "$temp_root/runtime.json" <<EOF
-{"format":"modern-ime-runtime","sherpa_onnx_version":"1.13.2","archive_sha256":"$runtime_sha256","source":"https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.2","license":"Apache-2.0","onnxruntime_license":"MIT"}
+{"format":"modern-ime-runtime","sherpa_onnx_version":"2.0.4","archive_sha256":"$runtime_sha256","source":"https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4","sherpa_onnx_license":"Apache-2.0","onnxruntime_license":"MIT","third_party_notices":"https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.4"}
 EOF
   cat > "$temp_root/asr.json" <<EOF
-{"format":"modern-ime-model","id":"$model_id","kind":"transducer","modeling_unit":"cjkchar","supports_hotwords":true,"files":{"encoder":"encoder.int8.onnx","decoder":"decoder.onnx","joiner":"joiner.int8.onnx","tokens":"tokens.txt"},"sherpa_onnx_version":"1.13.2","archive_sha256":"$model_sha256","source":"https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models","upstream":"https://huggingface.co/yuekai/icefall-asr-multi-zh-hans-zipformer-large","license":"REVIEW_REQUIRED"}
+{"format":"modern-ime-model","id":"$model_id","kind":"transducer","modeling_unit":"cjkchar","supports_hotwords":true,"files":{"encoder":"encoder.int8.onnx","decoder":"decoder.onnx","joiner":"joiner.int8.onnx","tokens":"tokens.txt"},"sherpa_onnx_version":"2.0.4","sha256":{"encoder":"$encoder_sha256","decoder":"$decoder_sha256","joiner":"$joiner_sha256","tokens":"$tokens_sha256"},"source":"$model_repo/tree/$revision","license":"Apache-2.0"}
 EOF
   cat > "$temp_root/vad.json" <<EOF
 {"format":"modern-ime-model","id":"silero-vad","sha256":"$vad_sha256","source":"https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models","upstream":"https://github.com/snakers4/silero-vad","license":"MIT"}
@@ -119,11 +147,11 @@ $cxx_sha256  lib/libsherpa-onnx-cxx-api.so
 EOF
       ;;
     asr)
-      cat <<'EOF'
-06522ad63cec0fdf6809f4e1db9bb4f7d710c34582e3b35db62ac60eccafac7e  decoder.onnx
-5ac51e27981bb4dab01bb9be4958453ba50c3b61c063ddda0eab23fd3671aa4f  encoder.int8.onnx
-b34584dc6f561089e1d747fedebb3765f2caa72c927ef54d7ca55e5ae40a814b  joiner.int8.onnx
-6193c7ea1c96d0d9a1e9652789b40d13a8a913b434a5451e93158f5a09fd6652  tokens.txt
+      cat <<EOF
+$encoder_sha256  encoder.int8.onnx
+$decoder_sha256  decoder.onnx
+$joiner_sha256  joiner.int8.onnx
+$tokens_sha256  tokens.txt
 EOF
       ;;
     vad) printf '%s  silero_vad.onnx\n' "$vad_sha256" ;;
@@ -143,7 +171,7 @@ verify_component() (
 )
 
 stage_component() {
-  local label=$1 target=$2 key=$3 manifest=$4 remote=$5 hash=$6 bytes=$7
+  local label=$1 target=$2 key=$3 manifest=$4
   local stage="$temp_root/$key" archive="$temp_root/$key.tar.bz2"
   printf '%s · 正在校验本地文件…\n' "$label"
   write_checksums "$key" > "$temp_root/$key.sha256"
@@ -157,10 +185,12 @@ stage_component() {
   fi
 
   mkdir -- "$stage" || exit 5
-  if [[ $key == vad ]]; then
-    download "$label" "$remote" "$hash" "$bytes" "$stage/silero_vad.onnx"
+  if [[ $key == asr ]]; then
+    stage_asr "$label" "$target" "$stage"
+  elif [[ $key == vad ]]; then
+    download "$label" "$5" "$6" "$7" "$stage/silero_vad.onnx"
   else
-    download "$label" "$remote" "$hash" "$bytes" "$archive"
+    download "$label" "$5" "$6" "$7" "$archive"
     printf '%s · 正在解压…\n' "$label"
     extract_archive "$archive" "$stage"
     rm -- "$archive"
@@ -169,6 +199,28 @@ stage_component() {
   mv -T -- "$temp_root/$key.json" "$stage/$manifest" || exit 5
   staged+=("$stage")
   targets+=("$target")
+}
+
+stage_asr() {
+  local label=$1 target=$2 stage=$3
+  local base="$model_repo/resolve/$revision" suffix=epoch-12-avg-2-chunk-16-left-256
+  local hash file remote bytes
+  while read -r hash file; do
+    # Reuse verified parts when repairing a single damaged file.
+    if [[ ! -L $target && -f $target/$file && ! -L $target/$file ]] &&
+       [[ $(sha256sum < "$target/$file") == "$hash  -" ]]; then
+      cp --reflink=auto -- "$target/$file" "$stage/$file" || exit 5
+      continue
+    fi
+    case "$file" in
+      encoder.int8.onnx) remote="exp/encoder-$suffix.int8.onnx"; bytes=$encoder_bytes ;;
+      decoder.onnx) remote="exp/decoder-$suffix.onnx"; bytes=12408860 ;;
+      joiner.int8.onnx) remote="exp/joiner-$suffix.int8.onnx"; bytes=2858478 ;;
+      tokens.txt) remote="data/lang_char/tokens.txt"; bytes=48697 ;;
+      *) exit 4 ;;
+    esac
+    download "$label · $file" "$base/$remote" "$hash" "$bytes" "$stage/$file"
+  done < "$temp_root/asr.sha256"
 }
 
 extract_archive() {
@@ -185,7 +237,7 @@ download() {
   local label=$1 remote=$2 hash=$3 bytes=$4 file=$5 progress=-1 current=0 status=0
   curl --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     --connect-timeout 15 --speed-limit 1024 --speed-time 45 --max-time 1200 \
-    --retry 3 --retry-delay 2 --retry-all-errors --output "$file" "$download_root/$remote" 9<&- &
+    --retry 3 --retry-delay 2 --retry-all-errors --max-filesize "$bytes" --output "$file" "$remote" 9<&- &
   operation_pid=$!
   while kill -0 "$operation_pid" 2>/dev/null; do
     current=$(stat -c %s -- "$file" 2>/dev/null || printf 0)
@@ -199,6 +251,7 @@ download() {
   wait "$operation_pid" || status=$?
   operation_pid=
   if (( status == 23 )); then exit 5; fi
+  if (( status == 63 )); then exit 4; fi
   if (( status != 0 )); then exit 6; fi
   printf '%s · 正在校验下载内容…\n' "$label"
   [[ $(sha256sum < "$file") == "$hash  -" ]] || exit 4
@@ -218,4 +271,4 @@ publish_components() {
   touched=0
 }
 
-main
+main "$@"

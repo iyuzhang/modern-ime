@@ -117,6 +117,10 @@ PageScroll {
             value: page.diag.selected_model_available ? qsTr("所选模型已安装") : qsTr("所选模型不可用")
         }
         CheckRow {
+            label: qsTr("语音运行库")
+            value: page.diag.voice_runtime_available ? qsTr("已安装") : qsTr("未安装或文件不完整")
+        }
+        CheckRow {
             label: qsTr("麦克风")
             value: !page.diag.selected_microphone ? qsTr("未选择") : (page.diag.selected_microphone_available ? qsTr("在线") : qsTr("所选设备离线"))
         }

@@ -12,6 +12,7 @@
 #include <QDBusInterface>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -272,6 +273,12 @@ QString Service::Diagnostics() {
     const auto selectedModelDirectory = pathString(paths_.data / "models" / config_.model_id);
     const auto selectedModel = loadVoiceModelSpec(selectedModelDirectory);
     const bool selectedModelAvailable = selectedModel && selectedModel->id == toQString(config_.model_id);
+    const auto runtime = paths_.data / "runtime" / kSherpaRuntime / "lib";
+    const auto libraryPresent = [&](const char *name) {
+        const QFileInfo library(pathString(runtime / name));
+        return library.isFile() && library.isReadable() && library.size() > 0;
+    };
+    const bool runtimeAvailable = libraryPresent("libonnxruntime.so") && libraryPresent("libsherpa-onnx-c-api.so");
     const auto workerStatus = voiceWorkerStatus();
     QJsonObject result;
     result.insert(QStringLiteral("protocol_version"), static_cast<int>(kProtocolVersion));
@@ -289,6 +296,7 @@ QString Service::Diagnostics() {
     result.insert(QStringLiteral("selected_microphone_available"), selectedMicrophoneAvailable());
     result.insert(QStringLiteral("model_id"), toQString(config_.model_id));
     result.insert(QStringLiteral("selected_model_available"), selectedModelAvailable);
+    result.insert(QStringLiteral("voice_runtime_available"), runtimeAvailable);
     result.insert(QStringLiteral("version"), QStringLiteral(MODERN_IME_VERSION));
     result.insert(QStringLiteral("fcitx_running"), fcitx.running);
     result.insert(QStringLiteral("fcitx_registers_modernime"), fcitx.registered);
@@ -305,18 +313,7 @@ QString Service::ListVoiceModels() {
         QString error;
         const auto spec = loadVoiceModelSpec(directory.absoluteFilePath(), &error);
         if (!spec || spec->id != directory.fileName()) continue;
-        QString label = spec->id;
-        QString description = QStringLiteral("本地语音模型");
-        if (spec->id == QString::fromLatin1(kDefaultVoiceModel)) {
-            label = QStringLiteral("普通话优先（推荐）");
-            description = QStringLiteral("2025 中文离线模型；短词、专名与普通话识别准确率优先");
-        } else if (spec->id == QString::fromLatin1(kLegacyBilingualVoiceModel)) {
-            label = QStringLiteral("中英混输（兼容）");
-            description = QStringLiteral("2023 中英离线模型；英文识别更好，中文准确率略低于推荐模型");
-        }
         models.append(QJsonObject{{QStringLiteral("id"), spec->id},
-                                  {QStringLiteral("label"), label},
-                                  {QStringLiteral("description"), description},
                                   {QStringLiteral("license"), spec->license},
                                   {QStringLiteral("source"), spec->source},
                                   {QStringLiteral("supports_hotwords"), spec->supports_hotwords},

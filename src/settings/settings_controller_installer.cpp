@@ -1,9 +1,63 @@
 #include "settings/settings_controller.h"
 
+#include "contracts/voice_model.h"
+
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSet>
 
 namespace modernime {
+namespace {
+
+struct VoiceDownload {
+    const char *id;
+    const char *variant;
+    int downloadMb;
+};
+
+constexpr VoiceDownload downloads[]{
+    {kLargeVoiceModel, "large", 250},
+    {kSmallVoiceModel, "small", 121},
+};
+
+} // namespace
+
+QVariantList SettingsController::voiceModels() const {
+    QSet<QString> installed;
+    for (const auto &entry : voice_models_) installed.insert(entry.toMap().value(QStringLiteral("id")).toString());
+
+    QVariantList models;
+    for (const auto &download : downloads) {
+        const auto id = QString::fromLatin1(download.id);
+        const bool small = id == QString::fromLatin1(kSmallVoiceModel);
+        const bool available = installed.remove(id);
+        const auto name = small ? tr("普通话轻量版") : tr("普通话大模型");
+        const auto description = small ? tr("WenetSpeech Small · 内存占用较低。")
+                                       : tr("WenetSpeech Large · 适合优先考虑准确率的用户。");
+        const auto status = available ? tr("已安装") : tr("首次约 %1 MB").arg(download.downloadMb);
+        const auto url = QStringLiteral("https://huggingface.co/k2-fsa/icefall-asr-zipformer-wenetspeech-streaming-%1")
+                             .arg(QString::fromLatin1(download.variant));
+        models.append(QVariantMap{{QStringLiteral("id"), id},
+                                  {QStringLiteral("name"), name},
+                                  {QStringLiteral("label"), tr("%1 · %2").arg(name, status)},
+                                  {QStringLiteral("description"), description},
+                                  {QStringLiteral("installed"), available},
+                                  {QStringLiteral("downloadMb"), download.downloadMb},
+                                  {QStringLiteral("sourceUrl"), url}});
+    }
+
+    // Preserve the service's directory order. Never offer a download from a local manifest.
+    for (const auto &entry : voice_models_) {
+        const auto id = entry.toMap().value(QStringLiteral("id")).toString();
+        if (!installed.contains(id)) continue;
+        models.append(QVariantMap{{QStringLiteral("id"), id},
+                                  {QStringLiteral("name"), id},
+                                  {QStringLiteral("label"), tr("%1 · 本地模型").arg(id)},
+                                  {QStringLiteral("description"), tr("手动安装的本地语音模型。")},
+                                  {QStringLiteral("installed"), true}});
+    }
+    return models;
+}
 
 bool SettingsController::voiceModelInstallRunning() const { return voice_installer_.process.state() != QProcess::NotRunning; }
 QString SettingsController::voiceModelInstallStatus() const { return installerStatus(voice_installer_); }
@@ -17,9 +71,14 @@ bool SettingsController::testModelInstaller(const QString &fixture) {
     return script.isAbsolute() && script.isFile() && script.isExecutable() && startInstaller(voice_installer_, fixture, {});
 }
 
-bool SettingsController::installVoiceModel() {
+bool SettingsController::installVoiceModel(const QString &modelId) {
     const auto path = QStringLiteral(MODERN_IME_INSTALLER_DIRECTORY "/install-voice-model.sh");
-    return startInstaller(voice_installer_, path, {});
+    for (const auto &download : downloads) {
+        if (modelId == QString::fromLatin1(download.id)) {
+            return startInstaller(voice_installer_, path, {QString::fromLatin1(download.variant)});
+        }
+    }
+    return false;
 }
 
 bool SettingsController::installDictionary(const QString &packId) {
@@ -42,7 +101,7 @@ QString SettingsController::installerStatus(const Installer &installer) const {
     case InstallState::Running: return installProgress(installer.progress, voice);
     case InstallState::Stopping: return tr("正在停止安装…");
     case InstallState::Installed:
-        return voice ? tr("语音模型安装完成。请选择识别模型和麦克风。") : tr("扩展词库安装完成。");
+        return voice ? tr("语音组件已通过校验。请确认使用的模型和麦克风。") : tr("扩展词库安装完成。");
     case InstallState::Missing: return tr("未找到安装程序，请重新安装 Modern IME。");
     case InstallState::LaunchFailed: return tr("无法启动安装程序，请检查文件权限或重新安装 Modern IME。");
     case InstallState::Failed: return installError(voice, installer.exitCode);
@@ -60,6 +119,7 @@ QString SettingsController::installError(bool voice, int code) const {
     if (code == 4) return tr("%1未通过完整性校验，未启用本次下载。请重新下载。").arg(resource);
     if (code == 23 || code == 5) return tr("%1写入失败，请检查磁盘空间和目录权限。").arg(resource);
     if (code == 6 || code == 7 || code == 22 || code == 28) {
+        if (voice) return tr("下载失败。请检查能否访问 GitHub 和 Hugging Face 后重试。");
         return tr("%1下载失败，请检查网络和 GitHub 连接后重试。").arg(resource);
     }
     return tr("%1安装失败（退出码 %2）。请检查网络、磁盘空间及文件校验结果。").arg(resource).arg(code);
@@ -74,6 +134,10 @@ QString SettingsController::installProgress(const QString &line, bool voice) con
         else if (line.startsWith(QStringLiteral("3/4 "))) component = tr("3/4 语音活动检测模型");
         else if (line.startsWith(QStringLiteral("4/4 "))) component = tr("4/4 中英文标点模型");
         else component = tr("语音模型");
+        if (line.contains(QStringLiteral(" · encoder.int8.onnx · "))) component = tr("2/4 识别模型 · 编码器");
+        else if (line.contains(QStringLiteral(" · decoder.onnx · "))) component = tr("2/4 识别模型 · 解码器");
+        else if (line.contains(QStringLiteral(" · joiner.int8.onnx · "))) component = tr("2/4 识别模型 · 联合网络");
+        else if (line.contains(QStringLiteral(" · tokens.txt · "))) component = tr("2/4 识别模型 · 词表");
     } else {
         if (line.contains(QStringLiteral("中文维基百科"))) component = tr("中文维基百科");
         else if (line.contains(QStringLiteral("网络热词"))) component = tr("中文网络热词");

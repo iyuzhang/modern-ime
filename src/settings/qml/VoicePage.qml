@@ -13,28 +13,40 @@ PageScroll {
     readonly property string voiceKey: settings.formatHotkey(config.voice_hotkey || "F8")
     readonly property string cancelKey: settings.formatHotkey(config.cancel_hotkey || "Escape")
     readonly property string commitKey: settings.formatHotkey(config.commit_raw_hotkey || "Return")
-    readonly property var model: findModel()
-    readonly property bool installed: settings.voiceModels.length > 0
+    property string previewId: ""
+    readonly property var models: settings.voiceModels
+    readonly property var active: findModel(config.model_id)
+    readonly property var choice: findModel(previewId) || active || models[0] || null
+    readonly property bool missingRuntime: !!active && active.installed && !settings.diagnostics.voice_runtime_available
+    readonly property bool canSwitch: !!choice && choice.installed && choice.id !== config.model_id
     readonly property bool hasMicrophone: settings.microphones.length > 0
 
     onVisibleChanged: {
         if (visible) settings.refreshVoice()
-        else downloadPrompt.close()
+        else {
+            downloadPrompt.close()
+            if (!settings.voiceModelInstallRunning) previewId = ""
+        }
     }
 
     ConfirmationDialog { id: downloadPrompt }
 
     function confirmDownload() {
-        const action = page.installed ? qsTr("校验与修复") : qsTr("确认下载")
-        downloadPrompt.ask(page.installed ? qsTr("校验并修复语音组件？") : qsTr("下载离线语音模型？"),
-            qsTr("将从 GitHub 下载并校验缺失或损坏的模型和运行时。首次约 210 MB，建议预留 600 MB。\n\n普通话模型由第三方提供，权重许可尚未核实。请先查阅上游说明，确认适用于你的用途。"),
-            action, false, function() { settings.installVoiceModel() },
-            "https://huggingface.co/yuekai/icefall-asr-multi-zh-hans-zipformer-large")
+        const item = choice
+        if (!item || !item.sourceUrl) return
+        const heading = item.installed ? qsTr("校验并修复%1？").arg(item.name) : qsTr("下载%1？").arg(item.name)
+        const action = item.installed ? qsTr("校验与修复") : qsTr("确认下载")
+        const size = qsTr("首次约 %1 MB，建议预留 500 MB。仅从 Hugging Face 和 GitHub 下载缺失或损坏的文件，逐一校验 SHA-256。").arg(item.downloadMb)
+        const terms = qsTr("识别模型由 k2-fsa 发布，模型卡标注 Apache-2.0。运行库、语音检测和标点模型另有许可。")
+        const next = item.id === config.model_id ? qsTr("安装后可使用所选麦克风在本机听写。")
+                                                 : qsTr("安装后点击「使用此模型」即可切换。")
+        downloadPrompt.ask(heading, size + "\n\n" + terms + "\n\n" + next, action, false,
+                           function() { settings.installVoiceModel(item.id) }, item.sourceUrl)
     }
 
-    function findModel() {
-        for (const item of settings.voiceModels) {
-            if (item.id === config.model_id) return item
+    function findModel(id) {
+        for (const item of models) {
+            if (item.id === id) return item
         }
         return null
     }
@@ -83,7 +95,7 @@ PageScroll {
         Text {
             Layout.fillWidth: true
             text: page.hasMicrophone ? qsTr("蓝牙耳机若未出现，可在系统声音设置中切换到通话模式（HFP）。")
-                  : qsTr("未检测到麦克风。请先在系统声音设置中启用设备，确认 pactl 可用后刷新。")
+                  : qsTr("未检测到麦克风。请在系统声音设置中启用输入设备，然后刷新。")
             Accessible.role: Accessible.StaticText
             Accessible.name: text
             color: page.hasMicrophone ? "#a2b1cc" : "#f5d79c"
@@ -93,52 +105,49 @@ PageScroll {
     }
 
     SectionCard {
-        title: qsTr("普通话识别模型")
-        subtitle: qsTr("首次从 GitHub 下载约 210 MB，包含运行时和标点模型。请预留 600 MB 空间。")
+        title: qsTr("识别模型")
+        subtitle: page.missingRuntime ? qsTr("缺少语音运行库。下载或修复任一普通话模型即可补齐。")
+                  : page.active && page.active.installed ? qsTr("当前选择了%1。").arg(page.active.name)
+                  : qsTr("任选一个版本开始听写。两个版本共用运行库、语音检测和标点模型。")
 
         DarkComboBox {
             Layout.fillWidth: true
-            visible: page.installed
             Accessible.name: qsTr("识别模型")
-            model: settings.voiceModels
+            enabled: !settings.voiceModelInstallRunning
+            model: page.models
             textRole: "label"
             valueRole: "id"
-            currentIndex: page.selectedIndex(settings.voiceModels, "id", page.config.model_id)
-            displayText: currentIndex >= 0 ? currentText : qsTr("请选择已安装的模型")
-            onActivated: page.saveField("model_id", currentValue)
-        }
-
-        Text {
-            visible: !!page.model
-            Layout.fillWidth: true
-            text: page.model ? page.model.description : ""
-            Accessible.role: Accessible.StaticText
-            Accessible.name: text
-            textFormat: Text.PlainText
-            color: "#c7d4ea"
-            font.pixelSize: 13
-            wrapMode: Text.Wrap
+            currentIndex: page.choice ? page.selectedIndex(page.models, "id", page.choice.id) : -1
+            onActivated: page.previewId = currentValue
         }
 
         RowLayout {
             Layout.fillWidth: true
             spacing: 12
-
-            DarkButton {
-                enabled: !settings.voiceModelInstallRunning
-                variant: page.installed ? "secondary" : "primary"
-                text: settings.voiceModelInstallRunning ? qsTr("正在安装…")
-                      : (page.installed ? qsTr("校验与修复") : qsTr("下载离线语音模型"))
-                onClicked: page.confirmDownload()
-            }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("下载后校验 SHA-256。第三方普通话模型的权重许可尚未核实。")
+                text: page.choice ? page.choice.description : ""
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
-                color: "#a2b1cc"
-                font.pixelSize: 12
+                textFormat: Text.PlainText
+                color: "#c7d4ea"
+                font.pixelSize: 13
                 wrapMode: Text.Wrap
+            }
+            DarkButton {
+                visible: page.canSwitch
+                enabled: !settings.voiceModelInstallRunning
+                variant: "primary"
+                text: qsTr("使用此模型")
+                onClicked: page.saveField("model_id", page.choice.id)
+            }
+            DarkButton {
+                visible: !!page.choice && !!page.choice.sourceUrl
+                enabled: !settings.voiceModelInstallRunning
+                variant: page.choice && page.choice.installed ? "secondary" : "primary"
+                text: settings.voiceModelInstallRunning ? qsTr("正在安装…")
+                      : (page.choice && page.choice.installed ? qsTr("校验与修复") : qsTr("下载模型"))
+                onClicked: page.confirmDownload()
             }
         }
 

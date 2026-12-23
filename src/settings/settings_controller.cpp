@@ -3,7 +3,6 @@
 #include "contracts/contracts.h"
 #include "contracts/fcitx_bus.h"
 #include "contracts/hotkeys.h"
-#include "contracts/voice_model.h"
 
 #include <QClipboard>
 #include <QDBusConnection>
@@ -66,24 +65,6 @@ void SettingsController::retranslate() {
 bool SettingsController::refreshing() const { return refreshing_; }
 bool SettingsController::saving() const { return saving_; }
 QVariantList SettingsController::microphones() const { return microphones_; }
-QVariantList SettingsController::voiceModels() const {
-    QVariantList models;
-    for (const auto &entry : voice_models_) {
-        auto item = entry.toMap();
-        const auto id = item.value(QStringLiteral("id")).toString();
-        if (id == QString::fromLatin1(kDefaultVoiceModel)) {
-            item.insert(QStringLiteral("label"), tr("普通话优先（推荐）"));
-            item.insert(QStringLiteral("description"), tr("2025 中文离线模型，适合普通话、短词与专名。"));
-        } else if (id == QString::fromLatin1(kLegacyBilingualVoiceModel)) {
-            item.insert(QStringLiteral("label"), tr("中英混输（兼容）"));
-            item.insert(QStringLiteral("description"), tr("2023 中英离线模型，适合夹杂英文的听写。"));
-        } else {
-            item.insert(QStringLiteral("description"), tr("本地语音模型"));
-        }
-        models.append(item);
-    }
-    return models;
-}
 
 void SettingsController::refresh() {
     const auto id = ++refresh_request_;
@@ -147,7 +128,7 @@ void SettingsController::copyDiagnostics() {
     for (const auto *name : {"fcitx_running", "fcitx_registers_modernime", "fcitx_group_available",
                              "profile_contains_modernime", "fcitx_active", "config_healthy",
                              "shortcuts_reset", "lexicon_healthy",
-                             "voice_worker_running", "selected_microphone_available", "selected_model_available"}) {
+                             "voice_worker_running", "selected_microphone_available", "selected_model_available", "voice_runtime_available"}) {
         const auto key = QString::fromLatin1(name);
         const auto value = diagnostics_.value(key);
         if (value.typeId() == QMetaType::Bool) report.insert(key, value.toBool());

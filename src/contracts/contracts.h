@@ -10,6 +10,9 @@
 namespace modernime {
 
 inline constexpr uint32_t kProtocolVersion = 1;
+inline constexpr auto kSmallVoiceModel = "wenetspeech-zipformer-small";
+inline constexpr auto kLargeVoiceModel = "wenetspeech-zipformer-large";
+inline constexpr auto kDefaultVoiceModel = kLargeVoiceModel;
 inline constexpr uint32_t kLexiconFormatVersion = 1;
 inline constexpr size_t kMaxConfigBytes = 64 * 1024;
 inline constexpr size_t kMaxLexiconBackupBytes = 32 * 1024 * 1024;
@@ -219,7 +222,7 @@ struct ConfigSnapshot {
     // Audio capture is opt-in. A machine-specific source must be selected;
     // falling back to a guessed source can silently capture the wrong device.
     std::string microphone;
-    std::string model_id = "sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30";
+    std::string model_id = kDefaultVoiceModel;
 };
 
 struct VoiceEvent {

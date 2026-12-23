@@ -17,6 +17,15 @@ struct SherpaOnnxOnlineStream {
 
 using namespace modernime;
 
+TEST_CASE("sherpaApi_rejectsIncompatibleLayoutsBeforeResolvingAnyRecognizerFunctions") {
+    SherpaApi api;
+    QString error;
+    REQUIRE_FALSE(api.load(QStringLiteral(WRONG_RUNTIME_PATH), &error));
+    REQUIRE(error.contains(QString::fromLatin1(kSherpaVersion)));
+    CHECK_FALSE(api.ready());
+    CHECK_FALSE(api.createRecognizer);
+}
+
 TEST_CASE("finishStream_coversEveryFinalZipformerChunkOffsetWithoutRecordingMoreSpeech") {
     SherpaApi api;
     api.acceptWaveform = [](const SherpaOnnxOnlineStream *stream, int32_t rate, const float *samples, int32_t count) {

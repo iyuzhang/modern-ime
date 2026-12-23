@@ -21,13 +21,13 @@ SERVICE = "org.modernime.Service1"
 WORKER = "org.modernime.VoiceWorker1"
 WORKER_PATH = "/org/modernime/VoiceWorker1"
 SOURCE = "modern-ime-synthetic"
-WAVS = Path("/tmp/data/modern-ime/models/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30/test_wavs")
+WAVS = Path("/tmp/samples")
 SAMPLES = {
-    "0.wav": "668bf8df51a10027b84d5d8816a1ce11ae93545538dc05cfe2aa6811d399c250",
-    "1.wav": "30edbabea84ca4c076f5b43bb44495f436f6711319c32a200d3fc5c67c1fee1d",
-    "8k.wav": "0ed3bddacf0a23477d2b3c07ff9c24ad9c1fc3b31cdd47cb0773441e8e045cde",
+    "internet.wav": "e05dc2f268b920cc8cc26f2793e3622a732df6cd863ae1a11242883429ffc30e",
+    "news.wav": "ce72f2fbd18348345515c301dae8771999361c3207a7e63b9a5eb0541664beb9",
+    "pyramids.wav": "2ef9d45383d524e8259ec3d549d6632239b4347cf32a30e3f933b859a979af4c",
 }
-ENDINGS = {"0.wav": "感兴趣呢", "1.wav": "表现", "8k.wav": "根源"}
+ENDINGS = {"internet.wav": "要素", "news.wav": "冒出", "pyramids.wav": "被点亮"}
 GRAPH = """
 context.properties = {
     core.name = modern-ime-test
@@ -57,9 +57,10 @@ def main():
         raise RuntimeError("Run only through run_voice_worker_smoke.sh")
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
     rounds = int(sys.argv[1])
+    options = [] if sys.argv[2] == "wenetspeech-zipformer-large" else ["--model", sys.argv[2]]
     for name, checksum in SAMPLES.items():
         if hashlib.sha256((WAVS / name).read_bytes()).hexdigest() != checksum:
-            raise RuntimeError(f"Expected the unmodified public sample {name}")
+            raise RuntimeError(f"Run prepare_voice_samples.py to create {name}")
     with private_audio():
         bus = dbus.SessionBus(private=True)
         observer = dbus.SessionBus(private=True)
@@ -76,7 +77,7 @@ def main():
             api.Start("missing-model", 2)
             until(lambda: events and events[-1].get("error") == "ModelMissing", "missing model")
             assert not status(api)["listening"] and not api.GetResult("missing-model")
-        with worker(bus, SOURCE) as (api, process):
+        with worker(bus, SOURCE, *options) as (api, process):
             other = dbus.Interface(observer.get_object(WORKER, WORKER_PATH), WORKER)
             check_cancellation(api, other, events)
             check_silence(api, events)
@@ -91,7 +92,7 @@ def main():
         with running("/tmp/worker", "--source", SOURCE) as orphan:
             assert orphan.wait(timeout=3) == 1
         assert bus.request_name(SERVICE, dbus.bus.NAME_FLAG_DO_NOT_QUEUE) == dbus.bus.REQUEST_NAME_REPLY_PRIMARY_OWNER
-        with worker(bus, SOURCE) as (api, _):
+        with worker(bus, SOURCE, *options) as (api, _):
             check_device_loss(api, events)
         assert not other_events
         print(json.dumps(summary(results), sort_keys=True))

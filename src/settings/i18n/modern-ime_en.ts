@@ -600,6 +600,18 @@
         <source>本地详细诊断信息</source>
         <translation>Local diagnostic details</translation>
     </message>
+    <message>
+        <source>语音运行库</source>
+        <translation>Speech runtime</translation>
+    </message>
+    <message>
+        <source>已安装</source>
+        <translation>Installed</translation>
+    </message>
+    <message>
+        <source>未安装或文件不完整</source>
+        <translation>Missing or incomplete</translation>
+    </message>
 </context>
 <context>
     <name>DictionarySection</name>
@@ -1764,6 +1776,10 @@
         <source>先启动 Fcitx 5，再添加 Modern IME。下方可以直接查词。</source>
         <translation>Start Fcitx 5, then add Modern IME. You can already look up words below.</translation>
     </message>
+    <message>
+        <source>修复运行库</source>
+        <translation>Repair runtime</translation>
+    </message>
 </context>
 <context>
     <name>SettingsWindow</name>
@@ -1928,22 +1944,6 @@
         <translation>Download</translation>
     </message>
     <message>
-        <source>校验并修复语音组件？</source>
-        <translation>Verify and repair speech files?</translation>
-    </message>
-    <message>
-        <source>下载离线语音模型？</source>
-        <translation>Download the offline speech model?</translation>
-    </message>
-    <message>
-        <source>将从 GitHub 下载并校验缺失或损坏的模型和运行时。首次约 210 MB，建议预留 600 MB。
-
-普通话模型由第三方提供，权重许可尚未核实。请先查阅上游说明，确认适用于你的用途。</source>
-        <translation>Missing or damaged files will be downloaded from GitHub and verified. The first download is about 210 MB. Allow 600 MB of free space.
-
-The license for the third-party Mandarin model weights is unverified. Check the source before use.</translation>
-    </message>
-    <message>
         <source>麦克风</source>
         <translation>Microphone</translation>
     </message>
@@ -1980,36 +1980,12 @@ The license for the third-party Mandarin model weights is unverified. Check the 
         <translation>For a missing Bluetooth headset, try hands-free mode (HFP) in Sound Settings.</translation>
     </message>
     <message>
-        <source>未检测到麦克风。请先在系统声音设置中启用设备，确认 pactl 可用后刷新。</source>
-        <translation>No microphone detected. Enable one in Sound Settings, make sure pactl is available, then click Refresh.</translation>
-    </message>
-    <message>
-        <source>普通话识别模型</source>
-        <translation>Mandarin speech model</translation>
-    </message>
-    <message>
-        <source>首次从 GitHub 下载约 210 MB，包含运行时和标点模型。请预留 600 MB 空间。</source>
-        <translation>The first GitHub download is about 210 MB, including the runtime and punctuation model. Allow 600 MB of free space.</translation>
-    </message>
-    <message>
         <source>识别模型</source>
         <translation>Speech model</translation>
     </message>
     <message>
-        <source>请选择已安装的模型</source>
-        <translation>Choose an installed model</translation>
-    </message>
-    <message>
         <source>正在安装…</source>
         <translation>Installing…</translation>
-    </message>
-    <message>
-        <source>下载离线语音模型</source>
-        <translation>Download model</translation>
-    </message>
-    <message>
-        <source>下载后校验 SHA-256。第三方普通话模型的权重许可尚未核实。</source>
-        <translation>Downloads are checked with SHA-256. The license for these model weights is unverified.</translation>
     </message>
     <message>
         <source>听写快捷键</source>
@@ -2042,6 +2018,54 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>语音快捷键已停用。请在「快捷键」页重新绑定后再听写。</source>
         <translation>Dictation shortcut disabled. Assign a key on the Shortcuts page to use dictation.</translation>
+    </message>
+    <message>
+        <source>校验并修复%1？</source>
+        <translation>Verify and repair %1?</translation>
+    </message>
+    <message>
+        <source>下载%1？</source>
+        <translation>Download %1?</translation>
+    </message>
+    <message>
+        <source>首次约 %1 MB，建议预留 500 MB。仅从 Hugging Face 和 GitHub 下载缺失或损坏的文件，逐一校验 SHA-256。</source>
+        <translation>Allow 500 MB of free space. The first download is about %1 MB. Only missing or damaged files are fetched from Hugging Face and GitHub. Each file is verified with SHA-256.</translation>
+    </message>
+    <message>
+        <source>识别模型由 k2-fsa 发布，模型卡标注 Apache-2.0。运行库、语音检测和标点模型另有许可。</source>
+        <translation>k2-fsa lists the speech model under Apache-2.0. The runtime, voice detector and punctuation model have separate licenses.</translation>
+    </message>
+    <message>
+        <source>安装后可使用所选麦克风在本机听写。</source>
+        <translation>After installation, you can dictate locally with the microphone you choose.</translation>
+    </message>
+    <message>
+        <source>安装后点击「使用此模型」即可切换。</source>
+        <translation>After installation, select “Use this model” to switch.</translation>
+    </message>
+    <message>
+        <source>当前选择了%1。</source>
+        <translation>%1 is selected.</translation>
+    </message>
+    <message>
+        <source>任选一个版本开始听写。两个版本共用运行库、语音检测和标点模型。</source>
+        <translation>Choose either model to start dictating. Both share the runtime, voice detector and punctuation model.</translation>
+    </message>
+    <message>
+        <source>使用此模型</source>
+        <translation>Use this model</translation>
+    </message>
+    <message>
+        <source>下载模型</source>
+        <translation>Download model</translation>
+    </message>
+    <message>
+        <source>未检测到麦克风。请在系统声音设置中启用输入设备，然后刷新。</source>
+        <translation>No microphone detected. Enable an input device in system sound settings, then refresh.</translation>
+    </message>
+    <message>
+        <source>缺少语音运行库。下载或修复任一普通话模型即可补齐。</source>
+        <translation>The speech runtime is missing. Download or repair either Mandarin model to install it.</translation>
     </message>
 </context>
 <context>
@@ -2146,26 +2170,6 @@ The license for the third-party Mandarin model weights is unverified. Check the 
 <context>
     <name>modernime::SettingsController</name>
     <message>
-        <source>普通话优先（推荐）</source>
-        <translation>Mandarin (recommended)</translation>
-    </message>
-    <message>
-        <source>2025 中文离线模型，适合普通话、短词与专名。</source>
-        <translation>A 2025 offline model for Mandarin, short phrases and names.</translation>
-    </message>
-    <message>
-        <source>中英混输（兼容）</source>
-        <translation>Chinese and English (legacy)</translation>
-    </message>
-    <message>
-        <source>2023 中英离线模型，适合夹杂英文的听写。</source>
-        <translation>A 2023 offline model for mixed Chinese and English dictation.</translation>
-    </message>
-    <message>
-        <source>本地语音模型</source>
-        <translation>Local speech model</translation>
-    </message>
-    <message>
         <source>设置已保存</source>
         <translation>Settings saved</translation>
     </message>
@@ -2188,10 +2192,6 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>正在停止安装…</source>
         <translation>Stopping installation…</translation>
-    </message>
-    <message>
-        <source>语音模型安装完成。请选择识别模型和麦克风。</source>
-        <translation>Speech model installed. Choose a model and microphone.</translation>
     </message>
     <message>
         <source>扩展词库安装完成。</source>
@@ -2416,6 +2416,66 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>启用失败。若刚升级，请注销并重新登录。也可在「诊断」中检查 Fcitx 5 和当前输入法组。</source>
         <translation>Could not enable Modern IME. If you just upgraded, sign out and back in. Check Fcitx 5 and the current group in Diagnostics.</translation>
+    </message>
+    <message>
+        <source>普通话轻量版</source>
+        <translation>Mandarin Small</translation>
+    </message>
+    <message>
+        <source>普通话大模型</source>
+        <translation>Mandarin Large</translation>
+    </message>
+    <message>
+        <source>WenetSpeech Small · 内存占用较低。</source>
+        <translation>WenetSpeech Small · Uses less memory.</translation>
+    </message>
+    <message>
+        <source>已安装</source>
+        <translation>Installed</translation>
+    </message>
+    <message>
+        <source>首次约 %1 MB</source>
+        <translation>First download about %1 MB</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>%1 · 本地模型</source>
+        <translation>%1 · Local model</translation>
+    </message>
+    <message>
+        <source>手动安装的本地语音模型。</source>
+        <translation>Manually installed speech model.</translation>
+    </message>
+    <message>
+        <source>语音组件已通过校验。请确认使用的模型和麦克风。</source>
+        <translation>Speech files verified. Check the selected model and microphone.</translation>
+    </message>
+    <message>
+        <source>下载失败。请检查能否访问 GitHub 和 Hugging Face 后重试。</source>
+        <translation>Download failed. Check your connection to GitHub and Hugging Face, then retry.</translation>
+    </message>
+    <message>
+        <source>2/4 识别模型 · 编码器</source>
+        <translation>2/4 Speech model · Encoder</translation>
+    </message>
+    <message>
+        <source>2/4 识别模型 · 解码器</source>
+        <translation>2/4 Speech model · Decoder</translation>
+    </message>
+    <message>
+        <source>2/4 识别模型 · 联合网络</source>
+        <translation>2/4 Speech model · Joiner</translation>
+    </message>
+    <message>
+        <source>2/4 识别模型 · 词表</source>
+        <translation>2/4 Speech model · Vocabulary</translation>
+    </message>
+    <message>
+        <source>WenetSpeech Large · 适合优先考虑准确率的用户。</source>
+        <translation>WenetSpeech Large · Choose this model for higher accuracy.</translation>
     </message>
 </context>
 <context>

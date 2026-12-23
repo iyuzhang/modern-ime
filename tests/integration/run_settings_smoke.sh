@@ -186,5 +186,24 @@ keys alt+6 Tab Tab Tab Tab space BackSpace
 wait_for '"traditional_toggle_hotkey":""' service GetConfig
 keys alt+6 Tab Tab Tab Tab space
 wait_for '"traditional_toggle_hotkey":"Control+Shift+F"' service GetConfig
+
+for size in large small; do
+    model="wenetspeech-zipformer-$size"
+    directory="$XDG_DATA_HOME/modern-ime/models/$model"
+    mkdir -p "$directory"
+    printf 'test' > "$directory/weights"
+    cat > "$directory/model.json" <<EOF
+{"format":"modern-ime-model","id":"$model","kind":"transducer","files":{"encoder":"weights","decoder":"weights","joiner":"weights","tokens":"weights"}}
+EOF
+done
+wait_for '"id":"wenetspeech-zipformer-small"' service ListVoiceModels
+keys alt+4 Tab Tab space End Return
+sleep 0.25
+[[ $(service GetConfig) == *'"model_id":"wenetspeech-zipformer-large"'* ]]
+keys Tab Return
+wait_for '"model_id":"wenetspeech-zipformer-small"' service GetConfig
+keys alt+1 alt+4 Tab Tab space Home Return Tab space
+wait_for '"model_id":"wenetspeech-zipformer-large"' service GetConfig
+
 if grep -q 'qrc:/qml/' "$root/settings.log"; then exit 1; fi
-printf 'Verified scaled settings, first use, trial typing, dictionary keyboard navigation, redaction, backup, failed-save recovery and shortcut capture.\n'
+printf 'Verified scaled settings, first use, trial typing, dictionary keyboard navigation, redaction, backup, failed-save recovery, shortcut capture and explicit voice model selection.\n'

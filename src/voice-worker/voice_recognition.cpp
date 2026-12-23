@@ -114,7 +114,7 @@ bool VoiceWorker::openRecognizer(ErrorCode *error) {
     config.model_config.transducer.joiner = joiner.constData();
     config.model_config.tokens = tokens.constData();
     config.model_config.provider = "cpu";
-    config.model_config.num_threads = std::clamp(QThread::idealThreadCount() / 2, 1, 4);
+    config.model_config.num_threads = std::clamp(QThread::idealThreadCount() / 2, 1, 2);
     config.model_config.modeling_unit = modelingUnit.constData();
     if (!bpeVocab.isEmpty()) config.model_config.bpe_vocab = bpeVocab.constData();
     // Beam search retains plausible alternatives instead of permanently
@@ -139,7 +139,7 @@ bool VoiceWorker::openRecognizer(ErrorCode *error) {
 
 bool VoiceWorker::loadRuntime(ErrorCode *error) {
     if (sherpa_.ready()) return true;
-    const auto runtime = QString::fromStdString((xdgPaths().data / "runtime" / "sherpa-onnx-v1.13.2" / "lib" / "libsherpa-onnx-c-api.so").string());
+    const auto runtime = QString::fromStdString((xdgPaths().data / "runtime" / kSherpaRuntime / "lib" / "libsherpa-onnx-c-api.so").string());
     if (!QFileInfo(runtime).isFile()) {
         if (error) *error = ErrorCode::ModelMissing;
         return false;

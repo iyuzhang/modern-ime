@@ -1,4 +1,5 @@
 find_package(Catch2 3 REQUIRED)
+add_library(modern-ime-wrong-runtime MODULE tests/fixtures/wrong_runtime.cpp)
 add_executable(modern-ime-tests
     tests/unit/contracts_test.cpp
     tests/unit/candidate_list_test.cpp
@@ -17,6 +18,8 @@ add_executable(modern-ime-tests
     tests/unit/technical_input_test.cpp
 )
 target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)
+add_dependencies(modern-ime-tests modern-ime-wrong-runtime)
+target_compile_definitions(modern-ime-tests PRIVATE WRONG_RUNTIME_PATH="$<TARGET_FILE:modern-ime-wrong-runtime>")
 modern_ime_target_defaults(modern-ime-tests)
 add_test(NAME modern-ime-unit COMMAND modern-ime-tests)
 add_test(NAME modern-ime-command-line-smoke

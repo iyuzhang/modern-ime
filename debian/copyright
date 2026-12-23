@@ -30,7 +30,7 @@ Files: src/voice-worker/sherpa_api.h
 Copyright: 2023 Xiaomi Corporation
            2026 iyuzhang
 License: Apache-2.0
-Comment: A subset of the sherpa-onnx v1.13.2 C API declarations adapted
+Comment: A subset of the sherpa-onnx v2.0.4 C API declarations adapted
  for the Modern IME runtime loader.
 
 Files: src/voice-worker/sherpa_api.cpp

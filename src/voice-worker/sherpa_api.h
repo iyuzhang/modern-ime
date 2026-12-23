@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2023 Xiaomi Corporation
 // Copyright (c) 2026 iyuzhang
-// Adapted from sherpa-onnx v1.13.2 c-api.h. Only the declarations used by
+// Adapted from sherpa-onnx v2.0.4 c-api.h. Only the declarations used by
 // the Modern IME runtime loader are retained, in the modernime namespace.
-// https://github.com/k2-fsa/sherpa-onnx/blob/v1.13.2/sherpa-onnx/c-api/c-api.h
+// https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.4/sherpa-onnx/c-api/c-api.h
 #pragma once
 
 #include <QLibrary>
@@ -12,6 +12,8 @@
 #include <cstdint>
 
 namespace modernime {
+
+inline constexpr auto kSherpaVersion = "2.0.4";
 
 struct SherpaOnnxOnlineTransducerModelConfig {
     const char *encoder;
@@ -22,6 +24,7 @@ struct SherpaOnnxOnlineParaformerModelConfig { const char *encoder; const char *
 struct SherpaOnnxOnlineZipformer2CtcModelConfig { const char *model; };
 struct SherpaOnnxOnlineNemoCtcModelConfig { const char *model; };
 struct SherpaOnnxOnlineToneCtcModelConfig { const char *model; };
+struct SherpaOnnxKaldiModelConfig { const char *model_dir; };
 struct SherpaOnnxOnlineModelConfig {
     SherpaOnnxOnlineTransducerModelConfig transducer;
     SherpaOnnxOnlineParaformerModelConfig paraformer;
@@ -37,6 +40,7 @@ struct SherpaOnnxOnlineModelConfig {
     int32_t tokens_buf_size;
     SherpaOnnxOnlineNemoCtcModelConfig nemo_ctc;
     SherpaOnnxOnlineToneCtcModelConfig t_one_ctc;
+    SherpaOnnxKaldiModelConfig kaldi;
 };
 struct SherpaOnnxFeatureConfig { int32_t sample_rate; int32_t feature_dim; };
 struct SherpaOnnxOnlineCtcFstDecoderConfig { const char *graph; int32_t max_active; };

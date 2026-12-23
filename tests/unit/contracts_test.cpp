@@ -37,7 +37,12 @@ TEST_CASE("candidate snapshots without an action revision still render") {
     REQUIRE(parsed->digit_hint.empty());
 }
 TEST_CASE("config validation clamps unsafe visual values") { auto parsed = modernime::parseConfigSnapshot("{\"protocol_version\":1,\"candidate_count\":99,\"font_size\":1,\"corner_radius\":90,\"opacity\":1}"); REQUIRE(parsed); REQUIRE(parsed->candidate_count == 9); REQUIRE(parsed->font_size == 12); REQUIRE(parsed->corner_radius == 32); REQUIRE(parsed->opacity == 65); }
-TEST_CASE("config migrations require explicit microphone selection and retain the model default") { auto parsed = modernime::parseConfigSnapshot("{\"protocol_version\":1}"); REQUIRE(parsed); REQUIRE(parsed->microphone.empty()); REQUIRE(parsed->model_id == "sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30"); }
+TEST_CASE("voice defaults require an explicit microphone and select the large Mandarin model") {
+    const auto parsed = modernime::parseConfigSnapshot(R"({"protocol_version":1})");
+    REQUIRE(parsed);
+    CHECK(parsed->microphone.empty());
+    CHECK(parsed->model_id == "wenetspeech-zipformer-large");
+}
 TEST_CASE("input strategy defaults to automatic mixed input and round trips") {
     modernime::ConfigSnapshot input;
     REQUIRE(input.input_mode == modernime::InputMode::Auto);
@@ -185,6 +190,11 @@ TEST_CASE("loadVoiceModelSpec_rejectsInvalidIdsAndFilesBeforeLoadingTheRuntime")
     };
     REQUIRE(load());
 
+    SECTION("all models must declare the local files") {
+        manifest.remove(QStringLiteral("files"));
+        writeFile(QStringLiteral("model.json"), QJsonDocument(manifest).toJson());
+        CHECK_FALSE(modernime::loadVoiceModelSpec(directory.path()));
+    }
     SECTION("unsafe identifiers") {
         for (const auto &id : {"../bad", "/bad", "test-zh\n", "a/b"}) {
             manifest.insert(QStringLiteral("id"), QString::fromLatin1(id));

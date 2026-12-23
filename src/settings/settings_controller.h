@@ -78,7 +78,7 @@ public slots:
     void clearLearned();
     void exportLexiconToBackup();
     void importLexiconFromBackup();
-    bool installVoiceModel();
+    bool installVoiceModel(const QString &modelId);
     bool installDictionary(const QString &packId);
     void stopVoiceModelInstall();
     void stopDictionaryInstall();

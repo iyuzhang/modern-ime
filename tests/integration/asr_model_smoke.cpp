@@ -185,8 +185,12 @@ int main(int argc, char **argv) {
     const auto model = parser.value(QStringLiteral("model-dir")).isEmpty()
                            ? QString::fromStdString((paths.data / "models" / modernime::kDefaultVoiceModel).string())
                            : parser.value(QStringLiteral("model-dir"));
-    const auto runtime = QString::fromStdString((paths.data / "runtime" / "sherpa-onnx-v1.13.2" / "lib" / "libsherpa-onnx-c-api.so").string());
-    const auto wav = parser.value(QStringLiteral("wav")).isEmpty() ? model + QStringLiteral("/test_wavs/0.wav") : parser.value(QStringLiteral("wav"));
+    const auto runtime = QString::fromStdString((paths.data / "runtime" / modernime::kSherpaRuntime / "lib" / "libsherpa-onnx-c-api.so").string());
+    const auto wav = parser.value(QStringLiteral("wav"));
+    if (wav.isEmpty()) {
+        QTextStream(stderr) << "Specify --wav with a mono PCM16 recording. The installer does not download samples.\n";
+        return 2;
+    }
     int sampleRate = 0;
     std::vector<float> samples;
     if (!readPcm16Wave(wav, &sampleRate, &samples)) {

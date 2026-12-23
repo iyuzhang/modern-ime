@@ -64,43 +64,29 @@ std::optional<VoiceModelSpec> loadVoiceModelSpec(const QString &directory, QStri
     result.directory = QDir(directory).absolutePath();
     result.source = object.value(QStringLiteral("source")).toString();
     result.license = object.value(QStringLiteral("license")).toString(QStringLiteral("UNKNOWN"));
-    QString encoderName;
-    QString decoderName;
-    QString joinerName;
-    QString tokensName;
-    QString bpeName;
-    const auto files = object.value(QStringLiteral("files")).toObject();
-    if (object.contains(QStringLiteral("files"))) {
-        if (object.value(QStringLiteral("kind")).toString() != QStringLiteral("transducer")) {
-            if (error) *error = QStringLiteral("unsupported recognizer kind");
-            return std::nullopt;
-        }
-        encoderName = files.value(QStringLiteral("encoder")).toString();
-        decoderName = files.value(QStringLiteral("decoder")).toString();
-        joinerName = files.value(QStringLiteral("joiner")).toString();
-        tokensName = files.value(QStringLiteral("tokens")).toString();
-        bpeName = files.value(QStringLiteral("bpe_vocab")).toString();
-        const auto unit = object.value(QStringLiteral("modeling_unit"));
-        result.modeling_unit = unit.isUndefined() ? QStringLiteral("cjkchar") : unit.toString();
-        const auto hotwords = object.value(QStringLiteral("supports_hotwords"));
-        if ((!hotwords.isUndefined() && !hotwords.isBool()) ||
-            (files.contains(QStringLiteral("bpe_vocab")) && !files.value(QStringLiteral("bpe_vocab")).isString())) {
-            if (error) *error = QStringLiteral("invalid recognizer options");
-            return std::nullopt;
-        }
-        result.supports_hotwords = hotwords.toBool();
-    } else if (id == QString::fromLatin1(kLegacyBilingualVoiceModel)) {
-        encoderName = QStringLiteral("encoder-epoch-99-avg-1.int8.onnx");
-        decoderName = QStringLiteral("decoder-epoch-99-avg-1.onnx");
-        joinerName = QStringLiteral("joiner-epoch-99-avg-1.int8.onnx");
-        tokensName = QStringLiteral("tokens.txt");
-        bpeName = QStringLiteral("bpe.vocab");
-        result.modeling_unit = QStringLiteral("cjkchar+bpe");
-        result.supports_hotwords = true;
-    } else {
+    if (!object.value(QStringLiteral("files")).isObject()) {
         if (error) *error = QStringLiteral("model manifest does not describe its files");
         return std::nullopt;
     }
+    const auto files = object.value(QStringLiteral("files")).toObject();
+    if (object.value(QStringLiteral("kind")).toString() != QStringLiteral("transducer")) {
+        if (error) *error = QStringLiteral("unsupported recognizer kind");
+        return std::nullopt;
+    }
+    const auto encoderName = files.value(QStringLiteral("encoder")).toString();
+    const auto decoderName = files.value(QStringLiteral("decoder")).toString();
+    const auto joinerName = files.value(QStringLiteral("joiner")).toString();
+    const auto tokensName = files.value(QStringLiteral("tokens")).toString();
+    const auto bpeName = files.value(QStringLiteral("bpe_vocab")).toString();
+    const auto unit = object.value(QStringLiteral("modeling_unit"));
+    result.modeling_unit = unit.isUndefined() ? QStringLiteral("cjkchar") : unit.toString();
+    const auto hotwords = object.value(QStringLiteral("supports_hotwords"));
+    if ((!hotwords.isUndefined() && !hotwords.isBool()) ||
+        (files.contains(QStringLiteral("bpe_vocab")) && !files.value(QStringLiteral("bpe_vocab")).isString())) {
+        if (error) *error = QStringLiteral("invalid recognizer options");
+        return std::nullopt;
+    }
+    result.supports_hotwords = hotwords.toBool();
 
     const bool usesBpe = result.modeling_unit == QStringLiteral("bpe") || result.modeling_unit == QStringLiteral("cjkchar+bpe");
     if (!usesBpe && result.modeling_unit != QStringLiteral("cjkchar")) {

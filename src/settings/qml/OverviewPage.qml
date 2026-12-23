@@ -298,6 +298,7 @@ PageScroll {
             iconName: "voice"
             label: qsTr("离线听写")
             value: !page.diag.selected_model_available ? qsTr("选装模型")
+                 : !page.diag.voice_runtime_available ? qsTr("修复运行库")
                  : (!page.diag.selected_microphone_available ? qsTr("检查麦克风") : qsTr("已配置"))
             onClicked: page.navigate(3)
         }

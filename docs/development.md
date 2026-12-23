@@ -58,11 +58,11 @@ modern-ime-asr-smoke --wav sample.wav --expected '参考文本' --max-cer 0.15 -
 modern-ime-asr-smoke --wav sample.wav --hotwords ~/.local/share/modern-ime/voice-hotwords.txt --json
 ```
 
-默认普通话模型自带的 `test_wavs/0.wav` 可用于安装完整性回归；当前部署可按[上游公开解码结果](https://github.com/k2-fsa/sherpa/blob/master/docs/source/onnx/pretrained_models/online-transducer/code-zipformer/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30.txt)通过 `--max-cer 0` 并恢复内部逗号和句末句号。该检查只能证明模型、运行时和最终标点链路没有退化，不能替代真实用户语料，也不覆盖流式候选的刷新节奏。
+安装器不会下载样音。可按[离线听写验收步骤](voice.md#开发者验收)取得固定版本的 Google FLEURS 普通话测试集，校验后生成三条样音，验证两款普通话模型、运行库、断网修复和虚拟麦克风。省略 `--model-dir` 时使用 WenetSpeech Large。
 
 实时候选不得调用离线标点模型。流式识别的中间假设可能过短或形状不稳定，CT-Transformer/ONNX Runtime 会拒绝部分输入；只在 Stop 最终化阶段对完整文本调用标点，并保留异常降级到原始文本的保护。修改该链路时应确认 `punctuation_failures` 诊断字段不会伴随 worker 重启。
 
-测试语料必须由用户明确授权录制；运行时不会保存麦克风音频。推广前的语音发布门槛应包含：首句不丢、短词/长句、流式与最终标点、静音、背景噪声、蓝牙重连、连续 100 次会话、CER 和 RTF。
+测试应使用有明确许可的公开语料或经参与者授权的录音；运行时不会保存麦克风音频。推广前的语音发布门槛应包含：首句不丢、短词/长句、流式与最终标点、静音、背景噪声、蓝牙重连、连续 100 次会话、CER 和 RTF。
 
 ## 安装
 
@@ -91,7 +91,7 @@ sudo apt install ./dist/modern-ime_0.4.0_amd64.deb
 ./tools/install-user.sh build-release
 ```
 
-脚本会重新构建和测试、备份现有部署文件，并安装用户程序和 systemd user service。语音模型默认不下载；用户可在设置页按需下载，也可设置 `MODERN_IME_INSTALL_MODEL=1`，让安装脚本同时下载经过 SHA-256 校验的 sherpa-onnx 1.13.2、2025 普通话 Zipformer、Silero VAD 和中英标点模型。模型布局由各目录的 `model.json` 声明并限制为目录内文件，避免在 worker 中继续硬编码文件名。
+脚本会重新构建和测试、备份现有部署文件，并安装用户程序和 systemd user service。语音模型默认不下载；用户可在设置页按需下载，也可设置 `MODERN_IME_INSTALL_MODEL=1`，让安装脚本同时下载经过 SHA-256 校验的 sherpa-onnx 2.0.4、WenetSpeech Large、Silero VAD 和中英标点模型。模型布局由各目录的 `model.json` 声明并限制为目录内文件，避免在 worker 中继续硬编码文件名。
 
 安装脚本还会把设置程序的桌面启动器改写为当前用户前缀下的绝对路径并刷新桌面应用数据库；不要把它退回为依赖图形会话 `PATH` 的裸 `Exec=modern-ime-settings`。部署后可用 `desktop-file-validate ~/.local/share/applications/modern-ime-settings.desktop` 和 `QT_QPA_PLATFORM=offscreen timeout 3 modern-ime-settings` 做无窗口启动检查（后者预期由 `timeout` 结束）。
 
