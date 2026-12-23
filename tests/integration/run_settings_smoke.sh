@@ -222,5 +222,32 @@ wait_for '"voice_format_numbers":false' service GetConfig
 keys space
 wait_for '"voice_format_numbers":true' service GetConfig
 
+# Exercise the practice link without granting access to a host microphone or downloading a runtime.
+cat > "$root/bin/pactl" <<'EOF'
+#!/bin/sh
+case "$1" in
+    -f) printf '%s\n' '[{"name":"practice-source","description":"Practice microphone"}]' ;;
+    list) printf '1\tpractice-source\tPipeWire\n' ;;
+    *) exit 1 ;;
+esac
+EOF
+chmod 0700 "$root/bin/pactl"
+runtime="$XDG_DATA_HOME/modern-ime/runtime/sherpa-onnx-v2.0.4/lib"
+mkdir -p "$runtime"
+for lib in libonnxruntime.so libsherpa-onnx-c-api.so; do printf 'fixture' > "$runtime/$lib"; done
+[[ $(service UpdateConfig '{"protocol_version":1,"microphone":"practice-source"}') == '(true,)' ]]
+wait_for '"selected_microphone_available":true' service Diagnostics
+fcitx5-remote -c
+wait_for keyboard-us fcitx5-remote -n
+keys alt+1
+sleep 0.35
+keys alt+4 Tab Return
+wait_for modernime fcitx5-remote -n
+keys ctrl+l
+xdotool type --delay 45 zaijian
+wait_for '"preedit":"zaijian"' candidate
+keys Escape
+[[ $(service UpdateConfig '{"protocol_version":1,"microphone":""}') == '(true,)' ]]
+
 if grep -q 'qrc:/qml/' "$root/settings.log"; then exit 1; fi
 printf 'Verified scaled settings, first use, trial typing, dictionary keyboard navigation, redaction, backup, failed-save recovery, shortcut capture, voice model selection and number formatting.\n'

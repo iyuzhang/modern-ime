@@ -6,6 +6,8 @@ import "PinyinSchemes.js" as Schemes
 SectionCard {
     id: practice
     required property bool inputActive
+    required property string dictationHint
+    signal revealRequested(Item item)
     required property int editorHeight
     required property var config
 
@@ -17,6 +19,7 @@ SectionCard {
     property string previousText: ""
     readonly property string attempt: scratch.text.slice(previousText.length).trim()
     readonly property bool matched: {
+        if (sample.dictation) return attempt.replace(/[。！？.!?]$/, "") === sample.target
         if (sample.date) {
             const today = new Date()
             return ["yyyy年M月d日", "yyyy-MM-dd", "yyyy/MM/dd"].some(function(format) {
@@ -74,7 +77,31 @@ SectionCard {
                 result.push({label: qsTr("符号"), hint: qsTr("输入 ujt 选择箭头符号，或输入 usx 选择数学符号。"), symbol: true})
             }
         }
+        if (dictationHint) {
+            result.push({label: qsTr("听写"), dictation: true,
+                         target: config.voice_format_numbers === false ? "今天跑了三点五公里" : "今天跑了3.5公里",
+                         hint: qsTr("%1 试着说「今天跑了三点五公里」。").arg(dictationHint)})
+        }
         return result
+    }
+
+    function beginDictation() {
+        const index = examples.findIndex(item => item.dictation)
+        if (index < 0) return
+        selectExample(index)
+    }
+
+    function selectExample(index) {
+        discardPreedit()
+        selected = index
+        previousText = scratch.text
+        scratch.deselect()
+        scratch.cursorPosition = scratch.length
+        begin()
+    }
+
+    function revealEditor() {
+        if (editorFocused && visible) revealRequested(editor)
     }
 
     function discardPreedit() {
@@ -109,12 +136,7 @@ SectionCard {
                 chosen: index === practice.selected
                 text: modelData.label
                 Accessible.description: modelData.hint
-                onClicked: {
-                    practice.discardPreedit()
-                    practice.selected = index
-                    practice.previousText = scratch.text
-                    scratch.forceActiveFocus()
-                }
+                onClicked: practice.selectExample(index)
             }
         }
     }
@@ -147,6 +169,8 @@ SectionCard {
         id: editor
         Layout.fillWidth: true
         Layout.preferredHeight: practice.editorHeight
+        onYChanged: if (practice.editorFocused) Qt.callLater(practice.revealEditor)
+        onHeightChanged: if (practice.editorFocused) Qt.callLater(practice.revealEditor)
         clip: true
         contentWidth: availableWidth
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -162,7 +186,9 @@ SectionCard {
             objectName: "typingPractice"
             onTextChanged: if (!text.startsWith(practice.previousText)) practice.previousText = ""
             onActiveFocusChanged: if (activeFocus) Qt.callLater(function() {
-                if (scratch.activeFocus && practice.visible) settings.checkInputMethod()
+                if (!scratch.activeFocus || !practice.visible) return
+                practice.revealEditor()
+                settings.checkInputMethod()
             })
             padding: 14
             placeholderText: practice.needsSwitch ? qsTr("按 Alt+T 切换到 Modern IME。")

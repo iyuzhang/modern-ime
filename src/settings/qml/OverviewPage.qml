@@ -6,6 +6,7 @@ import QtQuick.Window 2.15
 PageScroll {
     id: page
     required property string themeName
+    required property string dictationHint
     signal navigate(int index)
 
     pageTitle: qsTr("概览")
@@ -51,6 +52,10 @@ PageScroll {
     property bool tryAfterAdding: false
 
     onForegroundChanged: if (!foreground) tryAfterAdding = false
+
+    function tryDictation() {
+        if (foreground && added && dictationHint) practice.beginDictation()
+    }
 
     function finishSetup() {
         if (!tryAfterAdding || settings.refreshing || settings.saving) return
@@ -271,6 +276,8 @@ PageScroll {
         id: practice
         visible: page.added
         inputActive: page.active
+        dictationHint: page.dictationHint
+        onRevealRequested: function(item) { page.reveal(item) }
         editorHeight: Math.min(200, Math.max(118, page.height - 482))
         config: settings.config
     }
@@ -301,6 +308,8 @@ PageScroll {
                    ? (settings.voiceDownloadsEnabled ? qsTr("选装模型") : qsTr("缺少模型"))
                  : !page.diag.voice_runtime_available
                    ? (settings.voiceDownloadsEnabled ? qsTr("修复运行库") : qsTr("缺少运行库"))
+                 : !settings.config.voice_hotkey ? qsTr("快捷键已停用")
+                 : !settings.config.microphone ? qsTr("选择麦克风")
                  : (!page.diag.selected_microphone_available ? qsTr("检查麦克风") : qsTr("已配置"))
             onClicked: page.navigate(3)
         }

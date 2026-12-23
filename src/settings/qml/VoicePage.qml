@@ -5,14 +5,42 @@ import QtQuick.Layouts 1.15
 PageScroll {
     id: page
     required property var config
+    required property bool inputAdded
+    signal practiceRequested()
     signal saveField(string field, var value)
 
     pageTitle: qsTr("离线听写")
     pageSubtitle: qsTr("在本机识别语音。音频只在内存中处理，听写时无需联网。")
+    pageHeaderRight: [
+        DarkButton {
+            visible: page.configured
+            enabled: !settings.refreshing && !settings.voiceModelInstallRunning
+            text: page.inputAdded ? qsTr("去试打区听写") : qsTr("去启用输入法")
+            Accessible.description: page.inputAdded ? qsTr("切换到 Modern IME 并打开示例。按听写快捷键才会使用麦克风。") : ""
+            variant: "primary"
+            onClicked: page.practiceRequested()
+        }
+    ]
+
+    readonly property bool configured: !!config.voice_hotkey && !!config.microphone
+                                       && config.microphone === settings.diagnostics.selected_microphone
+                                       && settings.diagnostics.selected_microphone_available === true
+                                       && config.model_id === settings.diagnostics.model_id
+                                       && settings.diagnostics.selected_model_available === true
+                                       && settings.diagnostics.voice_runtime_available === true
     readonly property bool toggleMode: config.voice_trigger === "toggle"
     readonly property string voiceKey: settings.formatHotkey(config.voice_hotkey || "F8")
     readonly property string cancelKey: settings.formatHotkey(config.cancel_hotkey || "Escape")
     readonly property string commitKey: settings.formatHotkey(config.commit_raw_hotkey || "Return")
+    readonly property string shortcutHint: config.voice_hotkey === ""
+                  ? qsTr("语音快捷键已停用。请在「快捷键」页重新绑定后再听写。")
+                  : !config.microphone
+                  ? qsTr("选好麦克风后才能用 %1 听写。当前按键会交给应用。").arg(voiceKey)
+                  : toggleMode
+                  ? (config.voice_auto_commit
+                     ? qsTr("按 %1 开始，再按一次结束。识别后自动提交。按 %2 取消。").arg(voiceKey).arg(cancelKey)
+                     : qsTr("按 %1 开始，再按一次结束。识别后按 %2 确认。按 %3 取消。").arg(voiceKey).arg(commitKey).arg(cancelKey))
+                  : qsTr("按住 %1 说话，松开自动提交。松开前按 %2 取消。").arg(voiceKey).arg(cancelKey)
     property string previewId: ""
     readonly property var models: settings.voiceModels
     readonly property var active: findModel(config.model_id)
@@ -210,15 +238,7 @@ PageScroll {
 
     SectionCard {
         title: qsTr("听写快捷键")
-        subtitle: page.config.voice_hotkey === ""
-                  ? qsTr("语音快捷键已停用。请在「快捷键」页重新绑定后再听写。")
-                  : !page.config.microphone
-                  ? qsTr("选好麦克风后才能用 %1 听写。当前按键会交给应用。").arg(page.voiceKey)
-                  : page.toggleMode
-                  ? (page.config.voice_auto_commit
-                     ? qsTr("按 %1 开始，再按一次结束。识别后自动提交。按 %2 取消。").arg(page.voiceKey).arg(page.cancelKey)
-                     : qsTr("按 %1 开始，再按一次结束。识别后按 %2 确认。按 %3 取消。").arg(page.voiceKey).arg(page.commitKey).arg(page.cancelKey))
-                  : qsTr("按住 %1 说话，松开自动提交。松开前按 %2 取消。").arg(page.voiceKey).arg(page.cancelKey)
+        subtitle: page.shortcutHint
 
         GridLayout {
             Layout.fillWidth: true

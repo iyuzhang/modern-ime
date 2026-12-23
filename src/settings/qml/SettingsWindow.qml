@@ -136,6 +136,7 @@ Rectangle {
 
                 OverviewPage {
                     id: overview
+                    dictationHint: voicePage.configured ? voicePage.shortcutHint : ""
                     themeName: qsTranslate("CandidateThemes", appearance.activeTheme.name)
                     onNavigate: function(index) { root.navigate(index) }
                 }
@@ -151,8 +152,14 @@ Rectangle {
                 LexiconPage {}
 
                 VoicePage {
+                    id: voicePage
                     enabled: root.canEdit
                     config: settings.config
+                    inputAdded: overview.added
+                    onPracticeRequested: {
+                        root.navigate(0)
+                        Qt.callLater(overview.tryDictation)
+                    }
                     onSaveField: function(field, value) { root.saveField(field, value) }
                 }
 

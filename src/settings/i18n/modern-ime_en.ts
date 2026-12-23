@@ -1812,6 +1812,14 @@
         <source>缺少运行库</source>
         <translation>Runtime missing</translation>
     </message>
+    <message>
+        <source>快捷键已停用</source>
+        <translation>Shortcut off</translation>
+    </message>
+    <message>
+        <source>选择麦克风</source>
+        <translation>Select a microphone</translation>
+    </message>
 </context>
 <context>
     <name>SettingsWindow</name>
@@ -1959,6 +1967,14 @@
     <message>
         <source>输入 key，按 %1 保留英文。再输入 key，接着敲 i，按空格选择「可以」。</source>
         <translation>Type key and press %1 to keep it in English. Type key again, add i, then press Space for 可以.</translation>
+    </message>
+    <message>
+        <source>听写</source>
+        <translation>Dictation</translation>
+    </message>
+    <message>
+        <source>%1 试着说「今天跑了三点五公里」。</source>
+        <translation>%1 Try “今天跑了三点五公里” (jīntiān pǎo le sān diǎn wǔ gōnglǐ).</translation>
     </message>
 </context>
 <context>
@@ -2173,6 +2189,18 @@
     <message>
         <source>选好麦克风后才能用 %1 听写。当前按键会交给应用。</source>
         <translation>Select a microphone to dictate with %1. Until then, the shortcut goes to the current app.</translation>
+    </message>
+    <message>
+        <source>去试打区听写</source>
+        <translation>Try dictation</translation>
+    </message>
+    <message>
+        <source>去启用输入法</source>
+        <translation>Set up input</translation>
+    </message>
+    <message>
+        <source>切换到 Modern IME 并打开示例。按听写快捷键才会使用麦克风。</source>
+        <translation>Switch to Modern IME and open the practice field. The microphone stays off until you press the dictation shortcut.</translation>
     </message>
 </context>
 <context>
