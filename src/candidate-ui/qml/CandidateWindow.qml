@@ -17,7 +17,7 @@ Item {
     function usesClassicSway(theme) {
         return theme === "starlight" || theme === "moon-rabbit" || theme === "berry-bear"
     }
-    readonly property string mascotSource: palette.mascot ? "qrc:/themes/" + palette.mascot : ""
+    readonly property string mascotSource: themeColors.mascot ? "qrc:/themes/" + themeColors.mascot : ""
     readonly property rect mascotClipRect: controller.theme === "starlight"
                                              ? Qt.rect(61, 14, 133, 225)
                                              : Qt.rect(0, 0, 0, 0)
@@ -30,23 +30,23 @@ Item {
         return Qt.rgba(source.r, source.g, source.b, opacity)
     }
 
-    readonly property var palette: CandidateThemes.paletteFor(controller.theme)
-    readonly property string motif: palette.motif
+    readonly property var themeColors: CandidateThemes.paletteFor(controller.theme)
+    readonly property string motif: themeColors.motif
     readonly property real baseOpacity: Math.max(0.65, Math.min(1.0, controller.backgroundOpacity / 100))
-    readonly property real bottomOpacity: Math.min(1.0, baseOpacity + (palette.isDark ? 0.05 : 0.09))
-    readonly property color bgTopColor: palette.bgTop
-    readonly property color bgBottomColor: palette.bgBottom
-    readonly property color borderColor: palette.border
-    readonly property color accentColor: palette.accent
-    readonly property color accent2Color: palette.accent2
-    readonly property color selTopColor: palette.selTop
-    readonly property color selBottomColor: palette.selBottom
-    readonly property color preeditColor: palette.preedit
-    readonly property color mutedColor: palette.muted
-    readonly property color candidateColor: palette.candidate
-    readonly property color selectedColor: palette.selected
-    readonly property color badgeTextColor: palette.badgeText
-    readonly property bool isDarkTheme: palette.isDark
+    readonly property real bottomOpacity: Math.min(1.0, baseOpacity + (themeColors.isDark ? 0.05 : 0.09))
+    readonly property color bgTopColor: themeColors.bgTop
+    readonly property color bgBottomColor: themeColors.bgBottom
+    readonly property color borderColor: themeColors.border
+    readonly property color accentColor: themeColors.accent
+    readonly property color accent2Color: themeColors.accent2
+    readonly property color selTopColor: themeColors.selTop
+    readonly property color selBottomColor: themeColors.selBottom
+    readonly property color preeditColor: themeColors.preedit
+    readonly property color mutedColor: themeColors.muted
+    readonly property color candidateColor: themeColors.candidate
+    readonly property color selectedColor: themeColors.selected
+    readonly property color badgeTextColor: themeColors.badgeText
+    readonly property bool isDarkTheme: themeColors.isDark
 
     function triggerPopIn() {
         if (!motionEnabled) {
