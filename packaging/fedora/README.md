@@ -31,7 +31,7 @@ Copy the main RPM into a matching checkout on a fresh Fedora 45 desktop. Run the
 ```bash
 sudo dnf --setopt=install_weak_deps=False install ./modern-ime-[0-9]*.rpm
 rpm -V modern-ime
-sudo dnf install dbus-daemon glib2 google-noto-sans-sc-fonts xdotool xorg-x11-server-Xvfb \
+sudo dnf install dbus-daemon gawk glib2 gobject-introspection google-noto-sans-sc-fonts xdotool xorg-x11-server-Xvfb \
     xorg-x11-xauth xkbcomp fcitx5-gtk3 fcitx5-gtk4 gtk3 gtk4 python3-gobject sway wtype grim
 bash tests/integration/run_settings_launch_smoke.sh --installed
 bash tests/integration/run_installed_input_smoke.sh /usr
