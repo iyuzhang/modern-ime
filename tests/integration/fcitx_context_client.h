@@ -127,6 +127,7 @@ private:
     void checkClientReset();
     void checkBatchedClientEdits();
     void checkSplitAcknowledgements();
+    void checkOverlappingDirectKeys();
     void checkLineBoundaries();
     void checkLongClientText();
     void checkPathsAndUrls();

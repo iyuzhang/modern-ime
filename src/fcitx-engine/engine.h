@@ -60,7 +60,8 @@ public:
         size_t length = 0;
         size_t colon = 0;
         std::optional<CaretPosition> start;
-        size_t unconfirmed_commit = 0;
+        // A delayed caret update must reach this offset within the token.
+        size_t next_acknowledgement = 0;
 
         bool isUrl() const { return colon && length >= colon + 2; }
     };

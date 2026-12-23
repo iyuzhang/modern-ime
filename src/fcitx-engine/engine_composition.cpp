@@ -288,7 +288,6 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
         if (config_.insert_spacing) text = withContextSpacing(characterBeforeCursor(context, start), std::move(text));
         clear(context);
         beginLiteral(context, text, start);
-        if (start) current->literal.unconfirmed_commit = current->literal.length;
         current->last_commit_was_ascii_word = true;
         current->last_commit_was_digit = false;
         context->commitString(text);

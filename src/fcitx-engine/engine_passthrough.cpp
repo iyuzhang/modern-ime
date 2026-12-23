@@ -104,12 +104,13 @@ bool isTokenByte(char ch, bool url) {
            (url && kUrlSymbols.find(ch) != std::string_view::npos);
 }
 
-void confirmCommit(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
-    if (!token.unconfirmed_commit || !token.start || !hasCaret(context)) return;
-    if (context->surroundingText().cursor() >= token.start->cursor + token.unconfirmed_commit) {
-        token.unconfirmed_commit = 0;
-        token.start->starts_line = false;
-    }
+void recordProgress(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
+    if (!token.start || !hasCaret(context)) return;
+    const auto cursor = context->surroundingText().cursor();
+    if (cursor <= token.start->cursor) return;
+    const auto length = cursor - token.start->cursor;
+    token.next_acknowledgement = std::max(token.next_acknowledgement, std::min(token.length, length) + 1);
+    if (length >= token.length) token.start->starts_line = false;
 }
 
 bool matchesContinuation(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
@@ -129,31 +130,34 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     auto suffix = text.substr(start.byte_offset, length);
     if (!token.length) return length == 1 && isPairEdit(suffix.front());
 
-    // Allow just the first direct keystroke to overlap an unacknowledged
-    // CommitString. Reject a move back into already confirmed text.
-    const bool delayed = length != token.length;
-    if (delayed && (length != token.unconfirmed_commit || token.length != length + 1 || start.following_bytes)) {
+    // Firefox can be one key behind throughout a burst on a long line.
+    // Require forward progress at the end of the document on each delayed reply.
+    if (length != token.length &&
+        (length < token.next_acknowledgement || token.length != length + 1 || start.following_bytes)) {
         return false;
     }
 
     if (token.colon && suffix[std::min(token.colon, length) - 1] != ':') return false;
-    if (token.isUrl() && suffix.substr(token.colon, 2) != "//") return false;
+    if (token.isUrl()) {
+        const auto slashes = length == token.colon + 1 ? "/" : "//";
+        if (suffix.substr(token.colon, 2) != slashes) return false;
+    }
     const bool variable = suffix.starts_with('$');
     if (variable) suffix.remove_prefix(1);
-    return (variable || InputClassifier::hasDeveloperStructure(suffix)) &&
-           std::ranges::all_of(suffix, [&](char ch) { return isTokenByte(ch, token.isUrl()); });
+    if (!variable && !InputClassifier::hasDeveloperStructure(suffix)) return false;
+    if (!std::ranges::all_of(suffix, [&](char ch) { return isTokenByte(ch, token.isUrl()); })) return false;
+    token.next_acknowledgement = length + 1;
+    return true;
 }
 
 std::optional<CompositionState::InterruptedLiteral> splitAcknowledgement(
     const fcitx::InputContext *context, std::optional<CompositionState::InterruptedLiteral> hint) {
     if (!hint || !hint->received_update || std::chrono::steady_clock::now() > hint->expires) return std::nullopt;
     auto &token = hint->token;
-    if (!token.start || !token.unconfirmed_commit || token.length != token.unconfirmed_commit + 1 ||
-        context->surroundingText().cursor() != token.start->cursor + token.unconfirmed_commit ||
+    if (!token.start || token.length < 2 ||
+        context->surroundingText().cursor() != token.start->cursor + token.length - 1 ||
         !matchesContinuation(context, token)) return std::nullopt;
-    // Accept a second reset only between the exact commit boundary and the
-    // first direct character. Keep the original deadline and require a new update.
-    token.unconfirmed_commit = 0;
+    // Keep the original deadline and require the missing character on the next update.
     hint->received_update = false;
     return hint;
 }
@@ -167,6 +171,7 @@ void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view t
     token = {};
     const size_t spacing = text.starts_with(' ') ? 1 : 0;
     token.length = text.size() - spacing;
+    token.next_acknowledgement = token.length;
     token.colon = text.ends_with(':') ? token.length : 0;
     if (start) {
         start->cursor += spacing;
@@ -206,7 +211,7 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
         }
     }
     confirmSpacedDigit(context, *current);
-    confirmCommit(context, current->literal);
+    recordProgress(context, current->literal);
     auto &hint = current->interrupted_literal;
     if (!hint) return;
     // Wait until the next key to read the text, as Firefox may briefly disable
@@ -290,7 +295,6 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         hint && hint->received_update && !shortcutModifier && effectiveInputMode(current) == InputMode::Auto &&
         matchesContinuation(context, hint->token)) {
         token = hint->token;
-        token.unconfirmed_commit = 0;
         token.start->starts_line = false;
         current->punctuation = hint->punctuation;
     }
@@ -314,16 +318,15 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
             caret->byte_offset -= token.length;
             caret->starts_line = false;
             token.start = caret;
+            token.next_acknowledgement = token.length + 1;
         }
     }
 
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     const bool url = token.isUrl() || context->capabilityFlags().test(fcitx::CapabilityFlag::Url);
     if (!shortcutModifier && text.size() == 1 && isTokenByte(text.front(), url)) {
-        confirmCommit(context, token);
-        if (token.unconfirmed_commit && (token.length != token.unconfirmed_commit || !hasCaret(context))) {
-            token.unconfirmed_commit = 0;
-        }
+        if (hasCaret(context)) recordProgress(context, token);
+        else token.next_acknowledgement = token.length + 1;
         // Recognize :// across direct key events without storing the address.
         if (!url && text.front() != '/') token.colon = text.front() == ':' ? token.length + 1 : 0;
         ++token.length;
@@ -333,7 +336,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     }
     if (!shortcutModifier && key.check(FcitxKey_BackSpace) && token.length > 1) {
         --token.length;
-        token.unconfirmed_commit = 0;
+        token.next_acknowledgement = token.length + 1;
         if (token.colon > token.length) token.colon = 0;
         return true;
     }
