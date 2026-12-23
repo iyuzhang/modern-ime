@@ -40,17 +40,28 @@ public:
         size_t cursor;
         size_t document_bytes;
     };
+    // Compares a pending edit without retaining the surrounding text.
+    struct EditFingerprint {
+        size_t bytes = 0;
+        size_t value = 0;
+
+        static EditFingerprint trailing(std::string_view text);
+        void append(std::string_view text);
+        bool matchesEnd(std::string_view text) const;
+    };
     struct SpacedDigit {
         size_t cursor;
         size_t following_bytes;
         char digit;
+        EditFingerprint before;
+        bool interrupted = false;
     };
     struct InlineCommit {
         PreeditOrigin origin;
         size_t byte_offset;
         size_t cursor;
         std::string preedit;
-        bool after_han;
+        EditFingerprint han_ending;
         enum class Echo { None, Prefix, Complete };
         Echo echo = Echo::None;
     };
@@ -64,7 +75,8 @@ public:
         std::optional<CaretPosition> start;
         // A delayed caret update must reach this offset within the token.
         size_t next_acknowledgement = 0;
-        char pending_key = 0;
+        EditFingerprint expected;
+        EditFingerprint previous;
 
         void recordProgress(const fcitx::InputContext *context);
         bool isUrl() const { return colon && length >= colon + 2; }
@@ -75,7 +87,6 @@ public:
         PunctuationEngine punctuation;
         enum class Reply { Waiting, Received, Prefix, PendingCaret };
         Reply reply = Reply::Waiting;
-        size_t prefix_hash = 0;
     };
 
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }

@@ -234,4 +234,56 @@ void FcitxContextClient::checkDigitReset() {
     context("SetSurroundingText", {"", 0u, 0u});
 }
 
+void FcitxContextClient::checkDigitEdits() {
+    const auto start = [&] {
+        context("Reset");
+        context("SetSurroundingText", {"世界", 2u, 2u});
+        key(FcitxKey_3);
+        expectSingleCommit(" 3");
+    };
+    for (const auto &changed : {"全新", "外界"}) {
+        start();
+        context("SetSurroundingText", {changed, 2u, 2u});
+        key(FcitxKey_period);
+        expectSingleCommit("。");
+        start();
+        context("Reset");
+        context("SetSurroundingText", {changed, 2u, 2u});
+        key(FcitxKey_period);
+        expectSingleCommit("。");
+        start();
+        context("Reset");
+        context("SetSurroundingText", {changed, 2u, 2u});
+        key(FcitxKey_0);
+        expectSingleCommit(" 0");
+    }
+    start();
+    context("Reset");
+    context("SetSurroundingText", {"世界", 2u, 0u});
+    context("SetSurroundingTextPosition", {2u, 2u});
+    key(FcitxKey_period);
+    expectSingleCommit("。");
+    for (const auto &separator : {".", ",", ":"}) {
+        start();
+        context("SetSurroundingText", {"世界 3", 4u, 4u});
+        direct(separator);
+        context("SetSurroundingText", {QStringLiteral("世界 3") + separator, 5u, 5u});
+        context("SetSurroundingTextPosition", {2u, 2u});
+        key(FcitxKey_period);
+        expectSingleCommit("。");
+    }
+    start();
+    direct(".");
+    context("Reset");
+    context("SetSurroundingText", {"世界", 2u, 2u});
+    direct("14");
+    start();
+    type("n");
+    context("SetSurroundingText", {"世界", 2u, 2u});
+    context("SetSurroundingText", {"世界 3", 4u, 4u});
+    type("ian ");
+    expectSingleCommit(" 年");
+    context("SetSurroundingText", {"", 0u, 0u});
+}
+
 } // namespace modernime::test

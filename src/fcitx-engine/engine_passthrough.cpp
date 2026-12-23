@@ -25,12 +25,15 @@ std::optional<CompositionState::SpacedDigit> spacedDigit(const fcitx::InputConte
     // preedit at the new caret, until the next key acknowledges the commit.
     if (state.hasInlineEcho()) {
         const auto &echo = *state.inline_commit;
-        if (!echo.after_han) return std::nullopt;
-        return CompositionState::SpacedDigit{echo.cursor, echo.origin.document_bytes - echo.byte_offset, digit};
+        if (!echo.han_ending.bytes) return std::nullopt;
+        return CompositionState::SpacedDigit{echo.cursor, echo.origin.document_bytes - echo.byte_offset, digit,
+                                             echo.han_ending};
     }
     const auto point = caretPosition(context);
     if (!point || !isHanChar(characterBeforeCursor(context, point))) return std::nullopt;
-    return CompositionState::SpacedDigit{point->cursor, point->following_bytes, digit};
+    const std::string_view text = context->surroundingText().text();
+    return CompositionState::SpacedDigit{point->cursor, point->following_bytes, digit,
+                                         CompositionState::EditFingerprint::trailing(text.substr(0, point->byte_offset))};
 }
 
 bool changesInsertionPoint(const fcitx::Key &key) {
@@ -65,6 +68,7 @@ void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view t
     token = {};
     const size_t spacing = text.starts_with(' ') ? 1 : 0;
     token.length = text.size() - spacing;
+    token.expected.append(text.substr(spacing));
     token.next_acknowledgement = token.length;
     token.colon = text.ends_with(':') ? token.length : 0;
     if (start) {
@@ -81,13 +85,14 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // Respect a space passed directly to the client even when it reports
     // the new caret only after the next key, as in LibreOffice Writer.
     const bool afterSpace = std::exchange(current->unconfirmed_space, key.check(FcitxKey_space));
-    if (const auto pending = std::exchange(current->unconfirmed_digit, std::nullopt);
-        pending && !current->last_commit_was_digit) {
-        // A reset may expose the original Han character for one more key.
-        // Preserve decimal points, times and grouped digits at that exact caret.
+    const auto pending = std::exchange(current->unconfirmed_digit, std::nullopt);
+    if (pending && !current->last_commit_was_digit) {
+        // A reset may expose the original Han text for one more key.
         const auto point = caretPosition(context);
+        const std::string_view surrounding = context->surroundingText().text();
         current->last_commit_was_digit = point && point->cursor == pending->cursor &&
-            point->following_bytes == pending->following_bytes && isHanChar(characterBeforeCursor(context, point));
+            point->following_bytes == pending->following_bytes &&
+            pending->before.matchesEnd(surrounding.substr(0, point->byte_offset));
     }
     // Only space the leading digit at a confirmed caret. A client can report
     // the same surrounding text for several digits in a single input batch.
@@ -129,10 +134,12 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // for this edit, with no literal bytes, so that "3个" still accepts pinyin.
     if (pairEdit && !current->literal.length) current->literal.start = position;
     current->last_commit_was_ascii_word = false;
-    // The next digit may arrive while a grouped number is still missing
-    // from the reported text. Keep it contiguous through decimal separators.
-    current->last_commit_was_digit = digit ||
-        (current->last_commit_was_digit && punctuation && PunctuationEngine::isNumberSeparator(text.front()));
+    // A separator can be forwarded before the first digit is acknowledged.
+    // Keep the pending edit until the client moves on, not a general digit flag.
+    if (current->last_commit_was_digit && punctuation && PunctuationEngine::isNumberSeparator(text.front())) {
+        current->unconfirmed_digit = pending;
+    }
+    current->last_commit_was_digit = digit;
 }
 
 bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event,
@@ -180,13 +187,10 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     const bool url = token.isUrl() || context->capabilityFlags().test(fcitx::CapabilityFlag::Url);
     if (!shortcutModifier && text.size() == 1 && literal::isTokenByte(text.front(), url)) {
-        if (hasCaret(context)) {
-            token.recordProgress(context);
-            token.pending_key = text.front();
-        } else {
-            token.next_acknowledgement = token.length + 1;
-            token.pending_key = 0;
-        }
+        if (hasCaret(context)) token.recordProgress(context);
+        else token.next_acknowledgement = token.length + 1;
+        token.previous = token.expected;
+        if (token.expected.bytes) token.expected.append(text);
         // Recognize :// across direct key events without storing the address.
         if (!url && text.front() != '/') token.colon = text.front() == ':' ? token.length + 1 : 0;
         ++token.length;
@@ -196,7 +200,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     }
     if (!shortcutModifier && key.check(FcitxKey_BackSpace) && token.length > 1) {
         --token.length;
-        token.pending_key = 0;
+        token.expected = std::exchange(token.previous, {});
         token.next_acknowledgement = token.length + 1;
         if (token.colon > token.length) token.colon = 0;
         return true;

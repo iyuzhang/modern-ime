@@ -43,8 +43,10 @@ std::optional<CompositionState::InlineCommit> pendingInlineCommit(
     const auto start = caretPosition(context);
     if (!start) return std::nullopt;
     const CompositionState::PreeditOrigin origin{start->cursor, context->surroundingText().text().size()};
+    const auto ending = isAllHan(current.recent_chinese_words.back())
+                            ? CompositionState::EditFingerprint::trailing(text) : CompositionState::EditFingerprint{};
     return CompositionState::InlineCommit{origin, start->byte_offset, start->cursor + fcitx::utf8::length(text),
-                                           std::move(preedit), isAllHan(current.recent_chinese_words.back())};
+                                           std::move(preedit), ending};
 }
 
 bool matchesRecentWords(std::string_view inserted, const std::vector<std::string> &recent) {
@@ -470,7 +472,8 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.code_context = features.code_context;
     const auto prevChar = current->hasInlineEcho() ? fcitx::utf8::INVALID_CHAR : characterBeforeCursor(context);
     pctx.after_ascii_word = current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
-    pctx.after_chinese_word = isHanChar(prevChar) || (current->hasInlineEcho() && current->inline_commit->after_han) ||
+    pctx.after_chinese_word = isHanChar(prevChar) ||
+                              (current->hasInlineEcho() && current->inline_commit->han_ending.bytes) ||
                               (prevChar == fcitx::utf8::INVALID_CHAR && !current->recent_chinese_words.empty());
     pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
     return pctx;

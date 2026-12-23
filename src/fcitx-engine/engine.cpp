@@ -197,7 +197,9 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
     // single reset to precede its acknowledgement, never a focus or mode change.
     const bool sameField = event.type() == fcitx::EventType::InputContextReset && context->hasFocus() &&
                            !isPrivateInput(context) && !before->hasComposition();
-    const auto digit = sameField && before->last_commit_was_digit ? before->unconfirmed_digit : std::nullopt;
+    auto digit = sameField ? before->unconfirmed_digit : std::nullopt;
+    if (digit && digit->interrupted) digit.reset();
+    if (digit) digit->interrupted = true;
     auto echo = sameField && before->unconfirmed_chinese_bytes && !before->hasInlineEcho()
                     ? std::move(before->inline_commit) : std::nullopt;
     std::string rawCommit;
@@ -677,7 +679,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
 
     if (current->buffer.empty() && !key.isLAZ() && !key.isUAZ()) {
         handleStandaloneKey(context, event);
-        current->inline_commit.reset();
+        if (!current->unconfirmed_digit) current->inline_commit.reset();
         return;
     }
 

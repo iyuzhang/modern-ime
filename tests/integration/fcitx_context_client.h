@@ -121,6 +121,7 @@ private:
     void checkInlineCommitEcho();
     void checkResetBeforeEcho();
     void checkDigitReset();
+    void checkDigitEdits();
     void checkSmartPairs();
     void checkDirectPairEdits();
     void checkFocusAndModeChanges();

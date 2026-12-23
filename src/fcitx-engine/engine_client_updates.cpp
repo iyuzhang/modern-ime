@@ -7,9 +7,10 @@
 #include <fcitx/inputcontext.h>
 #include <fcitx-utils/utf8.h>
 
+#include <QHashFunctions>
+
 #include <algorithm>
 #include <chrono>
-#include <functional>
 #include <utility>
 
 namespace modernime {
@@ -55,20 +56,34 @@ bool updateInlineCommit(const fcitx::InputContext *context, CompositionState::In
 }
 
 void confirmSpacedDigit(const fcitx::InputContext *context, CompositionState &state) {
-    if (!state.unconfirmed_digit || !hasCaret(context)) return;
-    const auto digit = *state.unconfirmed_digit;
+    if (!state.unconfirmed_digit) return;
     const auto &surrounding = context->surroundingText();
-    if (!state.hasComposition() && surrounding.cursor() == digit.cursor) return;
+    if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) {
+        state.unconfirmed_digit.reset();
+        state.last_commit_was_digit = false;
+        return;
+    }
+    if (!hasCaret(context)) return;
+    const auto digit = *state.unconfirmed_digit;
+    const auto point = caretPosition(context, kMaxContextScanBytes, digit.cursor);
+    const std::string_view text = surrounding.text();
+    const bool unchanged = point && digit.before.matchesEnd(text.substr(0, point->byte_offset));
+    if (unchanged && surrounding.cursor() == digit.cursor && point->following_bytes == digit.following_bytes) return;
+    // Another preedit echo can precede the actual digit. Its caret is still
+    // at the previous commit, so wait for the text at that position.
+    if (!state.hasComposition() && state.hasInlineEcho() && !digit.interrupted &&
+        surrounding.cursor() == digit.cursor) return;
     state.unconfirmed_digit.reset();
-    if (!state.hasComposition() || surrounding.cursor() != digit.cursor + 2) return;
+    if (!state.hasComposition()) {
+        state.last_commit_was_digit = false;
+        return;
+    }
 
     // Rebase a new preedit only when the client acknowledges the exact space
     // and digit we just committed, at the same position and with the same tail.
-    const auto point = caretPosition(context, kMaxContextScanBytes, digit.cursor);
-    if (!point || point->following_bytes != digit.following_bytes + 2 ||
-        !isHanChar(characterBeforeCursor(context, point))) return;
-    const std::string_view text = surrounding.text();
-    if (text[point->byte_offset] == ' ' && text[point->byte_offset + 1] == digit.digit) {
+    if (unchanged && surrounding.cursor() == digit.cursor + 2 &&
+        point->following_bytes == digit.following_bytes + 2 && text[point->byte_offset] == ' ' &&
+        text[point->byte_offset + 1] == digit.digit) {
         state.preedit_origin = CompositionState::PreeditOrigin{surrounding.cursor(), text.size()};
     }
 }
@@ -104,10 +119,19 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
         const auto slashes = reported == token.colon + 1 ? "/" : "//";
         if (suffix.substr(token.colon, 2) != slashes) return false;
     }
+    const auto &expected = reported == token.length ? token.expected : token.previous;
+    if (expected.bytes) {
+        if (expected.bytes != reported || !expected.matchesEnd(suffix)) return false;
+    } else if (reported != token.length) {
+        return false;
+    }
     const bool variable = suffix.starts_with('$');
     if (variable) suffix.remove_prefix(1);
     if (!variable && !InputClassifier::hasDeveloperStructure(suffix)) return false;
     if (!std::ranges::all_of(suffix, [&](char ch) { return literal::isTokenByte(ch, token.isUrl()); })) return false;
+    // Consecutive backspaces can remove both known endings. Once the client
+    // has confirmed the corrected token, track further edits from that reply.
+    if (!token.expected.bytes) token.expected.append(text.substr(start.byte_offset, reported));
     token.next_acknowledgement = length + 1;
     return true;
 }
@@ -126,18 +150,14 @@ bool acceptReply(const fcitx::InputContext *context, Interrupted &hint) {
         // the next key, when the capability has been restored.
         hint.reply = Reply::Received;
         auto prefix = token;
-        if (token.pending_key && oneKeyBehind(context, token) && matchesContinuation(context, prefix)) {
-            hint.reply = Reply::Prefix;
-            hint.prefix_hash = std::hash<std::string_view>{}(text.substr(token.start->byte_offset));
-        }
+        if (oneKeyBehind(context, token) && matchesContinuation(context, prefix)) hint.reply = Reply::Prefix;
         return true;
     }
 
     // Some clients report the last direct character before moving the caret.
     // Allow only that byte appended to the same prefix, then one position update.
     if (hint.reply == Reply::Received || !token.start || !hasCaret(context) ||
-        text.size() != token.start->byte_offset + token.length || text.back() != token.pending_key ||
-        std::hash<std::string_view>{}(text.substr(token.start->byte_offset, token.length - 1)) != hint.prefix_hash) {
+        text.size() != token.start->byte_offset + token.length || !token.expected.matchesEnd(text)) {
         return false;
     }
     if (context->surroundingText().cursor() == token.start->cursor + token.length) {
@@ -151,7 +171,8 @@ bool acceptReply(const fcitx::InputContext *context, Interrupted &hint) {
 
 std::optional<Interrupted> splitAcknowledgement(const fcitx::InputContext *context, std::optional<Interrupted> hint) {
     if (!hint || hint->reply == Reply::Waiting || std::chrono::steady_clock::now() > hint->expires ||
-        !oneKeyBehind(context, hint->token) || !matchesContinuation(context, hint->token)) return std::nullopt;
+        !oneKeyBehind(context, hint->token) ||
+        !matchesContinuation(context, hint->token, hint->reply == Reply::PendingCaret)) return std::nullopt;
     // Keep the original deadline and require the missing character on the next update.
     hint->reply = Reply::Waiting;
     return hint;
@@ -159,16 +180,31 @@ std::optional<Interrupted> splitAcknowledgement(const fcitx::InputContext *conte
 
 } // namespace
 
+CompositionState::EditFingerprint CompositionState::EditFingerprint::trailing(std::string_view text) {
+    constexpr size_t kMaxEndingBytes = 16;
+    EditFingerprint ending;
+    ending.append(text.substr(text.size() - std::min(text.size(), kMaxEndingBytes)));
+    return ending;
+}
+
+void CompositionState::EditFingerprint::append(std::string_view text) {
+    value = qHashRange(text.begin(), text.end(), value);
+    bytes += text.size();
+}
+
+bool CompositionState::EditFingerprint::matchesEnd(std::string_view text) const {
+    if (!bytes || text.size() < bytes) return false;
+    const auto suffix = text.substr(text.size() - bytes);
+    return value == qHashRange(suffix.begin(), suffix.end());
+}
+
 void CompositionState::LiteralToken::recordProgress(const fcitx::InputContext *context) {
     if (!start || !hasCaret(context)) return;
     const auto cursor = context->surroundingText().cursor();
     if (cursor <= start->cursor) return;
     const auto offset = cursor - start->cursor;
     next_acknowledgement = std::max(next_acknowledgement, std::min(length, offset) + 1);
-    if (offset >= length) {
-        start->starts_line = false;
-        pending_key = 0;
-    }
+    if (offset >= length) start->starts_line = false;
 }
 
 std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLiteral(fcitx::InputContextEvent &event) {

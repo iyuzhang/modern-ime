@@ -122,6 +122,11 @@ void FcitxContextClient::checkSplitAcknowledgements() {
         report("中 helloWo");
         expectFresh();
     }
+    for (const auto &changed : {"中 helloWx", "中 otherXo", "中 helloXo"}) {
+        delayed("中 helloW");
+        report(changed);
+        expectFresh();
+    }
     delayed("中 helloW");
     report("中 helloW");
     expectFresh();
@@ -154,6 +159,13 @@ void FcitxContextClient::checkOverlappingDirectKeys() {
         require(key(FcitxKey_n), "A repeated, missing or regressed update retained a direct token");
         key(FcitxKey_Escape);
     };
+    for (const auto &changed : {"helloWx", "otherXo", "helloXo"}) {
+        start();
+        report("helloW");
+        direct("or");
+        acknowledge(changed);
+        expectFresh();
+    }
     start();
     report("hell");
     direct("o");
@@ -220,6 +232,11 @@ void FcitxContextClient::checkSplitCaretUpdates() {
     direct("ld ");
     start();
     context("SetSurroundingText", {"中 helloWo", 8u, 8u});
+    context("SetSurroundingTextPosition", {9u, 9u});
+    direct("rld ");
+    start();
+    context("SetSurroundingText", {"中 helloWo", 8u, 8u});
+    context("Reset");
     context("SetSurroundingTextPosition", {9u, 9u});
     direct("rld ");
     start();
