@@ -55,7 +55,24 @@ cleanup() {
     wait || true
     # Wait for the detached Fcitx process to finish saving its temporary profile.
     if [[ -f $root/fcitx.lock ]]; then flock -w 4 "$root/fcitx.lock" true; fi
-    if [[ $mode == build ]]; then rm -rf "$root"; fi
+    if [[ $mode == installed ]]; then
+        wait_for_exit "$settings_pid"
+        wait_for_exit "$fcitx_pid"
+    else
+        rm -rf "$root"
+    fi
+}
+
+wait_for_exit() {
+    local pid=$1
+    if [[ -z $pid ]]; then return; fi
+    # Check detached processes without waiting for an unrelated parent to reap them.
+    for _ in {1..100}; do
+        if [[ ! -e /proc/$pid/exe ]]; then return; fi
+        sleep 0.04
+    done
+    printf 'Timed out waiting for process %s before removing its test profile.\n' "$pid" >&2
+    return 1
 }
 trap cleanup EXIT
 
