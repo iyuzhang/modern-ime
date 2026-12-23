@@ -21,7 +21,7 @@ private:
     enum class Kind { None, Integer, LargeInteger, Decimal, Ordinal };
 
     std::string_view usualCounter(std::string_view reading) const;
-    bool isUnit(std::string_view word) const;
+    bool isUnit(std::string_view word, std::string_view reading) const;
 
     Kind kind_ = Kind::None;
     std::string_view preferred_;

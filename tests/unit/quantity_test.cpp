@@ -96,6 +96,10 @@ TEST_CASE("query_resolvesCountersUsingExistingNeighbors") {
     check("第3", "zhang", "。", "章");
     check("25", "duo", "花", "朵");
     check("50", "duo", "次", "多");
+    check("30", "she", "氏度", "摄");
+    check("30", "he", "40", "和");
+    check("3", "zhi", "后", "之");
+    check("3", "zhihou", "。", "之后");
 }
 
 TEST_CASE("query_respectsUserChoicesAndExcludesProtectedContexts") {

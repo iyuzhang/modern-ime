@@ -76,7 +76,7 @@ void QuantityHints::rank(PinyinDecodeResult &decoded, const PinyinEngine &engine
         return word.full_pinyin == reading && word.consumed_input == keys.size();
     };
     const auto unit = [&](const Candidate &word) {
-        return sameReading(word) && (isUnit(word.text) || (reading == "hang" && word.text == "行"));
+        return sameReading(word) && isUnit(word.text, reading);
     };
     const auto findCharacter = [&](std::string_view characters) {
         if (characters.empty()) return sentences.end();
@@ -117,22 +117,26 @@ std::string_view QuantityHints::usualCounter(std::string_view reading) const {
     return {};
 }
 
-bool QuantityHints::isUnit(std::string_view word) const {
+bool QuantityHints::isUnit(std::string_view word, std::string_view reading) const {
+    // Limit polyphones to their readings as counters or units.
+    if (word == "行") return reading == "hang";
+    if (word == "折") return reading == "zhe" && kind_ != Kind::LargeInteger;
+    if (word == "角") return reading == "jiao";
+    if (word == "单") return reading == "dan";
     static const std::unordered_set<std::string_view> units{
         "个", "件", "项", "套", "批", "只", "条", "块", "张", "本", "册", "页", "篇", "封", "首", "句", "章",
         "笔", "段", "部", "餐", "粒", "种", "组", "对", "双", "头", "把", "根", "支", "颗", "片", "枚", "朵", "束",
-        "份", "袋", "单", "道", "级", "集", "帧", "间", "枝", "碗", "顿", "维", "声", "局", "次方",
+        "份", "袋", "道", "级", "集", "帧", "间", "枝", "碗", "顿", "维", "声", "局", "次方",
         "台", "辆", "架", "艘", "列", "班", "回", "站", "层", "楼", "幢", "桌", "所", "家", "栋", "座", "棵", "幅", "箱",
         "人", "名", "位", "户", "队", "次", "遍", "场", "轮", "届", "节", "门", "步", "趟", "杯", "瓶", "盒",
         "年", "月", "个月", "周", "星期", "天", "岁", "分", "秒",
         "小时", "个半小时", "个半月", "分钟", "秒钟", "毫秒", "微秒", "纳秒", "季度", "周年", "工作日", "钟头", "世纪", "年级",
-        "元", "角", "镑", "块钱", "元钱", "美元", "欧元", "港元", "日元", "英镑", "万元", "亿元", "百", "千", "万", "亿",
+        "元", "镑", "块钱", "元钱", "美元", "欧元", "港元", "日元", "英镑", "万元", "亿元", "百", "千", "万", "亿",
         "米", "千米", "公里", "厘米", "毫米", "平方米", "平方公里", "平米", "公顷", "亩", "尺", "英尺", "英寸", "英里", "克", "千克",
         "公斤", "斤", "吨", "毫克", "升", "毫升", "度", "摄氏度", "瓦", "千瓦", "伏", "倍", "成",
         "伏特", "安培", "毫安", "毫安时", "瓦特", "赫兹", "千赫兹", "兆赫兹", "吉赫兹", "像素", "字节",
     };
     if (units.contains(word)) return true;
-    if (word == "折") return kind_ != Kind::LargeInteger;
     if (kind_ != Kind::Decimal) {
         static const std::unordered_set<std::string_view> calendar{
             "号", "日", "点", "时", "点半", "点钟", "点整", "点一刻", "点三刻",
@@ -140,8 +144,14 @@ bool QuantityHints::isUnit(std::string_view word) const {
         };
         if (calendar.contains(word)) return true;
     }
-    for (std::string_view ending : {"前", "后", "内", "半", "左右"}) {
-        if (word.ends_with(ending) && units.contains(word.substr(0, word.size() - ending.size()))) return true;
+    if (word.ends_with("左右")) return units.contains(word.substr(0, word.size() - std::string_view("左右").size()));
+    // Restrict temporal endings to intervals. In particular, do not turn 之后 into 只后.
+    static const std::unordered_set<std::string_view> intervals{
+        "年", "月", "个月", "周", "星期", "天", "小时", "分钟", "秒", "秒钟", "毫秒", "工作日", "季度",
+    };
+    if (word == "个半") return true;
+    for (std::string_view ending : {"前", "后", "内", "半"}) {
+        if (word.ends_with(ending)) return intervals.contains(word.substr(0, word.size() - ending.size()));
     }
     return false;
 }
@@ -169,7 +179,11 @@ bool identifiesItem(std::string_view prefix) {
 std::string_view collocation(std::string_view before, std::string_view after) {
     // Return only constants. Never retain the surrounding text or a view into the client buffer.
     if (!after.empty()) {
-        if (digit(after.front())) return "到至比加减乘除";
+        if (digit(after.front())) return "到至比加减乘除和";
+        if (startsWithAny(after, {"前", "后", "内", "外"})) return "之以";
+        if (startsWithAny(after, {"来", "上", "下"})) return "以";
+        if (startsWithAny(after, {"多少", "什么", "谁", "不是", "否", "哪个"})) return "是";
+        if (after.starts_with("班")) return "航";
         if (startsWithAny(after, {"元", "圆", "币", "金"})) return "美欧日港澳加韩";
         if (startsWithAny(after, {"方米", "方公里", "方千米"})) return "平立";
         if (after.starts_with("纪")) return "世";
@@ -180,7 +194,8 @@ std::string_view collocation(std::string_view before, std::string_view after) {
         if (after.starts_with("斤")) return "公";
         if (startsWithAny(after, {"寸", "尺"})) return "英";
         if (startsWithAny(after, {"米", "升", "克"})) return "毫厘分千公微纳";
-        if (startsWithAny(after, {"种", "个", "年", "次", "名", "天", "岁"})) return "多";
+        if (startsWithAny(after, {"个", "种"})) return "多是";
+        if (startsWithAny(after, {"年", "次", "名", "天", "岁"})) return "多";
         if (startsWithAny(after, {"客房", "房", "卧室", "教室", "单人房", "双人房", "办公室"})) return "间";
         if (startsWithAny(after, {"树", "松树", "果树", "小树", "幼苗", "白菜", "植物", "草"})) return "棵";
         if (startsWithAny(after, {"蛋", "鸡蛋", "星", "糖", "钻石", "心", "牙", "种子", "石子"})) return "颗";
