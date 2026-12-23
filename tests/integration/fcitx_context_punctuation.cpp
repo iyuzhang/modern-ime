@@ -27,6 +27,22 @@ void FcitxContextClient::checkInlineCommitEcho() {
     digitEcho("你好 7", 4, "年");
     digitEcho("你好 33", 5, "年");
     digitEcho("你好a3", 4, "年");
+    const auto delayedDigit = [&](const QString &text, uint cursor, bool pauseReporting, const QString &expected) {
+        echo("你好", 2, 2);
+        key(FcitxKey_3);
+        expectSingleCommit(" 3");
+        if (pauseReporting) capabilities(CapabilityFlag::NoFlag, false);
+        type("n");
+        context("SetSurroundingText", {text, cursor, cursor});
+        if (pauseReporting) capabilities();
+        type("ian ");
+        expectSingleCommit(expected);
+    };
+    delayedDigit("你好 3", 4, true, " 年");
+    delayedDigit("你好 3", 4, false, " 年");
+    delayedDigit("你好 7", 4, true, "年");
+    delayedDigit("你好 3 ", 5, true, "年");
+    delayedDigit("你好 3", 2, true, "年");
     echo("nihao", 2, 2);
     direct(" 3");
     echo("nihao", 3, 3);

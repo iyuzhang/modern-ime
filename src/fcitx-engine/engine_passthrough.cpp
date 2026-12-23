@@ -41,19 +41,24 @@ bool matchesInlineCommit(const fcitx::InputContext *context, CompositionState::I
            text.substr(start->byte_offset, commit.preedit.size()) == commit.preedit;
 }
 
-bool canSpaceDigit(fcitx::InputContext *context, const CompositionState &state) {
+std::optional<CompositionState::SpacedDigit> spacedDigit(const fcitx::InputContext *context,
+                                                        const CompositionState &state, char digit) {
     using fcitx::CapabilityFlag;
     static constexpr fcitx::CapabilityFlags restricted{
         CapabilityFlag::Terminal, CapabilityFlag::Email, CapabilityFlag::Url, CapabilityFlag::Digit,
         CapabilityFlag::Number, CapabilityFlag::Dialable, CapabilityFlag::PasswordOrSensitive,
     };
-    if (context->capabilityFlags().testAny(restricted) || !hasCaret(context)) return false;
+    if (context->capabilityFlags().testAny(restricted) || !hasCaret(context)) return std::nullopt;
     // Use the confirmed Chinese candidate when the client still reports its
     // preedit at the new caret, until the next key acknowledges the commit.
     if (state.hasInlineEcho()) {
-        return !state.recent_chinese_words.empty() && isAllHan(state.recent_chinese_words.back());
+        if (state.recent_chinese_words.empty() || !isAllHan(state.recent_chinese_words.back())) return std::nullopt;
+        const auto &echo = *state.inline_commit;
+        return CompositionState::SpacedDigit{echo.cursor, echo.origin.document_bytes - echo.byte_offset, digit};
     }
-    return isHanChar(characterBeforeCursor(context));
+    const auto point = caretPosition(context);
+    if (!point || !isHanChar(characterBeforeCursor(context, point))) return std::nullopt;
+    return CompositionState::SpacedDigit{point->cursor, point->following_bytes, digit};
 }
 
 void confirmSpacedDigit(const fcitx::InputContext *context, CompositionState &state) {
@@ -270,19 +275,16 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // the same surrounding text for several digits in a single input batch.
     const bool digit = key.digitSelection() >= 0;
     if (digit && !afterSpace && !current->last_commit_was_digit && config_.insert_spacing &&
-        current->voice_session_id.empty() && text.size() == 1 && text.front() >= '0' && text.front() <= '9' &&
-        canSpaceDigit(context, *current)) {
-        current->last_commit_was_ascii_word = false;
-        current->last_commit_was_digit = true;
-        if (current->hasInlineEcho()) {
-            const auto &echo = *current->inline_commit;
-            current->unconfirmed_digit = CompositionState::SpacedDigit{
-                echo.cursor, echo.origin.document_bytes - echo.byte_offset, text.front()};
+        current->voice_session_id.empty() && text.size() == 1 && text.front() >= '0' && text.front() <= '9') {
+        current->unconfirmed_digit = spacedDigit(context, *current, text.front());
+        if (current->unconfirmed_digit) {
+            current->last_commit_was_ascii_word = false;
+            current->last_commit_was_digit = true;
+            current->clearChineseContext();
+            context->commitString(" " + text);
+            event.filterAndAccept();
+            return;
         }
-        current->clearChineseContext();
-        context->commitString(" " + text);
-        event.filterAndAccept();
-        return;
     }
     const bool punctuation = text.size() == 1 && std::ispunct(static_cast<unsigned char>(text.front()));
     const bool pairEdit = current->punctuation.hasOpenPair() && text.size() == 1 && isPairEdit(text.front());
@@ -318,6 +320,12 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     const auto key = event.key();
     auto &token = current->literal;
     if (key.isModifier()) return token.length != 0;
+    // A client may report the digit with the surrounding-text capability
+    // temporarily disabled. Recheck at the next key once the caret is readable.
+    if (current->unconfirmed_digit && current->hasComposition() && hasCaret(context) &&
+        context->surroundingText().cursor() != current->unconfirmed_digit->cursor) {
+        confirmSpacedDigit(context, *current);
+    }
     if (shortcutModifier) current->inline_commit.reset();
     // Do not carry an inferred sentence across edits in a client without
     // surrounding text. Keep punctuation after the remaining part of a word.
