@@ -52,6 +52,7 @@ Depends:
  bzip2,
  ca-certificates,
  curl,
+ default-dbus-session-bus | dbus-session-bus,
  fcitx5 (>= 5.1.7),
  fcitx5-frontend-qt6,
  libime-data,

@@ -124,6 +124,7 @@ jobs:
             -o 'Dpkg::Options::=--path-include=/usr/share/man/man1/modern-ime*' \
             ./dist/modern-ime_*_${{ matrix.arch }}.deb
           test -z "$(dpkg --verify modern-ime)"
+          dpkg-query -W -f='${db:Status-Status} ${Provides}\n' | grep -E '^installed (.*, )?dbus-session-bus(, |$)'
           test ! -e /etc/systemd/user/default.target.wants/modern-ime-service.service
           test ! -e /etc/systemd/user/graphical-session.target.wants/modern-ime-ui.service
           test "$(dpkg-query -W -f='${Architecture}' modern-ime)" = "${{ matrix.arch }}"
