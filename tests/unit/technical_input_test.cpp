@@ -94,6 +94,24 @@ TEST_CASE("digitAction_preservesInitialsAndExpressionShortcutsInText") {
     CHECK(action("arm") == DigitAction::Select);
 }
 
+TEST_CASE("Command hints apply only to known arguments and address delimiters") {
+    using modernime::InputClassifier;
+    using modernime::SubcommandHints;
+    CHECK(SubcommandHints("go").contains("mod"));
+    CHECK(SubcommandHints("flatpak").contains("run"));
+    CHECK(SubcommandHints("uv").contains("run"));
+    CHECK_FALSE(SubcommandHints("go").contains("ci"));
+    CHECK_FALSE(SubcommandHints("unknown").contains("run"));
+    CHECK(SubcommandHints::isArgument("run"));
+    CHECK_FALSE(SubcommandHints::isArgument("runhua"));
+    CHECK(InputClassifier::startsAddress("org", '.'));
+    CHECK_FALSE(InputClassifier::startsAddress("org", ':'));
+    CHECK(InputClassifier::startsAddress("mailto", ':'));
+    CHECK_FALSE(InputClassifier::startsAddress("mailto", '.'));
+    CHECK_FALSE(InputClassifier::startsAddress("nihao", '.'));
+    CHECK_FALSE(InputClassifier::startsAddress("shijian", ':'));
+}
+
 TEST_CASE("query_distinguishesVExpressionsFromVersionedIdentifiers") {
     modernime::LanguageCore core(":memory:");
     for (const auto input : {"v2", "v8", "v2.", "v8+", "v2.3", "v2*10", "v(1+2)*3", "v2026.12.23"}) {

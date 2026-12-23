@@ -180,9 +180,12 @@ bool ModernEngine::prepareTokenJoin(fcitx::InputContext *context, const fcitx::K
     }
     if (std::string_view("_@+#>").find(text.front()) != std::string_view::npos) return true;
     if (choice && choice->candidate().literal) return true;
-    if (text != "/" || !atEnd || current->single_char_only || isPrivateInput(context)) return false;
+    if (!atEnd || current->single_char_only || isPrivateInput(context)) return false;
     if (choice && choice->candidate().source != CandidateSource::Pinyin) return false;
-    return language_.startsRelativePath(current->buffer, inputFeatures(context, current));
+    if (effectiveInputMode(current) == InputMode::Auto && InputClassifier::startsAddress(current->buffer, text.front())) {
+        return true;
+    }
+    return text == "/" && language_.startsRelativePath(current->buffer, inputFeatures(context, current));
 }
 
 void ModernEngine::insertIntoBuffer(fcitx::InputContext *context, const fcitx::Key &key, bool uppercaseLetter) {

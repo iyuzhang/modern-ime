@@ -20,6 +20,9 @@ public:
 
     bool contains(std::string_view token) const;
 
+    // Reports whether this reading also has a command-specific meaning.
+    static bool isArgument(std::string_view token);
+
 private:
     std::span<const std::string_view> words_;
 };
@@ -72,6 +75,9 @@ public:
 
     // Recognizes the first digit of a common numbered identifier.
     static bool startsNumberedIdentifier(std::string_view input, char digit);
+
+    // Recognizes URI schemes and reverse domain names at their first separator.
+    static bool startsAddress(std::string_view input, char separator);
 
     // Recognizes a common relative directory only when the user adds a slash.
     static bool isDirectoryName(std::string_view input);

@@ -90,6 +90,10 @@ std::optional<CompositionState::PendingCommit> ModernEngine::candidateLearning(
     const bool tracked = pending.was_promoted_learned || candidate.source == CandidateSource::LearnedProbation ||
                          language_.hasLearnedLexeme(pending.reading, pending.canonical_text);
     pending.record_lexeme = eligible && (tracked || (globalIndex > 0 && clean));
+    // Accepting 润 as the normal first choice must not teach the engine to write "go 润".
+    pending.history_only = globalIndex == 0 && !pending.record_lexeme && candidate.source == CandidateSource::Pinyin &&
+                           effectiveInputMode(current) == InputMode::Auto && !current->single_char_only &&
+                           !current->subcommands.contains(pending.reading) && SubcommandHints::isArgument(pending.reading);
     if (globalIndex > 0 && !current->candidates.empty() &&
         current->candidates.front().source == CandidateSource::LearnedPromoted) {
         const auto &top = canonicalTextOf(current->candidates.front());
@@ -121,6 +125,11 @@ void ModernEngine::flushPendingCommit(fcitx::InputContext *context) {
     current->pending_commit.reset();
     if (pending.cancelled || !canLearn(context)) return;
 
+    if (pending.history_only) {
+        language_.learnHistory(pending.full_pinyin, pending.canonical_text, pending.word_segments);
+        scheduleUserModelSave();
+        return;
+    }
     if (!pending.rival_promoted_output.empty()) {
         language_.penalizeInMemory(pending.reading, pending.rival_promoted_output);
         recordPenalizeToService(pending.reading, pending.rival_promoted_output);

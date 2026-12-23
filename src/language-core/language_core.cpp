@@ -247,6 +247,11 @@ void LanguageCore::learnInMemory(std::string_view reading, std::string_view full
     }
 }
 
+void LanguageCore::learnHistory(std::string_view fullPinyin, std::string_view output,
+                                const std::vector<std::string> &segments) {
+    if (pinyin_) pinyin_->learnWord(fullPinyin, output, segments, false);
+}
+
 void LanguageCore::penalizeInMemory(std::string_view reading, std::string_view output) {
     const std::string normReading = normalizeReading(reading);
     if (normReading.empty() || output.empty()) return;

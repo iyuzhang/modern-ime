@@ -13,6 +13,34 @@ void FcitxContextClient::checkMixedCommands() {
         key(FcitxKey_Escape);
     };
 
+    type("run");
+    await([&] { return preedit_ == "run" && !candidates_.empty() && candidates_.first().second != "run"; },
+          "Missing standalone Chinese reading for run");
+    const auto reading = candidates_.first().second;
+    key(FcitxKey_space);
+    expectSingleCommit(reading);
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("go run ");
+    expectCommit("go run ");
+    expectChineseRun();
+    type("uv run ");
+    expectCommit("uv run ");
+    type("flatpak run ");
+    expectCommit("flatpak run ");
+    type("go mod tidy ");
+    expectCommit("go mod tidy ");
+    type("fcitx5");
+    expectSingleCommit("fcitx5");
+    direct(" ");
+    type("ftp:");
+    expectSingleCommit("ftp:");
+    direct("//example.org/a?b=1 ");
+    type("mailto:");
+    expectSingleCommit("mailto:");
+    direct("foo@example.org ");
+    type("flatpak run org.");
+    expectCommit("flatpak run org.");
+    direct("gnome.TextEditor ");
     type("npm run build ");
     expectCommit("npm run build ");
     type("docker run ");

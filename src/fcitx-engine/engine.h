@@ -146,6 +146,7 @@ public:
         std::vector<std::string> word_segments;
         bool add_to_user_dict = false;
         bool record_lexeme = false;
+        bool history_only = false;
         double base_weight = 0.0;
         size_t han_chars = 0;
         bool was_promoted_learned = false;

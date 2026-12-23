@@ -13,6 +13,24 @@ namespace {
 constexpr size_t kMinCompleteSyllableLength = 2;
 constexpr size_t kMaxPinyinSyllableLength = 6;
 
+// Limit hints to exact arguments that collide with ordinary Chinese readings.
+constexpr std::string_view kRun[]{"run"};
+constexpr std::string_view kNpm[]{"ci", "run"};
+constexpr std::string_view kGit[]{"gui"};
+constexpr std::string_view kKubectl[]{"get", "run"};
+constexpr std::string_view kScripts[]{"dev"};
+constexpr std::string_view kGo[]{"mod", "run"};
+constexpr std::string_view kModule[]{"tidy"};
+struct Command {
+    std::string_view name;
+    std::span<const std::string_view> arguments;
+};
+constexpr Command kCommands[]{
+    {"bun", kRun}, {"cargo", kRun}, {"docker", kRun}, {"dotnet", kRun}, {"flatpak", kRun}, {"git", kGit},
+    {"go", kGo}, {"kubectl", kKubectl}, {"mod", kModule}, {"npm", kNpm}, {"pnpm", kRun}, {"podman", kRun},
+    {"run", kScripts}, {"uv", kRun}, {"yarn", kRun},
+};
+
 std::string preferenceKey(std::string_view token, std::string_view scope) {
     std::string result(token);
     result.push_back('\0');
@@ -73,20 +91,14 @@ int64_t nowSeconds() {
 } // namespace
 
 SubcommandHints::SubcommandHints(std::string_view command) {
-    // Limit hints to exact subcommands that otherwise collide with Chinese readings.
-    static constexpr std::string_view kRun[]{"run"};
-    static constexpr std::string_view kNpm[]{"ci", "run"};
-    static constexpr std::string_view kGit[]{"gui"};
-    static constexpr std::string_view kKubectl[]{"get", "run"};
-    static constexpr std::string_view kScripts[]{"dev"};
-    if (command == "git") words_ = kGit;
-    else if (command == "npm") words_ = kNpm;
-    else if (command == "kubectl") words_ = kKubectl;
-    else if (command == "run") words_ = kScripts;
-    else if (command == "cargo" || command == "docker" || command == "dotnet" || command == "go" ||
-             command == "pnpm" || command == "podman" || command == "yarn") {
-        words_ = kRun;
-    }
+    const auto found = std::ranges::find(kCommands, command, &Command::name);
+    if (found != std::end(kCommands)) words_ = found->arguments;
+}
+
+bool SubcommandHints::isArgument(std::string_view token) {
+    return std::ranges::any_of(kCommands, [token](const Command &command) {
+        return std::ranges::find(command.arguments, token) != command.arguments.end();
+    });
 }
 
 bool SubcommandHints::contains(std::string_view token) const {
@@ -161,7 +173,7 @@ bool InputClassifier::shouldAppendDigit(std::string_view input, const InputConte
         return learnedLiteralPreference(input, features, PreferenceRule::RepeatedLiteral).value_or(false);
     }
     static constexpr std::string_view kVersionedPrefixes[]{
-        "css", "ecma", "es", "gpt", "html", "http", "https", "ipv", "llama", "node",
+        "css", "ecma", "es", "fcitx", "gpt", "html", "http", "https", "ipv", "llama", "node",
         "npm", "python", "qt", "sha", "tls", "utf", "vue",
     };
     if (std::ranges::find(kVersionedPrefixes, input) == std::end(kVersionedPrefixes)) return false;
@@ -199,6 +211,18 @@ bool InputClassifier::startsNumberedIdentifier(std::string_view input, char digi
     return std::ranges::any_of(identifiers, [&](std::string_view word) {
         return word.size() > input.size() && word[input.size()] == digit && word.starts_with(input);
     });
+}
+
+bool InputClassifier::startsAddress(std::string_view input, char separator) {
+    if (separator == '.') {
+        static constexpr std::string_view prefixes[]{"com", "dev", "io", "net", "org", "www"};
+        return std::ranges::find(prefixes, input) != std::end(prefixes);
+    }
+    if (separator != ':') return false;
+    static constexpr std::string_view schemes[]{
+        "file", "ftp", "ftps", "http", "https", "mailto", "sftp", "ssh", "ws", "wss",
+    };
+    return std::ranges::find(schemes, input) != std::end(schemes);
 }
 
 bool InputClassifier::isDirectoryName(std::string_view input) {

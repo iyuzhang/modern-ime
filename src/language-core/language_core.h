@@ -104,6 +104,9 @@ public:
                        bool addToUserDict = false, bool recordLexeme = true,
                        double baseWeight = 0.0);
 
+    // Updates the Chinese word history without recording a language preference.
+    void learnHistory(std::string_view fullPinyin, std::string_view output, const std::vector<std::string> &segments);
+
     // Penalizes an unpinned learned lexeme in memory without erasing HistoryBigram history.
     void penalizeInMemory(std::string_view reading, std::string_view output);
 
