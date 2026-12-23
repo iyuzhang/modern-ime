@@ -111,7 +111,7 @@ bool PunctuationEngine::shouldUseChinese(char ascii, const PunctuationContext &c
     if (context.mode == PunctuationMode::English || context.input_mode == InputMode::English) return false;
 
     // Keep decimal points and time separators ASCII immediately after digits.
-    if (context.after_digit && (ascii == '.' || ascii == ':' || ascii == ',')) return false;
+    if (context.after_digit && isNumberSeparator(ascii)) return false;
 
     if (context.mode == PunctuationMode::Chinese) return true;
 

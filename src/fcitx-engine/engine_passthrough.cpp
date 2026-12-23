@@ -81,17 +81,20 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // Respect a space passed directly to the client even when it reports
     // the new caret only after the next key, as in LibreOffice Writer.
     const bool afterSpace = std::exchange(current->unconfirmed_space, key.check(FcitxKey_space));
-    const auto pending = std::exchange(current->unconfirmed_digit, std::nullopt);
+    if (const auto pending = std::exchange(current->unconfirmed_digit, std::nullopt);
+        pending && !current->last_commit_was_digit) {
+        // A reset may expose the original Han character for one more key.
+        // Preserve decimal points, times and grouped digits at that exact caret.
+        const auto point = caretPosition(context);
+        current->last_commit_was_digit = point && point->cursor == pending->cursor &&
+            point->following_bytes == pending->following_bytes && isHanChar(characterBeforeCursor(context, point));
+    }
     // Only space the leading digit at a confirmed caret. A client can report
     // the same surrounding text for several digits in a single input batch.
     const bool digit = key.digitSelection() >= 0;
     if (digit && !afterSpace && !current->last_commit_was_digit && config_.insert_spacing &&
         current->voice_session_id.empty() && text.size() == 1 && text.front() >= '0' && text.front() <= '9') {
         current->unconfirmed_digit = spacedDigit(context, *current, text.front());
-        if (current->unconfirmed_digit && pending && current->unconfirmed_digit->cursor == pending->cursor &&
-            current->unconfirmed_digit->following_bytes == pending->following_bytes) {
-            current->unconfirmed_digit.reset();
-        }
         if (current->unconfirmed_digit) {
             current->last_commit_was_ascii_word = false;
             current->last_commit_was_digit = true;
@@ -126,7 +129,10 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // for this edit, with no literal bytes, so that "3个" still accepts pinyin.
     if (pairEdit && !current->literal.length) current->literal.start = position;
     current->last_commit_was_ascii_word = false;
-    current->last_commit_was_digit = digit;
+    // The next digit may arrive while a grouped number is still missing
+    // from the reported text. Keep it contiguous through decimal separators.
+    current->last_commit_was_digit = digit ||
+        (current->last_commit_was_digit && punctuation && PunctuationEngine::isNumberSeparator(text.front()));
 }
 
 bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event,

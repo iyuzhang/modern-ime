@@ -35,6 +35,8 @@ public:
     // Reports whether the given character has a Chinese punctuation mapping.
     static bool isMappable(char ascii);
 
+    static bool isNumberSeparator(char ascii) { return ascii == '.' || ascii == ':' || ascii == ','; }
+
 private:
     enum class Opening : unsigned char { None, AsciiParen, ChineseParen, AsciiQuote, ChineseQuote };
     std::optional<std::string> mapSmartPair(char ascii, bool chinese, bool afterChinese);

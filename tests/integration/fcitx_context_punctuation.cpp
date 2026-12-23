@@ -153,6 +153,14 @@ void FcitxContextClient::checkDigitReset() {
         context("SetSurroundingText", {"世界", 2u, 2u});
         capabilities();
     };
+    for (const auto &suffix : {".14", ":10", ",000"}) {
+        interrupted();
+        direct(suffix);
+    }
+    interrupted();
+    context("SetSurroundingText", {"新世界", 3u, 3u});
+    key(FcitxKey_period);
+    expectSingleCommit("。");
     interrupted();
     direct("0");
     context("Reset");

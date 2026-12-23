@@ -61,7 +61,10 @@ void FcitxContextClient::checkMixedCommands() {
 
 void FcitxContextClient::direct(std::string_view text) {
     for (const auto ch : text) {
-        if (key(ch)) throw std::runtime_error("Unexpected conversion while typing " + std::string(text));
+        if (key(ch)) {
+            throw std::runtime_error("Unexpected conversion at [" + std::string(1, ch) + "] while typing " +
+                                     std::string(text));
+        }
     }
 }
 
