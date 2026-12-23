@@ -133,6 +133,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->voice_notice_timeout.reset();
     current->buffer.clear();
     current->preedit_origin.reset();
+    current->unconfirmed_space = false;
     current->inline_commit.reset();
     current->unconfirmed_chinese_bytes = 0;
     current->pinyin_session.reset();
@@ -164,12 +165,13 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
 
 void ModernEngine::insertIntoBuffer(fcitx::InputContext *context, const fcitx::Key &key, bool uppercaseLetter) {
     auto *current = state(context);
-    if (!current->hasComposition() && hasCaret(context)) {
+    if (!current->hasComposition() && !current->unconfirmed_space && hasCaret(context)) {
         const auto &surrounding = context->surroundingText();
         current->preedit_origin = current->hasInlineEcho() ? current->inline_commit->origin
             : CompositionState::PreeditOrigin{surrounding.cursor(), surrounding.text().size()};
     }
     current->inline_commit.reset();
+    current->unconfirmed_space = false;
     auto text = fcitx::Key::keySymToUTF8(key.sym());
     if (uppercaseLetter && text.size() == 1) {
         text.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(text.front())));

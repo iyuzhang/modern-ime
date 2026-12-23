@@ -82,6 +82,7 @@ public:
     std::string buffer;
     std::optional<PreeditOrigin> preedit_origin;
     size_t unconfirmed_chinese_bytes = 0;
+    bool unconfirmed_space = false;
     std::optional<InlineCommit> inline_commit;
     PinyinSession pinyin_session;
     size_t buffer_cursor = 0;

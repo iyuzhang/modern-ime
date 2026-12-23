@@ -152,6 +152,7 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
     if (!current->hasComposition()) {
+        current->unconfirmed_space = false;
         const auto &surrounding = context->surroundingText();
         if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) current->clearChineseContext();
         if (auto &commit = current->inline_commit; commit && matchesInlineCommit(context, *commit)) {
@@ -177,10 +178,13 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     auto *current = state(context);
     const auto key = event.key();
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
+    // Respect a space passed directly to the client even when it reports
+    // the new caret only after the next key, as in LibreOffice Writer.
+    const bool afterSpace = std::exchange(current->unconfirmed_space, key.check(FcitxKey_space));
     // Only space the leading digit at a confirmed caret. A client can report
     // the same surrounding text for several digits in a single input batch.
     const bool digit = key.digitSelection() >= 0;
-    if (digit && !current->last_commit_was_digit && config_.insert_spacing &&
+    if (digit && !afterSpace && !current->last_commit_was_digit && config_.insert_spacing &&
         current->voice_session_id.empty() && text.size() == 1 && text.front() >= '0' && text.front() <= '9' &&
         canSpaceDigit(context)) {
         current->last_commit_was_ascii_word = false;
@@ -196,7 +200,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     if (punctuation) {
         const char ch = text.front();
         const bool automatic = effectiveInputMode(current) == InputMode::Auto;
-        const auto previous = characterBeforeCursor(context, position);
+        const auto previous = afterSpace ? ' ' : characterBeforeCursor(context, position);
         const bool prefix = automatic && !isHanChar(previous) && !current->hasInlineEcho() &&
                             std::string_view("/-@$").find(ch) != std::string_view::npos;
         // Allow ./ and ~/ at a word boundary without changing punctuation after Chinese.
@@ -249,6 +253,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
          (!token.length && key.check(FcitxKey_BackSpace)))) {
         current->punctuation.resetPairs();
         current->inline_commit.reset();
+        current->unconfirmed_space = false;
     }
     if (!token.length) {
         token.start.reset();
@@ -287,6 +292,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
 
     // Route paired delimiters back through smart punctuation after a literal.
     token = {};
+    current->unconfirmed_space = !shortcutModifier && key.check(FcitxKey_space);
     if (!shortcutModifier && !url && text.size() == 1 &&
         std::string_view("()\"").find(text.front()) != std::string_view::npos &&
         effectivePunctuationMode(current) == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto) {
