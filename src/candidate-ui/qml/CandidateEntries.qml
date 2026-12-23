@@ -260,12 +260,6 @@ Flickable {
                                 color: entry.selected ? root.accentColor : root.highlight(root.isDarkTheme ? 0.14 : 0.10)
                                 Behavior on color { enabled: root.motionEnabled; ColorAnimation { duration: 100 } }
 
-                                scale: entry.selected && root.popMode ? 1.05 : 1.0
-                                Behavior on scale {
-                                    enabled: root.motionEnabled
-                                    NumberAnimation { duration: 140; easing.type: Easing.OutBack; easing.overshoot: 2.0 }
-                                }
-
                                 Text {
                                     id: numberLabel
                                     anchors.centerIn: parent
