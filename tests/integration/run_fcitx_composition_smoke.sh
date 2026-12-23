@@ -179,7 +179,7 @@ select_candidate_word() {
 
 move_to_candidate_popup() {
   local x_offset=$1 y_offset=$2 status popup geometry previous='' target pointer mouse_x mouse_y
-  local scale popup_x popup_y popup_width
+  local scale popup_x popup_y popup_width popup_height
   # The D-Bus model can precede the X11 resize. Wait for the actual surface
   # to settle and check the target before the test sends a single mouse press.
   for _ in $(seq 1 30); do
@@ -191,13 +191,15 @@ move_to_candidate_popup() {
       popup_x=$(sed -nE 's/.*"x":(-?[0-9]+).*/\1/p' <<<"$status")
       popup_y=$(sed -nE 's/.*"y":(-?[0-9]+).*/\1/p' <<<"$status")
       popup_width=$(sed -nE 's/.*"window_width":([0-9]+).*/\1/p' <<<"$status")
+      popup_height=$(sed -nE 's/.*"window_height":([0-9]+).*/\1/p' <<<"$status")
       scale=$(sed -nE 's/.*"device_pixel_ratio":([0-9.]+).*/\1/p' <<<"$status")
-      target=$(awk -F= -v x="$popup_x" -v y="$popup_y" -v w="$popup_width" -v scale="$scale" \
+      target=$(awk -F= -v x="$popup_x" -v y="$popup_y" -v w="$popup_width" -v h="$popup_height" -v scale="$scale" \
         -v dx="$x_offset" -v dy="$y_offset" '
         { window[$1] = $2 }
         function matches(actual, expected) { return (actual - expected * scale)^2 <= 1 }
         END {
-          if (scale > 0 && matches(window["X"], x) && matches(window["Y"], y) && matches(window["WIDTH"], w))
+          if (scale > 0 && matches(window["X"], x) && matches(window["Y"], y) &&
+              matches(window["WIDTH"], w) && matches(window["HEIGHT"], h))
             printf "%.0f %.0f\n", (x + dx + (dx < 0 ? w : 0)) * scale, (y + dy) * scale
         }' <<<"$geometry")
       if [[ -n $target ]]; then
@@ -249,6 +251,11 @@ select_candidate_word 妙
 xdotool key --window "$window_id" --repeat 12 --delay 2 BackSpace
 xdotool type --window "$window_id" --delay 10 nihao
 assert_candidate_status '"preedit":"妙nihao"'
+# Reproduce a stale X11 surface after a burst of edits. The current composition
+# must recover its full hit area without waiting for another keystroke.
+move_to_candidate_popup 33 60
+popup=$(xdotool search --onlyvisible --limit 1 --pid "$candidate_ui_pid")
+xdotool windowsize "$popup" 300 76
 click_candidate_popup 33 60
 assert_candidate_status '"visible":false'
 

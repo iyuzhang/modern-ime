@@ -201,7 +201,8 @@ int main(int argc, char **argv) {
     // On X11, keep the candidate popup above desktop-shell popups such as the
     // Plasma launcher. WindowStaysOnTopHint alone still leaves it managed by
     // the window manager and therefore below some shell-owned popup layers.
-    if (QGuiApplication::platformName() == QStringLiteral("xcb")) {
+    const bool x11 = QGuiApplication::platformName() == QStringLiteral("xcb");
+    if (x11) {
         windowFlags |= Qt::X11BypassWindowManagerHint;
     }
     view.setFlags(windowFlags);
@@ -212,9 +213,21 @@ int main(int argc, char **argv) {
     auto *root = view.rootObject();
     if (view.status() == QQuickView::Error || !root) return 2;
 
-    const auto placeWindow = [&] {
-        if (controller.visible()) view.setPosition(controller.placeWindow({qRound(root->width()), qRound(root->height())}));
+    const auto placeWindow = [&view, &controller, root] {
+        const QSize size = root->size().toSize();
+        if (controller.visible() && !size.isEmpty()) {
+            view.setGeometry(QRect(controller.placeWindow(size), size));
+        }
     };
+    if (x11) {
+        // Recheck the unmanaged surface after pending X11 configure events.
+        // A late resize can leave the current candidates clipped until the next key.
+        const auto checkSize = [&view, root, placeWindow] {
+            if (view.isVisible() && view.size() != root->size().toSize()) placeWindow();
+        };
+        QObject::connect(&view, &QWindow::widthChanged, &view, checkSize, Qt::QueuedConnection);
+        QObject::connect(&view, &QWindow::heightChanged, &view, checkSize, Qt::QueuedConnection);
+    }
     QObject::connect(root, &QQuickItem::widthChanged, &view, placeWindow);
     QObject::connect(root, &QQuickItem::heightChanged, &view, placeWindow);
     QObject::connect(&controller, &modernime::CandidateController::changed, &view, [&] {
