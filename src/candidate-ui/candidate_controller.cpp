@@ -3,6 +3,7 @@
 #include "contracts/hotkeys.h"
 #include "contracts/voice_feedback.h"
 #include "contracts/xdg.h"
+#include "shared/candidate_items.h"
 #include <QFile>
 #include <QDBusConnection>
 #include <QDBusServiceWatcher>
@@ -78,7 +79,6 @@ QString CandidateController::digitHint() const {
 }
 
 QVariantList CandidateController::candidates() const {
-    QVariantList result;
     const bool showingVoice = voice_.state == VoiceState::Starting || voice_.state == VoiceState::Listening || voice_.state == VoiceState::Finalizing || voice_.state == VoiceState::Review || voice_.state == VoiceState::Error;
     std::vector<Candidate> voiceItems;
     const auto *items = &snapshot_.candidates;
@@ -91,26 +91,9 @@ QVariantList CandidateController::candidates() const {
         voiceItems.push_back({text, annotation, false, false});
         items = &voiceItems;
     }
-    int index = 0;
-    for (const auto &candidate : *items) {
-        const bool showTag = showingVoice || candidate.literal || candidate.pinned ||
-                             (!candidate.annotation.empty() && candidate.annotation != "拼音" &&
-                              candidate.annotation != "个人词库" && candidate.annotation != "表情");
-        const auto text = QString::fromStdString(candidate.text);
-        const bool pictograph = candidate.annotation == "表情" ||
-                                (text.size() >= 2 && text.front().isHighSurrogate() && text.at(1).isLowSurrogate() &&
-                                 QChar::surrogateToUcs4(text.front(), text.at(1)) >= 0x1F000 &&
-                                 QChar::surrogateToUcs4(text.front(), text.at(1)) <= 0x1FAFF);
-        result.push_back(QVariantMap{
-            {QStringLiteral("number"), index++ + 1},
-            {QStringLiteral("text"), text},
-            {QStringLiteral("emoji"), pictograph},
-            {QStringLiteral("annotation"), showTag ? QString::fromUtf8(candidate.annotation) : QString{}},
-            {QStringLiteral("pinned"), candidate.pinned},
-        });
-    }
-    return result;
+    return candidateItems(*items, showingVoice);
 }
+
 int CandidateController::selected() const { return snapshot_.selected; }
 QString CandidateController::pageIndicator() const {
     return !voiceActive() && snapshot_.pages > 1 ? QStringLiteral("%1/%2").arg(snapshot_.page).arg(snapshot_.pages) : QString{};

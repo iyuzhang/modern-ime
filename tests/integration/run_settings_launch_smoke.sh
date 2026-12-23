@@ -199,10 +199,10 @@ check_desktop_actions() {
     keys alt+1 Tab Tab space
     keys Escape
     [[ ! -e $layout && ! -e $root/fcitx.pid ]]
-    keys alt+1 Tab Tab Tab space
+    keys alt+1 alt+d
     keys Escape
     [[ ! -e $layout && ! -e $root/child-module ]]
-    keys alt+1 Tab Tab Tab space
+    keys alt+1 alt+d
     keys Tab space
     grep -Fxq 'Allow Overriding System XKB Settings=False' "$layout"
     grep -Fxq ibus "$root/child-module"
@@ -215,8 +215,20 @@ check_desktop_actions() {
     unset QT_IM_MODULE QT_IM_MODULES XMODIFIERS
     ln -s /bin/true "$root/bin/modern-ime-candidate-ui"
     open_settings "$1"
-    keys alt+1 Tab Tab Tab space
+    keys alt+1 alt+d
     grep -Fxq 'gnome-language-selector ' "$root/actions.log"
+}
+
+check_offline_lookup() {
+    keys ctrl+f End i
+    keys alt+1 Tab Tab Tab space
+    [[ $(service ListLexemes '') == *'"entries":[]'* ]]
+    keys alt+3 Tab
+    xdotool type --delay 35 lookup
+    keys Tab ctrl+v Return
+    wait_for '"output":"可以"' service ListLexemes lookup
+    wait_for '"fcitx_running":false' service Diagnostics
+    [[ ! -e $root/fcitx.pid && ! -e $root/.xinputrc ]]
 }
 
 open_installed_launcher() {
@@ -237,6 +249,7 @@ else
     prepare_build_session "$@"
     check_desktop_actions "$3"
 fi
+check_offline_lookup
 
 keys alt+1 Tab Tab space
 keys Escape
@@ -265,7 +278,7 @@ wait_for '"fcitx_group_available":true' service Diagnostics
 wait_for '"profile_contains_modernime":false' service Diagnostics
 sleep 0.6
 xdotool windowfocus --sync "$(xdotool search --onlyvisible --limit 1 --pid "$settings_pid")"
-keys alt+1 Tab Tab space
+keys alt+1 ctrl+f alt+t
 wait_for '"profile_contains_modernime":true' service Diagnostics
 wait_for modernime fcitx5-remote -n
 if [[ $mode != installed ]]; then

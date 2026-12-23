@@ -22,6 +22,7 @@ SectionCard {
 
     DarkButton {
         visible: setup.showAction && (setup.languageSupport || setup.plasma)
+        accelerator: "Alt+D"
         text: setup.plasma ? qsTr("打开虚拟键盘设置") : qsTr("打开语言支持")
         onClicked: protection.request(qsTr("打开语言支持？"), "", "", qsTr("保留输入源并打开"), function() {
             settings.openDesktopSetup()

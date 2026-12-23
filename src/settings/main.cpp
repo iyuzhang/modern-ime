@@ -1,6 +1,7 @@
 #include "contracts/fcitx_layout.h"
 #include "settings/settings_controller.h"
 #include "settings/settings_language.h"
+#include "settings/word_lookup.h"
 #include "shared/gui_startup.h"
 
 #include <QCommandLineParser>
@@ -77,6 +78,7 @@ int main(int argc, char **argv) {
     applyPalette(app);
 
     modernime::SettingsController controller;
+    modernime::WordLookup lookup;
     bool qmlWarnings = false;
     QQuickView view;
     QObject::connect(view.engine(), &QQmlEngine::quit, &app, &QCoreApplication::quit);
@@ -94,6 +96,7 @@ int main(int argc, char **argv) {
     view.resize(initialSize);
     view.rootContext()->setContextProperty(QStringLiteral("settings"), &controller);
     view.rootContext()->setContextProperty(QStringLiteral("uiLanguage"), &language);
+    view.rootContext()->setContextProperty(QStringLiteral("wordLookup"), &lookup);
     view.setSource(QUrl(QStringLiteral(MODERN_IME_QML_URL)));
     if (view.status() == QQuickView::Error || !view.rootObject()) return 2;
     view.show();

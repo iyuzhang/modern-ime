@@ -155,6 +155,7 @@ modern_ime_target_defaults(modern-ime-candidate-ui)
 
 add_executable(modern-ime-settings
     src/settings/main.cpp
+    src/settings/word_lookup.cpp
     src/settings/settings_controller.cpp
     src/settings/settings_controller_fcitx.cpp
     src/settings/classic_theme.cpp
@@ -163,7 +164,7 @@ add_executable(modern-ime-settings
     src/settings/settings_controller_installer.cpp
     src/shared/appearance.qrc
 )
-target_link_libraries(modern-ime-settings PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(modern-ime-settings PRIVATE modern-ime-language-core Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 target_compile_definitions(modern-ime-settings PRIVATE
     MODERN_IME_INSTALLER_DIRECTORY="${CMAKE_INSTALL_FULL_DATADIR}/modern-ime")
 modern_ime_target_defaults(modern-ime-settings)
@@ -401,7 +402,7 @@ if(BUILD_TESTING)
                     bash ${CMAKE_SOURCE_DIR}/tests/integration/run_settings_launch_smoke.sh
                     ${CMAKE_SOURCE_DIR} $<TARGET_FILE:modern-ime-engine-addon>
                     $<TARGET_FILE:modern-ime-settings> $<TARGET_FILE:modern-ime-service>)
-        set_tests_properties(modern-ime-settings-launch-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 25)
+        set_tests_properties(modern-ime-settings-launch-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 35)
         add_test(NAME modern-ime-settings-x11-smoke
             COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1366x768x24 -noreset"
                     ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}

@@ -6,6 +6,7 @@ set(candidate_qml
 set(settings_qml
     src/settings/qml/AppearancePage.qml
     src/settings/qml/CandidatePreview.qml
+    src/settings/qml/CandidateStage.qml
     src/settings/qml/ConfirmationDialog.qml
     src/settings/qml/DarkButton.qml
     src/settings/qml/DarkCheckBox.qml
@@ -17,6 +18,7 @@ set(settings_qml
     src/settings/qml/DesktopSetup.qml
     src/settings/qml/DiagnosticsPage.qml
     src/settings/qml/DictionarySection.qml
+    src/settings/qml/ExampleButton.qml
     src/settings/qml/HotkeyCapture.qml
     src/settings/qml/HotkeysPage.qml
     src/settings/qml/InputPage.qml
@@ -36,6 +38,7 @@ set(settings_qml
     src/settings/qml/ThemePicker.qml
     src/settings/qml/TypingPractice.qml
     src/settings/qml/VoicePage.qml
+    src/settings/qml/WordLookupCard.qml
     src/settings/qml/KeyNames.js
     src/settings/qml/PinyinSchemes.js
 )

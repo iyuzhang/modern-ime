@@ -36,6 +36,7 @@ PageScroll {
     readonly property var diag: settings.diagnostics
     readonly property bool waiting: !settings.connected && settings.refreshing
     readonly property bool running: settings.connected && diag.fcitx_running !== false
+    readonly property bool normalState: canEnable || waiting || (settings.connected && !running && !startFailed)
     readonly property bool plasma: settings.desktopSetup === "plasma-wayland"
     readonly property bool registered: running && diag.fcitx_registers_modernime === true
     readonly property bool canEnable: registered && diag.fcitx_group_available !== false
@@ -102,7 +103,8 @@ PageScroll {
         if (waiting) return qsTr("正在连接本地服务…")
         if (!settings.connected) return qsTr("未连接到 Modern IME 服务")
         if (!running && startup.running) return qsTr("正在启动 Fcitx 5…")
-        if (!running) return qsTr("Fcitx5 尚未运行")
+        if (!running && startFailed) return qsTr("Fcitx 5 尚未运行")
+        if (!running) return qsTr("在应用中使用 Modern IME")
         if (!registered) return qsTr("Fcitx5 尚未加载 Modern IME")
         if (!canEnable) return qsTr("无法读取当前输入法组")
         if (!added) return qsTr("将 Modern IME 加入 Fcitx 5")
@@ -115,7 +117,7 @@ PageScroll {
         if (!settings.connected) return qsTr("请先重新连接。若仍无法使用，可按下方步骤检查服务。")
         if (!running && plasma) return qsTr("请先在 Plasma 的虚拟键盘设置中启用 Fcitx 5，然后回到这里。")
         if (!running && startFailed) return qsTr("尚未连接到 Fcitx 5。请刷新状态，或按下方步骤设置登录启动。")
-        if (!running) return qsTr("可先启动 Fcitx 5 试用。下方说明了如何在登录时自动启动。")
+        if (!running) return qsTr("先启动 Fcitx 5，再添加 Modern IME。下方可以直接查词。")
         if (!registered && settings.sourceProtectionNeeded)
             return qsTr("请先在「诊断」中保留 GNOME 输入源，再注销并重新登录以加载插件。")
         if (!registered) return qsTr("初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。")
@@ -132,10 +134,10 @@ PageScroll {
         radius: 12
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: page.canEnable || page.waiting ? "#1d3254" : "#332b26" }
-            GradientStop { position: 1; color: page.canEnable || page.waiting ? "#1a263d" : "#29262a" }
+            GradientStop { position: 0; color: page.normalState ? "#1d3254" : "#332b26" }
+            GradientStop { position: 1; color: page.normalState ? "#1a263d" : "#29262a" }
         }
-        border.color: page.canEnable || page.waiting ? "#344e77" : "#624b37"
+        border.color: page.normalState ? "#344e77" : "#624b37"
 
         RowLayout {
             id: setup
@@ -163,7 +165,7 @@ PageScroll {
                     text: page.hint
                     Accessible.role: Accessible.StaticText
                     Accessible.name: text
-                    color: page.canEnable || page.waiting ? "#c3d5f2" : "#efd9c5"
+                    color: page.normalState ? "#c3d5f2" : "#efd9c5"
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
@@ -204,6 +206,12 @@ PageScroll {
                 onClicked: page.requestAdd(false)
             }
         }
+    }
+
+    WordLookupCard {
+        visible: settings.connected && !page.added
+        compact: page.height < 410
+        onRevealRequested: function(item) { page.reveal(item) }
     }
 
     DesktopSetup {
@@ -261,8 +269,7 @@ PageScroll {
 
     TypingPractice {
         id: practice
-        visible: page.canEnable
-        ready: page.added
+        visible: page.added
         inputActive: page.active
         editorHeight: Math.min(200, Math.max(118, page.height - 482))
         config: settings.config
@@ -270,7 +277,7 @@ PageScroll {
 
     GridLayout {
         Layout.fillWidth: true
-        visible: settings.connected
+        visible: page.canEnable
         columns: 3
         columnSpacing: page.narrow ? 8 : 12
 

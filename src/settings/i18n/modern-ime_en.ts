@@ -1419,10 +1419,6 @@
         <translation>Modern IME service unavailable</translation>
     </message>
     <message>
-        <source>Fcitx5 尚未运行</source>
-        <translation>Fcitx 5 is not running</translation>
-    </message>
-    <message>
         <source>Fcitx5 尚未加载 Modern IME</source>
         <translation>Modern IME is not loaded</translation>
     </message>
@@ -1559,10 +1555,6 @@
         <translation>Select Fcitx 5 in Plasma’s Virtual Keyboard settings, then return here.</translation>
     </message>
     <message>
-        <source>可先启动 Fcitx 5 试用。下方说明了如何在登录时自动启动。</source>
-        <translation>Start Fcitx 5 to try it now. See below to set it up for future sign-ins.</translation>
-    </message>
-    <message>
         <source>虚拟键盘设置</source>
         <translation>Virtual Keyboard</translation>
     </message>
@@ -1633,6 +1625,18 @@
     <message>
         <source>按 Alt+T 切换到 Modern IME。若仍未切换，请在 Fcitx 5 菜单中选择「Modern 输入法」。</source>
         <translation>Press Alt+T to switch. If nothing changes, choose Modern IME in the Fcitx 5 menu.</translation>
+    </message>
+    <message>
+        <source>Fcitx 5 尚未运行</source>
+        <translation>Fcitx 5 is not running</translation>
+    </message>
+    <message>
+        <source>在应用中使用 Modern IME</source>
+        <translation>Use Modern IME in your apps</translation>
+    </message>
+    <message>
+        <source>先启动 Fcitx 5，再添加 Modern IME。下方可以直接查词。</source>
+        <translation>Start Fcitx 5, then add Modern IME. You can already look up words below.</translation>
     </message>
 </context>
 <context>
@@ -1769,10 +1773,6 @@
     <message>
         <source>输入 insta，按 install 旁的数字键补全单词。</source>
         <translation>Type insta, then press the number next to install.</translation>
-    </message>
-    <message>
-        <source>点击「启用并试打」或按 Alt+T 开始。</source>
-        <translation>Choose “Enable and try” or press Alt+T to start.</translation>
     </message>
     <message>
         <source>按 Alt+T 切换到 Modern IME。</source>
@@ -1916,6 +1916,89 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>语音快捷键已停用。请在「快捷键」页重新绑定后再听写。</source>
         <translation>Dictation shortcut disabled. Assign a key on the Shortcuts page to use dictation.</translation>
+    </message>
+</context>
+<context>
+    <name>WordLookupCard</name>
+    <message>
+        <source>中英混输</source>
+        <translation>Mixed</translation>
+    </message>
+    <message>
+        <source>拼音</source>
+        <translation>Pinyin</translation>
+    </message>
+    <message>
+        <source>英文补全</source>
+        <translation>Completion</translation>
+    </message>
+    <message>
+        <source>拆字</source>
+        <translation>Components</translation>
+    </message>
+    <message>
+        <source>算式</source>
+        <translation>Math</translation>
+    </message>
+    <message>
+        <source>无需启用，先试试</source>
+        <translation>Try it before setup</translation>
+    </message>
+    <message>
+        <source>默认全拼 · 智能混合 · 不读写个人词库</source>
+        <translation>Full pinyin · Smart Mix · Personal dictionary off</translation>
+    </message>
+    <message>
+        <source>已复制</source>
+        <translation>Copied</translation>
+    </message>
+    <message>
+        <source>复制所选</source>
+        <translation>Copy selection</translation>
+    </message>
+    <message>
+        <source>输入拼音、英文或算式</source>
+        <translation>Type pinyin, English or a calculation</translation>
+    </message>
+    <message>
+        <source>离线查词</source>
+        <translation>Offline word lookup</translation>
+    </message>
+    <message>
+        <source>加上 i</source>
+        <translation>Add i</translation>
+    </message>
+    <message>
+        <source>删去 i</source>
+        <translation>Remove i</translation>
+    </message>
+    <message>
+        <source>重置</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
+        <source>正在查词…</source>
+        <translation>Looking up…</translation>
+    </message>
+    <message>
+        <source>查词失败，请在「诊断」中检查系统拼音词典。</source>
+        <translation>Lookup failed. Check the system pinyin dictionary in Diagnostics.</translation>
+    </message>
+    <message>
+        <source>没有候选词，请换个拼法。</source>
+        <translation>No matches. Try a different spelling.</translation>
+    </message>
+    <message>
+        <source>再敲一个 i，看看首选词怎么变。按 Ctrl+F 试试自己的拼音。</source>
+        <translation>Add an i to see the first suggestion change. Press Ctrl+F to try your own.</translation>
+    </message>
+    <message>
+        <source>首选词变成了「%1」。删去 i 试试。</source>
+        <translation>The first suggestion is now %1. Try removing the i.</translation>
+    </message>
+    <message>
+        <source>点击候选词，或在输入框中按 ↑ ↓ 选择。按 Ctrl+F 重新查词。</source>
+        <translation>Click a suggestion or use ↑ ↓ in the input field. Press Ctrl+F to start a new lookup.</translation>
     </message>
 </context>
 <context>

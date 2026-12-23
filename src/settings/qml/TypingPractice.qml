@@ -5,13 +5,12 @@ import "PinyinSchemes.js" as Schemes
 
 SectionCard {
     id: practice
-    required property bool ready
     required property bool inputActive
     required property int editorHeight
     required property var config
 
     readonly property bool editorFocused: scratch.activeFocus
-    readonly property bool needsSwitch: ready && editorFocused && !inputActive
+    readonly property bool needsSwitch: editorFocused && !inputActive
     property int selected: 0
     readonly property var examples: buildExamples()
     readonly property var sample: examples[selected] || examples[0]
@@ -94,7 +93,7 @@ SectionCard {
         if (!inputActive) previousText = scratch.text
         scratch.forceActiveFocus()
         Qt.callLater(function() {
-            if (scratch.activeFocus && practice.visible && practice.ready) settings.switchForTyping()
+            if (scratch.activeFocus && practice.visible) settings.switchForTyping()
         })
     }
 
@@ -106,36 +105,15 @@ SectionCard {
 
         Repeater {
             model: practice.examples
-            delegate: Button {
-                id: example
-                readonly property bool chosen: index === practice.selected
+            delegate: ExampleButton {
+                chosen: index === practice.selected
                 text: modelData.label
-                focusPolicy: Qt.TabFocus
-                implicitHeight: 30
-                horizontalPadding: 11
-                verticalPadding: 0
-                hoverEnabled: true
                 Accessible.description: modelData.hint
-                Accessible.selected: chosen
                 onClicked: {
                     practice.discardPreedit()
                     practice.selected = index
                     practice.previousText = scratch.text
                     scratch.forceActiveFocus()
-                }
-
-                background: Rectangle {
-                    color: example.chosen ? "#294574" : (example.hovered ? "#273247" : "#151b26")
-                    border.color: example.visualFocus ? "#a3c7ff" : (example.chosen ? "#4e78bc" : "#303c52")
-                    radius: 7
-                }
-
-                contentItem: Text {
-                    text: example.text
-                    color: example.chosen ? "#edf5ff" : "#c7d4eb"
-                    font.pixelSize: 13
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
                 }
             }
         }
@@ -184,15 +162,13 @@ SectionCard {
             objectName: "typingPractice"
             onTextChanged: if (!text.startsWith(practice.previousText)) practice.previousText = ""
             onActiveFocusChanged: if (activeFocus) Qt.callLater(function() {
-                if (scratch.activeFocus && practice.ready && practice.visible) settings.checkInputMethod()
+                if (scratch.activeFocus && practice.visible) settings.checkInputMethod()
             })
             padding: 14
-            readOnly: !practice.ready
-            placeholderText: !practice.ready ? qsTr("点击「启用并试打」或按 Alt+T 开始。")
-                             : practice.needsSwitch ? qsTr("按 Alt+T 切换到 Modern IME。")
-                             : qsTr("在这里试打，切换示例会保留已输入的文字。")
+            placeholderText: practice.needsSwitch ? qsTr("按 Alt+T 切换到 Modern IME。")
+                                                 : qsTr("在这里试打，切换示例会保留已输入的文字。")
             Accessible.name: qsTr("试打区")
-            Accessible.description: !practice.ready || practice.needsSwitch ? placeholderText : practice.sample.hint
+            Accessible.description: practice.needsSwitch ? placeholderText : practice.sample.hint
             color: "#eef2fa"
             placeholderTextColor: "#92a3c2"
             selectionColor: "#355a9c"
