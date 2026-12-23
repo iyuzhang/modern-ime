@@ -1804,16 +1804,16 @@
         <translation>Installation in progress</translation>
     </message>
     <message>
-        <source>关闭窗口会中断当前安装。未完成的组件需要重新下载。</source>
-        <translation>Closing this window will stop installation. Unfinished components will need to be downloaded again.</translation>
-    </message>
-    <message>
         <source>中断并关闭</source>
         <translation>Stop and close</translation>
     </message>
     <message>
         <source>设置文件不可用，已暂停保存。点击查看诊断</source>
         <translation>Saving paused. Check the settings file in Diagnostics</translation>
+    </message>
+    <message>
+        <source>关闭窗口会中断当前安装。稍后可以重新下载或导入。</source>
+        <translation>Closing this window will interrupt the installation. You can download or import again later.</translation>
     </message>
 </context>
 <context>
@@ -1935,6 +1935,21 @@
     <message>
         <source>输入 key，按 %1 保留英文。再输入 key，接着敲 i，按空格选择「可以」。</source>
         <translation>Type key and press %1 to keep it in English. Type key again, add i, then press Space for 可以.</translation>
+    </message>
+</context>
+<context>
+    <name>VoiceFolderDialog</name>
+    <message>
+        <source>选择准备好的语音组件文件夹</source>
+        <translation>Choose a prepared speech folder</translation>
+    </message>
+    <message>
+        <source>导入</source>
+        <translation>Import</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
     </message>
 </context>
 <context>
@@ -2110,6 +2125,26 @@
     <message>
         <source>示例&#x3000;%1</source>
         <translation>Example   %1</translation>
+    </message>
+    <message>
+        <source>导入%1？</source>
+        <translation>Import %1?</translation>
+    </message>
+    <message>
+        <source>选择文件夹</source>
+        <translation>Choose folder</translation>
+    </message>
+    <message>
+        <source>离线导入</source>
+        <translation>Offline import</translation>
+    </message>
+    <message>
+        <source>无法打开文件夹选择器。请安装 Qt Quick Dialogs，或在终端使用 --from-dir 导入。</source>
+        <translation>Could not open the folder picker. Install Qt Quick Dialogs or import with --from-dir in a terminal.</translation>
+    </message>
+    <message>
+        <source>请选择安装脚本通过 --prepare 生成的文件夹。导入时只校验和复制匹配的语音组件，不会联网下载。</source>
+        <translation>Choose the folder created with the installer&apos;s --prepare option. Only matching speech components will be verified and copied. No files will be downloaded.</translation>
     </message>
 </context>
 <context>
@@ -2520,6 +2555,18 @@
     <message>
         <source>WenetSpeech Large · 适合优先考虑准确率的用户。</source>
         <translation>WenetSpeech Large · Choose this model for higher accuracy.</translation>
+    </message>
+    <message>
+        <source>请选择本机或移动存储设备上的语音组件文件夹。</source>
+        <translation>Choose a speech folder on this computer or a removable drive.</translation>
+    </message>
+    <message>
+        <source>正在检查离线文件…</source>
+        <translation>Checking offline files…</translation>
+    </message>
+    <message>
+        <source>文件缺失或未通过校验。请确认所选模型、电脑架构和准备工具的版本都匹配。</source>
+        <translation>Missing files or checksum mismatch. Check the model, processor architecture and installer version.</translation>
     </message>
 </context>
 <context>

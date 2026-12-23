@@ -39,6 +39,7 @@ set(settings_qml
     src/settings/qml/SourceProtectionDialog.qml
     src/settings/qml/ThemePicker.qml
     src/settings/qml/TypingPractice.qml
+    src/settings/qml/VoiceFolderDialog.qml
     src/settings/qml/VoicePage.qml
     src/settings/qml/WordLookupCard.qml
     src/settings/qml/KeyNames.js

@@ -2,6 +2,7 @@
 
 #include "contracts/voice_model.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSet>
@@ -78,12 +79,27 @@ QString SettingsController::dictInstallStatus() const { return installerStatus(d
 bool SettingsController::dictInstallFailed() const { return dict_installer_.failed(); }
 
 bool SettingsController::installVoiceModel(const QString &modelId) {
+    return startVoiceInstaller(modelId, {});
+}
+
+bool SettingsController::importVoiceModel(const QString &modelId, const QUrl &folder) {
+    const auto path = folder.toLocalFile();
+    if (!folder.isLocalFile() || !folder.authority().isEmpty() || folder.hasQuery() || folder.hasFragment() ||
+        !QDir::isAbsolutePath(path) || path.contains(QChar::Null)) {
+        emit notification(tr("请选择本机或移动存储设备上的语音组件文件夹。"), true);
+        return false;
+    }
+    return startVoiceInstaller(modelId, path);
+}
+
+bool SettingsController::startVoiceInstaller(const QString &modelId, const QString &directory) {
     if (!voiceDownloadsEnabled()) return false;
     const auto path = installer_directory_ + QStringLiteral("/install-voice-model.sh");
     for (const auto &download : downloads) {
-        if (modelId == QString::fromLatin1(download.id)) {
-            return startInstaller(voice_installer_, path, {QString::fromLatin1(download.variant)});
-        }
+        if (modelId != QString::fromLatin1(download.id)) continue;
+        QStringList args{QString::fromLatin1(download.variant)};
+        if (!directory.isEmpty()) args << QStringLiteral("--from-dir") << directory;
+        return startInstaller(voice_installer_, path, args);
     }
     return false;
 }
@@ -106,13 +122,18 @@ QString SettingsController::installerStatus(const Installer &installer) const {
     const bool voice = &installer == &voice_installer_;
     switch (installer.state) {
     case InstallState::Idle: return {};
-    case InstallState::Running: return installProgress(installer.progress, voice);
+    case InstallState::Running:
+        if (installer.localImport && installer.progress.isEmpty()) return tr("正在检查离线文件…");
+        return installProgress(installer.progress, voice);
     case InstallState::Stopping: return tr("正在停止安装…");
     case InstallState::Installed:
         return voice ? tr("语音组件已通过校验。请确认使用的模型和麦克风。") : tr("扩展词库安装完成。");
     case InstallState::Missing: return tr("未找到安装程序，请重新安装 Modern IME。");
     case InstallState::LaunchFailed: return tr("无法启动安装程序，请检查文件权限或重新安装 Modern IME。");
-    case InstallState::Failed: return installError(voice, installer.exitCode);
+    case InstallState::Failed:
+        if (installer.localImport && installer.exitCode == 4)
+            return tr("文件缺失或未通过校验。请确认所选模型、电脑架构和准备工具的版本都匹配。");
+        return installError(voice, installer.exitCode);
     case InstallState::ReloadFailed:
         return voice ? tr("模型已安装，但未能通知服务。请重启本地服务后刷新。")
                      : tr("词库已安装，但未能通知输入法。请点击「重新加载」。");
@@ -183,7 +204,6 @@ void SettingsController::configureInstaller(Installer &installer, bool voice) {
         if (error != QProcess::FailedToStart) return;
         installer.state = InstallState::LaunchFailed;
         publishInstaller(installer);
-        emit notification(installerStatus(installer), true);
         if (voice) emit voiceModelInstallFinished(false);
     });
     connect(&process, &QProcess::finished, this, [this, &installer](int code, QProcess::ExitStatus exit) {
@@ -193,8 +213,10 @@ void SettingsController::configureInstaller(Installer &installer, bool voice) {
 }
 
 void SettingsController::publishInstaller(const Installer &installer) {
-    if (&installer == &voice_installer_) emit voiceModelInstallChanged();
+    const bool voice = &installer == &voice_installer_;
+    if (voice) emit voiceModelInstallChanged();
     else emit dictInstallChanged();
+    if (installer.failed()) emit installationFailed(voice, installerStatus(installer));
 }
 
 void SettingsController::finishInstaller(Installer &installer, bool completed) {
@@ -208,7 +230,7 @@ void SettingsController::finishInstaller(Installer &installer, bool completed) {
     }
     installer.state = completed ? InstallState::Installed : InstallState::Failed;
     publishInstaller(installer);
-    emit notification(installerStatus(installer), installer.failed());
+    if (completed) emit notification(installerStatus(installer));
     if (!completed || !connected()) return;
     const auto method = voice ? QStringLiteral("ReloadVoiceModels") : QStringLiteral("ReloadDictionaries");
     request(method, {}, [this, &installer, voice](const QVariant &reply) {
@@ -219,7 +241,6 @@ void SettingsController::finishInstaller(Installer &installer, bool completed) {
         if (reply.toBool() || installer.state != InstallState::Installed) return;
         installer.state = InstallState::ReloadFailed;
         publishInstaller(installer);
-        emit notification(installerStatus(installer), true);
     });
 }
 
@@ -229,9 +250,9 @@ bool SettingsController::startInstaller(Installer &installer, const QString &pat
     if (!script.isAbsolute() || !script.isFile() || !script.isExecutable() || script.isSymLink()) {
         installer.state = InstallState::Missing;
         publishInstaller(installer);
-        emit notification(installerStatus(installer), true);
         return false;
     }
+    installer.localImport = arguments.contains(QStringLiteral("--from-dir"));
     installer.state = InstallState::Running;
     installer.progress.clear();
     installer.process.start(path, arguments);

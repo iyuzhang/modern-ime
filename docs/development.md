@@ -14,6 +14,7 @@ sudo apt install cmake ninja-build g++ pkg-config catch2 libsqlite3-dev libboost
   qt6-base-dev qt6-declarative-dev qml6-module-qtquick \
   qml6-module-qtquick-controls qml6-module-qtqml-workerscript \
   qml6-module-qtquick-layouts qml6-module-qtquick-templates \
+  qml6-module-qtquick-dialogs qml6-module-qt-labs-folderlistmodel \
   qml6-module-qtquick-window \
   fcitx5 fcitx5-frontend-qt6 \
   libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev \

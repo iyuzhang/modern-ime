@@ -25,11 +25,31 @@ PageScroll {
         if (visible) settings.refreshVoice()
         else {
             downloadPrompt.close()
+            if (folderPicker.item) folderPicker.item.close()
             if (!settings.voiceModelInstallRunning) previewId = ""
         }
     }
 
     ConfirmationDialog { id: downloadPrompt }
+
+    Loader {
+        id: folderPicker
+        active: false
+        source: "VoiceFolderDialog.qml"
+    }
+
+    function confirmImport() {
+        const item = choice
+        if (!item || !item.sourceUrl) return
+        const heading = qsTr("导入%1？").arg(item.name)
+        const hint = qsTr("请选择安装脚本通过 --prepare 生成的文件夹。导入时只校验和复制匹配的语音组件，不会联网下载。")
+        downloadPrompt.ask(heading, hint, qsTr("选择文件夹"), false, function() {
+            folderPicker.active = true
+            if (folderPicker.status !== Loader.Ready) return
+            folderPicker.item.modelId = item.id
+            folderPicker.item.open()
+        })
+    }
 
     function confirmDownload() {
         const item = choice
@@ -126,10 +146,12 @@ PageScroll {
             onActivated: page.previewId = currentValue
         }
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
             visible: !!page.choice
-            spacing: 12
+            columns: page.narrow ? 1 : 2
+            columnSpacing: 12
+            rowSpacing: 8
             Text {
                 Layout.fillWidth: true
                 text: page.choice ? page.choice.description : ""
@@ -140,21 +162,41 @@ PageScroll {
                 font.pixelSize: 13
                 wrapMode: Text.Wrap
             }
-            DarkButton {
-                visible: page.canSwitch
-                enabled: !settings.voiceModelInstallRunning
-                variant: "primary"
-                text: qsTr("使用此模型")
-                onClicked: page.saveField("model_id", page.choice.id)
+            RowLayout {
+                spacing: 8
+                DarkButton {
+                    visible: page.canSwitch
+                    enabled: !settings.voiceModelInstallRunning
+                    variant: "primary"
+                    text: qsTr("使用此模型")
+                    onClicked: page.saveField("model_id", page.choice.id)
+                }
+                DarkButton {
+                    visible: !!page.choice && !!page.choice.sourceUrl
+                    enabled: !settings.voiceModelInstallRunning
+                    variant: page.choice && page.choice.installed ? "secondary" : "primary"
+                    text: settings.voiceModelInstallRunning ? qsTr("正在安装…")
+                          : (page.choice && page.choice.installed ? qsTr("校验与修复") : qsTr("下载模型"))
+                    onClicked: page.confirmDownload()
+                }
+                DarkButton {
+                    visible: !!page.choice && !!page.choice.sourceUrl
+                    enabled: !settings.voiceModelInstallRunning
+                    text: qsTr("离线导入")
+                    onClicked: page.confirmImport()
+                }
             }
-            DarkButton {
-                visible: !!page.choice && !!page.choice.sourceUrl
-                enabled: !settings.voiceModelInstallRunning
-                variant: page.choice && page.choice.installed ? "secondary" : "primary"
-                text: settings.voiceModelInstallRunning ? qsTr("正在安装…")
-                      : (page.choice && page.choice.installed ? qsTr("校验与修复") : qsTr("下载模型"))
-                onClicked: page.confirmDownload()
-            }
+        }
+
+        Text {
+            visible: folderPicker.status === Loader.Error
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: qsTr("无法打开文件夹选择器。请安装 Qt Quick Dialogs，或在终端使用 --from-dir 导入。")
+            color: "#f5d79c"
+            font.pixelSize: 12
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
         }
 
         InstallStatus {

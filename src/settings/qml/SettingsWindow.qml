@@ -66,6 +66,10 @@ Rectangle {
         function onDictInstallChanged() {
             if (root.page === 2 && settings.dictInstallRunning) toastTimer.stop()
         }
+        function onInstallationFailed(voice, message) {
+            if (root.page === (voice ? 3 : 2)) toastTimer.stop()
+            else root.notify(message, true)
+        }
         function onNotification(message, error) { root.notify(message, error) }
     }
 
@@ -79,7 +83,7 @@ Rectangle {
             if (root.closingConfirmed || (!settings.voiceModelInstallRunning && !settings.dictInstallRunning)) return
             event.accepted = false
             if (closePrompt.visible) return
-            closePrompt.ask(qsTr("安装尚未完成"), qsTr("关闭窗口会中断当前安装。未完成的组件需要重新下载。"),
+            closePrompt.ask(qsTr("安装尚未完成"), qsTr("关闭窗口会中断当前安装。稍后可以重新下载或导入。"),
                             qsTr("中断并关闭"), true, function() {
                                 root.closingConfirmed = true
                                 root.Window.window.close()

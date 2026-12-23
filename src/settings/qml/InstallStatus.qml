@@ -10,12 +10,12 @@ Rectangle {
     signal revealRequested(Item item)
 
     // Wait for the first layout pass before scrolling to a newly visible status.
-    readonly property bool readyToReveal: running && visible && width > 0 && height > 0
+    readonly property bool readyToReveal: visible && width > 0 && height > 0
     onReadyToRevealChanged: if (readyToReveal) Qt.callLater(revealProgress)
 
     function revealProgress() {
         if (!readyToReveal) return
-        stopButton.forceActiveFocus(Qt.TabFocusReason)
+        if (running) stopButton.forceActiveFocus(Qt.TabFocusReason)
         revealRequested(status)
     }
 
@@ -24,7 +24,7 @@ Rectangle {
         return match ? Math.min(1, Number(match[1]) / 100) : -1
     }
 
-    visible: message.length > 0
+    visible: message.length > 0 && (running || failed)
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + (running ? 32 : 20)
     radius: 8

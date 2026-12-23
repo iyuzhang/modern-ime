@@ -11,6 +11,7 @@
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickStyle>
 #include <QQuickView>
 #include <QScreen>
 #include <QTimer>
@@ -73,6 +74,8 @@ int main(int argc, char **argv) {
     app.setDesktopFileName(QStringLiteral("modern-ime-settings"));
     app.setWindowIcon(QIcon(QStringLiteral(":/icons/modern-ime.svg")));
     applyPalette(app);
+    // Keep the selected row readable in Qt's fallback folder picker.
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     modernime::SettingsController controller(QStringLiteral(MODERN_IME_INSTALLER_DIRECTORY));
     modernime::WordLookup lookup;

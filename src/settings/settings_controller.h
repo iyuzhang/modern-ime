@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QProcess>
 #include <QString>
+#include <QUrl>
 #include <QVariant>
 
 #include <functional>
@@ -82,6 +83,7 @@ public slots:
     void exportLexiconToBackup();
     void importLexiconFromBackup();
     bool installVoiceModel(const QString &modelId);
+    bool importVoiceModel(const QString &modelId, const QUrl &folder);
     bool installDictionary(const QString &packId);
     void stopVoiceModelInstall();
     void stopDictionaryInstall();
@@ -100,6 +102,7 @@ signals:
     void lexemeAdded();
     void dictionariesChanged();
     void notification(const QString &message, bool error = false);
+    void installationFailed(bool voice, const QString &message);
     void voiceModelInstallChanged();
     void voiceModelInstallFinished(bool ok);
     void dictInstallChanged();
@@ -117,6 +120,7 @@ private:
         QString progress;
         InstallState state = InstallState::Idle;
         int exitCode = 0;
+        bool localImport = false;
         bool failed() const;
     };
 
@@ -127,6 +131,7 @@ private:
     void request(const QString &method, const QVariantList &args, Completion done, int timeout = 5'000);
     void submit(const QString &method, const QVariantList &args, Completion done);
     void changeLexicon(const QString &method, const QVariantList &args, const QString &success);
+    bool startVoiceInstaller(const QString &modelId, const QString &directory);
     QString installerStatus(const Installer &installer) const;
     QString installError(bool voice, int code) const;
     QString installProgress(const QString &line, bool voice) const;
