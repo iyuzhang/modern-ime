@@ -45,15 +45,20 @@ int shiftedDigitIndex(const fcitx::Key &raw) {
     return !raw.code() || raw.code() == selection + kFirstNumberRowCode ? selection : -1;
 }
 
-bool canExtendIdentifier(const CompositionState &state, const std::shared_ptr<fcitx::CandidateList> &list,
-                         const fcitx::Key &key) {
-    if (state.single_char_only || !state.selected_text.empty() || state.buffer_cursor != state.buffer.size()) return false;
+const Candidate *editableIdentifier(const CompositionState &state, const std::shared_ptr<fcitx::CandidateList> &list) {
+    if (state.single_char_only || !state.selected_text.empty() || state.buffer_cursor != state.buffer.size()) return nullptr;
     const auto *pages = list->toPageable();
-    if (!pages || pages->currentPage() != 0 || list->cursorIndex() != 0) return false;
+    if (!pages || pages->currentPage() != 0 || list->cursorIndex() != 0) return nullptr;
     const auto *first = candidateDataAt(list, 0);
     if (!first || first->source == CandidateSource::UserCurated || first->source == CandidateSource::LearnedPromoted) {
-        return false;
+        return nullptr;
     }
+    return first;
+}
+
+bool canExtendIdentifier(const CompositionState &state, const std::shared_ptr<fcitx::CandidateList> &list,
+                         const fcitx::Key &key) {
+    if (!editableIdentifier(state, list)) return false;
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     return text.size() == 1 && InputClassifier::startsNumberedIdentifier(state.buffer, text.front());
 }
@@ -260,20 +265,24 @@ bool ModernEngine::handleBracketCharSelection(fcitx::InputContext *context, fcit
     return true;
 }
 
-bool ModernEngine::handleMinusEqualPaging(fcitx::InputContext *context, fcitx::KeyEvent &event,
-                                          const std::shared_ptr<fcitx::CandidateList> &list) {
-    if (!config_.minus_equal_page || hasShortcutModifier(event)) return false;
-    auto *current = state(context);
-    if (current->buffer.empty() || !list || list->size() == 0) return false;
-
+bool ModernEngine::handleMinusEqualKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                                       const std::shared_ptr<fcitx::CandidateList> &list) {
     const auto key = event.key();
     const bool isPrev = key.check(FcitxKey_minus);
     const bool isNext = key.check(FcitxKey_equal);
-    if (!isPrev && !isNext) return false;
+    if ((!isPrev && !isNext) || hasShortcutModifier(event)) return false;
+    auto *current = state(context);
+    if (!list || !list->size() || current->buffer.empty() || language_.isSpecialInput(current->buffer)) return false;
 
-    if (language_.isSpecialInput(current->buffer)) return false;
-    const auto features = inputFeatures(context, current);
-    if (features.code_context) return false;
+    const auto *first = isNext && !isPrivateInput(context) ? editableIdentifier(*current, list) : nullptr;
+    if (first && language_.startsAssignment(current->buffer, inputFeatures(context, current),
+                                             *first, config_.minus_equal_page)) {
+        insertIntoBuffer(context, key);
+        update(context, UpdateReason::Typing);
+        event.filterAndAccept();
+        return true;
+    }
+    if (!config_.minus_equal_page || current->literal.length) return false;
     const auto *recommended = candidateDataAt(list, 0);
     if (recommended && recommended->literal) return false;
 

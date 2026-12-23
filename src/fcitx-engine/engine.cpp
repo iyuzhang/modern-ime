@@ -667,8 +667,8 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         return;
     }
 
-    // Handle "-" / "=" smart paging when Chinese candidates are active.
-    if (handleMinusEqualPaging(context, event, candidateList)) return;
+    // Resolve assignments and optional paging before committing punctuation.
+    if (handleMinusEqualKey(context, event, candidateList)) return;
 
     // Handle "[" / "]" character selection from highlighted multi-character candidate.
     if (handleBracketCharSelection(context, event, candidateList)) return;

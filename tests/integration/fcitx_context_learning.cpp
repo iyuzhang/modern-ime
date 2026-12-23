@@ -169,7 +169,7 @@ void FcitxContextClient::checkStructuredInput() {
     for (const auto token : {"v10001", "ux4E2D", "ni'hao", "abcdefghijklmnopqrstuvwxyzabc"}) {
         commitRaw(token);
     }
-    for (const auto prefix : {"user@", "foo/", "test_", "https:"}) {
+    for (const auto prefix : {"user@", "foo/", "test_", "https:", "x=", "key="}) {
         type(prefix);
         expectCommit(prefix);
         require(!key(FcitxKey_x), "A structured token did not enter passthrough");

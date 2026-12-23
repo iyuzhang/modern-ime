@@ -79,6 +79,9 @@ public:
     // Recognizes URI schemes and reverse domain names at their first separator.
     static bool startsAddress(std::string_view input, char separator);
 
+    // Recognizes a variable or parameter at the equals key.
+    static bool isAssignmentName(std::string_view input);
+
     // Recognizes a common relative directory only when the user adds a slash.
     static bool isDirectoryName(std::string_view input);
 

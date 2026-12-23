@@ -30,6 +30,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkResetBeforeEcho();
     checkDigitReset();
     checkDigitEdits();
+    checkAssignments();
     checkMixedCommands();
     checkClientReset();
     checkBatchedClientEdits();

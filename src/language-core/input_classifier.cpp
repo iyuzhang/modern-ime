@@ -225,6 +225,20 @@ bool InputClassifier::startsAddress(std::string_view input, char separator) {
     return std::ranges::find(schemes, input) != std::end(schemes);
 }
 
+bool InputClassifier::isAssignmentName(std::string_view input) {
+    if (input.size() == 1) return input.front() >= 'a' && input.front() <= 'z';
+    // Prefer exact field names over completions. A partial match can be a Chinese abbreviation.
+    static const std::unordered_set<std::string_view> fields{
+        "active", "address", "alpha", "beta", "cache", "code", "color", "count", "data", "date", "debug",
+        "dir", "email", "enabled", "encoding", "end", "file", "format", "group", "height", "host", "id",
+        "index", "input", "key", "lang", "level", "limit", "locale", "log", "max", "min", "mode", "name",
+        "offset", "ok", "order", "os", "output", "page", "path", "port", "ref", "size", "sort", "start",
+        "status", "tag", "time", "timeout", "timezone", "title", "token", "type", "url", "user", "value",
+        "version", "width",
+    };
+    return fields.contains(input);
+}
+
 bool InputClassifier::isDirectoryName(std::string_view input) {
     static const std::unordered_set<std::string_view> names{
         "app", "apps", "assets", "bin", "build", "cmake", "cmd", "config", "contrib", "data", "debian",
@@ -273,7 +287,7 @@ bool InputClassifier::hasDeveloperStructure(std::string_view value) {
     return std::any_of(value.begin(), value.end(), [](unsigned char character) {
         return std::isupper(character) || std::isdigit(character) || character == '.' || character == '_' ||
                character == '-' || character == '/' || character == '@' || character == ':' || character == '+' ||
-               character == '#' || character == '>';
+               character == '#' || character == '>' || character == '=';
     });
 }
 
@@ -281,7 +295,7 @@ bool InputClassifier::looksLikeLatinOrNumber(std::string_view value) {
     return !value.empty() && std::all_of(value.begin(), value.end(), [](unsigned char character) {
         return std::isalnum(character) || character == '.' || character == '_' || character == '-' ||
                character == '/' || character == '@' || character == ':' || character == '+' || character == '#' ||
-               character == '>';
+               character == '>' || character == '=';
     });
 }
 

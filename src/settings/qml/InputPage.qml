@@ -200,7 +200,9 @@ PageScroll {
             }
             ToggleRow {
                 title: qsTr("- / = 键快捷翻页")
-                desc: qsTr("中文候选激活时生效，代码上下文自动避让")
+                desc: page.config.minus_equal_page === false
+                      ? qsTr("智能混合时，用等号保留小写字母参数名")
+                      : qsTr("智能混合时优先保留 x=、name= 等赋值")
                 field: "minus_equal_page"
             }
             ToggleRow {
@@ -210,7 +212,9 @@ PageScroll {
             }
             ToggleRow {
                 title: qsTr("[ / ] 键以词定字")
-                desc: qsTr("快速选取当前高亮多字词的首字或尾字")
+                desc: page.config.bracket_select_char === false
+                      ? qsTr("当前用于候选翻页")
+                      : qsTr("快速选取当前高亮多字词的首字或尾字")
                 field: "bracket_select_char"
             }
             ToggleRow {

@@ -844,16 +844,8 @@
         <translation>Previous page</translation>
     </message>
     <message>
-        <source>同时支持 - 键与候选窗滚轮上滚</source>
-        <translation>You can also press - or scroll up</translation>
-    </message>
-    <message>
         <source>下一页候选</source>
         <translation>Next page</translation>
-    </message>
-    <message>
-        <source>同时支持 = 键与候选窗滚轮下滚</source>
-        <translation>You can also press = or scroll down</translation>
     </message>
     <message>
         <source>上一个候选</source>
@@ -900,10 +892,6 @@
         <translation>Editing and mouse shortcuts</translation>
     </message>
     <message>
-        <source>Shift、方括号与翻页键可在「输入」页关闭。鼠标操作仅适用于 Modern 候选窗。</source>
-        <translation>You can disable Shift, bracket and paging shortcuts in Input. Mouse actions require the Modern candidate window.</translation>
-    </message>
-    <message>
         <source>单按 Shift</source>
         <translation>Tap Shift</translation>
     </message>
@@ -918,10 +906,6 @@
     <message>
         <source>以词定字（取高亮多字词首/尾字）</source>
         <translation>Take the first or last character of a word</translation>
-    </message>
-    <message>
-        <source>中文候选翻页（代码上下文自动避让）</source>
-        <translation>Page through Chinese candidates outside code</translation>
     </message>
     <message>
         <source>在预编辑区按拼音音节跳转光标</source>
@@ -966,6 +950,30 @@
     <message>
         <source>已停用</source>
         <translation>Disabled</translation>
+    </message>
+    <message>
+        <source>已在「输入」页关闭</source>
+        <translation>Turned off in Input</translation>
+    </message>
+    <message>
+        <source>可在「输入」页开关 - / = 翻页</source>
+        <translation>Turn - / = paging on or off in Input</translation>
+    </message>
+    <message>
+        <source>直接绑定 = 可让翻页优先于赋值</source>
+        <translation>Bind = here to always go to the next page</translation>
+    </message>
+    <message>
+        <source>可在「输入」页调整 Shift、方括号与翻页键。鼠标操作仅适用于 Modern 候选窗。</source>
+        <translation>Adjust Shift, brackets and page keys in Input. Mouse controls apply only to the Modern candidate window.</translation>
+    </message>
+    <message>
+        <source>上一页 / 下一页候选</source>
+        <translation>Previous / next candidate page</translation>
+    </message>
+    <message>
+        <source>中文候选翻页，智能混合保留常用赋值</source>
+        <translation>Page through candidates. Smart Mix preserves common assignments.</translation>
     </message>
 </context>
 <context>
@@ -1103,10 +1111,6 @@
         <translation>Turn pages with - and =</translation>
     </message>
     <message>
-        <source>中文候选激活时生效，代码上下文自动避让</source>
-        <translation>Page through Chinese candidates outside code.</translation>
-    </message>
-    <message>
         <source>日期 / 时间与 v / u 特殊模式</source>
         <translation>Date, time and special input</translation>
     </message>
@@ -1201,6 +1205,18 @@
     <message>
         <source>使用本机 OpenCC 转换，可按 %1 切换</source>
         <translation>Converts locally with OpenCC. Press %1 to switch.</translation>
+    </message>
+    <message>
+        <source>智能混合时，用等号保留小写字母参数名</source>
+        <translation>In Smart Mix, = keeps lowercase names as typed</translation>
+    </message>
+    <message>
+        <source>智能混合时优先保留 x=、name= 等赋值</source>
+        <translation>Smart Mix keeps assignments such as x= and name= intact</translation>
+    </message>
+    <message>
+        <source>当前用于候选翻页</source>
+        <translation>Currently switches candidate pages</translation>
     </message>
 </context>
 <context>

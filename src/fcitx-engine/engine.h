@@ -269,8 +269,8 @@ private:
                         const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleBracketCharSelection(fcitx::InputContext *context, fcitx::KeyEvent &event,
                                     const std::shared_ptr<fcitx::CandidateList> &list);
-    bool handleMinusEqualPaging(fcitx::InputContext *context, fcitx::KeyEvent &event,
-                                const std::shared_ptr<fcitx::CandidateList> &list);
+    bool handleMinusEqualKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                             const std::shared_ptr<fcitx::CandidateList> &list);
     void commitBeforePunctuation(fcitx::InputContext *context, const std::shared_ptr<fcitx::CandidateList> &list,
                                  char punctuation);
     std::string commitSuffix(fcitx::InputContext *context, std::optional<char> separator,

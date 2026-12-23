@@ -4,6 +4,48 @@
 
 namespace modernime::test {
 
+void FcitxContextClient::checkAssignments() {
+    const auto saved = config_;
+    config_.learn_from_input = false;
+    configure();
+    for (const auto *name : {"x", "k", "name", "mode", "key"}) {
+        context("Reset");
+        type(name);
+        key(FcitxKey_equal);
+        expectSingleCommit(QString::fromLatin1(name) + "=");
+        direct("nihao ");
+    }
+    const auto page = [&](std::string_view input) {
+        type(input);
+        require(key(FcitxKey_equal), "Paging key was sent to the editor");
+        await([&] { return !preedit_.isEmpty() && pageHasPrevious_; }, "Assignment swallowed a page change");
+        require(key(FcitxKey_minus), "Cannot page back after an equals sign");
+        await([&] { return !pageHasPrevious_; }, "Minus did not return to the first page");
+        key(FcitxKey_Escape);
+    };
+    page("nihao");
+    page("zhongwen");
+    page("pinyin");
+    page("nh");
+
+    config_.input_mode = InputMode::Chinese;
+    configure();
+    page("x");
+    page("name");
+    config_.input_mode = InputMode::Auto;
+    config_.next_page_hotkey = "equal";
+    configure();
+    page("x");
+    config_.next_page_hotkey = saved.next_page_hotkey;
+    config_.minus_equal_page = false;
+    configure();
+    type("myvariable=");
+    expectSingleCommit("myvariable=");
+    direct("beijing ");
+    config_ = saved;
+    configure();
+}
+
 void FcitxContextClient::checkMixedCommands() {
     const auto expectChineseRun = [&] {
         type("run");

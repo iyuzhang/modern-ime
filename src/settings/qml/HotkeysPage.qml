@@ -5,6 +5,7 @@ PageScroll {
     id: page
     required property var config
     readonly property bool recording: capture.visible
+    readonly property string switchedOff: qsTr("已在「输入」页关闭")
     signal saveField(string field, var value)
     onVisibleChanged: if (!visible) { capture.close(); confirmation.close() }
 
@@ -29,14 +30,14 @@ PageScroll {
     }
 
     readonly property var hotkeyItems: [
-        { field: "mode_toggle_hotkey", title: qsTr("智能混合 / 临时中文"), hint: qsTr("仅智能混合模式生效，需包含修饰键"), fallback: "Control+Alt+space" },
+        { field: "mode_toggle_hotkey", title: qsTr("智能混合 / 临时中文"), hint: config.control_mode_toggle === false ? switchedOff : qsTr("仅智能混合模式生效，需包含修饰键"), fallback: "Control+Alt+space" },
         { field: "punctuation_toggle_hotkey", title: qsTr("切换中英文标点"), hint: qsTr("实时在全角中文标点与半角标点间切换"), fallback: "Control+period" },
         { field: "traditional_toggle_hotkey", title: qsTr("切换简体 / 繁体中文"), hint: qsTr("通过本地 OpenCC 即时切换简繁输出"), fallback: "Control+Shift+F" },
         { field: "voice_hotkey", title: qsTr("语音输入"), hint: qsTr("按住说话或点击切换（在语音页配置）"), fallback: "F8" },
         { field: "cancel_hotkey", title: qsTr("取消组合 / 取消语音"), hint: qsTr("清空当前拼音预编辑或放弃本次语音"), fallback: "Escape" },
         { field: "commit_raw_hotkey", title: qsTr("提交原文"), hint: qsTr("有预编辑时直接原样输出已敲字符"), fallback: "Return" },
-        { field: "previous_page_hotkey", title: qsTr("上一页候选"), hint: qsTr("同时支持 - 键与候选窗滚轮上滚"), fallback: "Page_Up" },
-        { field: "next_page_hotkey", title: qsTr("下一页候选"), hint: qsTr("同时支持 = 键与候选窗滚轮下滚"), fallback: "Page_Down" },
+        { field: "previous_page_hotkey", title: qsTr("上一页候选"), hint: qsTr("可在「输入」页开关 - / = 翻页"), fallback: "Page_Up" },
+        { field: "next_page_hotkey", title: qsTr("下一页候选"), hint: qsTr("直接绑定 = 可让翻页优先于赋值"), fallback: "Page_Down" },
         { field: "previous_candidate_hotkey", title: qsTr("上一个候选"), hint: qsTr("在候选页内向前移动高亮"), fallback: "Left" },
         { field: "next_candidate_hotkey", title: qsTr("下一个候选"), hint: qsTr("在候选页内向后移动高亮"), fallback: "Right" }
     ]
@@ -138,7 +139,7 @@ PageScroll {
 
     SectionCard {
         title: qsTr("内置编辑与鼠标快捷键")
-        subtitle: qsTr("Shift、方括号与翻页键可在「输入」页关闭。鼠标操作仅适用于 Modern 候选窗。")
+        subtitle: qsTr("可在「输入」页调整 Shift、方括号与翻页键。鼠标操作仅适用于 Modern 候选窗。")
 
         GridLayout {
             Layout.fillWidth: true
@@ -149,10 +150,12 @@ PageScroll {
             Repeater {
                 id: builtins
                 readonly property var actions: [
-                    { key: qsTr("单按 Shift"), desc: qsTr("快速切换中英文输入") },
+                    { key: qsTr("单按 Shift"), desc: page.config.shift_tap_toggle === false ? page.switchedOff : qsTr("快速切换中英文输入") },
                     { key: "Tab", desc: qsTr("组合期间切换「单字优先」过滤") },
-                    { key: "[  /  ]", desc: qsTr("以词定字（取高亮多字词首/尾字）") },
-                    { key: "-  /  =", desc: qsTr("中文候选翻页（代码上下文自动避让）") },
+                    { key: "[  /  ]", desc: page.config.bracket_select_char === false
+                      ? qsTr("上一页 / 下一页候选") : qsTr("以词定字（取高亮多字词首/尾字）") },
+                    { key: "-  /  =", desc: page.config.minus_equal_page === false
+                      ? page.switchedOff : qsTr("中文候选翻页，智能混合保留常用赋值") },
                     { key: "Ctrl + ← / →", desc: qsTr("在预编辑区按拼音音节跳转光标") },
                     { key: "Ctrl + BackSpace", desc: qsTr("按拼音音节向后删除") },
                     { key: "Home / End", desc: qsTr("预编辑光标跳至首尾") },

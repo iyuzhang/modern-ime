@@ -74,6 +74,10 @@ TEST_CASE("digitAction_preservesInitialsAndExpressionShortcutsInText") {
         CHECK(action("md") == DigitAction::Select);
         CHECK(action("arm") == DigitAction::Select);
         CHECK(action("sqlite") == DigitAction::AppendLiteral);
+        const auto initials = core.candidates("x", 9, editor);
+        REQUIRE_FALSE(initials.empty());
+        CHECK_FALSE(initials.front().literal);
+        CHECK_FALSE(core.startsAssignment("x", editor, initials.front(), true));
     }
     config.pinyin_scheme = PinyinScheme::FullPinyin;
     config.enable_quick_expressions = false;
@@ -110,6 +114,41 @@ TEST_CASE("Command hints apply only to known arguments and address delimiters") 
     CHECK_FALSE(InputClassifier::startsAddress("mailto", '.'));
     CHECK_FALSE(InputClassifier::startsAddress("nihao", '.'));
     CHECK_FALSE(InputClassifier::startsAddress("shijian", ':'));
+}
+
+TEST_CASE("Equals respects explicit Chinese choices and paging in mixed input") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures editor;
+    editor.scope = "editor";
+    const auto starts = [&](std::string_view input, bool pageKeys = true) {
+        const auto candidates = core.candidates(input, 9, editor);
+        REQUIRE_FALSE(candidates.empty());
+        return core.startsAssignment(input, editor, candidates.front(), pageKeys);
+    };
+    for (const auto *name : {"x", "k", "name", "mode", "time", "user", "key"}) {
+        CAPTURE(name);
+        CHECK(starts(name));
+    }
+    for (const auto *pinyin : {"shijie", "nihao", "zhongwen", "nh", "xi'an", "wo", "shang", "pinyin"}) {
+        CAPTURE(pinyin);
+        CHECK_FALSE(starts(pinyin));
+    }
+    CHECK(starts("nihao", false));
+    CHECK_FALSE(starts("xi'an", false));
+    editor.mode = modernime::InputMode::Chinese;
+    CHECK_FALSE(starts("x"));
+    CHECK_FALSE(starts("name", false));
+    editor.mode = modernime::InputMode::Auto;
+    REQUIRE(core.lexicon().recordInputPreference("name", editor.scope, false));
+    REQUIRE(core.lexicon().upsert({.reading = "k", .output = "自定义", .pinned = true}));
+    core.refreshUserLexicon();
+    CHECK_FALSE(starts("name"));
+    CHECK_FALSE(starts("k"));
+    editor.terminal = true;
+    CHECK(starts("name"));
+    CHECK_FALSE(starts("k", false));
+    CHECK(modernime::InputClassifier::hasDeveloperStructure("x="));
+    CHECK(modernime::InputClassifier::looksLikeLatinOrNumber("x="));
 }
 
 TEST_CASE("query_distinguishesVExpressionsFromVersionedIdentifiers") {
