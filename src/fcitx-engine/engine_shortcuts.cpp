@@ -1,5 +1,6 @@
 #include "fcitx-engine/engine.h"
 
+#include "contracts/hotkeys.h"
 #include "fcitx-engine/engine_candidate.h"
 
 #include <fcitx/candidatelist.h>
@@ -30,19 +31,6 @@ std::string lastUtf8Char(std::string_view text) {
         found = true;
     }
     return found ? fcitx::utf8::UCS4ToUTF8(last) : std::string{};
-}
-
-int shiftedDigitIndex(const fcitx::Key &raw) {
-    const auto digit = fcitx::Key(raw.sym()).digitSelection();
-    if (digit >= 0 && digit < 9) return digit;
-    // X11 clients can send the shifted symbol instead of the digit keysym.
-    const auto text = fcitx::Key::keySymToUTF8(raw.sym());
-    if (text.size() != 1) return -1;
-    const auto index = std::string_view("!@#$%^&*(").find(text.front());
-    if (index == std::string_view::npos) return -1;
-    constexpr int kFirstNumberRowCode = 10;
-    const int selection = static_cast<int>(index);
-    return !raw.code() || raw.code() == selection + kFirstNumberRowCode ? selection : -1;
 }
 
 const Candidate *editableIdentifier(const CompositionState &state, const std::shared_ptr<fcitx::CandidateList> &list) {

@@ -208,7 +208,11 @@ wait_for '"input_mode":"chinese"' service GetConfig
 keys alt+2 Tab Tab Tab Tab Tab Tab space
 wait_for '"shift_tap_toggle":false' service GetConfig
 
-keys alt+6 Tab Tab Tab Tab Tab space Escape space
+before_conflict=$(service GetConfig)
+keys alt+6 Tab Tab Tab Tab Tab Tab Tab Tab Tab Tab Tab space ctrl+Delete
+sleep 0.2
+[[ $(service GetConfig) == "$before_conflict" ]]
+keys Escape alt+6 Tab Tab Tab Tab Tab space Escape space
 keys a shift+a space ctrl+shift+f
 sleep 0.2
 keys ctrl+shift+k

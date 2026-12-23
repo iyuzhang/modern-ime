@@ -6,7 +6,6 @@ PageScroll {
     required property var config
     readonly property bool recording: capture.visible
     readonly property string switchedOff: qsTr("已在「输入」页关闭")
-    signal saveField(string field, var value)
     onVisibleChanged: if (!visible) { capture.close(); confirmation.close() }
 
     pageTitle: qsTr("快捷键")
@@ -20,7 +19,7 @@ PageScroll {
         }
     ]
 
-    HotkeyCapture { id: capture }
+    HotkeyCapture { id: capture; actions: page.hotkeyItems }
     ConfirmationDialog { id: confirmation }
 
     function resetAll() {
@@ -49,7 +48,7 @@ PageScroll {
         Text {
             visible: settings.diagnostics.shortcuts_reset === true
             Layout.fillWidth: true
-            text: qsTr("旧快捷键可能影响正常输入，已恢复默认值。请核对下方设置。")
+            text: qsTr("部分快捷键存在冲突或影响正常输入，已恢复为默认值。请核对下方设置。")
             color: "#f5ce83"
             font.pixelSize: 13
             wrapMode: Text.Wrap
@@ -118,7 +117,7 @@ PageScroll {
                             implicitHeight: 30
                             enabled: !settings.saving
                             Accessible.name: qsTr("恢复%1的默认快捷键").arg(binding.title)
-                            onClicked: page.saveField(binding.field, binding.fallback)
+                            onClicked: capture.restore(binding)
                         }
 
                         DarkButton {
@@ -161,6 +160,7 @@ PageScroll {
                     { key: "Ctrl + BackSpace", desc: qsTr("按拼音音节向后删除") },
                     { key: "Home / End", desc: qsTr("预编辑光标跳至首尾") },
                     { key: "Ctrl + Delete", desc: qsTr("遗忘/屏蔽当前高亮候选词") },
+                    { key: "Ctrl + Shift + 1–9", desc: qsTr("按可见编号遗忘候选词") },
                     { key: qsTr("鼠标滚轮"), desc: qsTr("悬停候选窗上下翻页") },
                     { key: qsTr("右键候选词"), desc: qsTr("直接遗忘并屏蔽误学词条") }
                 ]

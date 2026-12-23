@@ -780,6 +780,10 @@
         <source>停用快捷键</source>
         <translation>Disable shortcut</translation>
     </message>
+    <message>
+        <source>%1 已用于「%2」。请换一个组合键。</source>
+        <translation>%1 is already used for “%2”. Try a different shortcut.</translation>
+    </message>
 </context>
 <context>
     <name>HotkeysPage</name>
@@ -952,10 +956,6 @@
         <translation>Forget and block a candidate</translation>
     </message>
     <message>
-        <source>旧快捷键可能影响正常输入，已恢复默认值。请核对下方设置。</source>
-        <translation>Previous shortcuts could interfere with typing and were reset to their defaults. Review your shortcuts below.</translation>
-    </message>
-    <message>
         <source>如果快捷键与编辑器冲突，可以更改或停用简繁、标点和语音快捷键。</source>
         <translation>If your editor uses the same shortcuts, you can change or disable the shortcuts for Chinese conversion, punctuation and dictation.</translation>
     </message>
@@ -990,6 +990,14 @@
     <message>
         <source>未选麦克风，此快捷键留给应用使用</source>
         <translation>Without a microphone selected, the app keeps this shortcut.</translation>
+    </message>
+    <message>
+        <source>部分快捷键存在冲突或影响正常输入，已恢复为默认值。请核对下方设置。</source>
+        <translation>Some shortcuts conflicted or could interfere with typing. Review the restored defaults below.</translation>
+    </message>
+    <message>
+        <source>按可见编号遗忘候选词</source>
+        <translation>Forget a numbered candidate</translation>
     </message>
 </context>
 <context>
@@ -1876,10 +1884,6 @@
         <translation>Add digits</translation>
     </message>
     <message>
-        <source> · ←→ 选词</source>
-        <translation> · ←→ Choose</translation>
-    </message>
-    <message>
         <source>↻ 正在连接麦克风</source>
         <translation>↻ Connecting microphone</translation>
     </message>
@@ -2018,6 +2022,10 @@
     <message>
         <source>加加</source>
         <translation>Jiajia</translation>
+    </message>
+    <message>
+        <source> · %1 选词</source>
+        <translation> · Choose with %1</translation>
     </message>
 </context>
 <context>
@@ -2822,6 +2830,26 @@
     <message>
         <source>文件缺失或未通过校验。请确认所选模型、电脑架构和准备工具的版本都匹配。</source>
         <translation>Missing files or checksum mismatch. Check the model, processor architecture and installer version.</translation>
+    </message>
+    <message>
+        <source>遗忘候选词</source>
+        <translation>Forget a candidate</translation>
+    </message>
+    <message>
+        <source>按音节移动光标</source>
+        <translation>Move by syllable</translation>
+    </message>
+    <message>
+        <source>删除前一个音节</source>
+        <translation>Delete the previous syllable</translation>
+    </message>
+    <message>
+        <source>光标跳至首尾</source>
+        <translation>Move to the start or end</translation>
+    </message>
+    <message>
+        <source>向前删除字符</source>
+        <translation>Delete the next character</translation>
     </message>
 </context>
 <context>

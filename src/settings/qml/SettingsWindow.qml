@@ -178,7 +178,6 @@ Rectangle {
                 HotkeysPage {
                     id: hotkeys
                     config: settings.config
-                    onSaveField: function(field, value) { root.saveField(field, value) }
                 }
 
                 DiagnosticsPage {}

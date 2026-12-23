@@ -119,6 +119,17 @@ void FcitxContextClient::checkDigitRouting() {
     checkUnboundDigits();
     checkCandidateRefresh();
 
+    config_.previous_candidate_hotkey = "Control+j";
+    config_.next_candidate_hotkey = "Control+k";
+    configure();
+    startVersion();
+    await([&] { return auxUp_.contains("Ctrl+J / Ctrl+K"); }, "Digit hint ignored custom navigation keys");
+    key(FcitxKey_k, KeyState::Ctrl);
+    selectSecond();
+    config_.previous_candidate_hotkey = "Left";
+    config_.next_candidate_hotkey = "Right";
+    configure();
+
     for (const auto navigation : {FcitxKey_Right, FcitxKey_Page_Down, FcitxKey_equal, FcitxKey_Tab, FcitxKey_Home}) {
         startVersion();
         key(navigation);

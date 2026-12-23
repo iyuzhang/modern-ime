@@ -29,7 +29,7 @@ public:
     QTranslator *translator() const;
 
     std::string modeBadge(const PanelMode &mode) const;
-    std::string digitHint(bool literal, bool canChoose) const;
+    std::string digitHint(bool literal, bool canChoose, const ConfigSnapshot &config) const;
     std::string correctionLabel() const;
     QString annotation(const QString &tag) const;
     std::string voiceStatus(VoiceState state) const;

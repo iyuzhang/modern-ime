@@ -65,7 +65,7 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
                                   ? static_cast<int>(current->selected_text.size() + current->buffer_cursor)
                                   : -1;
     snapshot.mode = modeBadge(current);
-    snapshot.digit_hint = current->digitHint(panel_text_);
+    snapshot.digit_hint = digitHint(current);
     snapshot.layout = current->candidate_layout;
     snapshot.visible = visible;
 

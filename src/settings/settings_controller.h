@@ -78,6 +78,7 @@ public slots:
     void switchForTyping();
     void checkInputMethod();
     QString formatHotkey(const QString &key) const;
+    QString hotkeyConflict(const QString &field, const QString &key, const QVariantMap &actionNames) const;
     QVariantMap exportFcitxTheme(const QVariantMap &theme);
     void openFcitxSettings();
     void copyDiagnostics();

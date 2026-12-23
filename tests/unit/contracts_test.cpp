@@ -360,6 +360,23 @@ TEST_CASE("restoreInvalidHotkeys_keepsNormalKeysAndValidCustomBindings") {
     REQUIRE_FALSE(modernime::restoreInvalidHotkeys(config));
 }
 
+TEST_CASE("restoreInvalidHotkeys_protectsEditingAndForgetActions") {
+    for (const auto *binding : {"Control+Left", "Control+Right", "Control+BackSpace", "Home", "End",
+                                "Delete", "Control+Delete", "Control+Shift+2", "Control+Shift+at"}) {
+        CAPTURE(binding);
+        modernime::ConfigSnapshot config;
+        config.next_candidate_hotkey = binding;
+        REQUIRE(modernime::restoreInvalidHotkeys(config));
+        REQUIRE(config.next_candidate_hotkey == "Right");
+    }
+    modernime::ConfigSnapshot config;
+    config.next_candidate_hotkey = "Control+Alt+Left";
+    config.previous_candidate_hotkey = "Control+j";
+    config.commit_raw_hotkey = "Control+Shift+Return";
+    CHECK_FALSE(modernime::restoreInvalidHotkeys(config));
+    CHECK(modernime::hotkeyIdentity("Control+Shift+K") == modernime::hotkeyIdentity("Control+Shift+k"));
+}
+
 TEST_CASE("voiceControlHint_describesTheConfiguredShortcutsInBothPanels") {
     using namespace modernime;
     ConfigSnapshot config;
@@ -450,12 +467,15 @@ TEST_CASE("panelText_localizesOnlyPresentationAndFollowsTheSelectedLanguage") {
     CHECK(text.annotation(QStringLiteral("拆字 木+木")) == QStringLiteral("Parts 木+木"));
     CHECK(text.annotation(QStringLiteral("U+4E2D")) == QStringLiteral("U+4E2D"));
     CHECK(text.correctionLabel() == "Typo");
-    CHECK(text.digitHint(true, false) == "Type digits");
-    CHECK(text.digitHint(false, true) == "Add digits · ←→ Choose");
+    ConfigSnapshot config;
+    CHECK(text.digitHint(true, false, config) == "Type digits");
+    CHECK(text.digitHint(false, true, config) == "Add digits · Choose with ←→");
+    config.previous_candidate_hotkey = "Control+j";
+    config.next_candidate_hotkey = "Control+k";
+    CHECK(text.digitHint(true, true, config) == "Type digits · Choose with Ctrl+J / Ctrl+K");
     CHECK(text.voiceStatus(VoiceState::Review) == "Ready to review");
     CHECK(text.voiceErrorText(ErrorCode::AudioStreamSilent) == "No sound from the microphone");
     CHECK(text.voiceErrorHint(ErrorCode::ModelMissing) == "Install or repair the model in Settings → Dictation");
-    ConfigSnapshot config;
     config.cancel_hotkey = "Alt+Escape";
     config.voice_hotkey = "Control+Shift+k";
     CHECK(text.voiceControlHint(VoiceState::Review, config) == "Enter Insert  Alt+Esc Cancel");

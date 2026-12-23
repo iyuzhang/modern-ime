@@ -38,10 +38,14 @@ std::string PanelText::modeBadge(const PanelMode &mode) const {
     return result;
 }
 
-std::string PanelText::digitHint(bool literal, bool canChoose) const {
+std::string PanelText::digitHint(bool literal, bool canChoose, const ConfigSnapshot &config) const {
     auto result = literal ? label(QT_TRANSLATE_NOOP("Panel", "数字直输"))
                           : label(QT_TRANSLATE_NOOP("Panel", "数字续写"));
-    if (canChoose) result += label(QT_TRANSLATE_NOOP("Panel", " · ←→ 选词"));
+    if (!canChoose) return result;
+    const auto &previous = config.previous_candidate_hotkey;
+    const auto &next = config.next_candidate_hotkey;
+    const auto keys = previous == "Left" && next == "Right" ? "←→" : hotkeyLabel(previous) + " / " + hotkeyLabel(next);
+    result += localized(QT_TRANSLATE_NOOP("Panel", " · %1 选词")).arg(QString::fromStdString(keys)).toStdString();
     return result;
 }
 

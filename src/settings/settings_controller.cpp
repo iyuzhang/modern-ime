@@ -105,6 +105,26 @@ void SettingsController::refreshVoice() {
     });
 }
 
+QString SettingsController::hotkeyConflict(const QString &field, const QString &key, const QVariantMap &actionNames) const {
+    if (key.isEmpty()) return {};
+    const auto binding = key.toStdString();
+    switch (editingShortcut(binding)) {
+    case EditingShortcut::Forget: return tr("遗忘候选词");
+    case EditingShortcut::MoveSyllable: return tr("按音节移动光标");
+    case EditingShortcut::DeleteSyllable: return tr("删除前一个音节");
+    case EditingShortcut::MoveBoundary: return tr("光标跳至首尾");
+    case EditingShortcut::DeleteForward: return tr("向前删除字符");
+    case EditingShortcut::None: break;
+    }
+    const auto identity = hotkeyIdentity(binding);
+    for (auto item = actionNames.cbegin(); item != actionNames.cend(); ++item) {
+        if (item.key() == field) continue;
+        const auto current = config_.value(item.key()).toString();
+        if (!current.isEmpty() && hotkeyIdentity(current.toStdString()) == identity) return item.value().toString();
+    }
+    return {};
+}
+
 QString SettingsController::formatHotkey(const QString &key) const {
     return key.isEmpty() ? tr("未设置") : QString::fromStdString(hotkeyLabel(key.toStdString(), " + "));
 }

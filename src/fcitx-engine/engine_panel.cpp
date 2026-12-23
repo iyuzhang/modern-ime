@@ -55,9 +55,10 @@ void setPreedit(fcitx::InputPanel &panel, const CompositionState &current, bool 
 
 } // namespace
 
-std::string CompositionState::digitHint(const PanelText &text) const {
-    if (!hasComposition() || digit_action == DigitAction::Select) return {};
-    return text.digitHint(digit_action == DigitAction::AppendLiteral, candidates.size() > 1);
+std::string ModernEngine::digitHint(const CompositionState *current) const {
+    if (!current->hasComposition() || current->digit_action == DigitAction::Select) return {};
+    return panel_text_.digitHint(current->digit_action == DigitAction::AppendLiteral,
+                                 current->candidates.size() > 1, config_);
 }
 
 void ModernEngine::renderCandidates(fcitx::InputContext *context, bool preservePosition) {
@@ -93,7 +94,7 @@ void ModernEngine::renderCandidates(fcitx::InputContext *context, bool preserveP
 
 void ModernEngine::refreshInputPanel(fcitx::InputContext *context) {
     const auto *current = state(context);
-    const auto hint = current->digitHint(panel_text_);
+    const auto hint = digitHint(current);
     if (auto *list = dynamic_cast<ModernCandidateList *>(context->inputPanel().candidateList().get());
         list && list->size() && list->label(0).empty() && hint.empty()) {
         list->setLabels({"1. ", "2. ", "3. ", "4. ", "5. ", "6. ", "7. ", "8. ", "9. "});

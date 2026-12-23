@@ -106,7 +106,6 @@ public:
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }
     bool hasInlineEcho() const { return inline_commit && inline_commit->echo == InlineCommit::Echo::Complete; }
     bool hasVisibleCandidates() const { return hasComposition() || prediction_active; }
-    std::string digitHint(const PanelText &text) const;
     void clearChineseContext() {
         recent_chinese_words.clear();
         last_chinese_full_pinyin.clear();
@@ -297,6 +296,7 @@ private:
     void handleCandidateAction(fcitx::dbus::Message &message);
     void sendCandidateSnapshot();
     void ensureCandidateUi();
+    std::string digitHint(const CompositionState *current) const;
     std::string modeBadge(const CompositionState *current) const;
 
     // Voice session helpers (engine_voice.cpp)

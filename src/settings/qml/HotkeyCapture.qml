@@ -7,6 +7,7 @@ ModalPopup {
     id: popup
     accessibleTitle: title
     accessibleMessage: help.text
+    required property var actions
     property string title: ""
     property string field: ""
     property string message: ""
@@ -20,9 +21,22 @@ ModalPopup {
         open()
     }
 
-    function saveBinding(key) {
+    function restore(action) {
+        saveBinding(action.fallback, action)
+    }
+
+    function saveBinding(key, restoring = null) {
+        const target = restoring ? restoring.field : field
+        const names = {}
+        for (const action of actions) names[action.field] = action.title
+        const conflict = settings.hotkeyConflict(target, key, names)
+        if (conflict) {
+            if (restoring) start(restoring)
+            message = qsTr("%1 已用于「%2」。请换一个组合键。").arg(settings.formatHotkey(key)).arg(conflict)
+            return
+        }
         const update = {}
-        update[field] = key
+        update[target] = key
         settings.saveConfig(update)
     }
 

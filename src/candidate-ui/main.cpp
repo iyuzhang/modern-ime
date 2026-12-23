@@ -142,7 +142,7 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
                                           false, false, true, false, true});
         snapshot.preedit = "sha";
         snapshot.pages = 5;
-        snapshot.digit_hint = labels.digitHint(true, true);
+        snapshot.digit_hint = labels.digitHint(true, true, {});
         snapshot.candidates.assign(9, {std::string(180, 'w'), {}, false, false});
         controller.ApplyConfig(2, QStringLiteral(R"({"protocol_version":1,"font_size":32,"theme":"starlight"})"));
         controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
