@@ -15,7 +15,7 @@ TEST_CASE("quantityHints_distinguishesNumbersFromIdentifiers") {
     }
     for (const auto text : {"", "7 ", "8.", "lib64", "ARMv8", "v1.0", "a_42", "#345", "/tmp/3", "0x12", "1.2.3",
                             "版本3", "版本 30.14", "订单号： 7", "型号: 2", "方案1", "项目8", "图3",
-                            "选项 2", "错误码 401", "时间09:30", "用户10001", "频道5"}) {
+                            "选项 2", "错误码 401", "时间09:30", "用户10001", "用户 10001", "频道5"}) {
         CAPTURE(text);
         CHECK_FALSE(QuantityHints(text).active());
     }
@@ -52,6 +52,7 @@ TEST_CASE("query_ranksCompleteUnitsAfterNumbers") {
     number.quantity = QuantityHints("第3");
     check("ke", "课");
     number.quantity = QuantityHints("8000");
+    CHECK(core.candidates("shi", 7, number).front().text == core.candidates("shi", 7).front().text);
     CHECK(core.candidates("zhe", 9, number) == core.candidates("zhe", 9));
     number.quantity = QuantityHints("9.5");
     check("yuan", "元");
@@ -83,6 +84,13 @@ TEST_CASE("query_resolvesCountersUsingExistingNeighbors") {
     check("旅行箱里有3", "jian", "衣服", "件");
     check("3", "jian", "办公室", "间");
     check("21", "shi", "纪", "世");
+    check("明天上午 9", "shi", "", "时");
+    check("地址 302", "shi", "", "室");
+    check("办公楼： 201", "shi", "。", "室");
+    check("三单元1201", "shi", "", "室");
+    check("二棟 803", "shi", "", "室");
+    check("房号: 510", "shi", "", "室");
+    check("房号: 510", "shi", "什么", "是");
     check("花园面积80", "ping", "方米", "平");
     check("9", "dao", "15", "到");
     check("9", "dao", "菜", "道");

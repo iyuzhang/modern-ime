@@ -12,7 +12,9 @@ namespace modernime {
 namespace {
 
 bool digit(char c);
+std::string_view labelBefore(std::string_view prefix);
 bool identifiesItem(std::string_view prefix);
+bool identifiesRoom(std::string_view prefix);
 std::string_view collocation(std::string_view before, std::string_view after);
 bool startsWithAny(std::string_view text, std::initializer_list<std::string_view> words);
 
@@ -22,6 +24,7 @@ QuantityHints::QuantityHints(std::string_view before, std::string_view after) {
     if (before.empty() || !digit(before.back())) return;
     // Bound the scan even for clients that report an entire document.
     if (before.size() > 64) before.remove_prefix(before.size() - 64);
+    const auto original = before;
     const auto end = before.size();
     bool decimal = false;
     while (!before.empty()) {
@@ -34,17 +37,23 @@ QuantityHints::QuantityHints(std::string_view before, std::string_view after) {
             } else if (!betweenDigits || trailing != ',') {
                 if (std::isalnum(static_cast<unsigned char>(trailing)) ||
                     std::string_view("_@#./").find(trailing) != std::string_view::npos ||
-                    (betweenDigits && trailing == ':') || identifiesItem(before)) return;
+                    (betweenDigits && trailing == ':')) return;
                 break;
             }
         }
         before.remove_suffix(1);
     }
     const auto length = end - before.size();
-    if (length >= 4 && before.ends_with("用户")) return;
+    const auto label = labelBefore(before);
+    if (identifiesItem(label)) return;
+    if (length >= 4 && (label.ends_with("用户") || label.ends_with("用戶"))) return;
     kind_ = decimal ? Kind::Decimal : before.ends_with("第") ? Kind::Ordinal
                     : length > 2 ? Kind::LargeInteger : Kind::Integer;
-    preferred_ = collocation(before, after);
+    preferred_ = collocation(label, after);
+    if (preferred_.empty() && kind_ == Kind::LargeInteger && length <= 5 &&
+        std::ranges::all_of(original.substr(before.size()), digit) && identifiesRoom(label)) {
+        preferred_ = "室";
+    }
 }
 
 std::string_view QuantityHints::unitSymbol(std::string_view keys) const {
@@ -119,6 +128,7 @@ std::string_view QuantityHints::usualCounter(std::string_view reading) const {
 
 bool QuantityHints::isUnit(std::string_view word, std::string_view reading) const {
     // Limit polyphones to their readings as counters or units.
+    if (word == "时") return kind_ == Kind::Integer;
     if (word == "行") return reading == "hang";
     if (word == "折") return reading == "zhe" && kind_ != Kind::LargeInteger;
     if (word == "角") return reading == "jiao";
@@ -139,7 +149,7 @@ bool QuantityHints::isUnit(std::string_view word, std::string_view reading) cons
     if (units.contains(word)) return true;
     if (kind_ != Kind::Decimal) {
         static const std::unordered_set<std::string_view> calendar{
-            "号", "日", "点", "时", "点半", "点钟", "点整", "点一刻", "点三刻",
+            "号", "日", "点", "点半", "点钟", "点整", "点一刻", "点三刻",
             "点零", "点一", "点二", "点三", "点四", "点五", "点六", "点七", "点八", "点九",
         };
         if (calendar.contains(word)) return true;
@@ -160,10 +170,21 @@ namespace {
 
 bool digit(char c) { return c >= '0' && c <= '9'; }
 
-bool identifiesItem(std::string_view prefix) {
+std::string_view labelBefore(std::string_view prefix) {
     while (prefix.ends_with(' ') || prefix.ends_with(':') || prefix.ends_with("：")) {
         prefix.remove_suffix(prefix.ends_with("：") ? std::string_view("：").size() : 1);
     }
+    return prefix;
+}
+
+bool identifiesRoom(std::string_view prefix) {
+    static constexpr std::string_view locations[]{
+        "地址", "房号", "房號", "房间", "房間", "单元", "單元", "大厦", "大廈", "栋", "棟", "幢", "楼", "樓",
+    };
+    return std::ranges::any_of(locations, [prefix](std::string_view location) { return prefix.ends_with(location); });
+}
+
+bool identifiesItem(std::string_view prefix) {
     // Treat a number naming a specific item as part of the label.
     static constexpr std::string_view labels[]{
         "版本", "版本号", "型号", "编号", "序号", "订单号", "工号", "学号", "邮编", "账号", "帐号",
