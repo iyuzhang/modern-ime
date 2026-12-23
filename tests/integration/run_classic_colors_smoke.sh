@@ -114,9 +114,10 @@ keys Tab space
 expect_colors modern-ime-midnight modern-ime-midnight True
 [[ $(stat -c %a "$history_file") == 600 ]]
 
+open_action Tab Tab
+expect_colors modern-ime-midnight modern-ime-midnight True
 gdbus call --session --dest org.modernime.Service1 --object-path /org/modernime/Service1 \
-    --method org.modernime.Service1.UpdateConfig '{"protocol_version":1,"theme":"aurora"}' | grep -Fxq '(true,)'
-sleep 0.25
+    --method org.modernime.Service1.GetConfig | grep -Fq '"theme":"midnight"'
 open_action Tab
 keys Tab space
 expect_colors modern-ime-aurora modern-ime-aurora True
@@ -131,20 +132,20 @@ expect_colors default default-dark True
 
 open_action
 keys Tab space
-expect_colors modern-ime-aurora modern-ime-aurora True
+expect_colors modern-ime-midnight modern-ime-midnight True
 open_action
 gdbus call --session --dest org.fcitx.Fcitx5 --object-path /controller \
     --method org.fcitx.Fcitx.Controller1.SetConfig fcitx://config/addon/classicui \
     "<{'Theme': <'default-dark'>, 'UseDarkTheme': <'False'>}>" >/dev/null
 keys Tab space
-expect_colors default-dark modern-ime-aurora False
+expect_colors default-dark modern-ime-midnight False
 
 open_action
 keys Tab space
-expect_colors modern-ime-aurora modern-ime-aurora False
+expect_colors modern-ime-midnight modern-ime-midnight False
 open_action
 keys Tab space
-expect_colors default-dark modern-ime-aurora False
+expect_colors default-dark modern-ime-midnight False
 [[ ! -e $history_file ]]
 if grep -q 'qrc:/qml/' "$root/settings.log"; then exit 1; fi
 printf 'Verified Classic UI consent, undo across restarts, dark mode and concurrent edits.\n'

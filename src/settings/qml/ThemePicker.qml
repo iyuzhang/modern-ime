@@ -6,6 +6,7 @@ import "CandidateThemes.js" as CandidateThemes
 GridLayout {
     id: picker
     required property string selectedTheme
+    required property bool nativePanel
     signal select(string theme)
     Layout.fillWidth: true
     columns: width < 546 ? 2 : (width < 735 ? 3 : 4)
@@ -19,6 +20,8 @@ GridLayout {
             id: button
             readonly property var themeData: modelData
             readonly property bool selected: picker.selectedTheme === themeData.id
+            readonly property bool applied: picker.nativePanel && classicColors.appliedId === themeData.id
+            readonly property string selectionLabel: applied ? qsTr("已应用") : (picker.nativePanel ? qsTr("预览") : qsTr("✓ 已选"))
             Layout.fillWidth: true
             Layout.preferredWidth: 1
             implicitHeight: 80
@@ -28,6 +31,7 @@ GridLayout {
             Accessible.role: Accessible.RadioButton
             Accessible.checked: selected
             Accessible.description: qsTranslate("CandidateThemes", themeData.subtitle)
+                                    + (selected || applied ? " · " + selectionLabel : "")
             DarkToolTip {
                 visible: button.hovered
                 text: button.Accessible.description
@@ -58,10 +62,10 @@ GridLayout {
                         elide: Text.ElideRight
                     }
                     Text {
-                        visible: button.selected
-                        text: qsTr("✓ 已选")
+                        visible: button.selected || button.applied
+                        text: button.selectionLabel
                         font.pixelSize: 12
-                        color: "#aaceff"
+                        color: button.applied ? "#61d7ad" : "#aaceff"
                     }
                 }
 
@@ -82,6 +86,7 @@ GridLayout {
                         spacing: 6
                         Rectangle {
                             radius: 5
+                            visible: !picker.nativePanel
                             width: 18
                             height: 18
                             anchors.verticalCenter: parent.verticalCenter
@@ -101,21 +106,29 @@ GridLayout {
                         Rectangle {
                             radius: 5
                             color: button.themeData.selTop
+                            border.color: picker.nativePanel ? button.themeData.accent : "transparent"
                             width: miniWord.implicitWidth + 12
                             height: 23
                             Text {
                                 id: miniWord
                                 anchors.centerIn: parent
-                                text: "1 你好"
+                                text: picker.nativePanel ? "1. 可以" : "1 你好"
                                 color: button.themeData.selected
                                 font.pixelSize: 12
                                 font.weight: Font.DemiBold
                             }
                         }
+                        Text {
+                            visible: picker.nativePanel
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "2. 刻意"
+                            font.pixelSize: 12
+                            color: button.themeData.candidate
+                        }
                     }
 
                     Text {
-                        visible: button.themeData.motif && !button.themeData.mascot
+                        visible: !picker.nativePanel && !!button.themeData.motif && !button.themeData.mascot
                         anchors.right: parent.right
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter

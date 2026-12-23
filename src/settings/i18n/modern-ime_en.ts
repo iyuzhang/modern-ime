@@ -55,10 +55,6 @@
         <source>背景不透明度</source>
         <translation>Opacity</translation>
     </message>
-    <message>
-        <source>X11 预览 · %1</source>
-        <translation>X11 preview · %1</translation>
-    </message>
 </context>
 <context>
     <name>CandidateLabels</name>
@@ -362,6 +358,21 @@
     <message>
         <source>动态角色·甜心</source>
         <translation>Animated character in berry pink</translation>
+    </message>
+</context>
+<context>
+    <name>ClassicPreview</name>
+    <message>
+        <source>经典界面预览 · %1</source>
+        <translation>Classic UI preview · %1</translation>
+    </message>
+    <message>
+        <source>实际字体和间距取决于 Fcitx 和应用。</source>
+        <translation>Font and spacing depend on Fcitx and the app.</translation>
+    </message>
+    <message>
+        <source>智能</source>
+        <translation>Smart</translation>
     </message>
 </context>
 <context>
@@ -1575,12 +1586,16 @@
         <translation>Create a separate static theme for Fcitx 5 Classic UI.</translation>
     </message>
     <message>
-        <source>预览 Fcitx 经典界面的配色。应用后才会更改原生面板。</source>
-        <translation>Preview Classic UI colors here. Select Apply to Fcitx to change the native panel.</translation>
-    </message>
-    <message>
         <source>当前面板无法直接切换配色。可为 Fcitx 5 经典界面导出主题。</source>
         <translation>The current panel cannot switch colors here. You can export a theme for Fcitx 5 Classic UI.</translation>
+    </message>
+    <message>
+        <source>试打</source>
+        <translation>Try typing</translation>
+    </message>
+    <message>
+        <source>选中主题查看效果，应用后才会更改 Fcitx 配色。</source>
+        <translation>Choose a theme to preview it. Apply to change Fcitx colors.</translation>
     </message>
 </context>
 <context>
@@ -2127,6 +2142,14 @@
     <message>
         <source>✓ 已选</source>
         <translation>✓ Selected</translation>
+    </message>
+    <message>
+        <source>已应用</source>
+        <translation>Applied</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>Preview</translation>
     </message>
 </context>
 <context>
@@ -2833,10 +2856,6 @@
     <message>
         <source>已将 Modern IME 加入当前输入法组。</source>
         <translation>Modern IME added to the current input method group.</translation>
-    </message>
-    <message>
-        <source>已保存 X11 主题。当前原生面板的配色未更改。</source>
-        <translation>X11 theme saved. The native panel still uses its current colors.</translation>
     </message>
     <message>
         <source>未设置</source>

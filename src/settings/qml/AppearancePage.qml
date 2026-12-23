@@ -6,14 +6,24 @@ Item {
     id: page
     required property var config
     required property bool nativePanel
+    required property bool canPractice
     signal saveField(string field, var value)
     signal openDisplaySettings()
+    signal practiceRequested()
 
-    readonly property var activeTheme: CandidateThemes.paletteFor(config.theme || "midnight")
+    property string pendingTheme: ""
+    readonly property string displayTheme: config.theme || "midnight"
+    readonly property string selectedTheme: nativePanel ? (pendingTheme || classicColors.appliedId || displayTheme) : displayTheme
+    readonly property var activeTheme: CandidateThemes.paletteFor(selectedTheme)
     readonly property string themeLabel: qsTranslate("CandidateThemes", activeTheme.name)
     readonly property bool pinPreview: height >= 520
     property int panel: 0
     onPanelChanged: options.contentItem.contentY = 0
+    onVisibleChanged: if (!visible) pendingTheme = ""
+    onNativePanelChanged: {
+        pendingTheme = ""
+        panel = 0
+    }
 
     // Keep keyboard traversal in visual order when the preview moves out of the scroll area.
     Item {
@@ -41,9 +51,12 @@ Item {
                 Accessible.name: text
             }
             SegmentedControl {
-                model: [qsTr("候选窗主题"), qsTr("布局与动效")]
-                currentIndex: page.panel
-                onActivated: function(index) { page.panel = index }
+                model: page.nativePanel ? [qsTr("横向候选"), qsTr("纵向候选")] : [qsTr("候选窗主题"), qsTr("布局与动效")]
+                currentIndex: page.nativePanel ? (page.config.layout === "vertical" ? 1 : 0) : page.panel
+                onActivated: function(index) {
+                    if (page.nativePanel) page.saveField("layout", index === 1 ? "vertical" : "horizontal")
+                    else page.panel = index
+                }
             }
         }
 
@@ -51,13 +64,24 @@ Item {
             width: header.width
             available: page.visible && page.nativePanel
             themeData: page.activeTheme
+            canPractice: page.canPractice
             onOpenDisplaySettings: page.openDisplaySettings()
+            onPracticeRequested: page.practiceRequested()
+        }
+
+        ClassicPreview {
+            width: header.width
+            visible: page.nativePanel
+            config: page.config
+            themeData: page.activeTheme
+            heightLimit: page.pinPreview ? Math.floor(page.height * 0.36) : 300
         }
 
         CandidatePreview {
             width: header.width
+            visible: !page.nativePanel
             config: page.config
-            themeName: page.nativePanel ? qsTr("X11 预览 · %1").arg(page.themeLabel) : page.themeLabel
+            themeName: page.themeLabel
             heightLimit: page.pinPreview ? Math.floor(page.height * 0.42) : 300
         }
     }
@@ -77,7 +101,11 @@ Item {
         ThemePicker {
             visible: page.panel === 0
             selectedTheme: page.activeTheme.id
-            onSelect: function(themeId) { page.saveField("theme", themeId) }
+            nativePanel: page.nativePanel
+            onSelect: function(themeId) {
+                if (page.nativePanel) page.pendingTheme = themeId
+                else page.saveField("theme", themeId)
+            }
         }
 
         SectionCard {

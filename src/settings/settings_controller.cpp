@@ -143,11 +143,9 @@ void SettingsController::saveConfig(const QVariantMap &updates) {
     auto next = config_;
     next.insert(updates);
     const auto version = next.value(QStringLiteral("version")).toULongLong();
-    const bool nativeTheme = (updates.contains(QStringLiteral("theme")) || preview_.contains(QStringLiteral("theme"))) &&
-                             (wayland() || next.value(QStringLiteral("candidate_ui_mode")) == QStringLiteral("native"));
     const auto payload = QJsonDocument::fromVariant(next).toJson(QJsonDocument::Compact);
-    submit(QStringLiteral("UpdateConfig"), {QString::fromUtf8(payload)}, [this, nativeTheme, version](const QVariant &reply) {
-        finishConfigSave(reply, version, nativeTheme);
+    submit(QStringLiteral("UpdateConfig"), {QString::fromUtf8(payload)}, [this, version](const QVariant &reply) {
+        finishConfigSave(reply, version);
     });
 }
 
@@ -170,7 +168,7 @@ void SettingsController::copyDiagnostics() {
     emit notification(tr("已复制诊断摘要，不含路径、设备名或输入内容。"));
 }
 
-void SettingsController::finishConfigSave(const QVariant &reply, quint64 version, bool nativeTheme) {
+void SettingsController::finishConfigSave(const QVariant &reply, quint64 version) {
     bool ok = reply.toBool();
     if (adjusting()) {
         if (ok && !queued_.isEmpty()) {
@@ -195,7 +193,7 @@ void SettingsController::finishConfigSave(const QVariant &reply, quint64 version
         emit notification(tr("部分设置未能保存，正在刷新。请检查快捷键冲突和文件写入权限。"), true);
         return;
     }
-    emit notification(nativeTheme ? tr("已保存 X11 主题。当前原生面板的配色未更改。") : tr("设置已保存"));
+    emit notification(tr("设置已保存"));
 }
 
 void SettingsController::watchServices() {

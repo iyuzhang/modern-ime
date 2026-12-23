@@ -6,7 +6,9 @@ GridLayout {
     id: options
     required property var themeData
     required property bool available
+    required property bool canPractice
     signal openDisplaySettings()
+    signal practiceRequested()
 
     visible: available
     columns: width < buttons.implicitWidth + 235 ? 1 : 2
@@ -87,7 +89,7 @@ GridLayout {
         Layout.fillWidth: true
         text: {
             if (options.applied) return qsTr("Fcitx 经典界面正在使用「%1」。").arg(options.label)
-            if (classicColors.available) return qsTr("预览 Fcitx 经典界面的配色。应用后才会更改原生面板。")
+            if (classicColors.available) return qsTr("选中主题查看效果，应用后才会更改 Fcitx 配色。")
             if (!options.running) return qsTr("启动 Fcitx 5 后可应用配色。现在也可以仅导出。")
             return qsTr("当前面板无法直接切换配色。可为 Fcitx 5 经典界面导出主题。")
         }
@@ -125,11 +127,14 @@ GridLayout {
         }
         DarkButton {
             visible: classicColors.available
-            text: options.applied ? qsTr("已应用") : qsTr("应用到 Fcitx…")
+            text: options.applied ? (options.canPractice ? qsTr("试打") : qsTr("已应用")) : qsTr("应用到 Fcitx…")
             variant: "primary"
             implicitHeight: 32
-            enabled: !options.applied && !classicColors.busy
-            onClicked: options.confirmChange(false)
+            enabled: (!options.applied || options.canPractice) && !classicColors.busy
+            onClicked: {
+                if (options.applied) options.practiceRequested()
+                else options.confirmChange(false)
+            }
         }
     }
 }

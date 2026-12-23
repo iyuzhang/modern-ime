@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
+import "CandidateThemes.js" as CandidateThemes
 
 SectionCard {
     id: preview
@@ -35,10 +36,11 @@ SectionCard {
         heightLimit: preview.heightLimit
         spelling: preview.mixedSample ? "git" : (config.show_segmented_preedit === false ? "keyi" : "ke yi")
         candidates: {
-            const words = preview.mixedSample ? ["git", "github", "gitlab", "gitignore"]
-                                             : ["可以", "刻意", "可疑", "可依", "科仪", "可意", "可议"]
+            const count = preview.config.candidate_count || 7
+            const words = preview.mixedSample ? ["git", "github", "gitlab", "gitignore"].slice(0, count)
+                                              : CandidateThemes.previewWords(count)
             const hints = preview.mixedSample ? ["开发词", "英文", "英文", "英文"] : []
-            return words.slice(0, preview.config.candidate_count || 7).map(function(word, index) {
+            return words.map(function(word, index) {
                 return {number: String(index + 1), text: word, annotation: hints[index] || "", emoji: false}
             })
         }

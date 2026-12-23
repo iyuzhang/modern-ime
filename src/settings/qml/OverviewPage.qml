@@ -53,6 +53,10 @@ PageScroll {
 
     onForegroundChanged: if (!foreground) tryAfterAdding = false
 
+    function tryTyping() {
+        if (foreground && added) practice.begin()
+    }
+
     function tryDictation() {
         if (foreground && added && dictationHint) practice.beginDictation()
     }

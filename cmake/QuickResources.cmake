@@ -9,6 +9,7 @@ set(settings_qml
     src/settings/qml/AppearancePage.qml
     src/settings/qml/CandidatePreview.qml
     src/settings/qml/CandidateStage.qml
+    src/settings/qml/ClassicPreview.qml
     src/settings/qml/ConfirmationDialog.qml
     src/settings/qml/DarkButton.qml
     src/settings/qml/DarkCheckBox.qml

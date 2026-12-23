@@ -184,6 +184,11 @@ Rectangle {
                 AppearancePage {
                     id: appearance
                     nativePanel: overview.nativePanel
+                    canPractice: overview.added
+                    onPracticeRequested: {
+                        root.navigate(0)
+                        Qt.callLater(overview.tryTyping)
+                    }
                     enabled: root.canAdjust
                     config: settings.previewConfig
                     onOpenDisplaySettings: {

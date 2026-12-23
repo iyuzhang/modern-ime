@@ -115,6 +115,10 @@ var themes = [
     }
 ]
 
+function previewWords(count) {
+    return ["可以", "刻意", "可疑", "可依", "科仪", "可意", "可议", "克意", "可一"].slice(0, count || 7)
+}
+
 function paletteFor(id) {
     return themes.find(function(item) { return item.id === id }) || themes[0]
 }

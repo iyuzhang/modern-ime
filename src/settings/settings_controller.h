@@ -130,7 +130,7 @@ private:
         bool failed() const;
     };
 
-    void finishConfigSave(const QVariant &reply, quint64 version, bool nativeTheme);
+    void finishConfigSave(const QVariant &reply, quint64 version);
     void watchServices();
     void queryInputMethod(bool switchToModernIme, bool allowRetry = true);
     void disconnectService();
