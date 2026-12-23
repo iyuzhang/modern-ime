@@ -1831,6 +1831,10 @@
         <source>关闭窗口会中断当前安装。稍后可以重新下载或导入。</source>
         <translation>Closing this window will interrupt the installation. You can download or import again later.</translation>
     </message>
+    <message>
+        <source>正在保存，完成后将自动关闭。</source>
+        <translation>Saving changes. This window will close when they’re saved.</translation>
+    </message>
 </context>
 <context>
     <name>SourceProtectionDialog</name>
@@ -2269,8 +2273,8 @@
         <translation>Settings saved</translation>
     </message>
     <message>
-        <source>未保存，已请求刷新。请核对最新设置、快捷键冲突和写入权限。</source>
-        <translation>Changes were not saved. Refreshing settings. Check for shortcut conflicts and file permissions.</translation>
+        <source>部分设置未能保存，正在刷新。请检查快捷键冲突和文件写入权限。</source>
+        <translation>Some changes could not be saved. Refreshing settings. Check for shortcut conflicts and file permissions.</translation>
     </message>
     <message>
         <source>已复制诊断摘要，不含路径、设备名或输入内容。</source>

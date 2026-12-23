@@ -18,6 +18,7 @@ pids=()
 cleanup() {
     local rc=$?
     if (( rc )); then cat "$root"/*.log >&2; fi
+    if [[ -n ${service_pid:-} ]]; then kill -CONT "$service_pid" 2>/dev/null || true; fi
     for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
     wait || true
     rm -rf "$root"
@@ -78,8 +79,9 @@ sed -e 's/^DefaultIM=.*/DefaultIM=keyboard-us/' -e '/Groups\/0\/Items\/1/,/^$/d'
 ln -s "$5" "$root/bin/modern-ime-candidate-ui"
 
 "$4" > "$root/service.log" 2>&1 &
-pids+=("$!")
-require_owner org.modernime.Service1 "$!"
+service_pid=$!
+pids+=("$service_pid")
+require_owner org.modernime.Service1 "$service_pid"
 fcitx5 -D --disable=all --enable=modernime,dbus,dbusfrontend,xim,keyboard > "$root/fcitx.log" 2>&1 &
 pids+=("$!")
 require_owner org.fcitx.Fcitx5 "$!"
@@ -160,6 +162,17 @@ keys Tab End Up space Escape space Tab space
 wait_for '"entries":[]' service ListLexemes rowb
 [[ $(service ListLexemes rowa) == *'"output":"samplea"'* ]]
 [[ $(service ListLexemes rowc) == *'"output":"samplec"'* ]]
+
+# Hold the first write until the editor has received a burst of keys and a change to a second control.
+keys alt+2 Tab Tab Tab Tab
+kill -STOP "$service_pid"
+keys Down Down Down Down Up Tab Tab space
+kill -CONT "$service_pid"
+wait_for '"candidate_count":4' service GetConfig
+wait_for '"shift_tap_toggle":false' service GetConfig
+keys alt+2 Tab Tab Tab Tab Up Up Up Tab Tab space
+wait_for '"candidate_count":7' service GetConfig
+wait_for '"shift_tap_toggle":true' service GetConfig
 
 config="$XDG_CONFIG_HOME/modern-ime/config.json"
 mv "$config" "$config.saved"

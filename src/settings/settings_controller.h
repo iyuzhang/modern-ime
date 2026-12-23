@@ -13,6 +13,8 @@ namespace modernime {
 class SettingsController final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap config READ config NOTIFY configChanged)
+    Q_PROPERTY(QVariantMap previewConfig READ previewConfig NOTIFY configChanged)
+    Q_PROPERTY(bool adjusting READ adjusting NOTIFY savingChanged)
     Q_PROPERTY(QVariantMap diagnostics READ diagnostics NOTIFY statusChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
     Q_PROPERTY(bool wayland READ wayland CONSTANT)
@@ -39,6 +41,8 @@ public:
     explicit SettingsController(const QString &installerDirectory, QObject *parent = nullptr);
     ~SettingsController() override;
     QVariantMap config() const;
+    QVariantMap previewConfig() const;
+    bool adjusting() const;
     QVariantMap diagnostics() const;
     bool connected() const;
     bool wayland() const;
@@ -66,6 +70,7 @@ public slots:
     void refresh();
     void refreshVoice();
     void saveConfig(const QVariantMap &updates);
+    void adjustConfig(const QVariantMap &updates);
     bool protectInputSources();
     bool startFcitx();
     void openDesktopSetup();
@@ -124,6 +129,7 @@ private:
         bool failed() const;
     };
 
+    void finishConfigSave(const QVariant &reply, quint64 version, bool nativeTheme);
     void watchServices();
     void queryInputMethod(bool switchToModernIme, bool allowRetry = true);
     void disconnectService();
@@ -143,6 +149,8 @@ private:
 
     const QString installer_directory_;
     QVariantMap config_;
+    QVariantMap preview_;
+    QVariantMap queued_;
     QVariantMap diagnostics_;
     bool refreshing_ = false;
     bool saving_ = false;

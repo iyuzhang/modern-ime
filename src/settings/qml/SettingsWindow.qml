@@ -10,8 +10,10 @@ Rectangle {
 
     property int page: 0
     property bool closingConfirmed: false
+    property bool closeAfterSave: false
     readonly property bool small: width < 860
     readonly property bool canEdit: settings.connected && !settings.saving
+    readonly property bool canAdjust: canEdit || settings.adjusting
 
     function navigate(index, keyboard = true) {
         if (!settings.connected && index !== 0 && index !== 6) index = 0
@@ -19,16 +21,17 @@ Rectangle {
         nav.focusCurrent(keyboard)
     }
 
-    function saveField(field, value) {
+    function saveField(field, value, preview = false) {
         const patch = {}
         patch[field] = value
-        settings.saveConfig(patch)
+        if (preview) settings.adjustConfig(patch)
+        else settings.saveConfig(patch)
     }
 
     function saveFuzzyFlag(name, checked) {
-        const fuzzy = Object.assign({}, settings.config.fuzzy_pinyin || {})
+        const fuzzy = Object.assign({}, settings.previewConfig.fuzzy_pinyin || {})
         fuzzy[name] = checked
-        settings.saveConfig({fuzzy_pinyin: fuzzy})
+        settings.adjustConfig({fuzzy_pinyin: fuzzy})
     }
 
     function notify(message, error) {
@@ -58,7 +61,15 @@ Rectangle {
     Connections {
         target: settings
         function onStatusChanged() {
-            if (!settings.connected && root.page !== 6) root.page = 0
+            if (!settings.connected) {
+                root.closeAfterSave = false
+                if (root.page !== 6) root.page = 0
+            }
+        }
+        function onConfigSaved(success) {
+            if (!root.closeAfterSave) return
+            root.closeAfterSave = false
+            if (success) Qt.callLater(function() { root.Window.window.close() })
         }
         function onVoiceModelInstallChanged() {
             if (root.page === 3 && settings.voiceModelInstallRunning) toastTimer.stop()
@@ -80,6 +91,12 @@ Rectangle {
     Connections {
         target: root.Window.window
         function onClosing(event) {
+            if (settings.adjusting) {
+                event.accepted = false
+                root.closeAfterSave = true
+                root.notify(qsTr("正在保存，完成后将自动关闭。"), false)
+                return
+            }
             if (root.closingConfirmed || (!settings.voiceModelInstallRunning && !settings.dictInstallRunning)) return
             event.accepted = false
             if (closePrompt.visible) return
@@ -125,9 +142,9 @@ Rectangle {
 
                 InputPage {
                     id: inputPage
-                    enabled: root.canEdit
-                    config: settings.config
-                    onSaveField: function(field, value) { root.saveField(field, value) }
+                    enabled: root.canAdjust
+                    config: settings.previewConfig
+                    onSaveField: function(field, value) { root.saveField(field, value, true) }
                     onSaveFuzzy: function(flagName, checked) { root.saveFuzzyFlag(flagName, checked) }
                 }
 
@@ -142,13 +159,13 @@ Rectangle {
                 AppearancePage {
                     id: appearance
                     nativePanel: overview.nativePanel
-                    enabled: root.canEdit
-                    config: settings.config
+                    enabled: root.canAdjust
+                    config: settings.previewConfig
                     onOpenDisplaySettings: {
                         root.navigate(1)
                         Qt.callLater(inputPage.focusDisplayMode)
                     }
-                    onSaveField: function(field, value) { root.saveField(field, value) }
+                    onSaveField: function(field, value) { root.saveField(field, value, true) }
                 }
 
                 HotkeysPage {

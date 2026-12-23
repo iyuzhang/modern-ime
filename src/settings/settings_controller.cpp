@@ -15,6 +15,8 @@
 #include <QJsonObject>
 #include <QTimer>
 
+#include <utility>
+
 namespace modernime {
 namespace {
 
@@ -50,6 +52,14 @@ SettingsController::~SettingsController() {
 }
 
 QVariantMap SettingsController::config() const { return config_; }
+
+QVariantMap SettingsController::previewConfig() const {
+    auto preview = config_;
+    preview.insert(preview_);
+    return preview;
+}
+
+bool SettingsController::adjusting() const { return !preview_.isEmpty(); }
 QVariantMap SettingsController::diagnostics() const { return diagnostics_; }
 bool SettingsController::connected() const { return !config_.isEmpty() && !diagnostics_.isEmpty(); }
 bool SettingsController::wayland() const {
@@ -64,7 +74,7 @@ void SettingsController::retranslate() {
 }
 
 bool SettingsController::refreshing() const { return refreshing_; }
-bool SettingsController::saving() const { return saving_; }
+bool SettingsController::saving() const { return saving_ || adjusting(); }
 QVariantList SettingsController::microphones() const { return microphones_; }
 
 void SettingsController::refresh() {
@@ -99,23 +109,25 @@ QString SettingsController::formatHotkey(const QString &key) const {
     return key.isEmpty() ? tr("未设置") : QString::fromStdString(hotkeyLabel(key.toStdString(), " + "));
 }
 
+void SettingsController::adjustConfig(const QVariantMap &updates) {
+    if (!connected() || updates.isEmpty() || (saving_ && !adjusting())) return;
+    // Preview input and appearance edits immediately. Keep one request in flight and one patch behind it.
+    const bool queued = adjusting();
+    preview_.insert(updates);
+    if (queued) queued_.insert(updates);
+    else saveConfig(updates);
+    emit configChanged();
+}
+
 void SettingsController::saveConfig(const QVariantMap &updates) {
     auto next = config_;
     next.insert(updates);
-    const bool nativeTheme = updates.contains(QStringLiteral("theme")) &&
+    const auto version = next.value(QStringLiteral("version")).toULongLong();
+    const bool nativeTheme = (updates.contains(QStringLiteral("theme")) || preview_.contains(QStringLiteral("theme"))) &&
                              (wayland() || next.value(QStringLiteral("candidate_ui_mode")) == QStringLiteral("native"));
     const auto payload = QJsonDocument::fromVariant(next).toJson(QJsonDocument::Compact);
-    submit(QStringLiteral("UpdateConfig"), {QString::fromUtf8(payload)}, [this, nativeTheme](const QVariant &reply) {
-        const bool ok = reply.toBool();
-        if (!ok) emit configChanged();
-        if (reply.isValid() && (!ok || !diagnostics_.value(QStringLiteral("config_healthy"), true).toBool())) refresh();
-        emit configSaved(ok);
-        if (!reply.isValid()) return;
-        if (!ok) {
-            emit notification(tr("未保存，已请求刷新。请核对最新设置、快捷键冲突和写入权限。"), true);
-            return;
-        }
-        emit notification(nativeTheme ? tr("已保存 X11 主题。当前原生面板的配色未更改。") : tr("设置已保存"));
+    submit(QStringLiteral("UpdateConfig"), {QString::fromUtf8(payload)}, [this, nativeTheme, version](const QVariant &reply) {
+        finishConfigSave(reply, version, nativeTheme);
     });
 }
 
@@ -136,6 +148,34 @@ void SettingsController::copyDiagnostics() {
     }
     QGuiApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(report).toJson()));
     emit notification(tr("已复制诊断摘要，不含路径、设备名或输入内容。"));
+}
+
+void SettingsController::finishConfigSave(const QVariant &reply, quint64 version, bool nativeTheme) {
+    bool ok = reply.toBool();
+    if (adjusting()) {
+        if (ok && !queued_.isEmpty()) {
+            // Only extend the version just confirmed by ConfigChanged. Another writer may have intervened.
+            if (config_.value(QStringLiteral("version")).toULongLong() == version + 1) {
+                saveConfig(std::exchange(queued_, {}));
+                return;
+            }
+            ok = false;
+        }
+        preview_.clear();
+        queued_.clear();
+        emit savingChanged();
+        emit configChanged();
+    } else if (!ok) {
+        emit configChanged();
+    }
+    if (reply.isValid() && (!ok || !diagnostics_.value(QStringLiteral("config_healthy"), true).toBool())) refresh();
+    emit configSaved(ok);
+    if (!reply.isValid()) return;
+    if (!ok) {
+        emit notification(tr("部分设置未能保存，正在刷新。请检查快捷键冲突和文件写入权限。"), true);
+        return;
+    }
+    emit notification(nativeTheme ? tr("已保存 X11 主题。当前原生面板的配色未更改。") : tr("设置已保存"));
 }
 
 void SettingsController::watchServices() {
@@ -164,6 +204,8 @@ void SettingsController::disconnectService() {
     checking_input_method_ = false;
     refreshing_ = false;
     config_.clear();
+    preview_.clear();
+    queued_.clear();
     diagnostics_.clear();
     lexemes_.clear();
     microphones_.clear();
@@ -234,7 +276,7 @@ void SettingsController::submit(const QString &method, const QVariantList &args,
     emit savingChanged();
     request(method, args, [this, done = std::move(done)](const QVariant &reply) {
         saving_ = false;
-        emit savingChanged();
+        if (!adjusting()) emit savingChanged();
         if (!reply.isValid()) {
             emit notification(tr("服务没有响应，请刷新后核对修改是否生效。"), true);
             refresh();
