@@ -120,6 +120,7 @@ private:
     void checkDelayedCommit();
     void checkDelayedNumber();
     void checkDelayedSeparators();
+    void checkConsecutiveCommits();
     void checkInlineCommitEcho();
     void checkResetBeforeEcho();
     void checkDigitReset();

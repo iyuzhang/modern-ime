@@ -146,6 +146,9 @@ await_editor() {
     sleep 0.02
   done
   printf 'Expected a committed length of %d after %s. Last title was %s.\n' "${#text}" "$text" "$title" >&2
+  xdotool key --window "$window_id" F12 || true
+  wait "$client_pid" || true
+  client_pid=
   cat "$smoke_root/client.log" >&2
   exit 20
 }

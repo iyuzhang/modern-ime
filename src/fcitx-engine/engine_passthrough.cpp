@@ -110,6 +110,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
             current->last_commit_was_ascii_word = false;
             current->last_commit_was_digit = true;
             current->clearChineseContext();
+            current->pending_text = {};
             context->commitString(" " + text);
             event.filterAndAccept();
             return;
@@ -137,6 +138,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
             beginLiteral(context, text, position ? position : caretPosition(context, kMaxLiteralScanBytes));
         }
     }
+    current->pending_text = {};
     // Some clients reset on every direct digit or space. Keep just the caret
     // for this edit, with no literal bytes, so that "3个" still accepts pinyin.
     if (pairEdit && !current->literal.length) current->literal.start = position;
@@ -169,9 +171,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         if (changesInsertionPoint(key)) current->clearChineseContext();
         else if (!token.length && key.check(FcitxKey_BackSpace)) forgetLastCharacter(*current);
     }
-    if (shortcutModifier || (!current->hasComposition() && !key.isLAZ() && !key.isUAZ())) {
-        current->unconfirmed_chinese_bytes = 0;
-    }
+    if (shortcutModifier) current->pending_text = {};
 
     applyClientUpdates(context, current, shortcutModifier);
     if (!current->hasComposition() &&

@@ -12,6 +12,7 @@
 #include <fcitx-utils/event.h>
 #include <fcitx-utils/trackableobject.h>
 
+#include <array>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -48,6 +49,17 @@ public:
         static EditFingerprint trailing(std::string_view text);
         void append(std::string_view text);
         bool matchesEnd(std::string_view text) const;
+    };
+    // Track a short burst of commits until the editor reports their exact text and caret.
+    struct PendingText {
+        PreeditOrigin origin{};
+        EditFingerprint before;
+        EditFingerprint after;
+        std::array<EditFingerprint, 8> edits{};
+        size_t count = 0;
+
+        void append(const fcitx::InputContext *context, std::string_view text);
+        bool acknowledge(const fcitx::InputContext *context);
     };
     struct SpacedDigit {
         size_t cursor;
@@ -105,7 +117,7 @@ public:
 
     std::string buffer;
     std::optional<PreeditOrigin> preedit_origin;
-    size_t unconfirmed_chinese_bytes = 0;
+    PendingText pending_text;
     EditFingerprint unconfirmed_number;
     bool unconfirmed_space = false;
     std::optional<SpacedDigit> spaced_digit;

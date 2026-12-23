@@ -50,21 +50,10 @@ std::optional<CompositionState::InlineCommit> pendingInlineCommit(
                                            std::move(preedit), ending};
 }
 
-bool matchesRecentWords(std::string_view inserted, const std::vector<std::string> &recent) {
-    if (inserted.starts_with(' ')) inserted.remove_prefix(1);
-    if (recent.empty() || !isAllHan(inserted)) return false;
-    for (auto word = recent.rbegin(); word != recent.rend(); ++word) {
-        if (!inserted.ends_with(*word)) return false;
-        inserted.remove_suffix(word->size());
-        if (inserted.empty()) return true;
-    }
-    return false;
-}
-
 std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const CompositionState &current,
                                             size_t scanLimit = kMaxContextScanBytes) {
     if (!current.hasComposition()) return caretPosition(context, scanLimit);
-    if (!hasCaret(context) || (!current.preedit_origin && !current.unconfirmed_chinese_bytes)) return std::nullopt;
+    if (!hasCaret(context) || (!current.preedit_origin && !current.pending_text.count)) return std::nullopt;
 
     // A client may report text for the first time after the first commit.
     // In that case require the entire reported text to match our output.
@@ -73,7 +62,7 @@ std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const 
     const std::string_view text = surrounding.text();
     if (text.size() < origin.document_bytes) return std::nullopt;
     const auto added = text.size() - origin.document_bytes;
-    if (!added && (current.unconfirmed_chinese_bytes || surrounding.cursor() != origin.cursor)) return std::nullopt;
+    if (!added && (current.pending_text.count || surrounding.cursor() != origin.cursor)) return std::nullopt;
     auto point = caretPosition(context, scanLimit, origin.cursor);
     if (!point || !added) return point;
     if (added > kMaxContextScanBytes || added > point->following_bytes) return std::nullopt;
@@ -87,8 +76,7 @@ std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const 
     // Require both the exact edit and the final caret before using a late acknowledgement.
     if (surrounding.cursor() != origin.cursor + length) return std::nullopt;
     const bool digits = added == current.unconfirmed_number.bytes && current.unconfirmed_number.matchesEnd(inserted);
-    if (!digits && (added != current.unconfirmed_chinese_bytes ||
-                    !matchesRecentWords(inserted, current.recent_chinese_words))) return std::nullopt;
+    if (!digits) return std::nullopt;
     point->cursor = surrounding.cursor();
     point->byte_offset += added;
     point->starts_line = false;
@@ -142,7 +130,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->unconfirmed_space = false;
     current->spaced_digit.reset();
     current->inline_commit.reset();
-    current->unconfirmed_chinese_bytes = 0;
+    current->pending_text = {};
     current->unconfirmed_number = {};
     current->pinyin_session.reset();
     current->buffer_cursor = 0;
@@ -463,9 +451,11 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     const bool endedDigit = !isChinese && !text.empty() && std::isdigit(static_cast<unsigned char>(text.back()));
     const bool trackChinese = suffix.empty() && !current->recent_chinese_words.empty();
     auto pending = trackChinese ? pendingInlineCommit(context, *current, text) : std::nullopt;
+    auto sent = current->pending_text;
+    if (trackChinese) sent.append(context, text);
     // Clear the client preedit before a GTK commit handler can move focus and submit it again.
     clear(context);
-    if (trackChinese) current->unconfirmed_chinese_bytes = text.size();
+    if (trackChinese) current->pending_text = sent;
     current->inline_commit = std::move(pending);
     current->unconfirmed_space = suffix == " ";
     current->last_commit_was_ascii_word = suffix.empty() && endedAsciiWord;
@@ -570,6 +560,7 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
 
     const auto pctx = buildPunctuationContext(context, current);
     if (const auto mapped = current->punctuation.map(ascii, pctx)) {
+        current->pending_text.append(context, *mapped);
         context->commitString(*mapped);
         current->last_commit_was_ascii_word = false;
         current->last_commit_was_digit = false;

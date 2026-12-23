@@ -19,6 +19,7 @@ namespace {
 using Interrupted = CompositionState::InterruptedLiteral;
 using Reply = Interrupted::Reply;
 
+constexpr size_t kMaxEndingBytes = 16;
 constexpr size_t kMaxTokenBytes = 16 * 1024;
 constexpr auto kContinuationTimeout = std::chrono::milliseconds(500);
 bool confirmsWordBeforeSpace(const fcitx::InputContext *context, const CompositionState &state) {
@@ -193,7 +194,6 @@ std::optional<Interrupted> splitAcknowledgement(const fcitx::InputContext *conte
 } // namespace
 
 CompositionState::EditFingerprint CompositionState::EditFingerprint::trailing(std::string_view text) {
-    constexpr size_t kMaxEndingBytes = 16;
     EditFingerprint ending;
     ending.append(text.substr(text.size() - std::min(text.size(), kMaxEndingBytes)));
     return ending;
@@ -208,6 +208,59 @@ bool CompositionState::EditFingerprint::matchesEnd(std::string_view text) const 
     if (!bytes || text.size() < bytes) return false;
     const auto suffix = text.substr(text.size() - bytes);
     return value == qHashRange(suffix.begin(), suffix.end());
+}
+
+void CompositionState::PendingText::append(const fcitx::InputContext *context, std::string_view text) {
+    if (text.empty() || text.size() > kMaxContextScanBytes || isPrivateInput(context)) {
+        count = 0;
+        return;
+    }
+    if (count == edits.size()) count = 0;
+    if (!count) {
+        // A client that first reports its text after a commit must match the whole field.
+        origin = {};
+        before = {};
+        after = {};
+        if (const auto point = caretPosition(context)) {
+            const std::string_view document = context->surroundingText().text();
+            origin = {point->cursor, document.size()};
+            before = EditFingerprint::trailing(document.substr(0, point->byte_offset));
+            after.append(document.substr(point->byte_offset, kMaxEndingBytes));
+        }
+    }
+    auto &edit = edits[count++];
+    edit = {};
+    edit.append(text);
+}
+
+bool CompositionState::PendingText::acknowledge(const fcitx::InputContext *context) {
+    if (!count || !hasCaret(context)) return false;
+    const auto &surrounding = context->surroundingText();
+    const std::string_view document = surrounding.text();
+    if (document.size() <= origin.document_bytes) return false;
+    const auto added = document.size() - origin.document_bytes;
+    if (added > kMaxContextScanBytes) return false;
+    const auto point = caretPosition(context, kMaxContextScanBytes, origin.cursor);
+    if (!point || added > point->following_bytes ||
+        (before.bytes && !before.matchesEnd(document.substr(0, point->byte_offset))) ||
+        (after.bytes && !after.matchesEnd(document.substr(point->byte_offset + added, after.bytes)))) return false;
+
+    // Match whole commits, whether the editor reports one or several at once.
+    auto pending = document.substr(point->byte_offset, added);
+    const auto length = fcitx::utf8::lengthValidated(pending);
+    if (length == fcitx::utf8::INVALID_LENGTH || origin.cursor + length != surrounding.cursor()) return false;
+    size_t consumed = 0;
+    while (!pending.empty()) {
+        if (consumed == count) return false;
+        const auto &edit = edits[consumed++];
+        if (edit.bytes > pending.size() || !edit.matchesEnd(pending.substr(0, edit.bytes))) return false;
+        pending.remove_prefix(edit.bytes);
+    }
+    std::move(edits.begin() + consumed, edits.begin() + count, edits.begin());
+    count -= consumed;
+    origin = {surrounding.cursor(), document.size()};
+    before = EditFingerprint::trailing(document.substr(0, point->byte_offset + added));
+    return true;
 }
 
 void CompositionState::LiteralToken::recordProgress(const fcitx::InputContext *context) {
@@ -236,6 +289,8 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
 
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
+    const bool acknowledged = current->pending_text.acknowledge(context);
+    if (acknowledged && current->hasComposition()) current->preedit_origin = current->pending_text.origin;
     if (!current->hasComposition()) {
         // An earlier Chinese commit can arrive before a space already passed to the client.
         current->unconfirmed_space = confirmsWordBeforeSpace(context, *current);
@@ -244,7 +299,12 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
         if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) current->clearChineseContext();
         if (auto &commit = current->inline_commit; !commit || !updateInlineCommit(context, *commit)) {
             commit.reset();
-            current->unconfirmed_chinese_bytes = 0;
+            if (!acknowledged) current->pending_text = {};
+        } else if (current->pending_text.count == 1) {
+            // Firefox may switch from whole-document to line-local offsets.
+            current->pending_text.origin = commit->origin;
+            if (!commit->origin.cursor) current->pending_text.before = {};
+            current->pending_text.after = {};
         }
     }
     confirmSpacedDigit(context, *current);

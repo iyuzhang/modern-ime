@@ -194,7 +194,7 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
     auto digit = sameField ? before->spaced_digit : std::nullopt;
     if (digit && (digit->interrupted || digit->acknowledged)) digit.reset();
     if (digit) digit->interrupted = true;
-    auto echo = sameField && before->unconfirmed_chinese_bytes && !before->hasInlineEcho()
+    auto echo = sameField && before->pending_text.count && !before->hasInlineEcho()
                     ? std::move(before->inline_commit) : std::nullopt;
     std::string rawCommit;
     const auto *change = dynamic_cast<const fcitx::InputContextSwitchInputMethodEvent *>(&event);

@@ -2,6 +2,68 @@
 
 namespace modernime::test {
 
+void FcitxContextClient::checkConsecutiveCommits() {
+    const auto start = [&] {
+        context("Reset");
+        context("SetSurroundingText", {"上。", 1u, 1u});
+        type("shao ");
+        expectSingleCommit("少");
+        type("(");
+        expectSingleCommit("（");
+    };
+    const auto finish = [&](const QString &text, uint cursor, uint anchor, const QString &expected) {
+        type("git");
+        context("SetSurroundingText", {text, cursor, anchor});
+        type("gui ");
+        expectSingleCommit(expected);
+    };
+
+    start();
+    type("nihao ");
+    expectSingleCommit("你好");
+    type("git");
+    context("SetSurroundingText", {"上少。", 2u, 2u});
+    context("SetSurroundingText", {"上少（。", 3u, 3u});
+    type("gui");
+    context("SetSurroundingText", {"上少（你好。", 5u, 5u});
+    type(" ");
+    expectSingleCommit(" gitgui ");
+
+    start();
+    type("nihao ");
+    expectSingleCommit("你好");
+    finish("上少（你好。", 5, 5, " gitgui ");
+    start();
+    context("SetSurroundingText", {"上少。", 2u, 2u});
+    type("nihao ");
+    expectSingleCommit("你好");
+    finish("上少（你好。", 5, 5, " gitgui ");
+    for (const auto &text : {"上少（你们。", "上少。你好。", "上多（你好。", "上少（你。",
+                             "上少（你好你。", "下少（你好。", "上少（你好！", "上你好。"}) {
+        start();
+        type("nihao ");
+        expectSingleCommit("你好");
+        const auto cursor = static_cast<uint>(QString::fromUtf8(text).size() - 1);
+        finish(text, cursor, cursor, "gitgui ");
+    }
+    start();
+    type("nihao ");
+    expectSingleCommit("你好");
+    finish("上少（你好。", 4, 4, "gitgui ");
+    start();
+    type("nihao ");
+    expectSingleCommit("你好");
+    finish("上少（你好。", 5, 4, "gitgui ");
+    start();
+    type("nihao ");
+    expectSingleCommit("你好");
+    context("FocusOut");
+    context("FocusIn");
+    finish("上少（你好。", 5, 5, "gitgui ");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+}
+
 void FcitxContextClient::checkInlineCommitEcho() {
     const auto echo = [&](const QString &text, uint cursor, uint anchor) {
         context("SetSurroundingText", {"", 0u, 0u});
