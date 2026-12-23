@@ -16,6 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(MODERN_IME_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(MODERN_IME_INSTALL_TEST_TOOLS "Install ASR smoke test and latency benchmark programs" OFF)
 option(MODERN_IME_INSTALL_DOCS "Install upstream documentation and license" ON)
+option(MODERN_IME_ENABLE_DOWNLOADS "Include optional speech and dictionary installers" ON)
 option(MODERN_IME_USER_INSTALL "Use full paths for a private Fcitx plugin and desktop launcher" OFF)
 option(MODERN_IME_REQUIRE_X11_TESTS "Fail configuration when X11 test tools are missing" OFF)
 option(MODERN_IME_ENABLE_WAYLAND_TESTS "Exercise native Wayland input under Sway 1.10 or newer" OFF)
@@ -123,20 +124,30 @@ add_executable(modern-ime-candidate-ui
 target_link_libraries(modern-ime-candidate-ui PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 modern_ime_target_defaults(modern-ime-candidate-ui)
 
+add_library(modern-ime-settings-controller STATIC
+    src/settings/settings_controller.cpp
+    src/settings/settings_controller_fcitx.cpp
+    src/settings/settings_controller_lexicon.cpp
+    src/settings/settings_controller_installer.cpp
+    src/settings/classic_theme.cpp
+)
+target_link_libraries(modern-ime-settings-controller PUBLIC modern-ime-contracts Qt6::DBus Qt6::Gui)
+modern_ime_target_defaults(modern-ime-settings-controller)
+
 add_executable(modern-ime-settings
     src/settings/main.cpp
     src/settings/word_lookup.cpp
-    src/settings/settings_controller.cpp
-    src/settings/settings_controller_fcitx.cpp
-    src/settings/classic_theme.cpp
     src/settings/classic_theme.qrc
-    src/settings/settings_controller_lexicon.cpp
-    src/settings/settings_controller_installer.cpp
     src/shared/appearance.qrc
 )
-target_link_libraries(modern-ime-settings PRIVATE modern-ime-language-core Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
-target_compile_definitions(modern-ime-settings PRIVATE
-    MODERN_IME_INSTALLER_DIRECTORY="${CMAKE_INSTALL_FULL_DATADIR}/modern-ime")
+target_link_libraries(modern-ime-settings PRIVATE modern-ime-settings-controller modern-ime-language-core
+    Qt6::Qml Qt6::Quick Qt6::QuickControls2)
+if(MODERN_IME_ENABLE_DOWNLOADS)
+    set(installer_directory "${CMAKE_INSTALL_FULL_DATADIR}/modern-ime")
+else()
+    set(installer_directory "")
+endif()
+target_compile_definitions(modern-ime-settings PRIVATE MODERN_IME_INSTALLER_DIRECTORY="${installer_directory}")
 modern_ime_target_defaults(modern-ime-settings)
 include(cmake/SettingsTranslations.cmake)
 include(cmake/QuickResources.cmake)

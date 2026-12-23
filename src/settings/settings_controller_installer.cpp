@@ -22,6 +22,16 @@ constexpr VoiceDownload downloads[]{
 
 } // namespace
 
+bool SettingsController::downloadsEnabled() const { return !installer_directory_.isEmpty(); }
+
+bool SettingsController::voiceDownloadsEnabled() const {
+#if defined(Q_PROCESSOR_X86_64) || (defined(Q_PROCESSOR_ARM_64) && Q_BYTE_ORDER == Q_LITTLE_ENDIAN)
+    return downloadsEnabled();
+#else
+    return false;
+#endif
+}
+
 QVariantList SettingsController::voiceModels() const {
     QSet<QString> installed;
     for (const auto &entry : voice_models_) installed.insert(entry.toMap().value(QStringLiteral("id")).toString());
@@ -31,6 +41,7 @@ QVariantList SettingsController::voiceModels() const {
         const auto id = QString::fromLatin1(download.id);
         const bool small = id == QString::fromLatin1(kSmallVoiceModel);
         const bool available = installed.remove(id);
+        if (!available && !voiceDownloadsEnabled()) continue;
         const auto name = small ? tr("普通话轻量版") : tr("普通话大模型");
         const auto description = small ? tr("WenetSpeech Small · 内存占用较低。")
                                        : tr("WenetSpeech Large · 适合优先考虑准确率的用户。");
@@ -43,7 +54,7 @@ QVariantList SettingsController::voiceModels() const {
                                   {QStringLiteral("description"), description},
                                   {QStringLiteral("installed"), available},
                                   {QStringLiteral("downloadMb"), download.downloadMb},
-                                  {QStringLiteral("sourceUrl"), url}});
+                                  {QStringLiteral("sourceUrl"), voiceDownloadsEnabled() ? url : QString{}}});
     }
 
     // Preserve the service's directory order. Never offer a download from a local manifest.
@@ -66,13 +77,9 @@ bool SettingsController::dictInstallRunning() const { return dict_installer_.pro
 QString SettingsController::dictInstallStatus() const { return installerStatus(dict_installer_); }
 bool SettingsController::dictInstallFailed() const { return dict_installer_.failed(); }
 
-bool SettingsController::testModelInstaller(const QString &fixture) {
-    const QFileInfo script(fixture);
-    return script.isAbsolute() && script.isFile() && script.isExecutable() && startInstaller(voice_installer_, fixture, {});
-}
-
 bool SettingsController::installVoiceModel(const QString &modelId) {
-    const auto path = QStringLiteral(MODERN_IME_INSTALLER_DIRECTORY "/install-voice-model.sh");
+    if (!voiceDownloadsEnabled()) return false;
+    const auto path = installer_directory_ + QStringLiteral("/install-voice-model.sh");
     for (const auto &download : downloads) {
         if (modelId == QString::fromLatin1(download.id)) {
             return startInstaller(voice_installer_, path, {QString::fromLatin1(download.variant)});
@@ -82,7 +89,8 @@ bool SettingsController::installVoiceModel(const QString &modelId) {
 }
 
 bool SettingsController::installDictionary(const QString &packId) {
-    const auto path = QStringLiteral(MODERN_IME_INSTALLER_DIRECTORY "/install-dictionary.sh");
+    if (!downloadsEnabled()) return false;
+    const auto path = installer_directory_ + QStringLiteral("/install-dictionary.sh");
     return startInstaller(dict_installer_, path, {packId});
 }
 

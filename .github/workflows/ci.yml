@@ -179,16 +179,21 @@ jobs:
           shellcheck -x tools/*.sh tests/integration/*.sh debian/tests/installed
           desktop-file-validate data/modern-ime-settings.desktop
           appstreamcli validate --no-net --pedantic data/*.metainfo.xml
-      - name: Exercise native Wayland and sanitized C++ tests
+      - name: Check a build without downloaders, native Wayland and sanitized C++ tests
         run: |
           runuser -u builder -- cmake -S . -B /build/debug -G Ninja \
             -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Debug \
             -DMODERN_IME_WARNINGS_AS_ERRORS=ON -DMODERN_IME_REQUIRE_X11_TESTS=ON \
+            -DMODERN_IME_ENABLE_DOWNLOADS=OFF \
             -DMODERN_IME_REQUIRE_TRANSLATIONS=ON -DMODERN_IME_ENABLE_WAYLAND_TESTS=ON \
             -DCMAKE_CXX_FLAGS_DEBUG="-O1 -g1 -D_GLIBCXX_ASSERTIONS -fsanitize=undefined -fno-sanitize-recover=all"
           runuser -u builder -- cmake --build /build/debug --parallel 3
+          runuser -u builder -- env DESTDIR=/build/stage cmake --install /build/debug
+          test -x /build/stage/usr/bin/modern-ime-settings
+          test ! -e /build/stage/usr/share/modern-ime/install-voice-model.sh
+          test ! -e /build/stage/usr/share/modern-ime/install-dictionary.sh
           runuser -u builder -- ctest --test-dir /build/debug --output-on-failure --no-tests=error \
-            -R '^modern-ime-(unit|service-voice-smoke|fcitx-context-smoke|fcitx-wayland-smoke)$'
+            -R '^modern-ime-(unit|model-installer-smoke|settings-x11-smoke|service-voice-smoke|fcitx-context-smoke|fcitx-wayland-smoke)$'
 
   assemble:
     name: Verify release assets

@@ -64,6 +64,24 @@ modern-ime-asr-smoke --wav sample.wav --hotwords ~/.local/share/modern-ime/voice
 
 测试应使用有明确许可的公开语料或经参与者授权的录音；运行时不会保存麦克风音频。推广前的语音发布门槛应包含：首句不丢、短词/长句、流式与最终标点、静音、背景噪声、蓝牙重连、连续 100 次会话、CER 和 RTF。
 
+## 供发行版选择的本地资源模式
+
+打包时设置 `-DMODERN_IME_ENABLE_DOWNLOADS=OFF`，即可省去语音和词库下载脚本及相应的界面入口。键盘输入、手动添加词库和已提供配套运行库的本地模型仍可使用。安装到临时目录后可核对产物。
+
+```bash
+cmake -S . -B build-local -G Ninja -DCMAKE_INSTALL_PREFIX=/usr \
+  -DCMAKE_BUILD_TYPE=Release -DMODERN_IME_ENABLE_DOWNLOADS=OFF
+cmake --build build-local --parallel 4
+ctest --test-dir build-local --output-on-failure
+stage=$(mktemp -d)
+DESTDIR="$stage" cmake --install build-local
+test -x "$stage/usr/bin/modern-ime-settings"
+test ! -e "$stage/usr/share/modern-ime/install-voice-model.sh"
+test ! -e "$stage/usr/share/modern-ime/install-dictionary.sh"
+```
+
+仓库的 Debian 包和 `tools/install-user.sh` 包含下载器。[Fedora 示例](../packaging/fedora/README.md)默认关闭。无论哪种构建，配置、编译和常规测试都无需下载模型、录音和外部词库。
+
 ## 安装
 
 ### 构建 Debian 安装包

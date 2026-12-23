@@ -15,9 +15,9 @@
     phrases to your personal dictionary, choose a candidate window style and
     practise typing in the settings window.</p>
     <p xml:lang="zh_CN">在全拼或双拼输入时使用英文补全，将常用人名和短语添加到个人词库。可以在设置窗口中挑选候选主题，直接试打。</p>
-    <p>Keyboard input works offline. For local Mandarin dictation, download
-    the optional speech model and select a PipeWire microphone in settings.</p>
-    <p xml:lang="zh_CN">键盘输入无需联网。需要本地普通话听写时，可在设置中下载可选的语音模型并选择 PipeWire 麦克风。</p>
+    <p>Keyboard input works offline. Optional Mandarin dictation uses a
+    local speech model, a compatible runtime and a PipeWire microphone.</p>
+    <p xml:lang="zh_CN">键盘输入无需联网。本地普通话听写需另备语音模型、配套运行库和 PipeWire 麦克风。</p>
   </description>
   <icon type="stock">modern-ime</icon>
   <launchable type="desktop-id">modern-ime-settings.desktop</launchable>

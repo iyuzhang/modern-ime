@@ -106,14 +106,19 @@ PageScroll {
 
     SectionCard {
         title: qsTr("识别模型")
-        subtitle: page.missingRuntime ? qsTr("缺少语音运行库。下载或修复任一普通话模型即可补齐。")
+        subtitle: !settings.voiceDownloadsEnabled
+                  ? (!settings.downloadsEnabled
+                     ? qsTr("此版本不提供下载。听写需要本地模型和配套的语音运行库。")
+                     : qsTr("此架构不提供下载。听写需要本地模型和配套的语音运行库。"))
+                  : page.missingRuntime ? qsTr("缺少语音运行库。下载或修复任一普通话模型即可补齐。")
                   : page.active && page.active.installed ? qsTr("当前选择了%1。").arg(page.active.name)
                   : qsTr("任选一个版本开始听写。两个版本共用运行库、语音检测和标点模型。")
 
         DarkComboBox {
             Layout.fillWidth: true
             Accessible.name: qsTr("识别模型")
-            enabled: !settings.voiceModelInstallRunning
+            enabled: page.models.length > 0 && !settings.voiceModelInstallRunning
+            displayText: currentIndex >= 0 ? currentText : qsTr("未安装识别模型")
             model: page.models
             textRole: "label"
             valueRole: "id"
@@ -123,6 +128,7 @@ PageScroll {
 
         RowLayout {
             Layout.fillWidth: true
+            visible: !!page.choice
             spacing: 12
             Text {
                 Layout.fillWidth: true

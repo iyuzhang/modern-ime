@@ -1,3 +1,5 @@
+%bcond downloads 0
+
 Name:           modern-ime
 Version:        0.5.0~rc1
 Release:        %autorelease
@@ -54,13 +56,15 @@ Requires:       fcitx5%{?_isa}
 Requires:       fcitx5-qt6%{?_isa}
 Requires:       hicolor-icon-theme
 Requires:       qt6-qtsvg%{?_isa}
+Requires:       /usr/bin/pactl
+%if %{with downloads}
 Requires:       bzip2
 Requires:       ca-certificates
 Requires:       /usr/bin/curl
 Requires:       /usr/bin/flock
-Requires:       /usr/bin/pactl
 Requires:       diffutils
 Requires:       tar
+%endif
 Recommends:     fcitx5-configtool
 Recommends:     fcitx5-gtk3%{?_isa}
 Recommends:     fcitx5-gtk4%{?_isa}
@@ -76,7 +80,7 @@ Suggests:       wireplumber
 Modern IME adds Pinyin and Shuangpin input, English completions and
 personal dictionaries to Fcitx 5. Its settings application offers a typing
 area and candidate window themes. Keyboard input works offline. Optional
-dictation requires a separate speech runtime and model download.
+dictation requires a separate speech runtime and model.
 
 %prep
 %autosetup
@@ -86,6 +90,7 @@ dictation requires a separate speech runtime and model download.
     -DBUILD_TESTING=ON \
     -DMODERN_IME_REQUIRE_X11_TESTS=ON \
     -DMODERN_IME_REQUIRE_TRANSLATIONS=ON \
+    -DMODERN_IME_ENABLE_DOWNLOADS=%{?with_downloads:ON}%{!?with_downloads:OFF} \
     -DMODERN_IME_INSTALL_DOCS=OFF \
     -DMODERN_IME_SYSTEMD_USER_UNIT_DIR=%{_userunitdir}
 

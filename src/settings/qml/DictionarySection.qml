@@ -51,7 +51,8 @@ SectionCard {
     }
 
     title: qsTr("扩展词库")
-    subtitle: qsTr("确认来源和许可后才会下载。安装或移除后会通知输入法重新加载。")
+    subtitle: settings.downloadsEnabled ? qsTr("确认来源和许可后才会下载。安装或移除后会通知输入法重新加载。")
+                                        : qsTr("此版本不提供下载。可使用系统词库或从本地添加词库。")
 
     headerRight: [
         DarkButton {
@@ -63,6 +64,7 @@ SectionCard {
     ]
 
     GridLayout {
+        visible: settings.downloadsEnabled
         Layout.fillWidth: true
         columns: section.narrow ? 1 : 3
         columnSpacing: 12
@@ -80,7 +82,7 @@ SectionCard {
                   sourceUrl: "https://github.com/outloudvi/mw2fcitx/blob/20261024/README.md",
                   name: qsTr("萌娘百科词库"), size: "~2.8 MB", desc: qsTr("ACG、游戏、影视与次文化词汇") }
             ]
-            model: entries.length
+            model: settings.downloadsEnabled ? entries.length : 0
             delegate: Rectangle {
                 readonly property var pack: packs.entries[index]
                 readonly property string source: section.dictionarySource(pack)

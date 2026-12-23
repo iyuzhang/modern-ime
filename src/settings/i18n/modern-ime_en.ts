@@ -725,6 +725,10 @@
         <source>移除词库 %1</source>
         <translation>Remove dictionary %1</translation>
     </message>
+    <message>
+        <source>此版本不提供下载。可使用系统词库或从本地添加词库。</source>
+        <translation>Downloads are disabled in this build. Use system dictionaries or add local files.</translation>
+    </message>
 </context>
 <context>
     <name>HotkeyCapture</name>
@@ -1780,6 +1784,14 @@
         <source>修复运行库</source>
         <translation>Repair runtime</translation>
     </message>
+    <message>
+        <source>缺少模型</source>
+        <translation>Model missing</translation>
+    </message>
+    <message>
+        <source>缺少运行库</source>
+        <translation>Runtime missing</translation>
+    </message>
 </context>
 <context>
     <name>SettingsWindow</name>
@@ -2066,6 +2078,18 @@
     <message>
         <source>缺少语音运行库。下载或修复任一普通话模型即可补齐。</source>
         <translation>The speech runtime is missing. Download or repair either Mandarin model to install it.</translation>
+    </message>
+    <message>
+        <source>此版本不提供下载。听写需要本地模型和配套的语音运行库。</source>
+        <translation>Downloads are disabled in this build. Dictation requires a local model and its speech runtime.</translation>
+    </message>
+    <message>
+        <source>此架构不提供下载。听写需要本地模型和配套的语音运行库。</source>
+        <translation>Downloads are unavailable for this architecture. Dictation requires a local model and its speech runtime.</translation>
+    </message>
+    <message>
+        <source>未安装识别模型</source>
+        <translation>No speech model installed</translation>
     </message>
 </context>
 <context>

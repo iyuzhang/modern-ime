@@ -2,6 +2,12 @@
 
 This recipe produces unsigned local packages. Fedora review and publication are separate steps. If accepted, the [Fedora dist-git spec](https://docs.fedoraproject.org/en-US/packaging-guidelines/#_spec_maintenance_and_canonicity) is authoritative.
 
+By default, the RPM omits the speech and dictionary downloaders. Keyboard
+input and local dictionaries work without them. To include both installers
+in a private build, pass `--with downloads` to `rpmbuild`. This adds runtime
+dependencies for downloading and verifying resources. Neither build bundles
+speech libraries, model weights or dictionaries.
+
 ## Build from a commit
 
 Use Bash at the repository root on Fedora 45. Build as a regular user in a disposable environment.

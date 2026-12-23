@@ -42,7 +42,7 @@ build_and_test() {
     -DCMAKE_INSTALL_BINDIR:STRING=bin -DCMAKE_INSTALL_DATADIR:PATH="$data_home" \
     -DCMAKE_INSTALL_MANDIR:PATH="$data_home/man" \
     -DMODERN_IME_SYSTEMD_USER_UNIT_DIR:STRING="$data_home/systemd/user" \
-    -DMODERN_IME_USER_INSTALL=ON -DMODERN_IME_INSTALL_DOCS=OFF \
+    -DMODERN_IME_USER_INSTALL=ON -DMODERN_IME_ENABLE_DOWNLOADS=ON -DMODERN_IME_INSTALL_DOCS=OFF \
     -DMODERN_IME_INSTALL_TEST_TOOLS=OFF -DBUILD_TESTING=ON
   cmake --build "$build_dir" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-$(nproc)}"
   ctest --test-dir "$build_dir" --output-on-failure --no-tests=error

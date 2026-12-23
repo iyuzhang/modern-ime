@@ -56,9 +56,6 @@ int main(int argc, char **argv) {
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("Set up Modern IME in Fcitx 5 and try typing Chinese."));
     parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render the settings window, then exit")});
-    parser.addOption({QStringLiteral("smoke-test-model-installer"),
-                      QStringLiteral("Test asynchronous model installation with an explicit offline fixture"),
-                      QStringLiteral("fixture")});
     if (!modernime::prepareGui(argc, argv, parser, QStringLiteral("modern-ime-settings"))) return 1;
 
     // Scope the module choice to this application. Child processes must
@@ -77,7 +74,7 @@ int main(int argc, char **argv) {
     app.setWindowIcon(QIcon(QStringLiteral(":/icons/modern-ime.svg")));
     applyPalette(app);
 
-    modernime::SettingsController controller;
+    modernime::SettingsController controller(QStringLiteral(MODERN_IME_INSTALLER_DIRECTORY));
     modernime::WordLookup lookup;
     bool qmlWarnings = false;
     QQuickView view;
@@ -101,13 +98,7 @@ int main(int argc, char **argv) {
     if (view.status() == QQuickView::Error || !view.rootObject()) return 2;
     view.show();
 
-    if (parser.isSet(QStringLiteral("smoke-test-model-installer"))) {
-        QObject::connect(&controller, &modernime::SettingsController::voiceModelInstallFinished, &app, [&](bool ok) {
-            app.exit(!ok ? 5 : (qmlWarnings ? 3 : 0));
-        });
-        if (!controller.testModelInstaller(parser.value(QStringLiteral("smoke-test-model-installer")))) return 4;
-        QTimer::singleShot(3'000, &app, [&] { app.exit(5); });
-    } else if (parser.isSet(QStringLiteral("smoke-test"))) {
+    if (parser.isSet(QStringLiteral("smoke-test"))) {
         QTimer::singleShot(50, &app, [&] {
             const auto delta = view.size() - initialSize;
             const bool sized = qAbs(delta.width()) <= 1 && qAbs(delta.height()) <= 1 &&

@@ -51,7 +51,9 @@ install(FILES
 install(FILES data/icons/modern-ime.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES data/io.github.iyuzhang.modernime.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 install(FILES "${MODERN_IME_GENERATED_DATA_DIR}/modern-ime-settings.desktop" DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(PROGRAMS tools/install-voice-model.sh tools/install-dictionary.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/modern-ime)
+if(MODERN_IME_ENABLE_DOWNLOADS)
+    install(PROGRAMS tools/install-voice-model.sh tools/install-dictionary.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/modern-ime)
+endif()
 install(DIRECTORY docs/man/ DESTINATION ${CMAKE_INSTALL_MANDIR}/man1 FILES_MATCHING PATTERN "*.1")
 if(MODERN_IME_INSTALL_DOCS)
     install(FILES README.md README.en.md CONTRIBUTING.md CHANGELOG.md LICENSE THIRD_PARTY.md

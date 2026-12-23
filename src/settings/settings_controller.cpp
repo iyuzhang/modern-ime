@@ -29,7 +29,8 @@ QVariantMap parseSnapshot(const QVariant &reply) {
 
 } // namespace
 
-SettingsController::SettingsController(QObject *parent) : QObject(parent) {
+SettingsController::SettingsController(const QString &installerDirectory, QObject *parent)
+    : QObject(parent), installer_directory_(installerDirectory) {
     configureInstaller(voice_installer_, true);
     configureInstaller(dict_installer_, false);
     watchServices();

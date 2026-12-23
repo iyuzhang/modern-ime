@@ -25,6 +25,8 @@ class SettingsController final : public QObject {
     Q_PROPERTY(QVariantList dictionaries READ dictionaries NOTIFY dictionariesChanged)
     Q_PROPERTY(QString userDictDir READ userDictDir NOTIFY dictionariesChanged)
     Q_PROPERTY(QString backupPath READ backupPath CONSTANT)
+    Q_PROPERTY(bool downloadsEnabled READ downloadsEnabled CONSTANT)
+    Q_PROPERTY(bool voiceDownloadsEnabled READ voiceDownloadsEnabled CONSTANT)
     Q_PROPERTY(bool voiceModelInstallRunning READ voiceModelInstallRunning NOTIFY voiceModelInstallChanged)
     Q_PROPERTY(QString voiceModelInstallStatus READ voiceModelInstallStatus NOTIFY voiceModelInstallChanged)
     Q_PROPERTY(bool voiceModelInstallFailed READ voiceModelInstallFailed NOTIFY voiceModelInstallChanged)
@@ -33,7 +35,7 @@ class SettingsController final : public QObject {
     Q_PROPERTY(bool dictInstallFailed READ dictInstallFailed NOTIFY dictInstallChanged)
 
 public:
-    explicit SettingsController(QObject *parent = nullptr);
+    explicit SettingsController(const QString &installerDirectory, QObject *parent = nullptr);
     ~SettingsController() override;
     QVariantMap config() const;
     QVariantMap diagnostics() const;
@@ -42,7 +44,8 @@ public:
     bool sourceProtectionNeeded() const;
     QString desktopSetup() const;
     void retranslate();
-    bool testModelInstaller(const QString &fixture);
+    bool downloadsEnabled() const;
+    bool voiceDownloadsEnabled() const;
     bool refreshing() const;
     bool saving() const;
     QVariantList lexemes() const;
@@ -133,6 +136,7 @@ private:
     bool startInstaller(Installer &installer, const QString &path, const QStringList &arguments);
     void stopInstaller(Installer &installer);
 
+    const QString installer_directory_;
     QVariantMap config_;
     QVariantMap diagnostics_;
     bool refreshing_ = false;

@@ -24,6 +24,7 @@ for component in settings candidate-ui service voice-worker; do
     [[ "$output" == "$name $version" ]]
     for option in --help -h --help-all; do
         output=$("$bin/$name" "$option")
+        [[ "$output" != *--smoke-test-model-installer* ]]
         [[ "$output" == *"$name"* && "$output" == *--version* && "$output" == *--help* ]]
     done
 done

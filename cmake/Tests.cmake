@@ -95,9 +95,12 @@ add_test(NAME modern-ime-voice-platform-smoke
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/run_voice_platform_smoke.sh
         ${CMAKE_SOURCE_DIR}/tools/install-voice-model.sh)
 set_tests_properties(modern-ime-voice-platform-smoke PROPERTIES TIMEOUT 10)
+add_executable(modern-ime-installer-smoke tests/integration/settings_installer_smoke.cpp)
+target_link_libraries(modern-ime-installer-smoke PRIVATE modern-ime-settings-controller)
+modern_ime_target_defaults(modern-ime-installer-smoke)
 add_test(NAME modern-ime-model-installer-smoke
-    COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-settings> --smoke-test-model-installer
-        ${CMAKE_SOURCE_DIR}/tests/fixtures/model-installer/modern-ime/install-voice-model.sh)
+    COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-installer-smoke>
+        ${CMAKE_SOURCE_DIR}/tests/fixtures/model-installer/modern-ime)
 set_tests_properties(modern-ime-model-installer-smoke PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     TIMEOUT 10)
