@@ -163,7 +163,7 @@ Flickable {
                     width: fullWidth ? candidateFlow.width : Math.min(candidateFlow.width, implicitWidth)
                     implicitWidth: paddingLeft + paddingRight
                                    + (numberBadge.visible ? numberBadge.width + 6 : 0)
-                                   + candidateLabel.implicitWidth
+                                   + Math.ceil(labelMetrics.advanceWidth)
                                    + (inlineHint.visible ? inlineHint.implicitWidth + 6 : 0)
                     height: Math.max(root.candidateRowHeight, labels.implicitHeight + 10)
                     radius: 9
@@ -239,6 +239,19 @@ Flickable {
                         }
                     }
 
+                    // Measure unwrapped text independently of the width this delegate allocates to it.
+                    TextMetrics {
+                        id: labelMetrics
+                        font: candidateLabel.font
+                        text: modelData.text
+                    }
+
+                    TextMetrics {
+                        id: hintMetrics
+                        font: inlineHintText.font
+                        text: entry.hint
+                    }
+
                     Column {
                         id: labels
                         width: Math.max(0, entry.width - entry.paddingLeft - entry.paddingRight)
@@ -294,7 +307,7 @@ Flickable {
                                 width: entry.fullWidth
                                        ? Math.min(implicitWidth, Math.floor(candidateLine.width * 0.38))
                                        : Math.min(implicitWidth, Math.max(64, Math.floor(candidateFlow.width * 0.28)))
-                                implicitWidth: inlineHintText.implicitWidth + 10
+                                implicitWidth: Math.ceil(hintMetrics.advanceWidth) + 10
                                 implicitHeight: Math.max(18, inlineHintText.implicitHeight + 4)
                                 anchors.verticalCenter: candidateLabel.verticalCenter
                                 radius: 5
