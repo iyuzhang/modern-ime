@@ -65,6 +65,7 @@ public:
         size_t next_acknowledgement = 0;
         char pending_key = 0;
 
+        void recordProgress(const fcitx::InputContext *context);
         bool isUrl() const { return colon && length >= colon + 2; }
     };
     struct InterruptedLiteral {
@@ -220,10 +221,11 @@ private:
                            const std::shared_ptr<fcitx::CandidateList> &list,
                            int index);
 
-    // Tracks direct ASCII typing across client resets (engine_passthrough.cpp).
+    // Tracks direct typing and client updates (engine_passthrough.cpp and engine_client_updates.cpp).
     void beginLiteral(fcitx::InputContext *context, std::string_view text, std::optional<CaretPosition> start);
     std::optional<CompositionState::InterruptedLiteral> interruptedLiteral(fcitx::InputContextEvent &event);
     void noteSurroundingTextUpdate(fcitx::InputContext *context);
+    void applyClientUpdates(fcitx::InputContext *context, CompositionState *current, bool shortcutModifier);
     void handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyEvent &event);
     bool handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event, bool shortcutModifier);
 

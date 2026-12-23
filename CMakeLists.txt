@@ -170,6 +170,7 @@ include(cmake/QuickResources.cmake)
 
 add_library(modern-ime-engine-addon MODULE
     src/fcitx-engine/engine.cpp
+    src/fcitx-engine/engine_client_updates.cpp
     src/fcitx-engine/engine_composition.cpp
     src/fcitx-engine/engine_factory.cpp
     src/fcitx-engine/engine_learning.cpp
