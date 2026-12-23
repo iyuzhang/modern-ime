@@ -50,6 +50,7 @@ public:
         size_t byte_offset;
         size_t cursor;
         std::string preedit;
+        bool after_han;
         enum class Echo { None, Prefix, Complete };
         Echo echo = Echo::None;
     };

@@ -24,8 +24,8 @@ std::optional<CompositionState::SpacedDigit> spacedDigit(const fcitx::InputConte
     // Use the confirmed Chinese candidate when the client still reports its
     // preedit at the new caret, until the next key acknowledges the commit.
     if (state.hasInlineEcho()) {
-        if (state.recent_chinese_words.empty() || !isAllHan(state.recent_chinese_words.back())) return std::nullopt;
         const auto &echo = *state.inline_commit;
+        if (!echo.after_han) return std::nullopt;
         return CompositionState::SpacedDigit{echo.cursor, echo.origin.document_bytes - echo.byte_offset, digit};
     }
     const auto point = caretPosition(context);

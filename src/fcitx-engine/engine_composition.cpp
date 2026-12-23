@@ -32,7 +32,8 @@ std::optional<CompositionState::InlineCommit> pendingInlineCommit(
     fcitx::InputContext *context, const CompositionState &current, std::string_view text) {
     // Remember only a short, non-private preedit until the next edit. Some clients
     // report the new cursor against this string before acknowledging the committed text.
-    if (!current.preedit_origin || current.selected_text.size() + current.buffer.size() > kMaxInlineEchoBytes) {
+    if (!current.preedit_origin || current.recent_chinese_words.empty() ||
+        current.selected_text.size() + current.buffer.size() > kMaxInlineEchoBytes) {
         return std::nullopt;
     }
     auto preedit = context->inputPanel().clientPreedit().toString();
@@ -43,7 +44,7 @@ std::optional<CompositionState::InlineCommit> pendingInlineCommit(
     if (!start) return std::nullopt;
     const CompositionState::PreeditOrigin origin{start->cursor, context->surroundingText().text().size()};
     return CompositionState::InlineCommit{origin, start->byte_offset, start->cursor + fcitx::utf8::length(text),
-                                           std::move(preedit)};
+                                           std::move(preedit), isAllHan(current.recent_chinese_words.back())};
 }
 
 bool matchesRecentWords(std::string_view inserted, const std::vector<std::string> &recent) {
@@ -469,7 +470,7 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.code_context = features.code_context;
     const auto prevChar = current->hasInlineEcho() ? fcitx::utf8::INVALID_CHAR : characterBeforeCursor(context);
     pctx.after_ascii_word = current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
-    pctx.after_chinese_word = isHanChar(prevChar) ||
+    pctx.after_chinese_word = isHanChar(prevChar) || (current->hasInlineEcho() && current->inline_commit->after_han) ||
                               (prevChar == fcitx::utf8::INVALID_CHAR && !current->recent_chinese_words.empty());
     pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
     return pctx;

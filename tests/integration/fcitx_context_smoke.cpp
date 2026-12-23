@@ -24,6 +24,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkDigitSpacing();
     checkDelayedCommit();
     checkInlineCommitEcho();
+    checkResetBeforeEcho();
     checkDigitReset();
     checkMixedCommands();
     checkClientReset();

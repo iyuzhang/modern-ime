@@ -192,12 +192,14 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
 void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *context = event.inputContext();
     const auto interrupted = interruptedLiteral(event);
-    const auto *before = state(context);
-    // A reset between digits can arrive before the first digit is visible.
-    // Carry its position through one reset only, never through a focus change.
-    const auto digit = event.type() == fcitx::EventType::InputContextReset && context->hasFocus() &&
-                       !isPrivateInput(context) && !before->hasComposition() && before->last_commit_was_digit
-                       ? before->unconfirmed_digit : std::nullopt;
+    auto *before = state(context);
+    // Firefox can reset the context while reporting our last commit. Allow a
+    // single reset to precede its acknowledgement, never a focus or mode change.
+    const bool sameField = event.type() == fcitx::EventType::InputContextReset && context->hasFocus() &&
+                           !isPrivateInput(context) && !before->hasComposition();
+    const auto digit = sameField && before->last_commit_was_digit ? before->unconfirmed_digit : std::nullopt;
+    auto echo = sameField && before->unconfirmed_chinese_bytes && !before->hasInlineEcho()
+                    ? std::move(before->inline_commit) : std::nullopt;
     std::string rawCommit;
     const auto *change = dynamic_cast<const fcitx::InputContextSwitchInputMethodEvent *>(&event);
     using Reason = fcitx::InputMethodSwitchedReason;
@@ -218,6 +220,7 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
     resetContext(context);
     state(context)->interrupted_literal = interrupted;
     state(context)->unconfirmed_digit = digit;
+    state(context)->inline_commit = std::move(echo);
     if (!rawCommit.empty()) context->commitString(rawCommit);
 }
 
