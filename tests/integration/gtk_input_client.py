@@ -34,6 +34,27 @@ plain.grab_focus()
 loop = GLib.MainLoop()
 
 
+def return_to_editor():
+    if plain.get_text() or password.get_text():
+        print("Unconfirmed input was written during the focus transfer.", flush=True)
+        loop.quit()
+        return False
+    plain.grab_focus()
+    print("cancelled", flush=True)
+    return False
+
+
+def leave_editor():
+    password.grab_focus()
+    GLib.timeout_add(100, return_to_editor)
+    return False
+
+
+def observe_composition(_entry, text):
+    if text == "shijie":
+        GLib.idle_add(leave_editor)
+
+
 def advance_on_commit(entry):
     if entry.get_text() == "你好":
         password.grab_focus()
@@ -51,6 +72,8 @@ def inspect_fields():
     return False
 
 
+editable = plain if major == 3 else plain.get_delegate()
+editable.connect("preedit-changed", observe_composition)
 plain.connect("changed", advance_on_commit)
 GLib.timeout_add(30, inspect_fields)
 GLib.timeout_add_seconds(12, loop.quit)

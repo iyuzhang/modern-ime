@@ -418,6 +418,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     input.enable_quick_expressions = false;
     input.enable_english_completion = false;
     input.show_segmented_preedit = false;
+    input.commit_preedit_on_focus_out = true;
     input.candidate_ui_mode = modernime::CandidateUiMode::Native;
     input.punctuation_toggle_hotkey = "Control+comma";
     input.traditional_toggle_hotkey = "Control+Shift+T";
@@ -438,6 +439,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     CHECK_FALSE(parsed->enable_quick_expressions);
     CHECK_FALSE(parsed->enable_english_completion);
     CHECK_FALSE(parsed->show_segmented_preedit);
+    CHECK(parsed->commit_preedit_on_focus_out);
     CHECK(parsed->candidate_ui_mode == modernime::CandidateUiMode::Native);
     CHECK(parsed->punctuation_toggle_hotkey == "Control+comma");
     CHECK(parsed->traditional_toggle_hotkey == "Control+Shift+T");
@@ -447,6 +449,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     CHECK(legacy->pinyin_scheme == modernime::PinyinScheme::FullPinyin);
     CHECK(legacy->punctuation_mode == modernime::PunctuationMode::Smart);
     CHECK(legacy->shift_tap_toggle);
+    CHECK_FALSE(legacy->commit_preedit_on_focus_out);
     CHECK(legacy->fuzzy_pinyin.common_typo);
     CHECK(legacy->fuzzy_pinyin.advanced_typo);
     CHECK(legacy->fuzzy_pinyin.ve_ue);

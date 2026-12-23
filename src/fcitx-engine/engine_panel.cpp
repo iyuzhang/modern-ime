@@ -36,19 +36,21 @@ void restorePosition(fcitx::CommonCandidateList &list, const std::shared_ptr<fci
     if (index >= 0 && index < list.size()) list.setGlobalCursorIndex(page * list.pageSize() + index);
 }
 
-void setPreedit(fcitx::InputPanel &panel, const CompositionState &current, bool segmented) {
+void setPreedit(fcitx::InputPanel &panel, const CompositionState &current, const ConfigSnapshot &config) {
     const bool editing = current.buffer_cursor < current.buffer.size();
-    const auto &buffer = segmented && !editing ? current.segmented_preedit : current.buffer;
+    const auto &buffer = config.show_segmented_preedit && !editing ? current.segmented_preedit : current.buffer;
     const int cursor = static_cast<int>(current.selected_text.size() + (editing ? current.buffer_cursor : buffer.size()));
     fcitx::Text preedit(current.selected_text + buffer);
     preedit.setCursor(cursor);
     panel.setPreedit(preedit);
 
-    // Fcitx and clients may commit this string on focus loss. Keep display
-    // segmentation and expanded Shuangpin syllables in the panel only.
+    // Keep both parts of the inline preedit visible. By default, ask Fcitx
+    // and the frontend to discard it if focus moves before a commit arrives.
+    fcitx::TextFormatFlags format{fcitx::TextFormatFlag::Underline};
+    if (!config.commit_preedit_on_focus_out) format |= fcitx::TextFormatFlag::DontCommit;
     fcitx::Text client;
-    if (!current.selected_text.empty()) client.append(current.selected_text, fcitx::TextFormatFlag::Underline);
-    if (!current.buffer.empty()) client.append(current.buffer, fcitx::TextFormatFlag::Underline);
+    if (!current.selected_text.empty()) client.append(current.selected_text, format);
+    if (!current.buffer.empty()) client.append(current.buffer, format);
     client.setCursor(static_cast<int>(current.selected_text.size() + current.buffer_cursor));
     panel.setClientPreedit(client);
 }
@@ -86,7 +88,7 @@ void ModernEngine::renderCandidates(fcitx::InputContext *context, bool preserveP
         };
     }
     installInputPanelCallback(context);
-    setPreedit(panel, *current, config_.show_segmented_preedit);
+    setPreedit(panel, *current, config_);
     panel.setCandidateList(std::move(list));
     context->updatePreedit();
     refreshInputPanel(context);

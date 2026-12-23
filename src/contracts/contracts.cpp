@@ -310,6 +310,7 @@ std::string serialize(const ConfigSnapshot &snapshot) {
     object.insert(QStringLiteral("enable_quick_expressions"), snapshot.enable_quick_expressions);
     object.insert(QStringLiteral("enable_english_completion"), snapshot.enable_english_completion);
     object.insert(QStringLiteral("show_segmented_preedit"), snapshot.show_segmented_preedit);
+    object.insert(QStringLiteral("commit_preedit_on_focus_out"), snapshot.commit_preedit_on_focus_out);
     object.insert(QStringLiteral("candidate_ui_mode"), candidateUiModeName(snapshot.candidate_ui_mode));
     object.insert(QStringLiteral("control_mode_toggle"), snapshot.control_mode_toggle);
     object.insert(QStringLiteral("mode_toggle_hotkey"), qs(snapshot.mode_toggle_hotkey));
@@ -376,6 +377,7 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     result.enable_quick_expressions = object.value(QStringLiteral("enable_quick_expressions")).toBool(true);
     result.enable_english_completion = object.value(QStringLiteral("enable_english_completion")).toBool(true);
     result.show_segmented_preedit = object.value(QStringLiteral("show_segmented_preedit")).toBool(true);
+    result.commit_preedit_on_focus_out = object.value(QStringLiteral("commit_preedit_on_focus_out")).toBool(false);
     if (object.contains(QStringLiteral("candidate_ui_mode"))) {
         result.candidate_ui_mode = parseCandidateUiMode(object.value(QStringLiteral("candidate_ui_mode")).toString());
     }

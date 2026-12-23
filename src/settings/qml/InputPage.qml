@@ -233,6 +233,14 @@ PageScroll {
                 field: "show_segmented_preedit"
             }
             ToggleRow {
+                title: qsTr("离开输入框时提交未确认的内容")
+                desc: page.config.commit_preedit_on_focus_out
+                      ? qsTr("快速切换窗口时，部分应用可能同时写入拼音和选中的词")
+                      : qsTr("切换窗口或输入框时取消未完成的输入。想保留拼音，请先按 %1").arg(settings.formatHotkey(page.config.commit_raw_hotkey || "Return"))
+                field: "commit_preedit_on_focus_out"
+                defaultOn: false
+            }
+            ToggleRow {
                 title: qsTr("繁体中文输出")
                 desc: page.config.traditional_toggle_hotkey === ""
                       ? qsTr("使用本机 OpenCC 转换，切换快捷键已停用")

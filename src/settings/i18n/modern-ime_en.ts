@@ -1253,6 +1253,18 @@
         <source>当前用于候选翻页</source>
         <translation>Currently switches candidate pages</translation>
     </message>
+    <message>
+        <source>离开输入框时提交未确认的内容</source>
+        <translation>Commit unfinished input when leaving a text field</translation>
+    </message>
+    <message>
+        <source>快速切换窗口时，部分应用可能同时写入拼音和选中的词</source>
+        <translation>When switching windows quickly, some apps may insert both the Pinyin and your chosen word.</translation>
+    </message>
+    <message>
+        <source>切换窗口或输入框时取消未完成的输入。想保留拼音，请先按 %1</source>
+        <translation>Changing windows or fields cancels unfinished input. To keep the Pinyin, press %1 first.</translation>
+    </message>
 </context>
 <context>
     <name>InstallStatus</name>

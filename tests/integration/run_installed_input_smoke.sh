@@ -33,6 +33,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
+activate_ime() {
+    sleep 0.3
+    for _ in {1..20}; do
+        fcitx5-remote -o || true
+        fcitx5-remote -s modernime || true
+        if [[ $(fcitx5-remote -n) == modernime ]]; then break; fi
+        sleep 0.1
+    done
+    [[ $(fcitx5-remote -n) == modernime ]]
+}
+
 wait_for_text() {
     for _ in {1..80}; do
         if grep -qx "$1" "$HOME/client.log"; then return; fi
@@ -51,14 +62,10 @@ for major in 3 4; do
     client=$!
     window=$(timeout 6 xdotool search --sync --onlyvisible --limit 1 --name "Modern IME GTK $major")
     xdotool windowfocus --sync "$window"
-    sleep 0.3
-    for _ in {1..20}; do
-        fcitx5-remote -o || true
-        fcitx5-remote -s modernime || true
-        if [[ $(fcitx5-remote -n) == modernime ]]; then break; fi
-        sleep 0.1
-    done
-    [[ $(fcitx5-remote -n) == modernime ]]
+    activate_ime
+    xdotool type --delay 60 shijie
+    wait_for_text cancelled
+    activate_ime
     xdotool type --delay 60 nihao
     gdbus wait --session --timeout 5 org.modernime.UI1
     for _ in {1..60}; do
@@ -74,7 +81,7 @@ for major in 3 4; do
     wait_for_text literal
     wait "$client"
     client=
-    printf 'GTK %s committed Chinese and passed password input through.\n' "$major"
+    printf 'GTK %s cancelled unfinished input, committed Chinese and passed password input through.\n' "$major"
 done
 grep -F -e "$prefix/lib/" -e "$prefix/lib64/" "/proc/$fcitx_pid/maps" | grep -F '/fcitx5/libmodernime.so' >/dev/null
 printf 'Loaded the installed Fcitx plugin and activated the local D-Bus service.\n'

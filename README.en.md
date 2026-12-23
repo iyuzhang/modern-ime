@@ -60,6 +60,8 @@ These examples use Smart Mix with full Pinyin and a fresh dictionary.
 | 鑫 | Type `ujinjinjin` to look up a character by its three 金 components. |
 | 7 | Type `v(1+2*3)` and press Space. |
 
+When leaving a text field, Modern IME asks the app to cancel unfinished input. Press Space to select a candidate or Enter to keep the literal text before switching. You can change this in **Input**.
+
 Keyboard conversion works offline. **Dictionary** lets you add names, phrases and English words. Automatic learning is on by default and affects candidate order. You can turn it off or clear its history. [See what is kept](PRIVACY.md#data-and-privacy).
 
 **Dictation** is optional. Download or import a [local model](docs/voice.md) and select a microphone. Hold `F8`, wait for the listening prompt and speak. Release to commit, or press `Esc` first to cancel. Without a selected microphone, `F8` remains available to your applications.

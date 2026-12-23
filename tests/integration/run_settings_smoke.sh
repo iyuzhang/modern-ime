@@ -235,6 +235,11 @@ wait_for '"shift_tap_toggle":false' service GetConfig
 keys alt+2 Tab Tab Tab Tab Up Up Up Tab Tab space
 wait_for '"candidate_count":7' service GetConfig
 wait_for '"shift_tap_toggle":true' service GetConfig
+wait_for '"commit_preedit_on_focus_out":false' service GetConfig
+keys Tab Tab Tab Tab Tab Tab Tab Tab space
+wait_for '"commit_preedit_on_focus_out":true' service GetConfig
+keys space
+wait_for '"commit_preedit_on_focus_out":false' service GetConfig
 
 config="$XDG_CONFIG_HOME/modern-ime/config.json"
 mv "$config" "$config.saved"

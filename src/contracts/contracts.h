@@ -189,6 +189,7 @@ struct ConfigSnapshot {
     bool enable_quick_expressions = true;
     bool enable_english_completion = true;
     bool show_segmented_preedit = true;
+    bool commit_preedit_on_focus_out = false;
     CandidateUiMode candidate_ui_mode = CandidateUiMode::Auto;
     // Retain the existing on/off preference when migrating older configs.
     bool control_mode_toggle = true;

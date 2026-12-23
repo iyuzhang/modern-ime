@@ -4,6 +4,7 @@
 
 #include <fcitx-utils/capabilityflags.h>
 #include <fcitx-utils/keysym.h>
+#include <fcitx-utils/textformatflags.h>
 
 #include <QCoreApplication>
 #include <QDBusArgument>
@@ -92,7 +93,12 @@ private slots:
         lastCommit_ = text;
     }
     void preeditUpdated(const QDBusMessage &message) {
-        clientPreedit_ = plainText(message.arguments().at(0));
+        const auto text = message.arguments().at(0);
+        clientPreedit_ = plainText(text);
+        focusOutText_.clear();
+        for (const auto &part : qdbus_cast<TextList>(text)) {
+            if (!(part.second & static_cast<int>(fcitx::TextFormatFlag::DontCommit))) focusOutText_ += part.first;
+        }
     }
     void panelUpdated(const QDBusMessage &message) {
         const auto args = message.arguments();
@@ -239,6 +245,7 @@ private:
     QString committed_;
     QString lastCommit_;
     QString clientPreedit_;
+    QString focusOutText_;
     bool committedWithPreedit_ = false;
     QString preedit_;
     QString auxUp_;
