@@ -1,6 +1,7 @@
 #include "fcitx-engine/engine.h"
 
 #include "fcitx-engine/engine_candidate.h"
+#include "language-core/quantity.h"
 
 #include <fcitx/candidatelist.h>
 #include <fcitx/inputcontext.h>
@@ -271,7 +272,13 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
     current->prediction_active = false;
     if (current->buffer_cursor > current->buffer.size()) current->buffer_cursor = current->buffer.size();
 
-    const auto features = inputFeatures(context, current);
+    auto features = inputFeatures(context, current);
+    if (current->selected_text.empty() && !current->unconfirmed_space && current->preedit_origin) {
+        if (const auto point = insertionPoint(context, *current)) {
+            const std::string_view text = context->surroundingText().text();
+            features.number = numberBeforeCaret(text.substr(0, point->byte_offset));
+        }
+    }
 
     const size_t limit = static_cast<size_t>(current->candidate_page_size) * kCandidatePageCount;
     auto queried = language_.query(current->buffer, limit, features, current->single_char_only,

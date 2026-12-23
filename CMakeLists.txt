@@ -75,6 +75,7 @@ add_library(modern-ime-language-core STATIC
     src/language-core/pinyin_engine.cpp
     src/language-core/pinyin_window.cpp
     src/language-core/punctuation_engine.cpp
+    src/language-core/quantity.cpp
     src/language-core/special_input.cpp
     src/language-core/u_mode_resolver.cpp
     src/language-core/user_dictionary.cpp

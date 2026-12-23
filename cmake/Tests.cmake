@@ -11,6 +11,7 @@ add_executable(modern-ime-tests
     tests/unit/persistence_test.cpp
     tests/unit/pinyin_correction_test.cpp
     tests/unit/pinyin_window_test.cpp
+    tests/unit/quantity_test.cpp
     tests/unit/technical_input_test.cpp
 )
 target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)

@@ -53,7 +53,9 @@ std::optional<CompositionState::PendingCommit> ModernEngine::literalLearning(
 std::optional<CompositionState::PendingCommit> ModernEngine::candidateLearning(
     fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex,
     const CompositionAdvance &advance, const std::vector<std::string> &segments) {
-    if (candidate.source == CandidateSource::Special || candidate.source == CandidateSource::Correction) {
+    // Keep context-dependent units from changing the same reading in ordinary prose.
+    if (candidate.source == CandidateSource::Special || candidate.source == CandidateSource::Quantity ||
+        candidate.source == CandidateSource::Correction) {
         return std::nullopt;
     }
     // Record a completed word instead of its unfinished English prefix.

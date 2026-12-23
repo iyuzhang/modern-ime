@@ -3,6 +3,7 @@
 #include "language-core/dictionary_files.h"
 #include "language-core/han.h"
 #include "language-core/lexicon_store.h"
+#include "language-core/quantity.h"
 
 #include <fcitx-utils/utf8.h>
 
@@ -497,8 +498,14 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
             !classifier_.hasLearnedChinesePreference(raw, features)) {
             retainTechnicalAlternatives(decoded, raw, *pinyin_);
         }
+        if (features.number != NumberContext::None && !preferLiteral && features.mode != InputMode::English &&
+            !features.terminal && !features.email && !features.url && !features.code_context &&
+            !user_lexicon_index_.contains(normRaw)) {
+            preferQuantity(decoded, *pinyin_, raw, features.number);
+        }
         response.syllable_boundaries = std::move(decoded.syllable_boundaries);
-        if (!decoded.top_sentence.empty()) {
+        if (!decoded.top_sentence.empty() &&
+            (blocked_pairs_.empty() || !isBlocked(normRaw, decoded.top_sentence))) {
             response.top_sentence = traditional ? opencc_.toTraditional(decoded.top_sentence)
                                                 : std::move(decoded.top_sentence);
         }
@@ -679,6 +686,9 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     }
     if (response.candidates.empty()) {
         response.candidates.push_back({raw, "原文", false, true, raw.size(), {}, {}, raw, CandidateSource::Literal});
+    }
+    if (response.top_sentence.empty() && pinyinMatchedSentence) {
+        response.top_sentence = response.candidates.front().text;
     }
     if (!response.candidates.front().literal && !decoded.segmented_preedit.empty()) {
         response.segmented_preedit = std::move(decoded.segmented_preedit);

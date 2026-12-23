@@ -1,6 +1,7 @@
 #pragma once
 
 #include "contracts/contracts.h"
+#include "language-core/quantity.h"
 
 #include <optional>
 #include <span>
@@ -32,6 +33,7 @@ struct InputContextFeatures {
     bool code_context = false;
     std::optional<bool> traditional_chinese;
     SubcommandHints subcommands{};
+    NumberContext number = NumberContext::None;
 };
 
 // Classifies tokens between Chinese composition and literal English/code input

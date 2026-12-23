@@ -7,7 +7,23 @@ void FcitxContextClient::checkDigitRouting() {
     config_.candidate_ui_mode = CandidateUiMode::Native;
     config_.traditional_chinese = false;
     config_.learn_from_input = false;
+    config_.insert_spacing = true;
     configure();
+
+    context("SetSurroundingText", {"今天12", 4u, 4u});
+    type("yue ");
+    expectSingleCommit(" 月");
+    context("SetSurroundingText", {"付29.90元", 6u, 6u});
+    type("yuan ");
+    expectSingleCommit(" 元");
+    context("SetSurroundingText", {"9", 1u, 1u});
+    type("dian");
+    context("SetSurroundingText", {"9dian", 5u, 5u});
+    type("ban");
+    context("SetSurroundingText", {"9dianban", 8u, 8u});
+    key(FcitxKey_space);
+    expectSingleCommit(" 点半");
+    context("SetSurroundingText", {"", 0u, 0u});
 
     const auto startVersion = [&] {
         type("sha");
