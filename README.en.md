@@ -1,77 +1,73 @@
 # Modern IME
 
-**Type Chinese and code without constantly switching modes.** A Chinese input method for Fcitx5 on Linux with full Pinyin, Shuangpin and offline dictation.
+[简体中文](README.md) · [Compatibility](docs/status.md) · [Build instructions](docs/development.md) · [Privacy](PRIVACY.md#data-and-privacy)
 
-[**Download for Ubuntu 24.04 (amd64)**](https://github.com/iyuzhang/modern-ime/releases/download/v0.4.0/modern-ime_0.4.0_amd64.deb) · [Checksum and release notes](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) · [Usage guide in Chinese](docs/usage.md) · [简体中文](README.md)
+**Type Chinese, English and code in the same Linux text field.** Modern IME is a Fcitx 5 input method with full Pinyin, seven Shuangpin layouts, English completion and optional local Mandarin dictation.
 
-![Typing git status, 可以使用 std::vector and Chinese punctuation in one Qt text field, with keystrokes shown below](docs/images/mixed-input.gif)
+Type `key` and the first suggestion is the English word. Add `i` and 可以 moves to the front. Keep typing to finish `可以用 apt install git` (“You can use apt install git”) without switching modes.
 
-*Recorded in smart mode on Ubuntu 24.04 using X11 (Xvfb). Watch the second line. Adding `i` to `key` brings up 可以 (“can”).*
+![Typing key, adding i to get 可以, then completing an apt command in gedit](docs/images/editor-en.gif)
 
-## Try these in one text field
+[Keystrokes and recording setup](docs/images/README.md) · [Still image](docs/images/lookup-en.png)
 
-| To write | What to type |
+## Try the 0.5.0 release candidate
+
+This page shows `0.5.0-rc1`, currently in testing. The [published 0.4.0 release](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) has a different interface and feature set. Its package is for Ubuntu 24.04 amd64 only.
+
+| Distribution | Candidate builds |
 | --- | --- |
-| `git status` | Type `git`, press Space, type `status`, then press Enter to commit it as typed. |
-| `key` or 可以 | After `key`, press Enter for the English word or keep typing `i` to see candidates for `keyi`. |
-| 可以使用 `std::vector` | Select the Chinese words, then type the code. Both colons stay ASCII. |
-| `3.14` and 中文，英文。 | The decimal point stays ASCII. After selecting Chinese words, `,` and `.` produce Chinese punctuation. |
+| Ubuntu 24.04, Ubuntu 26.04 and Debian 13 | Separate amd64 and arm64 packages for each release |
+| Fedora | [Build an RPM locally](packaging/fedora/README.md). The default recipe omits the downloaders. |
+| Other Linux systems | [Build and install from source](docs/development.md) |
 
-**Picked the wrong word?** Press Backspace immediately, within 1.5 seconds, to cancel learning from that selection. Picking a word once won't put it first next time.
+Sign in to GitHub, choose a successful build from a trusted revision of [this repository](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) and extract the `release-assets` artifact. See [#2](https://github.com/iyuzhang/modern-ime/pull/2) for the candidate changes. Check the origin of the build. The checksum below checks file integrity.
 
-**Hold `F8` to dictate.** Download the model once from the 语音 (Voice) settings page. After that, recognition runs offline. Release the key to insert punctuated text or press `Esc` before releasing to cancel.
+Run this from the directory containing `SHA256SUMS`. It selects the package for the current OS release and CPU and stops if the matching checksum is missing, ambiguous or incorrect.
 
-## Install and enable
+```bash
+(
+  set -eu
+  . /etc/os-release
+  file="modern-ime-0.5.0-rc1-$ID-$VERSION_ID-$(dpkg --print-architecture).deb"
+  test -f "$file" || { printf 'Missing %s\n' "$file" >&2; exit 1; }
+  line=$(awk -v f="$file" '$2 == f { print; n++ } END { exit n != 1 }' SHA256SUMS) || {
+    printf 'Expected one checksum for %s\n' "$file" >&2
+    exit 1
+  }
+  printf '%s\n' "$line" | sha256sum --check --strict -
+  sudo apt install "./$file"
+)
+```
 
-This is an early preview tested on Ubuntu 24.04 x86_64 with KDE Plasma 5.27 and X11. Wayland uses the native Fcitx5 candidate panel, so it looks different from the recording. See the [compatibility notes](docs/status.md) for other environments.
+### Start typing
 
-1. Download `modern-ime_0.4.0_amd64.deb` and `SHA256SUMS` from [v0.4.0](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) into the same directory.
-2. In that directory, verify the package before installing it.
+1. Open **Modern IME** from the applications menu, or run `modern-ime-settings`. Before setup, choose **Add i** to see the suggestions change. Use `Ctrl+F` to look up your own Pinyin. The preview leaves your personal dictionary untouched.
+2. Follow **Overview** to start Fcitx 5. On GNOME Wayland with multiple input sources, review the prompt to preserve them. On Plasma Wayland, select Fcitx 5 in **System Settings → Virtual Keyboard**.
+3. Choose **Enable and try**. Type `nihao` and press Space to get 你好. If already enabled, press `Alt+T` to focus the practice area.
+4. Open an editor and choose Modern IME from the Fcitx menu. The Fcitx switching shortcut is often `Ctrl+Space`. For persistent setup, follow **Use Fcitx 5 at sign-in** in the settings window.
 
-   ```bash
-   sha256sum --check SHA256SUMS && sudo apt install ./modern-ime_0.4.0_amd64.deb
-   ```
+## Things to try
 
-3. Open **Modern IME** from the application menu, click **启用 Modern IME** (Enable Modern IME), then select it in Fcitx5. Settings are currently in Simplified Chinese.
+These examples use Smart Mix with full Pinyin and a fresh dictionary.
 
-[Build and upgrade](docs/development.md) · [Usage and troubleshooting](docs/usage.md) (in Chinese)
-
-## Choose a candidate window
-
-On X11, preview 16 themes in Settings. Choose a spring animation, a gentle fade or no animation.
-
-![Six candidate window themes showing technical completions, character lookup and arithmetic](docs/images/themes-showcase.png)
-
-<details>
-<summary>Watch the animations and preview the appearance settings</summary>
-
-![Candidate entry, selection highlight and mascot animations](docs/images/candidate-motion.gif)
-
-![Theme picker and live preview](docs/images/appearance.png)
-
-</details>
-
-<details>
-<summary>More input options and keyboard shortcuts</summary>
-
-- Use full Pinyin or one of seven Shuangpin layouts, with fuzzy matching, typo correction and simplified or traditional output.
-- Install optional dictionaries for Chinese Wikipedia, web slang and Moegirlpedia. Technical terms in English have offline completion.
-- In full Pinyin, type `ujinjinjin` to find 鑫 by its components or `ux4e2d` for 中. Use `v` for arithmetic, or `rq`, `sj` and `xq` for the date, time and day of the week.
-
-| Action | Default shortcut |
+| Result | Keys |
 | --- | --- |
-| Toggle Chinese and English / temporarily prefer Chinese | Tap `Shift` / `Ctrl+Alt+Space` |
-| Toggle punctuation style / simplified and traditional Chinese | `Ctrl+.` / `Ctrl+Shift+F` |
-| Change pages / prioritize single characters | `-`, `=` or the mouse wheel / `Tab` |
-| Move by syllable / delete a syllable | `Ctrl+←`, `Ctrl+→` / `Ctrl+Backspace` |
-| Forget the highlighted candidate / forget by number | `Ctrl+Delete` / `Ctrl+Shift+1–9` |
+| `git status` | `git` → Space → `status` → Enter. Enter commits the literal text without adding a trailing space. |
+| `install` | Type `insta` and press the number shown next to `install`. |
+| `fcitx5`, `qt6` | Type the name including the digit. The panel shows when digits belong to the text. |
+| 鑫 | Type `ujinjinjin` to look up a character by its three 金 components. |
+| 7 | Type `v(1+2*3)` and press Space. |
 
-</details>
+Keyboard conversion works offline. **Dictionary** lets you add names, phrases and English words. Automatic learning is on by default and affects candidate order. You can turn it off or clear its history. [See what is kept](PRIVACY.md#data-and-privacy).
 
-## Further testing and feedback
+**Dictation** is optional. Download or import a [local model](docs/voice.md) and select a microphone. Hold `F8`, wait for the listening prompt and speak. Release to commit, or press `Esc` first to cancel. Without a selected microphone, `F8` remains available to your applications.
 
-If the input method guesses the wrong language, please [open an issue](https://github.com/iyuzhang/modern-ime/issues) with the application, input mode, anonymized keystrokes, expected text and actual output. Feedback on multiple displays, scaling changes and Wayland is especially useful.
+**Appearance** offers 16 themes. X11 uses the custom panel by default. Wayland uses the native Fcitx panel. You can preview a Classic UI color scheme before applying it. A confirmed change affects every input method using that panel and can be undone.
 
-If Modern IME makes typing Chinese on Linux easier for you, consider starring the project.
+![Previewing Mint Cat with horizontal candidates in the Appearance tab on GNOME Wayland](docs/images/appearance-en.png)
 
-[![CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+## Help improve Modern IME
+
+A short, reproducible sequence of keystrokes is especially useful. [Report a typing issue](CONTRIBUTING.md#contributing), [report a security concern privately](SECURITY.md#report-privately) or see the [changelog](CHANGELOG.md).
+
+Maintained by [iyuzhang](https://github.com/iyuzhang) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY.md)
