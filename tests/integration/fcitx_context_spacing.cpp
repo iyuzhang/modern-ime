@@ -241,6 +241,37 @@ void FcitxContextClient::checkDigitEdits() {
         key(FcitxKey_3);
         expectSingleCommit(" 3");
     };
+    for (const auto &suffix : {"2:30", "23.45", "23,456", "92.168.0.1", ",000.25"}) {
+        start();
+        direct(suffix);
+        context("SetSurroundingText", {"", 0u, 0u});
+    }
+    for (const auto &suffix : {".14", ":10", ",000"}) {
+        start();
+        context("SetSurroundingText", {"世界 3", 2u, 2u});
+        direct(suffix);
+        context("SetSurroundingText", {"", 0u, 0u});
+        start();
+        context("SetSurroundingText", {"世界 3", 4u, 4u});
+        capabilities(CapabilityFlag::NoFlag, false);
+        direct(suffix);
+        capabilities();
+        context("Reset");
+        context("SetSurroundingText", {"", 0u, 0u});
+        type("shijie ");
+        expectSingleCommit("世界");
+        context("SetSurroundingText", {"shijie", 2u, 2u});
+        key(FcitxKey_3);
+        expectSingleCommit(" 3");
+        context("SetSurroundingText", {"shijie", 2u, 2u});
+        direct(suffix);
+        context("SetSurroundingText", {"", 0u, 0u});
+    }
+    start();
+    context("SetSurroundingText", {"世界 3", 4u, 4u});
+    context("SetSurroundingTextPosition", {2u, 2u});
+    key(FcitxKey_period);
+    expectSingleCommit("。");
     for (const auto &changed : {"全新", "外界"}) {
         start();
         context("SetSurroundingText", {changed, 2u, 2u});

@@ -159,6 +159,16 @@ void FcitxContextClient::checkOverlappingDirectKeys() {
         require(key(FcitxKey_n), "A repeated, missing or regressed update retained a direct token");
         key(FcitxKey_Escape);
     };
+    start();
+    direct("xz");
+    report("helloWxz");
+    key(FcitxKey_BackSpace);
+    report("helloWx");
+    key(FcitxKey_BackSpace);
+    report("helloW");
+    direct("or");
+    acknowledge("helloWo");
+    direct("ld ");
     for (const auto &changed : {"helloWx", "otherXo", "helloXo"}) {
         start();
         report("helloW");

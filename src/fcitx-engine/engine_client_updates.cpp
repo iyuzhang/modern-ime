@@ -56,36 +56,39 @@ bool updateInlineCommit(const fcitx::InputContext *context, CompositionState::In
 }
 
 void confirmSpacedDigit(const fcitx::InputContext *context, CompositionState &state) {
-    if (!state.unconfirmed_digit) return;
+    if (!state.spaced_digit) return;
     const auto &surrounding = context->surroundingText();
     if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) {
-        state.unconfirmed_digit.reset();
+        state.spaced_digit.reset();
         state.last_commit_was_digit = false;
         return;
     }
     if (!hasCaret(context)) return;
-    const auto digit = *state.unconfirmed_digit;
+    const auto digit = *state.spaced_digit;
     const auto point = caretPosition(context, kMaxContextScanBytes, digit.cursor);
     const std::string_view text = surrounding.text();
     const bool unchanged = point && digit.before.matchesEnd(text.substr(0, point->byte_offset));
-    if (unchanged && surrounding.cursor() == digit.cursor && point->following_bytes == digit.following_bytes) return;
-    // Another preedit echo can precede the actual digit. Its caret is still
-    // at the previous commit, so wait for the text at that position.
-    if (!state.hasComposition() && state.hasInlineEcho() && !digit.interrupted &&
-        surrounding.cursor() == digit.cursor) return;
-    state.unconfirmed_digit.reset();
-    if (!state.hasComposition()) {
+    const auto cursor = surrounding.cursor();
+    const bool inserted = unchanged && point->following_bytes == digit.following_bytes + 2 &&
+                          text[point->byte_offset] == ' ' && text[point->byte_offset + 1] == digit.digit;
+    if (!digit.acknowledged) {
+        if (unchanged && cursor == digit.cursor && point->following_bytes == digit.following_bytes) return;
+        // Allow preedit and text updates that precede the corresponding caret.
+        if (!state.hasComposition() && !digit.interrupted &&
+            ((state.hasInlineEcho() && cursor == digit.cursor) || (inserted && cursor < digit.cursor + 2))) return;
+    }
+    if (inserted && cursor == digit.cursor + 2) {
+        if (!state.hasComposition()) {
+            // Keep the last key available if the client briefly disables surrounding
+            // text. A later caret move must still invalidate that key.
+            state.spaced_digit->acknowledged = true;
+            return;
+        }
+        state.preedit_origin = CompositionState::PreeditOrigin{cursor, text.size()};
+    } else if (!state.hasComposition()) {
         state.last_commit_was_digit = false;
-        return;
     }
-
-    // Rebase a new preedit only when the client acknowledges the exact space
-    // and digit we just committed, at the same position and with the same tail.
-    if (unchanged && surrounding.cursor() == digit.cursor + 2 &&
-        point->following_bytes == digit.following_bytes + 2 && text[point->byte_offset] == ' ' &&
-        text[point->byte_offset + 1] == digit.digit) {
-        state.preedit_origin = CompositionState::PreeditOrigin{surrounding.cursor(), text.size()};
-    }
+    state.spaced_digit.reset();
 }
 
 bool matchesContinuation(const fcitx::InputContext *context, CompositionState::LiteralToken &token,
@@ -203,6 +206,7 @@ void CompositionState::LiteralToken::recordProgress(const fcitx::InputContext *c
     const auto cursor = context->surroundingText().cursor();
     if (cursor <= start->cursor) return;
     const auto offset = cursor - start->cursor;
+    if (length && !expected.bytes && offset == length) matchesContinuation(context, *this);
     next_acknowledgement = std::max(next_acknowledgement, std::min(length, offset) + 1);
     if (offset >= length) start->starts_line = false;
 }
@@ -241,10 +245,7 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
 void ModernEngine::applyClientUpdates(fcitx::InputContext *context, CompositionState *current, bool shortcutModifier) {
     // A client may report the digit with the surrounding-text capability
     // temporarily disabled. Recheck at the next key once the caret is readable.
-    if (current->unconfirmed_digit && current->hasComposition() && hasCaret(context) &&
-        context->surroundingText().cursor() != current->unconfirmed_digit->cursor) {
-        confirmSpacedDigit(context, *current);
-    }
+    if (current->spaced_digit && hasCaret(context)) confirmSpacedDigit(context, *current);
     if (auto hint = std::exchange(current->interrupted_literal, std::nullopt);
         hint && hint->reply != Reply::Waiting && !shortcutModifier && effectiveInputMode(current) == InputMode::Auto &&
         matchesContinuation(context, hint->token, hint->reply == Reply::PendingCaret)) {

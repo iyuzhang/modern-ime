@@ -55,6 +55,7 @@ public:
         char digit;
         EditFingerprint before;
         bool interrupted = false;
+        bool acknowledged = false;
     };
     struct InlineCommit {
         PreeditOrigin origin;
@@ -106,7 +107,7 @@ public:
     std::optional<PreeditOrigin> preedit_origin;
     size_t unconfirmed_chinese_bytes = 0;
     bool unconfirmed_space = false;
-    std::optional<SpacedDigit> unconfirmed_digit;
+    std::optional<SpacedDigit> spaced_digit;
     std::optional<InlineCommit> inline_commit;
     PinyinSession pinyin_session;
     size_t buffer_cursor = 0;
