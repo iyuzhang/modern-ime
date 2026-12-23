@@ -111,8 +111,27 @@ wait_for() {
 
 prepare_build_session() {
     install -d -m 700 "$root/bin" "$root/run" "$root/config/fcitx5" "$root/data/fcitx5/"{addon,inputmethod}
-    sed -e 's/^DefaultIM=.*/DefaultIM=keyboard-us/' -e '/Groups\/0\/Items\/1/,/^$/d' \
-        "$1/tests/fixtures/fcitx-profile-modernime" > "$profile"
+    cat > "$profile" <<'PROFILE'
+[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=keyboard-fr
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/0/Items/1]
+Name=keyboard-de
+Layout=us
+
+[Groups/0/Items/2]
+Name=keyboard-fr
+Layout=
+
+[GroupOrder]
+0=Default
+PROFILE
     sed "s|^Library=.*|Library=${2%.so}|" "$1/data/fcitx5/modernime.conf" > "$root/data/fcitx5/addon/modernime.conf"
     cp "$1/data/fcitx5/modernime-inputmethod.conf" "$root/data/fcitx5/inputmethod/modernime.conf"
     cp "$profile" "$root/original"
@@ -164,8 +183,15 @@ check_desktop_actions() {
     wait "$settings_pid" || true
     settings_pid=
 
-    export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME QT_IM_MODULE=ibus
-    unset QT_IM_MODULES
+    export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME
+    unset QT_IM_MODULE QT_IM_MODULES
+    open_settings "$1"
+    grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
+    kill "$settings_pid"
+    wait "$settings_pid" || true
+    settings_pid=
+
+    export QT_IM_MODULE=ibus
     open_settings "$1"
     grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
     layout="$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
@@ -242,6 +268,12 @@ xdotool windowfocus --sync "$(xdotool search --onlyvisible --limit 1 --pid "$set
 keys alt+1 Tab Tab space
 wait_for '"profile_contains_modernime":true' service Diagnostics
 wait_for modernime fcitx5-remote -n
+if [[ $mode != installed ]]; then
+    full=$(gdbus call --session --dest org.fcitx.Fcitx5 --object-path /controller \
+        --method org.fcitx.Fcitx.Controller1.FullInputMethodGroupInfo Default)
+    [[ $full == "('Default', 'keyboard-fr',"* ]]
+    grep -Fxq 'DefaultIM=keyboard-fr' "$profile"
+fi
 xdotool type --delay 90 nihao
 if [[ $mode == installed ]]; then
     gdbus wait --session --timeout 5 org.modernime.UI1

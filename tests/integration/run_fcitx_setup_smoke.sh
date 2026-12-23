@@ -259,7 +259,7 @@ Layout=
 [Groups/1]
 Name=Work 中文
 Default Layout=de
-DefaultIM=keyboard-us
+DefaultIM=keyboard-fr
 
 [Groups/1/Items/0]
 Name=keyboard-de
@@ -268,6 +268,10 @@ Layout=
 [Groups/1/Items/1]
 Name=keyboard-us
 Layout=de
+
+[Groups/1/Items/2]
+Name=keyboard-fr
+Layout=
 
 [GroupOrder]
 0=Other
@@ -287,14 +291,18 @@ done
 group='Work 中文'
 controller SwitchInputMethodGroup "$group" > /dev/null
 [[ $(controller CurrentInputMethodGroup) == *"$group"* ]]
-other=$(controller InputMethodGroupInfo Other)
+other=$(controller FullInputMethodGroupInfo Other)
 before=$(controller InputMethodGroupInfo "$group")
+[[ $(controller FullInputMethodGroupInfo "$group") == "('$group', 'keyboard-fr',"* ]]
 [[ $before == *keyboard-de* && $before == *keyboard-us* && $before != *modernime* ]]
 [[ $other == *modernime* ]]
 diagnostics=$(service Diagnostics)
 [[ $diagnostics == *'"fcitx_running":true'* && $diagnostics == *'"fcitx_group_available":true'* ]]
 [[ $diagnostics == *'"profile_contains_modernime":false'* && $diagnostics == *'"fcitx_registers_modernime":true'* ]]
 cp "$root/untouched" "$profile"
+controller SetConfig fcitx://config/addon/modernime/join-group "<'Other'>" >/dev/null
+controller SetConfig fcitx://config/addon/modernime/join-group-protected "<'$group'>" >/dev/null
+[[ $(controller InputMethodGroupInfo "$group") == "$before" ]]
 [[ $(service RepairFcitxPreservingLayout) == '(false,)' ]]
 [[ $(controller InputMethodGroupInfo "$group") == "$before" ]]
 install -d -m 0700 "$XDG_CONFIG_HOME/fcitx5/conf"
@@ -303,7 +311,9 @@ echo 'Allow Overriding System XKB Settings=False' > "$XDG_CONFIG_HOME/fcitx5/con
 after=$(controller InputMethodGroupInfo "$group")
 expected="${before%??}, ('modernime', '')])"
 [[ $after == "$expected" ]]
-[[ $(controller InputMethodGroupInfo Other) == "$other" ]]
+[[ $(controller FullInputMethodGroupInfo Other) == "$other" ]]
+[[ $(controller FullInputMethodGroupInfo "$group") == "('$group', 'keyboard-fr',"* ]]
+grep -Fxq 'DefaultIM=keyboard-fr' "$profile"
 [[ $(service Diagnostics) == *'"profile_contains_modernime":true'* ]]
 [[ $(service RepairFcitx) == '(true,)' ]]
 [[ $(controller InputMethodGroupInfo "$group") == "$after" ]]

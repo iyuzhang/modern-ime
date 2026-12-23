@@ -13,7 +13,7 @@ struct FcitxStatus {
 // Reads the current Fcitx group without starting another input method daemon.
 FcitxStatus fcitxStatus();
 
-// Appends Modern IME to the live group and checks the result before saving.
+// Asks the plugin to join the current group and verifies the live result.
 bool enableInCurrentGroup(bool protectLayout = false);
 
 // Asks a running engine to apply the saved configuration.

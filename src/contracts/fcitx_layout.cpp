@@ -41,9 +41,13 @@ bool updateSettings(const std::filesystem::path &file, const Settings &previous,
 bool gnomeWaylandSession() {
     auto desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
     if (desktop.isEmpty()) desktop = qEnvironmentVariable("DESKTOP_SESSION");
+    if (!desktop.split(QLatin1Char(':')).contains(QStringLiteral("GNOME"), Qt::CaseInsensitive)) return false;
     const auto session = qgetenv("XDG_SESSION_TYPE");
-    const bool wayland = session == "wayland" || (session.isNull() && !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"));
-    return wayland && desktop.split(QLatin1Char(':')).contains(QStringLiteral("GNOME"), Qt::CaseInsensitive);
+    if (session == "wayland" || !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) return true;
+    // Match libwayland's default socket when the session launcher omits both variables.
+    const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    return session.isEmpty() && !runtime.isEmpty() &&
+           QFileInfo::exists(QDir(runtime).filePath(QStringLiteral("wayland-0")));
 }
 
 std::filesystem::path fcitxWaylandConfig() {

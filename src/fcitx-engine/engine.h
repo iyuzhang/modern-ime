@@ -197,6 +197,7 @@ public:
     void reset(const fcitx::InputMethodEntry &entry, fcitx::InputContextEvent &event) override;
     const fcitx::Configuration *getConfig() const override;
     void reloadConfig() override;
+    void setSubConfig(const std::string &path, const fcitx::RawConfig &request) override;
     std::string subMode(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
     std::string subModeIconImpl(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;
     std::string subModeLabelImpl(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) override;

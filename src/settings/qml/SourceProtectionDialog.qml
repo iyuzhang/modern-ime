@@ -9,7 +9,7 @@ ConfirmationDialog {
             else callback()
             return
         }
-        const risk = qsTr("Fcitx 5 可能把 GNOME 输入源替换成单一键盘布局。重新登录也不会恢复原列表。")
+        const risk = qsTr("Fcitx 5 可能将 GNOME 输入源改为单一布局，重新登录也不会恢复。")
         const change = qsTr("为保留输入源，将关闭 Fcitx 5 的「允许覆盖系统 XKB 设置」。此更改对当前账号的所有 Wayland 桌面持续生效。")
         const body = risk + "\n\n" + change + (message.length ? "\n\n" + message : "")
         ask(title, body, protectedAction, false, function() {

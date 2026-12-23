@@ -18,9 +18,9 @@ namespace {
 
 bool needsFcitxInputModule(const QByteArray &configured) {
     if (qEnvironmentVariableIsSet("QT_IM_MODULES")) return false;
-    // Connect directly since the IBus bridge keeps a stale caret position
-    // when this window moves after Fcitx starts.
-    if (configured == "ibus" && modernime::gnomeWaylandSession()) return true;
+    // Use Fcitx for practice on GNOME, where the native Wayland input context
+    // can be unavailable and the IBus bridge may keep a stale cursor position.
+    if ((configured.isNull() || configured == "ibus") && modernime::gnomeWaylandSession()) return true;
     if (!configured.isNull() || qgetenv("XDG_SESSION_TYPE") != "x11" ||
         !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) return false;
     const auto platform = qgetenv("QT_QPA_PLATFORM");

@@ -2,6 +2,7 @@
 
 #include "contracts/fcitx_bus.h"
 #include "contracts/fcitx_layout.h"
+#include "contracts/fcitx_setup.h"
 #include "contracts/xdg.h"
 #include "settings/classic_theme.h"
 
@@ -87,7 +88,7 @@ void SettingsController::repairFcitx() {
         if (!reply.isValid()) return;
         const bool ok = reply.toBool();
         emit notification(ok ? tr("已将 Modern IME 加入当前输入法组。")
-                             : tr("启用失败。请在「诊断」检查 Fcitx5 和当前输入法组。"), !ok);
+                             : tr("启用失败。若刚升级，请注销并重新登录。也可在「诊断」中检查 Fcitx 5 和当前输入法组。"), !ok);
         refresh();
     });
 }
@@ -104,9 +105,7 @@ void SettingsController::queryInputMethod(bool switchToModernIme) {
 
     auto bus = QDBusConnection::sessionBus();
     if (switchToModernIme) {
-        auto message = fcitxbus::controllerCall(QStringLiteral("SetCurrentIM"));
-        message << QStringLiteral("modernime");
-        bus.send(message);
+        bus.send(fcitxbus::setupRequest(fcitxsetup::kPractice, QStringLiteral("modern-ime-settings")));
     }
 
     // A switch supersedes a pending check. Fcitx reports the most recently focused input context.

@@ -177,6 +177,7 @@ add_library(modern-ime-engine-addon MODULE
     src/fcitx-engine/engine_learning.cpp
     src/fcitx-engine/engine_panel.cpp
     src/fcitx-engine/engine_passthrough.cpp
+    src/fcitx-engine/engine_setup.cpp
     src/fcitx-engine/engine_shortcuts.cpp
     src/fcitx-engine/engine_ui.cpp
     src/fcitx-engine/engine_voice.cpp

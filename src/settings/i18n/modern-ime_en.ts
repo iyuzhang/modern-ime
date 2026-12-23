@@ -1661,12 +1661,12 @@
 <context>
     <name>SourceProtectionDialog</name>
     <message>
-        <source>Fcitx 5 可能把 GNOME 输入源替换成单一键盘布局。重新登录也不会恢复原列表。</source>
-        <translation>Fcitx 5 can replace all GNOME input sources with one keyboard layout. Signing back in will not restore them.</translation>
-    </message>
-    <message>
         <source>为保留输入源，将关闭 Fcitx 5 的「允许覆盖系统 XKB 设置」。此更改对当前账号的所有 Wayland 桌面持续生效。</source>
         <translation>To keep your sources, Modern IME will turn off “Allow Overriding System XKB Settings” in Fcitx 5 for your account. This applies to all future Wayland sessions.</translation>
+    </message>
+    <message>
+        <source>Fcitx 5 可能将 GNOME 输入源改为单一布局，重新登录也不会恢复。</source>
+        <translation>Fcitx 5 can replace all GNOME input sources with one keyboard layout. Signing back in will not restore them.</translation>
     </message>
 </context>
 <context>
@@ -1949,10 +1949,6 @@ The license for the third-party Mandarin model weights is unverified. Check the 
         <translation>Changes were not saved. Refreshing settings. Check for shortcut conflicts and file permissions.</translation>
     </message>
     <message>
-        <source>启用失败。请在「诊断」检查 Fcitx5 和当前输入法组。</source>
-        <translation>Could not enable Modern IME. Check Fcitx 5 and the current group in Diagnostics.</translation>
-    </message>
-    <message>
         <source>未能自动切换，请在 Fcitx5 菜单中选择 Modern 输入法。</source>
         <translation>Could not switch automatically. Select Modern IME from the Fcitx 5 menu.</translation>
     </message>
@@ -2195,6 +2191,10 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>键盘布局设置已变化。请重新确认后再试。</source>
         <translation>Keyboard layout settings changed. Please confirm again and retry.</translation>
+    </message>
+    <message>
+        <source>启用失败。若刚升级，请注销并重新登录。也可在「诊断」中检查 Fcitx 5 和当前输入法组。</source>
+        <translation>Could not enable Modern IME. If you just upgraded, sign out and back in. Check Fcitx 5 and the current group in Diagnostics.</translation>
     </message>
 </context>
 <context>

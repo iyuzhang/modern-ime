@@ -2,11 +2,11 @@
 
 #include "contracts/fcitx_bus.h"
 #include "contracts/fcitx_layout.h"
+#include "contracts/fcitx_setup.h"
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
-#include <QDBusMetaType>
 #include <QDBusReply>
 
 #include <algorithm>
@@ -116,21 +116,12 @@ std::optional<Group> Controller::currentGroup() const {
 }
 
 bool Controller::saveGroup(const Group &group, bool protectLayout) const {
-    // Setting the current group triggers a system layout update in Fcitx.
-    // Apply the protected setting to that same daemon before modifying the group.
-    if (protectLayout && (!preservesInputSources(fcitxWaylandConfig()) ||
-        call(QStringLiteral("ReloadAddonConfig"), {QStringLiteral("wayland")}).type() != QDBusMessage::ReplyMessage)) {
-        return false;
-    }
-    qDBusRegisterMetaType<Item>();
-    qDBusRegisterMetaType<Items>();
-    auto original = group;
-    original.items.removeLast();
-    if (currentGroup() != original) return false;
-    const auto reply = call(QStringLiteral("SetInputMethodGroupInfo"),
-                            {group.name, group.layout, QVariant::fromValue(group.items)});
-    if (reply.type() != QDBusMessage::ReplyMessage || currentGroup() != group) return false;
-    return call(QStringLiteral("Save")).type() == QDBusMessage::ReplyMessage;
+    if (protectLayout && !preservesInputSources(fcitxWaylandConfig())) return false;
+    const auto path = protectLayout ? fcitxsetup::kJoinGroupProtected : fcitxsetup::kJoinGroup;
+    const auto message = fcitxbus::setupRequest(path, group.name, owner_);
+    // Allow the first request to load the engine and dictionaries on demand.
+    const auto reply = bus_.call(message, QDBus::Block, 2'500);
+    return reply.type() == QDBusMessage::ReplyMessage && currentGroup() == group;
 }
 
 void Controller::reload() const {
