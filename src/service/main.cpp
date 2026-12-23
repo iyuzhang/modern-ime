@@ -17,6 +17,7 @@ int main(int argc, char **argv) {
     app.setApplicationName(QStringLiteral("modern-ime-service"));
     app.setApplicationVersion(QStringLiteral(MODERN_IME_VERSION));
     QCommandLineParser parser;
+    parser.setApplicationDescription(QStringLiteral("Manage local preferences, dictionaries and dictation for Modern IME."));
     parser.addHelpOption();
     parser.addVersionOption();
     parser.process(app);

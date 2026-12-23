@@ -1,5 +1,6 @@
 #include "settings/settings_controller.h"
 #include "settings/settings_language.h"
+#include "shared/gui_startup.h"
 
 #include <QCommandLineParser>
 #include <QGuiApplication>
@@ -46,26 +47,24 @@ void applyPalette(QGuiApplication &app) {
 } // namespace
 
 int main(int argc, char **argv) {
-    // Connect the practice field on a fresh X11 login without changing the environment of child processes.
-    const bool useFcitx = needsX11InputModule() && qputenv("QT_IM_MODULE", "fcitx");
-    QGuiApplication app(argc, argv);
-    if (useFcitx) qunsetenv("QT_IM_MODULE");
-    app.setApplicationName(QStringLiteral("modern-ime-settings"));
-    modernime::SettingsLanguage language;
-    app.setApplicationDisplayName(language.windowTitle());
-    app.setApplicationVersion(QStringLiteral(MODERN_IME_VERSION));
-    app.setDesktopFileName(QStringLiteral("modern-ime-settings"));
-    app.setWindowIcon(QIcon(QStringLiteral(":/icons/modern-ime.svg")));
-    applyPalette(app);
-
     QCommandLineParser parser;
-    parser.addHelpOption();
-    parser.addVersionOption();
+    parser.setApplicationDescription(QStringLiteral("Set up Modern IME in Fcitx 5 and try typing Chinese."));
     parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render the settings window, then exit")});
     parser.addOption({QStringLiteral("smoke-test-model-installer"),
                       QStringLiteral("Test asynchronous model installation with an explicit offline fixture"),
                       QStringLiteral("fixture")});
+    if (!modernime::prepareGui(argc, argv, parser, QStringLiteral("modern-ime-settings"))) return 1;
+
+    // Connect the practice field on a fresh X11 login without changing the environment of child processes.
+    const bool useFcitx = needsX11InputModule() && qputenv("QT_IM_MODULE", "fcitx");
+    QGuiApplication app(argc, argv);
     parser.process(app);
+    if (useFcitx) qunsetenv("QT_IM_MODULE");
+    modernime::SettingsLanguage language;
+    app.setApplicationDisplayName(language.windowTitle());
+    app.setDesktopFileName(QStringLiteral("modern-ime-settings"));
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/modern-ime.svg")));
+    applyPalette(app);
 
     modernime::SettingsController controller;
     bool qmlWarnings = false;

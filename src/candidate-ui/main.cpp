@@ -2,6 +2,7 @@
 #include "candidate-ui/candidate_geometry.h"
 #include "contracts/contracts.h"
 #include "contracts/session_bus.h"
+#include "shared/gui_startup.h"
 
 #include <QCommandLineParser>
 #include <QDBusConnection>
@@ -165,19 +166,18 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
 }
 
 int main(int argc, char **argv) {
+    QCommandLineParser parser;
+    parser.setApplicationDescription(QStringLiteral("Display Modern IME candidates and dictation feedback on X11."));
+    parser.addOption({QStringLiteral("self-test"), QStringLiteral("Show a sample candidate window for visual verification")});
+    parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render one frame, then exit")});
+    parser.addOption({QStringLiteral("smoke-test-voice-error"), QStringLiteral("Render a silent microphone error, then exit")});
+    if (!modernime::prepareGui(argc, argv, parser, QStringLiteral("modern-ime-candidate-ui"))) return 1;
+
     // The candidate popup is a background component managed by systemd and
     // the engine's on-demand recovery. Desktop session restoration would
     // launch a second copy at login and race it for the D-Bus service name.
     QGuiApplication::setAttribute(Qt::AA_DisableSessionManager);
     QGuiApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("modern-ime-candidate-ui"));
-    app.setApplicationVersion(QStringLiteral(MODERN_IME_VERSION));
-    QCommandLineParser parser;
-    parser.addHelpOption();
-    parser.addVersionOption();
-    parser.addOption({QStringLiteral("self-test"), QStringLiteral("Show a sample candidate window for visual verification")});
-    parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render one frame, then exit")});
-    parser.addOption({QStringLiteral("smoke-test-voice-error"), QStringLiteral("Render a silent microphone error, then exit")});
     parser.process(app);
 
     modernime::CandidateController controller;

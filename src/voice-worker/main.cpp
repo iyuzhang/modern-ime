@@ -12,6 +12,7 @@ int main(int argc, char **argv) {
     app.setApplicationName(QStringLiteral("modern-ime-voice-worker"));
     app.setApplicationVersion(QStringLiteral(MODERN_IME_VERSION));
     QCommandLineParser parser;
+    parser.setApplicationDescription(QStringLiteral("Run the offline speech recognizer for the Modern IME service."));
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOption({QStringLiteral("source"), QStringLiteral("PipeWire source name"), QStringLiteral("source")});

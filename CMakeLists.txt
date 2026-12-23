@@ -233,6 +233,10 @@ if(BUILD_TESTING)
     target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)
     modern_ime_target_defaults(modern-ime-tests)
     add_test(NAME modern-ime-unit COMMAND modern-ime-tests)
+    add_test(NAME modern-ime-command-line-smoke
+        COMMAND bash ${CMAKE_SOURCE_DIR}/tests/integration/run_command_line_smoke.sh
+                     $<TARGET_FILE_DIR:modern-ime-settings> ${MODERN_IME_VERSION})
+    set_tests_properties(modern-ime-command-line-smoke PROPERTIES TIMEOUT 15)
     add_executable(modern-ime-lexicon-startup tests/integration/lexicon_startup.cpp)
     target_link_libraries(modern-ime-lexicon-startup PRIVATE modern-ime-language-core)
     modern_ime_target_defaults(modern-ime-lexicon-startup)
