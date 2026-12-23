@@ -275,7 +275,7 @@ TEST_CASE("query_preservesUnconvertedInputAcrossDecoderWindows") {
         REQUIRE_FALSE(response.candidates.empty());
         const auto &choice = response.candidates.front();
         REQUIRE_FALSE(choice.literal);
-        REQUIRE(choice.consumed_input <= 48);
+        REQUIRE(choice.consumed_input <= 96);
         const auto next = modernime::advanceComposition(converted, remaining, choice);
         REQUIRE(next);
         REQUIRE(next->remaining_input.size() < remaining.size());

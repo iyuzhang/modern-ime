@@ -442,8 +442,11 @@ void FcitxContextClient::checkLongComposition() {
     configure();
     measureTyping("q", 96);
     measureTyping("n", 96);
-    measureTyping("xian", 24);
+    measureTyping("xian", 36);
     measureTyping("nihao", 20);
+    type("ruguomingtianzaoshangqilaifaxianwaimianhaizaixiayu");
+    key(FcitxKey_space);
+    expectSingleCommit("如果明天早上起来发现外面还在下雨");
     for (int i = 0; i < 16; ++i) type("nihao");
     key(FcitxKey_space);
     await([&] { return preedit_.startsWith("你好") && preedit_.endsWith("hao"); },

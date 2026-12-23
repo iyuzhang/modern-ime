@@ -104,6 +104,7 @@ add_library(modern-ime-language-core STATIC
     src/language-core/opencc_converter.cpp
     src/language-core/pinyin_correction.cpp
     src/language-core/pinyin_engine.cpp
+    src/language-core/pinyin_window.cpp
     src/language-core/punctuation_engine.cpp
     src/language-core/special_input.cpp
     src/language-core/u_mode_resolver.cpp
@@ -231,6 +232,7 @@ if(BUILD_TESTING)
         tests/unit/lexicon_store_test.cpp
         tests/unit/persistence_test.cpp
         tests/unit/pinyin_correction_test.cpp
+        tests/unit/pinyin_window_test.cpp
         tests/unit/technical_input_test.cpp
     )
     target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)

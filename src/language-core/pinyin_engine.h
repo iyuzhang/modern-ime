@@ -123,7 +123,6 @@ public:
     std::string inferFullPinyin(std::string_view reading, std::string_view output) const;
 
 private:
-    std::string_view decodeWindow(std::string_view input) const;
     bool isKnownWord(std::string_view fullPinyin, std::string_view output) const;
     void loadExtraDictionaries(const std::vector<std::filesystem::path> &extraDictDirs);
     bool loadUserModel();
