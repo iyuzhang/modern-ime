@@ -186,6 +186,7 @@ std::string_view collocation(std::string_view before, std::string_view after) {
         if (after.starts_with("班")) return "航";
         if (startsWithAny(after, {"元", "圆", "币", "金"})) return "美欧日港澳加韩";
         if (startsWithAny(after, {"方米", "方公里", "方千米"})) return "平立";
+        if (after.starts_with("氏度")) return "摄华";
         if (after.starts_with("纪")) return "世";
         if (after.starts_with("间")) return "房餐";
         if (startsWithAny(after, {"面包", "吐司", "叶子", "药片", "芝士", "纸片"})) return "片";
