@@ -176,6 +176,20 @@ bool InputClassifier::startsNumberedIdentifier(std::string_view input, char digi
     });
 }
 
+bool InputClassifier::isDirectoryName(std::string_view input) {
+    static const std::unordered_set<std::string_view> names{
+        "app", "apps", "assets", "bin", "build", "cmake", "cmd", "config", "contrib", "data", "debian",
+        "demo", "dev", "dist", "doc", "docs", "etc", "examples", "fonts", "home", "icons", "images", "img",
+        "include", "lib", "local", "log", "logs", "media", "mnt", "opt", "out", "packages", "pkg", "plugins",
+        "proc", "public", "res", "resources", "root", "run", "sbin", "scripts", "share", "src", "srv", "static",
+        "styles", "sys", "templates", "test", "tests", "tmp", "tools", "ui", "usr", "var", "vendor", "web",
+        "desktop", "documents", "downloads", "music", "pictures", "videos", "work", "workspace",
+        "cpp", "css", "html", "js", "php", "py", "qml", "qt", "rs", "ts",
+        "alpha", "beta", "nightly", "releases", "stable",
+    };
+    return names.contains(input);
+}
+
 bool InputClassifier::isDeveloperWord(std::string_view value) {
     static const std::unordered_set<std::string> kWords{
         // Shell commands and common aliases that do not form useful complete

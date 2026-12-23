@@ -72,6 +72,9 @@ public:
     bool shouldAutoCommitLiteral(std::string_view input, const InputContextFeatures &features,
                                  const std::vector<Candidate> &candidates) const;
 
+    // Resolves a slash following an unconfirmed directory name.
+    bool startsRelativePath(std::string_view input, const InputContextFeatures &features) const;
+
     // Reports whether a digit should be appended to input instead of selecting a candidate.
     bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features = {}) const;
 

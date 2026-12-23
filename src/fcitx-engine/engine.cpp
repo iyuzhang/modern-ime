@@ -53,12 +53,6 @@ std::filesystem::path userDatabase() {
     return paths.data / "user.db";
 }
 
-bool isLiteralWordCharacter(const fcitx::Key &key) {
-    const auto text = fcitx::Key::keySymToUTF8(key.sym());
-    return key.isLAZ() || key.isUAZ() ||
-           (text.size() == 1 && std::string_view("._-/@:+#>").find(text.front()) != std::string_view::npos);
-}
-
 bool isVModeExpressionChar(const fcitx::Key &key) {
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     return text.size() == 1 && std::string_view("+-*/.()").find(text.front()) != std::string_view::npos;
@@ -683,20 +677,12 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         return;
     }
 
-    // Join developer punctuation only when the current token permits it.
-    if (isLiteralWordCharacter(key)) {
-        const bool letter = key.isLAZ() || key.isUAZ();
-        const auto text = fcitx::Key::keySymToUTF8(key.sym());
-        const auto *recommended = candidateDataAt(candidateList, 0);
-        const bool strongJoin = text.size() == 1 && std::string_view("_@+#>").find(text.front()) != std::string_view::npos;
-        const bool joinsToken = letter || strongJoin || (recommended && recommended->literal);
-        if (joinsToken) {
-            if (!current->voice_session_id.empty()) cancelVoice(context);
-            insertIntoBuffer(context, key, shiftedLetter);
-            update(context, UpdateReason::Typing);
-            event.filterAndAccept();
-            return;
-        }
+    if (prepareTokenJoin(context, key, candidateList)) {
+        if (!current->voice_session_id.empty()) cancelVoice(context);
+        insertIntoBuffer(context, key, shiftedLetter);
+        update(context, UpdateReason::Typing);
+        event.filterAndAccept();
+        return;
     }
 
     if (key.check(FcitxKey_space) && candidateList && candidateList->size()) {

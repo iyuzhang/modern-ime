@@ -69,6 +69,9 @@ public:
     // Recognizes the first digit of a common numbered identifier.
     static bool startsNumberedIdentifier(std::string_view input, char digit);
 
+    // Recognizes a common relative directory only when the user adds a slash.
+    static bool isDirectoryName(std::string_view input);
+
     // Reports whether input is a recognized developer word or shell command.
     static bool isDeveloperWord(std::string_view input);
 

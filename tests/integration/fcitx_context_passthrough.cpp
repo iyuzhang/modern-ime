@@ -151,6 +151,47 @@ void FcitxContextClient::checkPathsAndUrls() {
     direct("--output=tmp ");
     for (const bool surrounding : {true, false}) {
         capabilities(CapabilityFlag::NoFlag, surrounding);
+        for (const auto name : {"src", "etc", "docs", "assets", "tests", "lib", "usr", "bin", "qt", "py", "pictures"}) {
+            context("Reset");
+            context("SetSurroundingText", {"", 0u, 0u});
+            type(name);
+            require(key(FcitxKey_slash), "A relative directory did not consume the slash");
+            const auto path = QString::fromLatin1(name) + "/";
+            expectSingleCommit(path);
+            const auto end = static_cast<uint>(path.size());
+            context("SetSurroundingText", {path, end, end});
+            direct("main.cpp ");
+        }
+    }
+    capabilities();
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("shi/");
+    expectSingleCommit("是/");
+    context("Reset");
+    type("src");
+    await([&] { return candidates_.size() >= 2; }, "Missing alternatives for src");
+    const auto second = candidates_[1].second;
+    key(FcitxKey_Right);
+    key(FcitxKey_slash);
+    expectSingleCommit(second + "/");
+    for (const auto ch : {'/', '.'}) {
+        context("Reset");
+        type("insta");
+        await([&] { return candidates_.size() >= 2 && candidates_[1].second == "install"; },
+              "Missing an English completion for insta");
+        key(FcitxKey_Right);
+        key(ch);
+        const auto completed = QString("install") + QChar::fromLatin1(ch);
+        expectSingleCommit(completed);
+        const auto end = static_cast<uint>(completed.size());
+        context("SetSurroundingText", {completed, end, end});
+        direct("sh ");
+        context("SetSurroundingText", {"", 0u, 0u});
+    }
+
+    for (const bool surrounding : {true, false}) {
+        capabilities(CapabilityFlag::NoFlag, surrounding);
         for (const auto separator : {FcitxKey_space, FcitxKey_Return, FcitxKey_KP_Enter}) {
             context("SetSurroundingText", {"", 0u, 0u});
             type("nihao ");

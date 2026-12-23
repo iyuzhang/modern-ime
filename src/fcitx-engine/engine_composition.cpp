@@ -168,6 +168,32 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     publish(context, false);
 }
 
+bool ModernEngine::prepareTokenJoin(fcitx::InputContext *context, const fcitx::Key &key,
+                                    const std::shared_ptr<fcitx::CandidateList> &list) {
+    if (key.isLAZ() || key.isUAZ()) return true;
+    const auto text = fcitx::Key::keySymToUTF8(key.sym());
+    if (text.size() != 1 || std::string_view("._-/@:+#>").find(text.front()) == std::string_view::npos) return false;
+
+    auto *current = state(context);
+    const auto *choice = list && list->size() ? dynamic_cast<const ModernCandidate *>(
+        &list->candidate(std::max(0, list->cursorIndex()))) : nullptr;
+    const bool atEnd = current->selected_text.empty() && current->buffer_cursor == current->buffer.size();
+    if (choice && choice->globalIndex() > 0) {
+        // Expand an explicitly highlighted completion before appending path punctuation.
+        const auto &candidate = choice->candidate();
+        if (!atEnd || !candidate.literal || candidate.consumed_input != current->buffer.size() ||
+            effectiveInputMode(current) != InputMode::Auto) return false;
+        current->buffer = candidate.text;
+        current->buffer_cursor = current->buffer.size();
+        return true;
+    }
+    if (std::string_view("_@+#>").find(text.front()) != std::string_view::npos) return true;
+    if (choice && choice->candidate().literal) return true;
+    if (text != "/" || !atEnd || current->single_char_only || isPrivateInput(context)) return false;
+    if (choice && choice->candidate().source != CandidateSource::Pinyin) return false;
+    return language_.startsRelativePath(current->buffer, inputFeatures(context, current));
+}
+
 void ModernEngine::insertIntoBuffer(fcitx::InputContext *context, const fcitx::Key &key, bool uppercaseLetter) {
     auto *current = state(context);
     if (!current->hasComposition() && !current->unconfirmed_space && hasCaret(context)) {

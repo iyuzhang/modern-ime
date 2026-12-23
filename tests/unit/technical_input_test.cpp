@@ -111,3 +111,26 @@ TEST_CASE("query_distinguishesVExpressionsFromVersionedIdentifiers") {
         CHECK(core.shouldAutoCommitLiteral(input, {}, response.candidates));
     }
 }
+
+TEST_CASE("startsRelativePath_respectsModeAndExplicitChinesePreferences") {
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures editor;
+    editor.scope = "editor";
+    for (const auto *root : {"src", "assets", "bin", "docs", "usr", "tests", "etc", "tmp"}) {
+        CAPTURE(root);
+        CHECK(core.startsRelativePath(root, editor));
+    }
+    for (const auto *word : {"shi", "fou", "nan", "nv", "zhong", "wen", "shuru", "s", "sr"}) {
+        CAPTURE(word);
+        CHECK_FALSE(core.startsRelativePath(word, editor));
+    }
+    CHECK_FALSE(core.candidates("src", 7, editor).front().literal);
+    editor.mode = modernime::InputMode::Chinese;
+    CHECK_FALSE(core.startsRelativePath("src", editor));
+    editor.mode = modernime::InputMode::Auto;
+    REQUIRE(core.lexicon().upsert({.reading = "src", .output = "生日餐", .pinned = true}));
+    REQUIRE(core.lexicon().recordInputPreference("bin", editor.scope, false));
+    core.refreshUserLexicon();
+    CHECK_FALSE(core.startsRelativePath("src", editor));
+    CHECK_FALSE(core.startsRelativePath("bin", editor));
+}

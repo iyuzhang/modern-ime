@@ -390,6 +390,12 @@ bool LanguageCore::shouldAutoCommitLiteral(std::string_view input,
     return classifier_.shouldAutoCommitLiteral(input, features);
 }
 
+bool LanguageCore::startsRelativePath(std::string_view input, const InputContextFeatures &features) const {
+    return features.mode == InputMode::Auto && InputClassifier::isDirectoryName(input) &&
+           !isCompleteShuangpinSyllable(input) && !hasPromotedUserLexeme(input) &&
+           !classifier_.hasLearnedChinesePreference(input, features);
+}
+
 bool LanguageCore::shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const {
     return digitAction(input, features, nullptr) != DigitAction::Select;
 }

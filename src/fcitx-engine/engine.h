@@ -214,6 +214,8 @@ private:
     void selectWithSpace(fcitx::InputContext *context, const fcitx::CandidateList &list);
     bool applyCandidate(fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex,
                         std::optional<char> separator = {});
+    bool prepareTokenJoin(fcitx::InputContext *context, const fcitx::Key &key,
+                          const std::shared_ptr<fcitx::CandidateList> &list);
     void insertIntoBuffer(fcitx::InputContext *context, const fcitx::Key &key, bool uppercaseLetter = false);
     void commitComposition(fcitx::InputContext *context, std::string text, bool isChinese = true,
                            const std::vector<std::string> &wordSegments = {},
