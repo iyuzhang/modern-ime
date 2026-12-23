@@ -80,7 +80,7 @@ PageScroll {
 
     SectionCard {
         title: qsTr("麦克风")
-        subtitle: qsTr("只使用你指定的输入设备。取消选择后，听写将停用。")
+        subtitle: qsTr("仅在听写时连接所选麦克风。取消选择即可停用听写。")
 
         RowLayout {
             Layout.fillWidth: true

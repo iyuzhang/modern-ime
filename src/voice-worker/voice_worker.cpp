@@ -40,7 +40,8 @@ VoiceWorker::~VoiceWorker() {
 bool VoiceWorker::Warmup() {
     if (!authorized() || !canCapture()) return false;
     if (listening_ || finalizing_) return true;
-    return connectStream() && !prepareModel();
+    // Preload the recognizer without registering a microphone stream with the desktop.
+    return !prepareModel();
 }
 
 bool VoiceWorker::Start(const QString &sessionId, qulonglong focusGeneration) {
@@ -84,7 +85,7 @@ bool VoiceWorker::Stop(const QString &sessionId) {
     finalization_timer_.start();
     const auto state = stream_state_.load(std::memory_order_acquire);
     if (state != PW_STREAM_STATE_STREAMING) return failSession(ErrorCode::AudioDeviceMissing);
-    pauseCapture();
+    closeStream();
     listening_ = false;
     finalizing_ = true;
     publish(VoiceState::Finalizing, previewVoiceTranscript(transcript_));
@@ -99,7 +100,7 @@ bool VoiceWorker::Stop(const QString &sessionId) {
 
 bool VoiceWorker::Cancel(const QString &sessionId) {
     if (!authorized() || sessionId != session_id_ || sessionId.isEmpty()) return false;
-    if (listening_) pauseCapture();
+    if (listening_) closeStream();
     releaseSession();
     final_result_.clear();
     result_expiry_.stop();

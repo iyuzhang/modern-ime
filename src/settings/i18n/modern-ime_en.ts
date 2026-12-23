@@ -1995,8 +1995,8 @@
         <translation>Microphone</translation>
     </message>
     <message>
-        <source>只使用你指定的输入设备。取消选择后，听写将停用。</source>
-        <translation>Only the selected input device is used. Clear the selection to disable dictation.</translation>
+        <source>仅在听写时连接所选麦克风。取消选择即可停用听写。</source>
+        <translation>The selected microphone connects only during dictation. Clear the selection to turn dictation off.</translation>
     </message>
     <message>
         <source>输入麦克风</source>

@@ -26,7 +26,7 @@ flowchart LR
 | `language-core` | 编排层 `LanguageCore` 协调 `PinyinEngine`（libime 全拼/7 种双拼、模糊音与 `CommonTypo`/`AdvancedTypo` 纠错、多词库热重载、`UserDict` + `HistoryBigram` 持久学习、`PinyinPrediction` 联想）、`InputClassifier`（中英智能判定）、`EnglishCompleter`（离线英文与技术词前缀补全）、`PunctuationEngine`（智能标点与成对引号）、`SpecialInputResolver`（`v` 模式/日期时间/Emoji/动态短语模板）、`UModeResolver`（全拼拆字/Unicode/符号）与 `OpenCCConverter`（动态加载 `libopencc` 简繁转换）。 |
 | `modern-ime-candidate-ui` | 通过 `org.modernime.UI1` 接收完整快照并渲染无焦点候选窗，支持分词预编辑、光标编辑指示、鼠标滚轮翻页、右键遗忘词条与胶囊标签；Wayland 前端自动回退到 Fcitx5 原生面板定位。 |
 | `modern-ime-service` | 直接持有轻量 `LexiconStore`（不常驻 libime 语料模型），保存配置与合并提交事务、发现并热重载/删除扩展词库、管理 voice worker、修复 Fcitx profile。 |
-| `modern-ime-voice-worker` | 常驻但暂停指定 PipeWire source，按会话采集音频并执行 VAD、流式 ASR 和标点恢复。 |
+| `modern-ime-voice-worker` | 预热本地模型，只在听写期间连接所选 PipeWire 设备，执行语音活动检测、流式识别和标点恢复。 |
 | `modern-ime-settings` | 通过 Service D-Bus 管理输入策略、全拼/双拼、模糊音与纠错、英文补全、标点、词库搜索/备份/一键安装扩展词库、外观、快捷键与语音设备。 |
 
 键盘链路：`KeyEvent → engine → language-core → Fcitx InputPanel/UI1 → commitString`。
@@ -54,7 +54,7 @@ flowchart LR
 6. 引擎异步发起语音启动和结束请求，通过 Service 的 `VoiceUpdated` 接收结果。最终提交在 Fcitx 延迟事件中完成，并校验 session、当前焦点和 focus generation。
 7. `RepairFcitx` 只能向当前输入法组补回 `modernime`，不得调用会重置整个列表的 `ResetIMList`。
 8. `.monitor` source 是输出监听设备，不能作为麦克风保存。敏感输入上下文不得启动语音。
-9. 所选麦克风在线时，worker 必须先建立暂停的 PipeWire 流并后台预热模型；设备离线时不得无意义常驻大模型。冷启动会话需先激活采集再等待模型，保证首句音频进入环形缓冲。暂停状态不得接收或保存采样。
+9. 所选设备在线时，语音进程可提前加载模型。预热和空闲时不建立 PipeWire 采集流。冷启动先开始采集，模型加载期间把声音放进环形缓冲。结束时先释放麦克风，再处理句尾和标点。取消、报错和服务断开时也要释放采集流。
 10. ASR 模型通过受限的 `model.json` manifest 解析。只有 transducer + `modified_beam_search` 可启用热词；`cjkchar+bpe` 模型必须同时提供 `bpe_vocab`。
 11. 个人词条的选择计数必须和词条 upsert 在同一 SQLite 事务中分别执行；`sqlite3_prepare_v2` 不会自动执行同一字符串中的后续 SQL。分段组句结束时必须额外记录完整读音和完整输出。Service 成功修改词库后发出 `LexiconChanged`；引擎通过挂接到 Fcitx 事件循环的原生 D-Bus 监听刷新不可变词库快照，不能依赖未运行的 Qt 事件循环，也不能在按键热路径查询 SQLite。
 12. 语音热词最多 256 条，必须去重并按词条类型/晋升状态筛选（仅人工词条、固定词或达到晋升门槛且未衰减的自动学习多字词进入热词）；`cjkchar` 模型还要逐字符校验 `tokens.txt`，不能把 OOV 字符交给解码器。

@@ -4,6 +4,7 @@
 #include <spa/param/audio/format-utils.h>
 #include <spa/utils/hook.h>
 
+#include <QDeadlineTimer>
 #include <QThread>
 
 #include <algorithm>
@@ -69,10 +70,6 @@ bool VoiceWorker::canCapture() const {
            source_ != QStringLiteral("-1") && !source_.contains(QChar::Null);
 }
 
-void VoiceWorker::pauseCapture() {
-    if (!setStreamActive(false, QDeadlineTimer(kStreamReadyTimeoutMs))) closeStream();
-}
-
 void VoiceWorker::clearAudio() {
     audio_ring_.fill(0.0F);
     decode_buffer_.fill(0.0F);
@@ -82,42 +79,36 @@ void VoiceWorker::clearAudio() {
 bool VoiceWorker::openStream() {
     // Connection and the first sample share a single budget within the service's Start timeout.
     const QDeadlineTimer deadline(kStreamReadyTimeoutMs);
-    if (!canCapture() || !connectStream() || !setStreamActive(true, deadline)) {
-        closeStream();
-        return false;
+    if (!canCapture()) return false;
+    if (connectStream()) {
+        while (!deadline.hasExpired()) {
+            const auto state = stream_state_.load(std::memory_order_acquire);
+            if (state == PW_STREAM_STATE_ERROR || state == PW_STREAM_STATE_UNCONNECTED) break;
+            if (state == PW_STREAM_STATE_STREAMING && frames_.load(std::memory_order_acquire) > 0) {
+                previous_frames_ = 0;
+                last_progress_.start();
+                return true;
+            }
+            QThread::msleep(5);
+        }
     }
-    previous_frames_ = 0;
-    last_progress_.start();
-    return true;
+    closeStream();
+    return false;
 }
 
 bool VoiceWorker::connectStream() {
-    if (stream_) {
-        const auto state = static_cast<pw_stream_state>(stream_state_.load(std::memory_order_acquire));
-        if (state != PW_STREAM_STATE_ERROR && state != PW_STREAM_STATE_UNCONNECTED) return true;
-        closeStream();
-    }
     loop_ = pw_thread_loop_new("modern-ime-audio", nullptr);
     if (!loop_) return false;
     context_ = pw_context_new(pw_thread_loop_get_loop(loop_), nullptr, 0);
-    if (!context_) {
-        closeStream();
-        return false;
-    }
+    if (!context_) return false;
     core_ = pw_context_connect(context_, nullptr, 0);
-    if (!core_) {
-        closeStream();
-        return false;
-    }
+    if (!core_) return false;
     stream_ = pw_stream_new(core_, "Modern IME Voice Capture",
                             pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Capture",
                                               PW_KEY_MEDIA_ROLE, "Communication", PW_KEY_TARGET_OBJECT,
                                               source_.toUtf8().constData(), "node.dont-fallback", "true",
                                               "node.dont-move", "true", nullptr));
-    if (!stream_) {
-        closeStream();
-        return false;
-    }
+    if (!stream_) return false;
     stream_listener_opaque_ = new spa_hook{};
     pw_stream_add_listener(stream_, stream_listener_opaque_, &kStreamEvents, this);
 
@@ -131,49 +122,11 @@ bool VoiceWorker::connectStream() {
     spa_pod_builder_init(&builder, buffer, sizeof(buffer));
     const spa_pod *params[1] = {spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &format)};
     stream_state_.store(PW_STREAM_STATE_CONNECTING, std::memory_order_release);
-    if (pw_stream_connect(stream_, PW_DIRECTION_INPUT, PW_ID_ANY,
-                          static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS |
-                                                       PW_STREAM_FLAG_INACTIVE | PW_STREAM_FLAG_DONT_RECONNECT),
-                          params, 1) < 0) {
-        closeStream();
-        return false;
-    }
-    if (pw_thread_loop_start(loop_) < 0) {
-        closeStream();
-        return false;
-    }
-
-    // Establish and negotiate the device while inactive. Keeping this paused
-    // stream alive avoids re-opening a Bluetooth HFP graph for every phrase,
-    // but an inactive stream does not receive or retain microphone samples.
-    QElapsedTimer readyTimer;
-    readyTimer.start();
-    while (readyTimer.elapsed() < kStreamReadyTimeoutMs) {
-        const auto state = static_cast<pw_stream_state>(stream_state_.load(std::memory_order_acquire));
-        if (state == PW_STREAM_STATE_ERROR || state == PW_STREAM_STATE_UNCONNECTED) break;
-        if (state == PW_STREAM_STATE_PAUSED || state == PW_STREAM_STATE_STREAMING) return true;
-        QThread::msleep(5);
-    }
-    closeStream();
-    return false;
-}
-
-bool VoiceWorker::setStreamActive(bool active, QDeadlineTimer deadline) {
-    if (!stream_ || !loop_ || deadline.hasExpired()) return false;
-    pw_thread_loop_lock(loop_);
-    accepting_samples_.store(active, std::memory_order_release);
-    const int result = pw_stream_set_active(stream_, active);
-    pw_thread_loop_unlock(loop_);
-    if (result < 0) return false;
-
-    while (!deadline.hasExpired()) {
-        const auto state = static_cast<pw_stream_state>(stream_state_.load(std::memory_order_acquire));
-        if (state == PW_STREAM_STATE_ERROR || state == PW_STREAM_STATE_UNCONNECTED) return false;
-        if (active && state == PW_STREAM_STATE_STREAMING && frames_.load(std::memory_order_acquire) > 0) return true;
-        if (!active && state == PW_STREAM_STATE_PAUSED) return true;
-        QThread::msleep(5);
-    }
-    return false;
+    const auto flags = static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS |
+                                                    PW_STREAM_FLAG_DONT_RECONNECT);
+    if (pw_stream_connect(stream_, PW_DIRECTION_INPUT, PW_ID_ANY, flags, params, 1) < 0) return false;
+    accepting_samples_.store(true, std::memory_order_release);
+    return pw_thread_loop_start(loop_) >= 0;
 }
 
 void VoiceWorker::closeStream() {

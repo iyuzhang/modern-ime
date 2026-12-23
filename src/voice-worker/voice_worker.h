@@ -5,7 +5,6 @@
 #include "voice-worker/sherpa_api.h"
 
 #include <QDBusContext>
-#include <QDeadlineTimer>
 #include <QObject>
 #include <QElapsedTimer>
 #include <QTimer>
@@ -46,11 +45,9 @@ private:
     void releaseSession();
     bool failSession(ErrorCode error);
     void clearAudio();
-    void pauseCapture();
     bool canCapture() const;
     bool openStream();
     bool connectStream();
-    bool setStreamActive(bool active, QDeadlineTimer deadline);
     void closeStream();
     void resetCaptureCounters();
     bool reconnectSilentStream();

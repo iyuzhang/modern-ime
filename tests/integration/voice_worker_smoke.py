@@ -73,10 +73,12 @@ def main():
             assert not api.Start("missing", 1)
             until(lambda: events and events[-1].get("error") == "AudioDeviceMissing", "missing microphone")
             assert not status(api)["frames"]
+            assert_released(api)
         with worker(bus, SOURCE, "--model", "not-installed") as (api, _):
             api.Start("missing-model", 2)
             until(lambda: events and events[-1].get("error") == "ModelMissing", "missing model")
             assert not status(api)["listening"] and not api.GetResult("missing-model")
+            assert_released(api)
         with worker(bus, SOURCE, *options) as (api, process):
             other = dbus.Interface(observer.get_object(WORKER, WORKER_PATH), WORKER)
             check_cancellation(api, other, events)
@@ -89,10 +91,15 @@ def main():
             assert api.Start("service-disconnected", 7)
             bus.release_name(owner.get_name())
             assert process.wait(timeout=4) == 0
+            until(lambda: not has_capture_stream(), "release after service loss")
         with running("/tmp/worker", "--source", SOURCE) as orphan:
             assert orphan.wait(timeout=3) == 1
         assert bus.request_name(SERVICE, dbus.bus.NAME_FLAG_DO_NOT_QUEUE) == dbus.bus.REQUEST_NAME_REPLY_PRIMARY_OWNER
         with worker(bus, SOURCE, *options) as (api, _):
+            assert api.Warmup()
+            assert_released(api)
+            until(lambda: not status(api)["warming_up"], "standalone warmup", timeout=30)
+            assert_released(api)
             check_device_loss(api, events)
         assert not other_events
         print(json.dumps(summary(results), sort_keys=True))
@@ -157,15 +164,17 @@ def check_cancellation(api, other, events):
     until(lambda: sum(e.get("error") == "InvalidRequest" and e["session_id"] == "conflict" for e in events) == 2,
           "a separate error for each rejected request")
     assert status(api)["listening"]
+    assert has_capture_stream()
     assert api.Cancel("cold-cancel")
-    assert_paused(api)
+    assert_released(api)
     assert not api.GetResult("cold-cancel")
 
     assert api.Start("cold-stop", 3)
     assert api.Stop("cold-stop")
     assert api.Cancel("cold-stop")
-    assert_paused(api)
+    assert_released(api)
     assert api.Warmup()
+    assert_released(api)
     until(lambda: not status(api)["warming_up"], "recognizer warmup", timeout=30)
     ready = status(api)
     assert ready["recognizer_loaded"] and ready["vad_loaded"] and ready["punctuation_loaded"]
@@ -178,6 +187,7 @@ def check_silence(api, events):
     current = status(api)
     assert not current["listening"] and current["silent_stream_recoveries"] == 1
     assert not api.GetResult("zero-stream")
+    assert_released(api)
 
     noise = Path("/tmp/quiet.wav")
     with wave.open(str(noise), "wb") as track:
@@ -195,7 +205,7 @@ def check_silence(api, events):
     assert api.Stop("quick-tap")
     until(lambda: events and events[-1]["session_id"] == "quick-tap" and events[-1].get("error") == "EmptySpeech",
           "an early release without speech")
-    assert_paused(api)
+    assert_released(api)
 
 
 def capture(api, other, events, pid, index):
@@ -221,7 +231,7 @@ def capture(api, other, events, pid, index):
     assert any(e["state"] == "listening" and e["text"] for e in events)
     assert json.loads(api.GetResult(session)) == result and not other.GetResult(session)
     assert not current["audio_overrun"] and not current["punctuation_failures"]
-    assert_paused(api)
+    assert_released(api)
     memory = next(s for s in Path(f"/proc/{pid}/status").read_text().splitlines() if s.startswith("VmRSS:"))
     return current["start_latency_ms"], current["finalization_ms"], int(memory.split()[1])
 
@@ -243,11 +253,18 @@ def check_device_loss(api, events):
     subprocess.run(["pw-cli", "destroy", str(source["id"])], check=True, timeout=2)
     until(lambda: events and events[-1].get("error") == "AudioDeviceMissing", "device loss")
     assert not status(api)["listening"] and not api.GetResult("disconnected")
+    assert_released(api)
 
 
-def assert_paused(api):
+def has_capture_stream():
+    nodes = json.loads(subprocess.check_output(["pw-dump"], timeout=3))
+    return any(node.get("info", {}).get("props", {}).get("media.class") == "Stream/Input/Audio" for node in nodes)
+
+
+def assert_released(api):
     before = status(api)
-    assert not before["listening"] and before["stream_state"] == "paused"
+    assert not before["listening"] and before["stream_state"] == "unconnected"
+    until(lambda: not has_capture_stream(), "microphone release")
     pump(0.12)
     assert status(api)["frames"] == before["frames"]
 
