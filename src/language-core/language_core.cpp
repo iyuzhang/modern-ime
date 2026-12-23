@@ -475,11 +475,12 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     }
 
     bool preferLiteral = includeLiteral && prefersLiteral(raw, features);
+    const auto symbol = preferLiteral ? features.suggestedUnit(raw) : std::string_view{};
     const size_t convertedLimit = includeLiteral && !preferLiteral && limit > 1 ? limit - 1 : limit;
 
     // Decode pinyin first so user lexicon entries inherit full_pinyin and word_segments.
     const bool pinyinEligible = pinyin_ && pinyin_->ready() && pinyin_->acceptsInput(raw);
-    const bool technicalMatch = pinyinEligible && features.mode == InputMode::Auto && !singleCharOnly &&
+    const bool technicalMatch = pinyinEligible && symbol.empty() && features.mode == InputMode::Auto && !singleCharOnly &&
                                 !isShuangpin() && ((preferLiteral && InputClassifier::isDeveloperWord(raw)) ||
                                                    (enable_english_completion_ && english_.hasBuiltinMatch(raw))) &&
                                 !InputClassifier::hasCompletePinyinReading(raw);
@@ -551,7 +552,14 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
         }
     };
 
-    if (preferLiteral) {
+    if (!symbol.empty()) {
+        // Preserve typed case. For example, let the user choose GB without silently changing gb.
+        append({raw, "单位", false, true, raw.size(), {}, {}, raw, CandidateSource::Quantity});
+        if (symbol != raw) {
+            append({std::string(symbol), "单位", false, true, raw.size(), {}, {}, {}, CandidateSource::Quantity});
+        }
+        response.top_sentence = raw;
+    } else if (preferLiteral) {
         const char *tag = InputClassifier::hasDeveloperStructure(raw) ? "代码"
                         : InputClassifier::isDeveloperWord(raw)       ? "开发词"
                                                                       : "个人英文";

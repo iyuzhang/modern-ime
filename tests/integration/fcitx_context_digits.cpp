@@ -23,6 +23,19 @@ void FcitxContextClient::checkDigitRouting() {
     context("SetSurroundingText", {"9dianban", 8u, 8u});
     key(FcitxKey_space);
     expectSingleCommit(" 点半");
+    context("SetSurroundingText", {"500", 3u, 3u});
+    type("ms ");
+    expectSingleCommit("ms ");
+    context("SetSurroundingText", {"32", 2u, 2u});
+    type("gb");
+    require(key(FcitxKey_2), "Cannot select the unit with conventional capitalization");
+    expectSingleCommit("GB");
+    context("SetSurroundingText", {"3", 1u, 1u});
+    type("ge ");
+    expectSingleCommit(" 个");
+    context("SetSurroundingText", {"2.5", 3u, 3u});
+    type("miao ");
+    expectSingleCommit(" 秒");
     context("SetSurroundingText", {"", 0u, 0u});
 
     const auto startVersion = [&] {

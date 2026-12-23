@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace modernime {
@@ -73,6 +74,22 @@ NumberContext numberBeforeCaret(std::string_view text) {
         break;
     }
     return result;
+}
+
+std::string_view unitSymbol(std::string_view keys) {
+    static const std::unordered_map<std::string_view, std::string_view> symbols{
+        {"g", "g"}, {"kg", "kg"}, {"mg", "mg"}, {"t", "t"}, {"l", "L"}, {"ml", "mL"},
+        {"km", "km"}, {"m", "m"}, {"cm", "cm"}, {"mm", "mm"}, {"nm", "nm"},
+        {"h", "h"}, {"min", "min"}, {"s", "s"}, {"ms", "ms"}, {"ns", "ns"},
+        {"hz", "Hz"}, {"khz", "kHz"}, {"mhz", "MHz"}, {"ghz", "GHz"},
+        {"w", "W"}, {"kw", "kW"}, {"kwh", "kWh"}, {"wh", "Wh"}, {"mah", "mAh"},
+        {"kb", "KB"}, {"mb", "MB"}, {"gb", "GB"}, {"tb", "TB"},
+        {"kib", "KiB"}, {"mib", "MiB"}, {"gib", "GiB"}, {"tib", "TiB"},
+        {"bps", "bps"}, {"kbps", "kbps"}, {"mbps", "Mbps"}, {"gbps", "Gbps"},
+        {"px", "px"}, {"dpi", "dpi"}, {"fps", "fps"}, {"rpm", "rpm"},
+    };
+    const auto symbol = symbols.find(keys);
+    return symbol == symbols.end() ? std::string_view{} : symbol->second;
 }
 
 void preferQuantity(PinyinDecodeResult &decoded, const PinyinEngine &engine,

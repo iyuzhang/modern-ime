@@ -69,7 +69,7 @@ TEST_CASE("query_respectsUserChoicesAndExcludesProtectedContexts") {
     }
     InputContextFeatures number;
     number.number = NumberContext::Integer;
-    for (const auto keys : {"git", "key", "g", "yua", "gezi", "xian", "xiao", "xiaos"}) {
+    for (const auto keys : {"git", "key", "yua", "gezi", "xian", "xiao", "xiaos"}) {
         CAPTURE(keys);
         CHECK(core.candidates(keys, 9, number) == core.candidates(keys, 9));
     }
@@ -82,4 +82,66 @@ TEST_CASE("query_respectsUserChoicesAndExcludesProtectedContexts") {
     CHECK(filtered.top_sentence != "个");
     number.traditional_chinese = true;
     CHECK(core.candidates("xiaoshi", 7, number).front().text == "小時");
+}
+
+TEST_CASE("query_keepsUnitSymbolsEditableAndPreservesTypedCase") {
+    LanguageCore core(":memory:");
+    InputContextFeatures number;
+    number.number = NumberContext::Decimal;
+    for (const auto *keys : {"g", "m", "kg", "mm", "cm", "ms", "min", "kw", "mah", "hz", "gb", "px", "fps"}) {
+        CAPTURE(keys);
+        const auto response = core.query(keys, 9, number);
+        REQUIRE_FALSE(response.candidates.empty());
+        const auto &first = response.candidates.front();
+        CHECK(first.text == keys);
+        CHECK(first.annotation == "单位");
+        CHECK(first.source == CandidateSource::Quantity);
+        CHECK(first.literal);
+        CHECK(response.top_sentence == keys);
+        CHECK_FALSE(core.shouldAutoCommitLiteral(keys, number, response.candidates));
+        CHECK(std::ranges::count(response.candidates, keys, &Candidate::text) == 1);
+        CHECK(core.candidates(keys, 1, number).front().text == keys);
+    }
+    const auto bytes = core.candidates("gb", 7, number);
+    REQUIRE(bytes.size() > 2);
+    CHECK(bytes[1].text == "GB");
+    CHECK(bytes[1].consumed_input == 2);
+    CHECK(bytes[1].literal);
+    CHECK(bytes[1].source == CandidateSource::Quantity);
+    CHECK_FALSE(bytes[2].literal);
+    CHECK(core.candidates("miao", 7, number).front().text == "秒");
+    CHECK(core.candidates("ge", 7, number).front().text == "个");
+    CHECK(core.candidates("mi", 7, number).front().text == "米");
+    CHECK(core.candidates("kg", 7).front().text != "kg");
+}
+
+TEST_CASE("query_respectsModeAndPreferencesBeforeUnitSymbols") {
+    LanguageCore core(":memory:");
+    for (auto field : {&InputContextFeatures::terminal, &InputContextFeatures::email,
+                       &InputContextFeatures::url, &InputContextFeatures::code_context}) {
+        InputContextFeatures features;
+        features.*field = true;
+        const auto normal = core.candidates("kg", 7, features);
+        features.number = NumberContext::Integer;
+        CHECK(core.candidates("kg", 7, features) == normal);
+    }
+    for (auto mode : {InputMode::Chinese, InputMode::English}) {
+        InputContextFeatures features;
+        features.mode = mode;
+        const auto normal = core.candidates("kg", 7, features);
+        features.number = NumberContext::Integer;
+        CHECK(core.candidates("kg", 7, features) == normal);
+    }
+    InputContextFeatures number;
+    number.number = NumberContext::Integer;
+    number.scope = "editor";
+    REQUIRE(core.lexicon().upsert({.reading = "ms", .output = "美食", .pinned = true}));
+    REQUIRE(core.lexicon().recordInputPreference("min", number.scope, false));
+    core.refreshUserLexicon();
+    CHECK(core.candidates("ms", 7, number).front().text == "美食");
+    CHECK_FALSE(core.candidates("min", 7, number).front().literal);
+    ConfigSnapshot config;
+    config.pinyin_scheme = PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(config);
+    CHECK(core.candidates("kg", 7, number) == core.candidates("kg", 7));
 }

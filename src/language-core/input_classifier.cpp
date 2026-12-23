@@ -129,6 +129,7 @@ bool InputClassifier::prefersLiteral(std::string_view input, const InputContextF
     const auto rule = developerWord ? PreferenceRule::Any : PreferenceRule::RepeatedLiteral;
     if (const auto learned = learnedLiteralPreference(input, features, rule)) return *learned;
     if (completeShuangpin && !features.terminal) return false;
+    if (!features.suggestedUnit(input).empty()) return true;
     return developerWord && !isDeveloperPinyinCollision(input);
 }
 

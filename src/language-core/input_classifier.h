@@ -34,6 +34,13 @@ struct InputContextFeatures {
     std::optional<bool> traditional_chinese;
     SubcommandHints subcommands{};
     NumberContext number = NumberContext::None;
+
+    // Limits unit symbols to automatic input in ordinary text.
+    std::string_view suggestedUnit(std::string_view input) const {
+        if (number == NumberContext::None || mode != InputMode::Auto ||
+            terminal || email || url || code_context) return {};
+        return unitSymbol(input);
+    }
 };
 
 // Classifies tokens between Chinese composition and literal English/code input
