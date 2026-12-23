@@ -54,8 +54,9 @@ bool SherpaApi::ready() const {
 }
 
 void SherpaApi::finishStream(const SherpaOnnxOnlineRecognizer *recognizer, const SherpaOnnxOnlineStream *stream, int32_t sampleRate) const {
-    // Flush the final partial encoder chunk without extending microphone capture or feeding the VAD.
-    const std::vector<float> padding(static_cast<size_t>(sampleRate) / 5, 0.0F);
+    // Supply 50 feature frames for the final Zipformer window (45 frames, stride 32).
+    // Keep this silence inside the recognizer, outside microphone capture and VAD.
+    const std::vector<float> padding(static_cast<size_t>(sampleRate) / 2, 0.0F);
     acceptWaveform(stream, sampleRate, padding.data(), static_cast<int32_t>(padding.size()));
     inputFinished(stream);
     while (isReady(recognizer, stream)) decode(recognizer, stream);
