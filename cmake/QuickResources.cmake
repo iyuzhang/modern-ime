@@ -5,6 +5,7 @@ set(candidate_qml
     src/candidate-ui/qml/CandidateWindow.qml
 )
 set(settings_qml
+    src/settings/qml/ActionButton.qml
     src/settings/qml/AppearancePage.qml
     src/settings/qml/CandidatePreview.qml
     src/settings/qml/CandidateStage.qml
