@@ -14,7 +14,7 @@ struct FcitxStatus {
 FcitxStatus fcitxStatus();
 
 // Appends Modern IME to the live group and checks the result before saving.
-bool enableInCurrentGroup();
+bool enableInCurrentGroup(bool protectLayout = false);
 
 // Asks a running engine to apply the saved configuration.
 void reloadEngine();

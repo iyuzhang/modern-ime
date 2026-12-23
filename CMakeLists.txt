@@ -83,6 +83,7 @@ endfunction()
 add_library(modern-ime-contracts STATIC
     src/contracts/audio_health.cpp
     src/contracts/contracts.cpp
+    src/contracts/fcitx_layout.cpp
     src/contracts/hotkeys.cpp
     src/contracts/xdg.cpp
     src/contracts/logging.cpp
@@ -90,7 +91,7 @@ add_library(modern-ime-contracts STATIC
 )
 target_include_directories(modern-ime-contracts PUBLIC src)
 target_compile_definitions(modern-ime-contracts PUBLIC MODERN_IME_VERSION="${MODERN_IME_VERSION}")
-target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core PRIVATE Fcitx5::Utils)
+target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core PRIVATE Fcitx5::Utils Fcitx5::Config)
 modern_ime_target_defaults(modern-ime-contracts)
 
 add_library(modern-ime-language-core STATIC
@@ -223,6 +224,7 @@ if(BUILD_TESTING)
         tests/unit/candidate_list_test.cpp
         tests/unit/dictionary_packs_test.cpp
         tests/unit/features_test.cpp
+        tests/unit/fcitx_layout_test.cpp
         tests/unit/language_core_test.cpp
         tests/unit/lexicon_backup_test.cpp
         tests/unit/lexicon_store_test.cpp

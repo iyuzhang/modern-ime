@@ -1,6 +1,7 @@
 #include "service/fcitx_controller.h"
 
 #include "contracts/fcitx_bus.h"
+#include "contracts/fcitx_layout.h"
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -33,7 +34,7 @@ public:
     QString query(const QString &method, const QVariantList &args = {}) const;
     bool registered() const;
     std::optional<Group> currentGroup() const;
-    bool saveGroup(const Group &group) const;
+    bool saveGroup(const Group &group, bool protectLayout) const;
     void reload() const;
 
 private:
@@ -59,14 +60,14 @@ FcitxStatus fcitxStatus() {
     };
 }
 
-bool enableInCurrentGroup() {
+bool enableInCurrentGroup(bool protectLayout) {
     const Controller controller;
     if (!controller.running() || !controller.registered()) return false;
     auto group = controller.currentGroup();
     if (!group) return false;
     if (group->containsModernIme()) return true;
     group->items.append({QStringLiteral("modernime"), QString{}});
-    return controller.saveGroup(*group);
+    return controller.saveGroup(*group, protectLayout || gnomeWaylandSession());
 }
 
 void reloadEngine() {
@@ -114,7 +115,13 @@ std::optional<Group> Controller::currentGroup() const {
     return Group{name, layout, items};
 }
 
-bool Controller::saveGroup(const Group &group) const {
+bool Controller::saveGroup(const Group &group, bool protectLayout) const {
+    // Setting the current group triggers a system layout update in Fcitx.
+    // Apply the protected setting to that same daemon before modifying the group.
+    if (protectLayout && (!preservesInputSources(fcitxWaylandConfig()) ||
+        call(QStringLiteral("ReloadAddonConfig"), {QStringLiteral("wayland")}).type() != QDBusMessage::ReplyMessage)) {
+        return false;
+    }
     qDBusRegisterMetaType<Item>();
     qDBusRegisterMetaType<Items>();
     auto original = group;

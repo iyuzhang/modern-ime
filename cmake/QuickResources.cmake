@@ -32,6 +32,7 @@ set(settings_qml
     src/settings/qml/SectionCard.qml
     src/settings/qml/SegmentedControl.qml
     src/settings/qml/SettingsWindow.qml
+    src/settings/qml/SourceProtectionDialog.qml
     src/settings/qml/ThemePicker.qml
     src/settings/qml/TypingPractice.qml
     src/settings/qml/VoicePage.qml

@@ -1,6 +1,7 @@
 #include "settings/settings_controller.h"
 
 #include "contracts/fcitx_bus.h"
+#include "contracts/fcitx_layout.h"
 #include "contracts/xdg.h"
 #include "settings/classic_theme.h"
 
@@ -35,6 +36,20 @@ QString SettingsController::desktopSetup() const {
         ? QStringLiteral("manual") : QStringLiteral("im-config");
 }
 
+bool SettingsController::sourceProtectionNeeded() const {
+    return gnomeWaylandSession() && !preservesInputSources(fcitxWaylandConfig());
+}
+
+bool SettingsController::protectInputSources() {
+    if (!gnomeWaylandSession()) return true;
+    if (!preserveInputSources(fcitxWaylandConfig())) {
+        emit notification(tr("无法保护 GNOME 输入源，操作已停止。请检查 Fcitx 5 的 conf/wayland.conf 文件及写入权限。"), true);
+        return false;
+    }
+    emit statusChanged();
+    return true;
+}
+
 bool SettingsController::startFcitx() {
     if (!connected() || desktopSetup() == QStringLiteral("plasma-wayland")) return false;
     const auto bus = QDBusConnection::sessionBus();
@@ -42,12 +57,20 @@ bool SettingsController::startFcitx() {
         refresh();
         return false;
     }
+    if (sourceProtectionNeeded()) {
+        emit notification(tr("键盘布局设置已变化。请重新确认后再试。"), true);
+        return false;
+    }
     if (launch(QStringLiteral("fcitx5"))) return true;
-    emit notification(tr("无法启动 Fcitx 5，请检查安装或从应用菜单启动。"), true);
+    emit notification(tr("无法启动 Fcitx 5。请检查是否已安装 fcitx5，然后重试。"), true);
     return false;
 }
 
 void SettingsController::openDesktopSetup() {
+    if (sourceProtectionNeeded()) {
+        emit notification(tr("键盘布局设置已变化。请重新确认后再试。"), true);
+        return;
+    }
     const auto setup = desktopSetup();
     if (setup == QStringLiteral("language-support") && launch(QStringLiteral("gnome-language-selector"))) return;
     if (setup == QStringLiteral("plasma-wayland")) {
@@ -58,7 +81,9 @@ void SettingsController::openDesktopSetup() {
 }
 
 void SettingsController::repairFcitx() {
-    submit(QStringLiteral("RepairFcitx"), {}, [this](const QVariant &reply) {
+    const auto method = gnomeWaylandSession() ? QStringLiteral("RepairFcitxPreservingLayout")
+                                              : QStringLiteral("RepairFcitx");
+    submit(method, {}, [this](const QVariant &reply) {
         if (!reply.isValid()) return;
         const bool ok = reply.toBool();
         emit notification(ok ? tr("已将 Modern IME 加入当前输入法组。")

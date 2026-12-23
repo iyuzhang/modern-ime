@@ -271,6 +271,30 @@
         <source>为当前账号选择 Fcitx 5 的命令</source>
         <translation>Command to select Fcitx 5 for your account</translation>
     </message>
+    <message>
+        <source>打开语言支持？</source>
+        <translation>Open Language Support?</translation>
+    </message>
+    <message>
+        <source>保留输入源并打开</source>
+        <translation>Keep sources and open</translation>
+    </message>
+    <message>
+        <source>保留 GNOME 输入源</source>
+        <translation>Keep GNOME input sources</translation>
+    </message>
+    <message>
+        <source>保留 GNOME 输入源？</source>
+        <translation>Keep GNOME input sources?</translation>
+    </message>
+    <message>
+        <source>保留输入源</source>
+        <translation>Keep sources</translation>
+    </message>
+    <message>
+        <source>请先在这里保留 GNOME 输入源。直接从应用菜单启动 Fcitx 5 或更改登录设置可能覆盖现有输入源。</source>
+        <translation>Keep your GNOME input sources here first. Starting Fcitx 5 from the app menu or changing your sign-in settings can overwrite them.</translation>
+    </message>
 </context>
 <context>
     <name>DiagnosticsPage</name>
@@ -1519,14 +1543,6 @@
         <translation>%1, %2</translation>
     </message>
     <message>
-        <source>Fcitx 5 可能在本次登录中接替 IBus 等输入法。请先完成其他窗口中正在输入的文字。</source>
-        <translation>Fcitx 5 may take over from IBus or another input method for this session. Finish composing any text in other windows first.</translation>
-    </message>
-    <message>
-        <source>此操作不会更改下次登录的输入法设置。</source>
-        <translation>This leaves your sign-in settings unchanged.</translation>
-    </message>
-    <message>
         <source>启动 Fcitx 5？</source>
         <translation>Start Fcitx 5?</translation>
     </message>
@@ -1541,10 +1557,6 @@
     <message>
         <source>请先在 Plasma 的虚拟键盘设置中启用 Fcitx 5，然后回到这里。</source>
         <translation>Select Fcitx 5 in Plasma’s Virtual Keyboard settings, then return here.</translation>
-    </message>
-    <message>
-        <source>尚未连接到 Fcitx 5。请从应用菜单启动并刷新状态，或按下方步骤设置登录启动。</source>
-        <translation>Still waiting for Fcitx 5. Start it from the app menu and refresh, or set it up for sign-in below.</translation>
     </message>
     <message>
         <source>可先启动 Fcitx 5 试用。下方说明了如何在登录时自动启动。</source>
@@ -1598,6 +1610,30 @@
         <source>加入当前输入法组，保持原来的输入法。</source>
         <translation>Add to the current group without switching input methods.</translation>
     </message>
+    <message>
+        <source>保留输入源并启动</source>
+        <translation>Keep sources and start</translation>
+    </message>
+    <message>
+        <source>将 Modern IME 加入当前组？</source>
+        <translation>Add Modern IME to this group?</translation>
+    </message>
+    <message>
+        <source>保留输入源并添加</source>
+        <translation>Keep sources and add</translation>
+    </message>
+    <message>
+        <source>尚未连接到 Fcitx 5。请刷新状态，或按下方步骤设置登录启动。</source>
+        <translation>Still waiting for Fcitx 5. Refresh the status or follow the steps below to set it up at login.</translation>
+    </message>
+    <message>
+        <source>Fcitx 5 可能暂时接替 IBus 等输入法。请先完成其他窗口中的输入。下次登录时的默认输入法框架不会改变。</source>
+        <translation>Fcitx 5 may take over from IBus. Finish typing in other windows first. Your default input framework at sign-in stays the same.</translation>
+    </message>
+    <message>
+        <source>请先在「诊断」中保留 GNOME 输入源，再注销并重新登录以加载插件。</source>
+        <translation>Keep your GNOME input sources in Diagnostics first. Then sign out and back in to load the plugin.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsWindow</name>
@@ -1620,6 +1656,17 @@
     <message>
         <source>设置文件不可用，已暂停保存。点击查看诊断</source>
         <translation>Saving paused. Check the settings file in Diagnostics</translation>
+    </message>
+</context>
+<context>
+    <name>SourceProtectionDialog</name>
+    <message>
+        <source>Fcitx 5 可能把 GNOME 输入源替换成单一键盘布局。重新登录也不会恢复原列表。</source>
+        <translation>Fcitx 5 can replace all GNOME input sources with one keyboard layout. Signing back in will not restore them.</translation>
+    </message>
+    <message>
+        <source>为保留输入源，将关闭 Fcitx 5 的「允许覆盖系统 XKB 设置」。此更改对当前账号的所有 Wayland 桌面持续生效。</source>
+        <translation>To keep your sources, Modern IME will turn off “Allow Overriding System XKB Settings” in Fcitx 5 for your account. This applies to all future Wayland sessions.</translation>
     </message>
 </context>
 <context>
@@ -2122,8 +2169,8 @@ The license for the third-party Mandarin model weights is unverified. Check the 
         <translation>Couldn’t open Fcitx Configuration. Install fcitx5-config-qt and try again.</translation>
     </message>
     <message>
-        <source>无法启动 Fcitx 5，请检查安装或从应用菜单启动。</source>
-        <translation>Could not start Fcitx 5. Check the installation or use the app menu.</translation>
+        <source>无法启动 Fcitx 5。请检查是否已安装 fcitx5，然后重试。</source>
+        <translation>Could not start Fcitx 5. Check that fcitx5 is installed and try again.</translation>
     </message>
     <message>
         <source>未能打开桌面设置，请按说明手动选择 Fcitx 5。</source>
@@ -2140,6 +2187,14 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>未设置</source>
         <translation>Unassigned</translation>
+    </message>
+    <message>
+        <source>无法保护 GNOME 输入源，操作已停止。请检查 Fcitx 5 的 conf/wayland.conf 文件及写入权限。</source>
+        <translation>Could not protect GNOME input sources. Check Fcitx 5’s conf/wayland.conf and its permissions before trying again.</translation>
+    </message>
+    <message>
+        <source>键盘布局设置已变化。请重新确认后再试。</source>
+        <translation>Keyboard layout settings changed. Please confirm again and retry.</translation>
     </message>
 </context>
 <context>

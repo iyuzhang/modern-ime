@@ -34,7 +34,7 @@ elif [[ $# == 4 ]]; then
     export XDG_DATA_DIRS="$root/data:/usr/share" XDG_CONFIG_DIRS=/etc/xdg
     export XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software
     export PULSE_SERVER="unix:$root/run/pulse/native" QT_SCALE_FACTOR=1 NO_AT_BRIDGE=1
-    unset WAYLAND_DISPLAY SESSION_MANAGER MODERN_IME_TEST_UI_STATUS
+    unset WAYLAND_DISPLAY SESSION_MANAGER MODERN_IME_TEST_UI_STATUS FCITX_CONFIG_HOME FCITX_CONFIG_DIRS
 else
     printf 'usage: %s --installed | SOURCE_DIR ENGINE SETTINGS SERVICE\n' "$0" >&2
     exit 64
@@ -168,7 +168,17 @@ check_desktop_actions() {
     unset QT_IM_MODULES
     open_settings "$1"
     grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
+    layout="$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
+    [[ ! -e $layout ]]
+    keys alt+1 Tab Tab space
+    keys Escape
+    [[ ! -e $layout && ! -e $root/fcitx.pid ]]
     keys alt+1 Tab Tab Tab space
+    keys Escape
+    [[ ! -e $layout && ! -e $root/child-module ]]
+    keys alt+1 Tab Tab Tab space
+    keys Tab space
+    grep -Fxq 'Allow Overriding System XKB Settings=False' "$layout"
     grep -Fxq ibus "$root/child-module"
     [[ ! -e $root/fcitx.pid ]]
     kill "$settings_pid"

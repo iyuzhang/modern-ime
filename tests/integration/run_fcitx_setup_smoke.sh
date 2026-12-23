@@ -9,8 +9,8 @@ fi
 root=$(mktemp -d)
 export HOME="$root" XDG_RUNTIME_DIR="$root/run" XDG_CONFIG_HOME="$root/config"
 export XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" XDG_STATE_HOME="$root/state"
-export XDG_DATA_DIRS="$root/data:/usr/share" XDG_CONFIG_DIRS=/etc/xdg
-unset WAYLAND_DISPLAY SESSION_MANAGER MODERN_IME_TEST_UI_STATUS
+export XDG_DATA_DIRS="$root/data:/usr/share" XDG_CONFIG_DIRS=/etc/xdg XDG_SESSION_TYPE=x11
+unset WAYLAND_DISPLAY SESSION_MANAGER MODERN_IME_TEST_UI_STATUS FCITX_CONFIG_HOME FCITX_CONFIG_DIRS
 install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/fcitx5" "$XDG_DATA_HOME/fcitx5/addon" \
     "$XDG_DATA_HOME/fcitx5/inputmethod"
 profile="$XDG_CONFIG_HOME/fcitx5/profile"
@@ -74,6 +74,12 @@ stop_service() {
 }
 
 start_service "$3"
+if [[ $2 == installed ]] || command -v python3 >/dev/null; then
+    interface="$1/data/dbus/org.modernime.Service1.xml"
+    if [[ $2 == installed ]]; then interface=/usr/share/modern-ime/dbus/org.modernime.Service1.xml; fi
+    gdbus introspect --session --dest org.modernime.Service1 --object-path /org/modernime/Service1 --xml \
+        | python3 "$1/tests/integration/check_service_contract.py" "$interface"
+fi
 [[ $(service Diagnostics) == *'"fcitx_running":false'* ]]
 [[ $(service RepairFcitx) == '(false,)' ]]
 cmp "$profile" "$root/untouched"
@@ -289,7 +295,11 @@ diagnostics=$(service Diagnostics)
 [[ $diagnostics == *'"fcitx_running":true'* && $diagnostics == *'"fcitx_group_available":true'* ]]
 [[ $diagnostics == *'"profile_contains_modernime":false'* && $diagnostics == *'"fcitx_registers_modernime":true'* ]]
 cp "$root/untouched" "$profile"
-[[ $(service RepairFcitx) == '(true,)' ]]
+[[ $(service RepairFcitxPreservingLayout) == '(false,)' ]]
+[[ $(controller InputMethodGroupInfo "$group") == "$before" ]]
+install -d -m 0700 "$XDG_CONFIG_HOME/fcitx5/conf"
+echo 'Allow Overriding System XKB Settings=False' > "$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
+[[ $(service RepairFcitxPreservingLayout) == '(true,)' ]]
 after=$(controller InputMethodGroupInfo "$group")
 expected="${before%??}, ('modernime', '')])"
 [[ $after == "$expected" ]]

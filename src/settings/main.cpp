@@ -1,3 +1,4 @@
+#include "contracts/fcitx_layout.h"
 #include "settings/settings_controller.h"
 #include "settings/settings_language.h"
 #include "shared/gui_startup.h"
@@ -17,14 +18,11 @@ namespace {
 
 bool needsFcitxInputModule(const QByteArray &configured) {
     if (qEnvironmentVariableIsSet("QT_IM_MODULES")) return false;
-    const auto session = qgetenv("XDG_SESSION_TYPE");
-    if (session == "wayland" && configured == "ibus") {
-        const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'));
-        // The IBus bridge keeps the old caret position if this window moves
-        // after Fcitx starts. Connect the practice field to Fcitx directly.
-        return desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive);
-    }
-    if (!configured.isNull() || session != "x11" || !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) return false;
+    // Connect directly since the IBus bridge keeps a stale caret position
+    // when this window moves after Fcitx starts.
+    if (configured == "ibus" && modernime::gnomeWaylandSession()) return true;
+    if (!configured.isNull() || qgetenv("XDG_SESSION_TYPE") != "x11" ||
+        !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) return false;
     const auto platform = qgetenv("QT_QPA_PLATFORM");
     return platform.isEmpty() || platform == "xcb" || platform.startsWith("xcb:");
 }

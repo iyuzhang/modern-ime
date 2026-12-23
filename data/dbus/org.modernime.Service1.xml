@@ -35,11 +35,13 @@
     <method name="ListVoiceModels"><arg name="serialized" type="s" direction="out"/></method>
     <method name="ReloadVoiceModels"><arg name="success" type="b" direction="out"/></method>
     <method name="RepairFcitx"><arg name="success" type="b" direction="out"/></method>
+    <method name="RepairFcitxPreservingLayout"><arg name="success" type="b" direction="out"/></method>
     <method name="StartVoice"><arg name="session_id" type="s" direction="in"/><arg name="focus_generation" type="t" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="StartVoiceForInputPanel"><arg name="session_id" type="s" direction="in"/><arg name="focus_generation" type="t" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="StopVoice"><arg name="session_id" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="CancelVoice"><arg name="session_id" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="GetVoiceResult"><arg name="session_id" type="s" direction="in"/><arg name="serialized" type="s" direction="out"/></method>
+    <method name="Shutdown"/>
     <signal name="ConfigChanged"><arg name="version" type="t"/><arg name="serialized" type="s"/></signal>
     <signal name="CommitApplied"/>
     <signal name="LexiconChanged"/>

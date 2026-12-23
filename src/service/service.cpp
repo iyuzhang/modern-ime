@@ -325,6 +325,8 @@ QString Service::ListVoiceModels() {
     return QJsonDocument(models).toJson(QJsonDocument::Compact);
 }
 bool Service::RepairFcitx() { return enableInCurrentGroup(); }
+
+bool Service::RepairFcitxPreservingLayout() { return enableInCurrentGroup(true); }
 bool Service::ReloadVoiceModels() {
     const bool ok = refreshVoiceHotwords();
     restartVoiceWorkerForModelConfig();

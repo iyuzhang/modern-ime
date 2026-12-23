@@ -15,6 +15,7 @@ class SettingsController final : public QObject {
     Q_PROPERTY(QVariantMap diagnostics READ diagnostics NOTIFY statusChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
     Q_PROPERTY(bool wayland READ wayland CONSTANT)
+    Q_PROPERTY(bool sourceProtectionNeeded READ sourceProtectionNeeded NOTIFY statusChanged)
     Q_PROPERTY(QString desktopSetup READ desktopSetup CONSTANT)
     Q_PROPERTY(bool refreshing READ refreshing NOTIFY statusChanged)
     Q_PROPERTY(bool saving READ saving NOTIFY savingChanged)
@@ -38,6 +39,7 @@ public:
     QVariantMap diagnostics() const;
     bool connected() const;
     bool wayland() const;
+    bool sourceProtectionNeeded() const;
     QString desktopSetup() const;
     void retranslate();
     bool testModelInstaller(const QString &fixture);
@@ -60,6 +62,7 @@ public slots:
     void refresh();
     void refreshVoice();
     void saveConfig(const QVariantMap &updates);
+    bool protectInputSources();
     bool startFcitx();
     void openDesktopSetup();
     void repairFcitx();

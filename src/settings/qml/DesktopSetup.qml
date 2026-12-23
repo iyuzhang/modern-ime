@@ -9,9 +9,12 @@ SectionCard {
     readonly property bool plasma: settings.desktopSetup === "plasma-wayland"
     readonly property bool command: settings.desktopSetup === "im-config"
 
+    SourceProtectionDialog { id: protection }
+
     title: qsTr("登录时使用 Fcitx 5")
     subtitle: {
         if (plasma) return qsTr("在系统设置的「虚拟键盘」中选择 Fcitx 5，点击「应用」。由 Plasma 启动输入法可让原生 Wayland 应用正常接入。")
+        if (settings.sourceProtectionNeeded) return qsTr("请先在这里保留 GNOME 输入源。直接从应用菜单启动 Fcitx 5 或更改登录设置可能覆盖现有输入源。")
         if (languageSupport) return qsTr("打开「语言支持」，在「语言」页将「键盘输入法系统」设为 Fcitx 5。无需应用到整个系统。关闭后注销并重新登录。")
         if (command) return qsTr("如需更改当前账号的默认输入法框架，可在终端执行下方命令，然后注销并重新登录。")
         return qsTr("在桌面的输入法设置中选择 Fcitx 5，注销并重新登录。")
@@ -20,11 +23,19 @@ SectionCard {
     DarkButton {
         visible: setup.showAction && (setup.languageSupport || setup.plasma)
         text: setup.plasma ? qsTr("打开虚拟键盘设置") : qsTr("打开语言支持")
-        onClicked: settings.openDesktopSetup()
+        onClicked: protection.request(qsTr("打开语言支持？"), "", "", qsTr("保留输入源并打开"), function() {
+            settings.openDesktopSetup()
+        })
+    }
+
+    DarkButton {
+        visible: !setup.languageSupport && !setup.plasma && settings.sourceProtectionNeeded
+        text: qsTr("保留 GNOME 输入源")
+        onClicked: protection.request(qsTr("保留 GNOME 输入源？"), "", "", qsTr("保留输入源"), function() {})
     }
 
     TextArea {
-        visible: setup.command
+        visible: setup.command && !settings.sourceProtectionNeeded
         Layout.fillWidth: true
         text: "im-config -n fcitx5"
         Accessible.name: qsTr("为当前账号选择 Fcitx 5 的命令")

@@ -78,17 +78,23 @@ PageScroll {
             settings.refresh()
         }
     }
-    ConfirmationDialog { id: confirmation }
+    SourceProtectionDialog { id: confirmation }
 
     function requestStart() {
-        const impact = qsTr("Fcitx 5 可能在本次登录中接替 IBus 等输入法。请先完成其他窗口中正在输入的文字。")
-        const scope = qsTr("此操作不会更改下次登录的输入法设置。")
-        confirmation.ask(qsTr("启动 Fcitx 5？"), impact + "\n\n" + scope, qsTr("启动"), false, function() {
+        const impact = qsTr("Fcitx 5 可能暂时接替 IBus 等输入法。请先完成其他窗口中的输入。下次登录时的默认输入法框架不会改变。")
+        confirmation.request(qsTr("启动 Fcitx 5？"), impact, qsTr("启动"), qsTr("保留输入源并启动"), function() {
             if (!page.running && settings.startFcitx()) {
                 page.startFailed = false
                 page.temporaryLaunch = true
                 startup.start()
             }
+        })
+    }
+
+    function requestAdd(tryInput) {
+        confirmation.request(qsTr("将 Modern IME 加入当前组？"), "", "", qsTr("保留输入源并添加"), function() {
+            page.tryAfterAdding = tryInput
+            settings.repairFcitx()
         })
     }
 
@@ -108,8 +114,10 @@ PageScroll {
         if (waiting) return qsTr("正在检查 Fcitx5、个人词库和语音配置。")
         if (!settings.connected) return qsTr("请先重新连接。若仍无法使用，可按下方步骤检查服务。")
         if (!running && plasma) return qsTr("请先在 Plasma 的虚拟键盘设置中启用 Fcitx 5，然后回到这里。")
-        if (!running && startFailed) return qsTr("尚未连接到 Fcitx 5。请从应用菜单启动并刷新状态，或按下方步骤设置登录启动。")
+        if (!running && startFailed) return qsTr("尚未连接到 Fcitx 5。请刷新状态，或按下方步骤设置登录启动。")
         if (!running) return qsTr("可先启动 Fcitx 5 试用。下方说明了如何在登录时自动启动。")
+        if (!registered && settings.sourceProtectionNeeded)
+            return qsTr("请先在「诊断」中保留 GNOME 输入源，再注销并重新登录以加载插件。")
         if (!registered) return qsTr("初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。")
         if (!canEnable) return qsTr("请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。")
         if (!added) return qsTr("保留已有输入法和排列顺序。试打时会切换到 Modern IME。")
@@ -182,10 +190,8 @@ PageScroll {
                     else if (!page.running && page.plasma) settings.openDesktopSetup()
                     else if (!page.running) page.requestStart()
                     else if (!page.canEnable) page.navigate(6)
-                    else if (!page.added) {
-                        page.tryAfterAdding = true
-                        settings.repairFcitx()
-                    } else practice.begin()
+                    else if (!page.added) page.requestAdd(true)
+                    else practice.begin()
                 }
             }
 
@@ -195,7 +201,7 @@ PageScroll {
                 variant: "ghost"
                 text: qsTr("仅添加")
                 Accessible.description: qsTr("加入当前输入法组，保持原来的输入法。")
-                onClicked: settings.repairFcitx()
+                onClicked: page.requestAdd(false)
             }
         }
     }
