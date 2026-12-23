@@ -31,7 +31,7 @@ done
 
 for component in settings candidate-ui; do
     rc=0
-    output=$("$bin/modern-ime-$component" 2>&1) || rc=$?
+    output=$(QT_LOGGING_RULES='*.critical=false' "$bin/modern-ime-$component" 2>&1) || rc=$?
     [[ $rc == 1 && "$output" == *"graphical session"* ]]
 done
 

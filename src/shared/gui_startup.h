@@ -3,6 +3,7 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 
+#include <cstdio>
 #include <string_view>
 
 namespace modernime {
@@ -34,7 +35,8 @@ inline bool prepareGui(int &argc, char **argv, QCommandLineParser &parser, const
     if (shouldStartGui(argc, argv)) return true;
     QCoreApplication app(argc, argv);
     parser.process(app);
-    qCritical("%s requires a graphical session. Run it from your desktop or use --help.", argv[0]);
+    // Keep command-line diagnostics visible when the desktop redirects Qt logs.
+    std::fprintf(stderr, "%s requires a graphical session. Run it from your desktop or use --help.\n", argv[0]);
     return false;
 }
 
