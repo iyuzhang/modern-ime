@@ -56,7 +56,7 @@ jobs:
       - name: Build and test as an ordinary user
         run: |
           test "$(dpkg --print-architecture)" = "${{ matrix.arch }}"
-          runuser -u builder -- env CMAKE_BUILD_PARALLEL_LEVEL=3 \
+          runuser -u builder -- env CMAKE_BUILD_PARALLEL_LEVEL=3 MODERN_IME_ENFORCE_LATENCY=1 \
             "$PWD/tools/build-deb.sh" /build/package "$PWD/dist"
           cd dist
           sha256sum --strict --check SHA256SUMS

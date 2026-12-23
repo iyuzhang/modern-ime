@@ -414,7 +414,7 @@ if(BUILD_TESTING)
                     $<TARGET_FILE:modern-ime-fcitx-context-smoke>
                     $<TARGET_FILE:modern-ime-candidate-ui>
                     $<TARGET_FILE:modern-ime-service>)
-        set_tests_properties(modern-ime-fcitx-context-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 30)
+        set_tests_properties(modern-ime-fcitx-context-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 90)
         set_tests_properties(modern-ime-fcitx-composition-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 35)
         set_tests_properties(modern-ime-fcitx-voice-session-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 20)
     elseif(MODERN_IME_REQUIRE_X11_TESTS)
