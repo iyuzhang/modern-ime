@@ -22,10 +22,11 @@ GridLayout {
 
     function confirmChange(restoring) {
         const theme = themeData
-        const scope = qsTr("所有共用 Fcitx 5 经典界面的输入法都会使用此配色。动画和角色图案仅用于 X11 的 Modern 候选窗。")
+        const scope = qsTr("所有共用 Fcitx 5 经典界面的输入法都会使用此配色。")
+        const illustration = !restoring && theme.mascot ? qsTr("面板空间足够时会显示静态角色。") : ""
         const slots = classicColors.separateDark ? qsTr("常规和深色两套配色都会更改。") : ""
         const undo = restoring ? "" : qsTr("可以从这里还原首次应用前的配色。")
-        const message = [scope, slots, undo].filter(function(line) { return line.length > 0 }).join("\n\n")
+        const message = [scope, slots, illustration, undo].filter(function(line) { return line.length > 0 }).join("\n\n")
         confirmation.ask(restoring ? qsTr("还原原来的 Fcitx 配色？") : qsTr("将「%1」应用到 Fcitx？").arg(label),
                          message, restoring ? qsTr("还原配色") : qsTr("应用配色"), false, function() {
                              if (!options.available) return
@@ -36,7 +37,7 @@ GridLayout {
 
     function confirmExport() {
         const theme = themeData
-        const contents = qsTr("为 Fcitx5 经典用户界面创建一份独立配色。仅导出颜色，不包含动画和角色图案。")
+        const contents = qsTr("为 Fcitx 5 经典界面创建独立的静态主题。")
         const scope = qsTr("导出不会自动切换主题。在 Fcitx 中手动选用后，共用这个面板的其他输入法也会使用该配色。")
         confirmation.ask(qsTr("导出「%1」的配色？").arg(label), contents + "\n\n" + scope,
                          qsTr("导出配色"), false, function() {
@@ -86,9 +87,9 @@ GridLayout {
         Layout.fillWidth: true
         text: {
             if (options.applied) return qsTr("Fcitx 经典界面正在使用「%1」。").arg(options.label)
-            if (classicColors.available) return qsTr("原生面板可使用所选主题的配色，动画和角色仅适用于 X11。")
+            if (classicColors.available) return qsTr("预览 Fcitx 经典界面的配色。应用后才会更改原生面板。")
             if (!options.running) return qsTr("启动 Fcitx 5 后可应用配色。现在也可以仅导出。")
-            return qsTr("当前面板由桌面管理。可为 Fcitx 5 经典界面导出配色。")
+            return qsTr("当前面板无法直接切换配色。可为 Fcitx 5 经典界面导出主题。")
         }
         Accessible.role: Accessible.StaticText
         Accessible.name: text

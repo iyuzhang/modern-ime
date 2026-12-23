@@ -1459,10 +1459,6 @@
 <context>
     <name>NativePanelOptions</name>
     <message>
-        <source>为 Fcitx5 经典用户界面创建一份独立配色。仅导出颜色，不包含动画和角色图案。</source>
-        <translation>Modern IME will create a separate color scheme for the Fcitx 5 Classic User Interface. Animations and mascots are excluded.</translation>
-    </message>
-    <message>
         <source>导出不会自动切换主题。在 Fcitx 中手动选用后，共用这个面板的其他输入法也会使用该配色。</source>
         <translation>Exporting leaves your theme unchanged. If you select the new theme in Fcitx, other input methods that share this panel will use it too.</translation>
     </message>
@@ -1515,10 +1511,6 @@
         <translation>Check write permissions and free space. Make sure the fcitx5 and themes folders are not symbolic links.</translation>
     </message>
     <message>
-        <source>所有共用 Fcitx 5 经典界面的输入法都会使用此配色。动画和角色图案仅用于 X11 的 Modern 候选窗。</source>
-        <translation>All input methods using the Fcitx 5 Classic User Interface will share these colors. Animations and characters are only available in the Modern panel on X11.</translation>
-    </message>
-    <message>
         <source>常规和深色两套配色都会更改。</source>
         <translation>This changes both regular and dark colors.</translation>
     </message>
@@ -1547,16 +1539,8 @@
         <translation>Fcitx Classic UI is using “%1”.</translation>
     </message>
     <message>
-        <source>原生面板可使用所选主题的配色，动画和角色仅适用于 X11。</source>
-        <translation>Apply the colors to the native panel. Animations and characters require X11.</translation>
-    </message>
-    <message>
         <source>启动 Fcitx 5 后可应用配色。现在也可以仅导出。</source>
         <translation>Start Fcitx 5 to apply colors. You can export them now.</translation>
-    </message>
-    <message>
-        <source>当前面板由桌面管理。可为 Fcitx 5 经典界面导出配色。</source>
-        <translation>Your desktop manages this panel. You can export colors for the Fcitx 5 Classic UI.</translation>
     </message>
     <message>
         <source>显示方式</source>
@@ -1577,6 +1561,26 @@
     <message>
         <source>应用到 Fcitx…</source>
         <translation>Apply to Fcitx…</translation>
+    </message>
+    <message>
+        <source>所有共用 Fcitx 5 经典界面的输入法都会使用此配色。</source>
+        <translation>All input methods that use Fcitx 5 Classic UI will share these colors.</translation>
+    </message>
+    <message>
+        <source>面板空间足够时会显示静态角色。</source>
+        <translation>The panel will show a still illustration when there is enough space.</translation>
+    </message>
+    <message>
+        <source>为 Fcitx 5 经典界面创建独立的静态主题。</source>
+        <translation>Create a separate static theme for Fcitx 5 Classic UI.</translation>
+    </message>
+    <message>
+        <source>预览 Fcitx 经典界面的配色。应用后才会更改原生面板。</source>
+        <translation>Preview Classic UI colors here. Select Apply to Fcitx to change the native panel.</translation>
+    </message>
+    <message>
+        <source>当前面板无法直接切换配色。可为 Fcitx 5 经典界面导出主题。</source>
+        <translation>The current panel cannot switch colors here. You can export a theme for Fcitx 5 Classic UI.</translation>
     </message>
 </context>
 <context>

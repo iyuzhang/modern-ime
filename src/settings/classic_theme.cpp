@@ -29,6 +29,7 @@ struct Palette {
     QColor selected;
     QColor highlight;
     QColor badge;
+    QString mascot;
 };
 
 std::optional<Palette> parsePalette(const QVariantMap &theme);
@@ -67,9 +68,13 @@ std::optional<Palette> parsePalette(const QVariantMap &theme) {
     const auto color = [&theme](const char *key) {
         return QColor::fromString(theme.value(QString::fromLatin1(key)).toString());
     };
+    const auto mascot = theme.value(QStringLiteral("mascot")).toString();
+    static const QRegularExpression resource(QStringLiteral("\\A[a-z-]+-mascot[.]png\\z"));
+    if (!mascot.isEmpty() && !resource.match(mascot).hasMatch()) return std::nullopt;
+
     const Palette palette{id, QStringLiteral("Modern IME · ") + words.join(QLatin1Char(' ')),
                           color("bgTop"), color("bgBottom"), color("border"), color("accent"),
-                          color("candidate"), color("selected"), color("selTop"), color("badgeText")};
+                          color("candidate"), color("selected"), color("selTop"), color("badgeText"), mascot};
     for (const auto &value : {palette.background, palette.bottom, palette.border, palette.accent,
                               palette.foreground, palette.selected, palette.highlight, palette.badge}) {
         if (!value.isValid() || value.alpha() != 255) return std::nullopt;
@@ -124,13 +129,28 @@ ThemeFiles renderTheme(const Palette &palette) {
     config.replace("@HIGHLIGHT@", palette.highlight.name().toLatin1());
     config.replace("@BADGE@", palette.badge.name().toLatin1());
 
-    return {{QStringLiteral("theme.conf"), config},
-            {QStringLiteral("panel.png"), roundedPanel(10, palette.background, palette.bottom, palette.border)},
-            {QStringLiteral("selected.png"), roundedPanel(6, palette.highlight, palette.highlight, palette.accent)},
-            {QStringLiteral("prev.png"), mark(24, palette.accent, {{14, 7}, {9, 12}, {14, 17}})},
-            {QStringLiteral("next.png"), mark(24, palette.accent, {{10, 7}, {15, 12}, {10, 17}})},
-            {QStringLiteral("check.png"), mark(16, palette.accent, {{3, 8}, {6, 11}, {13, 4}})},
-            {QStringLiteral("submenu.png"), mark(16, palette.foreground, {{6, 4}, {10, 8}, {6, 12}})}};
+    ThemeFiles files;
+    if (palette.mascot.isEmpty()) {
+        config.replace("@RIGHT@", "6");
+        config.replace("@OVERLAY@", "");
+    } else {
+        // Reserve the full width of the illustration beyond the candidates and paging controls.
+        const QImage image(QStringLiteral(":/themes/") + palette.mascot);
+        if (image.isNull()) return {};
+        const auto mascot = image.scaled(56, 56, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        files.insert(QStringLiteral("mascot.png"), png(mascot));
+        config.replace("@RIGHT@", QByteArray::number(mascot.width() + 6));
+        config.replace("@OVERLAY@", "Overlay=mascot.png\nGravity=Center Right\nOverlayOffsetX=3\n"
+                                    "OverlayOffsetY=0\nHideOverlayIfOversize=True\n");
+    }
+    files.insert(QStringLiteral("theme.conf"), config);
+    files.insert(QStringLiteral("panel.png"), roundedPanel(10, palette.background, palette.bottom, palette.border));
+    files.insert(QStringLiteral("selected.png"), roundedPanel(6, palette.highlight, palette.highlight, palette.accent));
+    files.insert(QStringLiteral("prev.png"), mark(24, palette.accent, {{14, 7}, {9, 12}, {14, 17}}));
+    files.insert(QStringLiteral("next.png"), mark(24, palette.accent, {{10, 7}, {15, 12}, {10, 17}}));
+    files.insert(QStringLiteral("check.png"), mark(16, palette.accent, {{3, 8}, {6, 11}, {13, 4}}));
+    files.insert(QStringLiteral("submenu.png"), mark(16, palette.foreground, {{6, 4}, {10, 8}, {6, 12}}));
+    return files;
 }
 
 bool matchesTheme(const QDir &target, const ThemeFiles &files) {

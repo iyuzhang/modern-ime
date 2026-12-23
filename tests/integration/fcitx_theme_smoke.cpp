@@ -70,6 +70,14 @@ void checkTheme(const QVariantMap &theme, const QString &directory) {
         check(!image.isNull() && image.hasAlphaChannel() && image.pixelColor(0, 0).alpha() == 0, "Invalid theme image");
         check(config.contains(QByteArray("Image=") + asset), "Unreferenced theme asset");
     }
+    const QImage mascot(target.filePath("mascot.png"));
+    if (theme.value("mascot").toString().isEmpty()) {
+        check(mascot.isNull() && !config.contains("Overlay="), "Unexpected illustration");
+    } else {
+        check(mascot.size() == QSize(56, 56) && mascot.hasAlphaChannel(), "Missing illustration");
+        check(config.contains("Overlay=mascot.png") && config.contains("Gravity=Center Right"), "Misplaced illustration");
+        check(config.contains("Right=62") && config.contains("HideOverlayIfOversize=True"), "Missing reserved space");
+    }
     check(modernime::exportClassicTheme(theme, directory).value("state") == "unchanged", "Non-idempotent export");
 }
 
@@ -80,6 +88,10 @@ void checkConflicts(const QVariantMap &theme, const QString &directory) {
     invalid = theme;
     invalid.insert("accent", QStringLiteral("#112233\nName=Other"));
     check(modernime::exportClassicTheme(invalid, directory).value("state") == "failed", "Accepted an invalid color");
+
+    invalid = theme;
+    invalid.insert("mascot", QStringLiteral("../icons/modern-ime.svg"));
+    check(modernime::exportClassicTheme(invalid, directory).value("state") == "failed", "Accepted a resource path");
 
     const auto target = modernime::exportClassicTheme(theme, directory).value("path").toString();
     QFile config(QDir(target).filePath("theme.conf"));

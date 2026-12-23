@@ -37,7 +37,8 @@ add_test(NAME modern-ime-lexicon-startup COMMAND modern-ime-lexicon-startup)
 set_tests_properties(modern-ime-lexicon-startup PROPERTIES TIMEOUT 15)
 
 add_executable(modern-ime-fcitx-theme-smoke
-    tests/integration/fcitx_theme_smoke.cpp src/settings/classic_theme.cpp src/settings/classic_theme.qrc)
+    tests/integration/fcitx_theme_smoke.cpp src/settings/classic_theme.cpp
+    src/settings/classic_theme.qrc src/shared/appearance.qrc)
 target_include_directories(modern-ime-fcitx-theme-smoke PRIVATE src)
 target_link_libraries(modern-ime-fcitx-theme-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml)
 modern_ime_target_defaults(modern-ime-fcitx-theme-smoke)

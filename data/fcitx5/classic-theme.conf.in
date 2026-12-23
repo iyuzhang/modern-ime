@@ -21,13 +21,13 @@ Bottom=6
 
 [InputPanel/ContentMargin]
 Left=6
-Right=6
+Right=@RIGHT@
 Top=6
 Bottom=6
 
 [InputPanel/Background]
 Image=panel.png
-Color=@BG@
+@OVERLAY@Color=@BG@
 BorderColor=@BORDER@
 BorderWidth=1
 
