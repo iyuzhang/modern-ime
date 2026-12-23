@@ -134,6 +134,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->buffer.clear();
     current->preedit_origin.reset();
     current->unconfirmed_space = false;
+    current->unconfirmed_digit.reset();
     current->inline_commit.reset();
     current->unconfirmed_chinese_bytes = 0;
     current->pinyin_session.reset();

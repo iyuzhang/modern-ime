@@ -52,6 +52,25 @@ bool canSpaceDigit(fcitx::InputContext *context, const CompositionState &state) 
     return isHanChar(characterBeforeCursor(context));
 }
 
+void confirmSpacedDigit(const fcitx::InputContext *context, CompositionState &state) {
+    if (!state.unconfirmed_digit || !hasCaret(context)) return;
+    const auto digit = *state.unconfirmed_digit;
+    const auto &surrounding = context->surroundingText();
+    if (!state.hasComposition() && surrounding.cursor() == digit.cursor) return;
+    state.unconfirmed_digit.reset();
+    if (!state.hasComposition() || surrounding.cursor() != digit.cursor + 2) return;
+
+    // Rebase a new preedit only when the client acknowledges the exact space
+    // and digit we just committed, at the same position and with the same tail.
+    const auto point = caretPosition(context, kMaxContextScanBytes, digit.cursor);
+    if (!point || point->following_bytes != digit.following_bytes + 2 ||
+        !isHanChar(characterBeforeCursor(context, point))) return;
+    const std::string_view text = surrounding.text();
+    if (text[point->byte_offset] == ' ' && text[point->byte_offset + 1] == digit.digit) {
+        state.preedit_origin = CompositionState::PreeditOrigin{surrounding.cursor(), text.size()};
+    }
+}
+
 bool changesInsertionPoint(const fcitx::Key &key) {
     if (key.isCursorMove() || key.check(FcitxKey_space) || key.check(FcitxKey_Tab) ||
         key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter)) return true;
@@ -186,6 +205,7 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
             current->unconfirmed_chinese_bytes = 0;
         }
     }
+    confirmSpacedDigit(context, *current);
     confirmCommit(context, current->literal);
     auto &hint = current->interrupted_literal;
     if (!hint) return;
@@ -202,6 +222,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // Respect a space passed directly to the client even when it reports
     // the new caret only after the next key, as in LibreOffice Writer.
     const bool afterSpace = std::exchange(current->unconfirmed_space, key.check(FcitxKey_space));
+    current->unconfirmed_digit.reset();
     // Only space the leading digit at a confirmed caret. A client can report
     // the same surrounding text for several digits in a single input batch.
     const bool digit = key.digitSelection() >= 0;
@@ -210,6 +231,11 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
         canSpaceDigit(context, *current)) {
         current->last_commit_was_ascii_word = false;
         current->last_commit_was_digit = true;
+        if (current->hasInlineEcho()) {
+            const auto &echo = *current->inline_commit;
+            current->unconfirmed_digit = CompositionState::SpacedDigit{
+                echo.cursor, echo.origin.document_bytes - echo.byte_offset, text.front()};
+        }
         current->clearChineseContext();
         context->commitString(" " + text);
         event.filterAndAccept();
@@ -275,6 +301,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         current->punctuation.resetPairs();
         current->inline_commit.reset();
         current->unconfirmed_space = false;
+        current->unconfirmed_digit.reset();
     }
     if (!token.length) {
         token.start.reset();

@@ -40,6 +40,11 @@ public:
         size_t cursor;
         size_t document_bytes;
     };
+    struct SpacedDigit {
+        size_t cursor;
+        size_t following_bytes;
+        char digit;
+    };
     struct InlineCommit {
         PreeditOrigin origin;
         size_t byte_offset;
@@ -83,6 +88,7 @@ public:
     std::optional<PreeditOrigin> preedit_origin;
     size_t unconfirmed_chinese_bytes = 0;
     bool unconfirmed_space = false;
+    std::optional<SpacedDigit> unconfirmed_digit;
     std::optional<InlineCommit> inline_commit;
     PinyinSession pinyin_session;
     size_t buffer_cursor = 0;

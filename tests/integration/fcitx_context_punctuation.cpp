@@ -13,6 +13,20 @@ void FcitxContextClient::checkInlineCommitEcho() {
     require(key(FcitxKey_3), "A confirmed inline preedit hid the preceding Chinese commit");
     expectSingleCommit(" 3");
     direct("14");
+    const auto digitEcho = [&](const QString &text, uint cursor, const QString &expected) {
+        echo("nihao", 2, 2);
+        key(FcitxKey_3);
+        expectSingleCommit(" 3");
+        context("SetSurroundingText", {"nihao", 2u, 2u});
+        type("n");
+        context("SetSurroundingText", {text, cursor, cursor});
+        type("ian ");
+        expectSingleCommit(expected);
+    };
+    digitEcho("你好 3", 4, " 年");
+    digitEcho("你好 7", 4, "年");
+    digitEcho("你好 33", 5, "年");
+    digitEcho("你好a3", 4, "年");
     echo("nihao", 2, 2);
     direct(" 3");
     echo("nihao", 3, 3);

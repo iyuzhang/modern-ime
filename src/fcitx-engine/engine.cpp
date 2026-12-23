@@ -181,6 +181,7 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
     current->subcommands = {};
     current->interrupted_literal.reset();
     current->unconfirmed_space = false;
+    current->unconfirmed_digit.reset();
     current->literal = {};
     current->last_commit_was_ascii_word = false;
     current->last_commit_was_digit = false;
