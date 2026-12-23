@@ -19,7 +19,7 @@ SectionCard {
     ]
 
     title: qsTr("无需启用，先试试")
-    subtitle: qsTr("默认全拼 · 智能混合 · 不读写个人词库")
+    subtitle: qsTr("候选预览 · 默认全拼 · 不读写个人词库")
 
     function showResults() {
         if (!visible || !field.activeFocus) return
@@ -173,10 +173,13 @@ SectionCard {
         textFormat: Text.PlainText
         Layout.fillWidth: true
         text: {
-            if (lookup.keys === "key") return qsTr("再敲一个 i，看看首选词怎么变。按 Ctrl+F 试试自己的拼音。")
+            if (lookup.keys === "key")
+                return field.activeFocus ? qsTr("再敲一个 i，看看首选词怎么变。按 Ctrl+F 试试自己的拼音。")
+                                         : qsTr("点「加上 i」，看看首选词怎么变。按 Ctrl+F 试试自己的拼音。")
             if (lookup.keys === "keyi" && stage.candidates.length)
                 return qsTr("首选词变成了「%1」。删去 i 试试。").arg(stage.candidates[0].text)
-            return qsTr("点击或按 ↑ ↓ 选词，按 Enter 复制。按 Ctrl+F 重新查词。")
+            return field.activeFocus ? qsTr("点击或按 ↑ ↓ 选词，按 Enter 复制。按 Ctrl+F 重新查词。")
+                                     : qsTr("点击候选词，再按 Enter 复制。按 Ctrl+F 重新查词。")
         }
         Accessible.role: Accessible.StaticText
         Accessible.name: text

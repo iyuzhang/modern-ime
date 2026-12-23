@@ -45,7 +45,7 @@ Rectangle {
         readonly property int backgroundOpacity: stage.backgroundOpacity
         readonly property string animationStyle: stage.animationStyle
         readonly property bool vertical: stage.vertical
-        readonly property string mode: "智能"
+        readonly property string mode: qsTr("智能")
         readonly property string digitHint: ""
         readonly property string displayPreedit: stage.spelling
         readonly property string preedit: displayPreedit

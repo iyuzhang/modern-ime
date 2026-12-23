@@ -1,5 +1,6 @@
 set(candidate_qml
     src/shared/CandidateThemes.js
+    src/shared/CandidateLabels.js
     src/candidate-ui/qml/CandidateEntries.qml
     src/candidate-ui/qml/CandidateWindow.qml
 )

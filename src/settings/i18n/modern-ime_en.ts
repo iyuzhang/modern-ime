@@ -61,6 +61,125 @@
     </message>
 </context>
 <context>
+    <name>CandidateLabels</name>
+    <message>
+        <source>英文</source>
+        <translation>English</translation>
+    </message>
+    <message>
+        <source>开发词</source>
+        <translation>Tech</translation>
+    </message>
+    <message>
+        <source>原文</source>
+        <translation>As typed</translation>
+    </message>
+    <message>
+        <source>代码</source>
+        <translation>Code</translation>
+    </message>
+    <message>
+        <source>个人英文</source>
+        <translation>Saved</translation>
+    </message>
+    <message>
+        <source>终端原文</source>
+        <translation>As typed</translation>
+    </message>
+    <message>
+        <source>纠错</source>
+        <translation>Typo</translation>
+    </message>
+    <message>
+        <source>算式</source>
+        <translation>Result</translation>
+    </message>
+    <message>
+        <source>等式</source>
+        <translation>Equation</translation>
+    </message>
+    <message>
+        <source>数字</source>
+        <translation>Number</translation>
+    </message>
+    <message>
+        <source>大写</source>
+        <translation>Formal</translation>
+    </message>
+    <message>
+        <source>金额</source>
+        <translation>Amount</translation>
+    </message>
+    <message>
+        <source>日期</source>
+        <translation>Date</translation>
+    </message>
+    <message>
+        <source>中文日期</source>
+        <translation>Chinese date</translation>
+    </message>
+    <message>
+        <source>时间</source>
+        <translation>Time</translation>
+    </message>
+    <message>
+        <source>星期</source>
+        <translation>Weekday</translation>
+    </message>
+    <message>
+        <source>单位</source>
+        <translation>Unit</translation>
+    </message>
+    <message>
+        <source>箭头</source>
+        <translation>Arrow</translation>
+    </message>
+    <message>
+        <source>数学</source>
+        <translation>Math</translation>
+    </message>
+    <message>
+        <source>序号</source>
+        <translation>Index</translation>
+    </message>
+    <message>
+        <source>希腊</source>
+        <translation>Greek</translation>
+    </message>
+    <message>
+        <source>符号</source>
+        <translation>Symbol</translation>
+    </message>
+    <message>
+        <source>固定词</source>
+        <translation>Pinned</translation>
+    </message>
+    <message>
+        <source>短语</source>
+        <translation>Phrase</translation>
+    </message>
+    <message>
+        <source>个人词库</source>
+        <translation>Personal</translation>
+    </message>
+    <message>
+        <source>联想</source>
+        <translation>Next</translation>
+    </message>
+    <message>
+        <source>拼音</source>
+        <translation>Pinyin</translation>
+    </message>
+    <message>
+        <source>表情</source>
+        <translation>Emoji</translation>
+    </message>
+    <message>
+        <source>拆字 %1</source>
+        <translation>Parts %1</translation>
+    </message>
+</context>
+<context>
     <name>CandidatePreview</name>
     <message>
         <source>%1 · %2 px · 圆角 %3 px · 不透明度 %4%</source>
@@ -93,6 +212,13 @@
     <message>
         <source>预览动效</source>
         <translation>Play animation</translation>
+    </message>
+</context>
+<context>
+    <name>CandidateStage</name>
+    <message>
+        <source>智能</source>
+        <translation>Smart</translation>
     </message>
 </context>
 <context>
@@ -1945,10 +2071,6 @@ The license for the third-party Mandarin model weights is unverified. Check the 
         <translation>Try it before setup</translation>
     </message>
     <message>
-        <source>默认全拼 · 智能混合 · 不读写个人词库</source>
-        <translation>Full pinyin · Smart Mix · Personal dictionary off</translation>
-    </message>
-    <message>
         <source>已复制</source>
         <translation>Copied</translation>
     </message>
@@ -2007,6 +2129,18 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>请输入最多 64 个半角字母、数字或符号，中间不加空格。</source>
         <translation>Use up to 64 ASCII letters, digits or symbols without spaces between them.</translation>
+    </message>
+    <message>
+        <source>候选预览 · 默认全拼 · 不读写个人词库</source>
+        <translation>Preview · Full pinyin · Personal dictionary off</translation>
+    </message>
+    <message>
+        <source>点「加上 i」，看看首选词怎么变。按 Ctrl+F 试试自己的拼音。</source>
+        <translation>Click Add i to see the first suggestion change. Press Ctrl+F to try your own pinyin.</translation>
+    </message>
+    <message>
+        <source>点击候选词，再按 Enter 复制。按 Ctrl+F 重新查词。</source>
+        <translation>Click a suggestion, then press Enter to copy it. Press Ctrl+F to start a new search.</translation>
     </message>
 </context>
 <context>

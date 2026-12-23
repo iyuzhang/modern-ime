@@ -30,7 +30,7 @@ bool needsFcitxInputModule(const QByteArray &configured) {
 
 QSize sizeForScreen(QScreen *screen) {
     const QSize available = screen->availableGeometry().size();
-    const QSize target(1120, 720);
+    const QSize target(1120, 792);
     const QSize usable = (available - QSize(24, 56)).expandedTo(QSize(320, 240));
     return target.boundedTo(usable).boundedTo(available);
 }

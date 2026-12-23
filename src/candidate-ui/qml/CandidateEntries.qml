@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import "CandidateLabels.js" as CandidateLabels
 
 Flickable {
     id: root
@@ -154,6 +155,7 @@ Flickable {
                 delegate: Rectangle {
                     id: entry
                     readonly property bool voice: controller.voiceActive
+                    readonly property string hint: voice ? modelData.annotation : CandidateLabels.annotation(modelData.annotation)
                     readonly property bool selected: !voice && index === controller.selected
                     readonly property bool fullWidth: voice || controller.vertical
                     readonly property int paddingLeft: 10
@@ -167,7 +169,7 @@ Flickable {
                     radius: 9
                     Accessible.role: voice ? Accessible.StaticText : Accessible.ListItem
                     Accessible.name: (numberBadge.visible ? modelData.number + " " : "") + modelData.text
-                    Accessible.description: modelData.annotation
+                    Accessible.description: entry.hint
                     Accessible.selected: selected
                     color: !selected && pointer.containsMouse
                            ? root.highlight(root.isDarkTheme ? 0.16 : 0.12)
@@ -305,7 +307,7 @@ Flickable {
                                     anchors.centerIn: parent
                                     width: Math.max(0, parent.width - 8)
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: modelData.annotation
+                                    text: entry.hint
                                     color: entry.selected ? root.selectedColor : root.mutedColor
                                     font.pixelSize: Math.max(10, controller.fontSize - 3)
                                     textFormat: Text.PlainText
@@ -317,7 +319,7 @@ Flickable {
                         Text {
                             visible: entry.voice && text.length > 0
                             width: parent.width
-                            text: modelData.annotation
+                            text: entry.hint
                             color: root.mutedColor
                             font.pixelSize: Math.max(11, controller.fontSize - 3)
                             textFormat: Text.PlainText
