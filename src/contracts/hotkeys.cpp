@@ -94,7 +94,10 @@ EditingShortcut editingShortcut(const std::string &binding) {
 }
 
 std::string hotkeyIdentity(const std::string &binding) {
-    return fcitx::Key(binding).normalize().toString();
+    const auto key = fcitx::Key(binding);
+    const auto normalized = key.normalize();
+    if (!key.states().test(fcitx::KeyState::Shift)) return normalized.toString();
+    return fcitx::Key(normalized.sym(), normalized.states() | fcitx::KeyState::Shift).toString();
 }
 
 bool restoreInvalidHotkeys(ConfigSnapshot &config) {

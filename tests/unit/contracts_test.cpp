@@ -374,6 +374,7 @@ TEST_CASE("restoreInvalidHotkeys_protectsEditingAndForgetActions") {
     config.previous_candidate_hotkey = "Control+j";
     config.commit_raw_hotkey = "Control+Shift+Return";
     CHECK_FALSE(modernime::restoreInvalidHotkeys(config));
+    CHECK(modernime::hotkeyIdentity("Control+Shift+Tab") != modernime::hotkeyIdentity("Control+Tab"));
     CHECK(modernime::hotkeyIdentity("Control+Shift+K") == modernime::hotkeyIdentity("Control+Shift+k"));
 }
 

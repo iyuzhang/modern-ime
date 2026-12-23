@@ -410,6 +410,9 @@ bool ModernEngine::matchesHotkey(const fcitx::KeyEvent &event, const std::string
     if (hotkey.empty()) return false;
     const fcitx::Key configured(hotkey);
     if (!configured.isValid() || configured.isModifier()) return false;
+    // Preserve Shift on number keys and Tab even when Fcitx normalizes it away.
+    const auto states = event.rawKey().states() | event.origKey().states();
+    if (states.test(fcitx::KeyState::Shift) != configured.states().test(fcitx::KeyState::Shift)) return false;
     const auto normalized = configured.normalize();
     return event.rawKey().normalize().check(normalized) || event.key().normalize().check(normalized);
 }

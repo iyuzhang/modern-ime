@@ -146,8 +146,9 @@ bool ModernEngine::handleCompositionEditKeys(fcitx::InputContext *context, fcitx
     if (!current->hasComposition()) return false;
 
     const auto key = event.key();
-    const bool ctrlOnly = event.key().states() == fcitx::KeyState::Ctrl ||
-                          event.rawKey().states() == fcitx::KeyState::Ctrl;
+    const auto states = (key.states() | event.rawKey().states() | event.origKey().states()) &
+                        fcitx::KeyState::SimpleMask;
+    const bool ctrlOnly = states == fcitx::KeyState::Ctrl;
 
     if (ctrlOnly && key.sym() == FcitxKey_Left) {
         movePreeditCursor(context, -1, false, true);

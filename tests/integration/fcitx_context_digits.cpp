@@ -119,6 +119,17 @@ void FcitxContextClient::checkDigitRouting() {
     checkUnboundDigits();
     checkCandidateRefresh();
 
+    config_.next_candidate_hotkey = "Control+2";
+    configure();
+    startVersion();
+    require(!key(FcitxKey_2, KeyState::Ctrl_Shift), "Ctrl+2 consumed the shifted number shortcut");
+    key(FcitxKey_2, KeyState::Ctrl);
+    selectSecond();
+    config_.next_candidate_hotkey = "Control+Shift+BackSpace";
+    configure();
+    startVersion();
+    key(FcitxKey_BackSpace, KeyState::Ctrl_Shift);
+    selectSecond();
     config_.previous_candidate_hotkey = "Control+j";
     config_.next_candidate_hotkey = "Control+k";
     configure();
