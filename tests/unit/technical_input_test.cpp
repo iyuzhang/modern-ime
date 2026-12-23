@@ -112,6 +112,36 @@ TEST_CASE("query_distinguishesVExpressionsFromVersionedIdentifiers") {
     }
 }
 
+TEST_CASE("Version labels keep short tags editable without disabling calculations") {
+    using modernime::InputClassifier;
+    for (const auto *label : {"版本", "更新到 ", "软件版本号：", "升級至", "版本是 ", "切换到", "新版是",
+                              "版本号为 ", "version = ", "Release: ", "TAG "}) {
+        CAPTURE(label);
+        CHECK(InputClassifier::followsVersionLabel(label));
+    }
+    for (const auto *text : {"", "今天 ", "日期：", "合计 ", "conversion ", "base_tag", "标签名", "版本 2 ", "版本\n"}) {
+        CAPTURE(text);
+        CHECK_FALSE(InputClassifier::followsVersionLabel(text));
+    }
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+    features.after_version_label = true;
+    for (const auto *input : {"v1", "v2.0", "v24.04", "v2025.11.22"}) {
+        CAPTURE(input);
+        const auto response = core.query(input, 9, features);
+        REQUIRE(response.candidates.size() > 1);
+        CHECK(response.top_sentence == input);
+        CHECK(response.candidates.front().literal);
+        CHECK_FALSE(response.candidates[1].literal);
+        CHECK_FALSE(core.shouldAutoCommitLiteral(input, features, response.candidates));
+        CHECK(core.query(input, 1, features).top_sentence == input);
+    }
+    CHECK(core.query("v2+3", 9, features).top_sentence == "5");
+    features.mode = modernime::InputMode::Chinese;
+    CHECK(core.query("v2", 9, features).top_sentence == "二");
+    CHECK(core.query("v2", 9).top_sentence == "二");
+}
+
 TEST_CASE("startsRelativePath_respectsModeAndExplicitChinesePreferences") {
     modernime::LanguageCore core(":memory:");
     modernime::InputContextFeatures editor;

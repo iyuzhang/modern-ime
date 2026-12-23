@@ -441,6 +441,16 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     // Handle v-mode (Chinese numbers, currency, dates, arithmetic) before pinyin.
     if (features.mode != InputMode::English && isSpecialInput(raw)) {
         response.special_mode = true;
+        const auto appendRaw = [&] {
+            if (response.candidates.size() < limit && seen.insert(raw).second) {
+                response.candidates.push_back({raw, "原文", false, true, raw.size(), {}, {}, raw, CandidateSource::Literal});
+            }
+        };
+        // Keep v-mode editable after a label. A subsequent operator still starts a calculation.
+        if (features.mode == InputMode::Auto && features.after_version_label &&
+            raw.find_first_not_of("0123456789.", 1) == std::string::npos) {
+            appendRaw();
+        }
         auto special = SpecialInputResolver::resolveVMode(raw);
         for (auto &candidate : special) {
             if (response.candidates.size() >= limit) break;
@@ -448,9 +458,7 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
             candidate.source = CandidateSource::Special;
             if (seen.insert(candidate.canonical_text).second) response.candidates.push_back(std::move(candidate));
         }
-        if (response.candidates.size() < limit && seen.insert(raw).second) {
-            response.candidates.push_back({raw, "原文", false, true, raw.size(), {}, {}, raw, CandidateSource::Literal});
-        }
+        appendRaw();
         if (!response.candidates.empty()) response.top_sentence = response.candidates.front().text;
         return response;
     }

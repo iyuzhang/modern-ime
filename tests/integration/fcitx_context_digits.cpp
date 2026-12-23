@@ -10,6 +10,24 @@ void FcitxContextClient::checkDigitRouting() {
     config_.insert_spacing = true;
     configure();
 
+    context("SetSurroundingText", {"版本 ", 3u, 3u});
+    type("v2.1");
+    await([&] {
+        return preedit_ == "v2.1" && candidates_.size() >= 2 && candidates_.first().second == "v2.1" &&
+               candidates_[1].second == "二点一";
+    }, "The version label did not preserve a short version and its number alternative");
+    key(FcitxKey_comma);
+    expectSingleCommit("v2.1，");
+    context("SetSurroundingText", {"更新到", 3u, 3u});
+    type("v10.20,");
+    expectSingleCommit(" v10.20，");
+    context("SetSurroundingText", {"版本号：", 4u, 4u});
+    type("v2 ");
+    expectSingleCommit("v2 ");
+    context("SetSurroundingText", {"计算 ", 3u, 3u});
+    type("v2.1 ");
+    expectSingleCommit("二点一");
+
     context("SetSurroundingText", {"今天12", 4u, 4u});
     type("yue ");
     expectSingleCommit(" 月");

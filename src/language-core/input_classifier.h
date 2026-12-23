@@ -31,6 +31,7 @@ struct InputContextFeatures {
     bool url = false;
     bool email = false;
     bool code_context = false;
+    bool after_version_label = false;
     std::optional<bool> traditional_chinese;
     SubcommandHints subcommands{};
     QuantityHints quantity{};
@@ -65,6 +66,9 @@ public:
 
     // Reports whether a digit should be appended to the token instead of selecting a candidate.
     bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features, bool shuangpin) const;
+
+    // Recognizes a software version label before a possible v-mode number.
+    static bool followsVersionLabel(std::string_view before);
 
     // Recognizes the first digit of a common numbered identifier.
     static bool startsNumberedIdentifier(std::string_view input, char digit);

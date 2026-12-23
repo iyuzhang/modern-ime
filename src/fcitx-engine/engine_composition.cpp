@@ -293,8 +293,9 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
     if (current->selected_text.empty() && !current->unconfirmed_space && current->preedit_origin) {
         if (const auto point = insertionPoint(context, *current)) {
             const std::string_view text = context->surroundingText().text();
-            features.quantity = QuantityHints(text.substr(0, point->byte_offset),
-                                              text.substr(text.size() - point->following_bytes));
+            const auto before = text.substr(0, point->byte_offset);
+            features.quantity = QuantityHints(before, text.substr(text.size() - point->following_bytes));
+            features.after_version_label = current->buffer.starts_with('v') && InputClassifier::followsVersionLabel(before);
         }
     }
 
