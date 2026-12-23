@@ -11,14 +11,41 @@
     <name>iyuzhang</name>
   </developer>
   <description>
-    <p>Use Pinyin or Shuangpin alongside English completions. Add names and
-    phrases to your personal dictionary, choose a candidate window style and
-    practise typing in the settings window.</p>
-    <p xml:lang="zh_CN">在全拼或双拼输入时使用英文补全，将常用人名和短语添加到个人词库。可以在设置窗口中挑选候选主题，直接试打。</p>
+    <p>Type Chinese and English in the same text field. Enter key to see
+    English suggestions, then add i to bring 可以 to the front. Preview
+    the suggestions in Settings before enabling the input method.</p>
+    <p xml:lang="zh_CN">在同一个输入框里写中文和英文。输入 key 时先看到英文，再加一个 i，首选变成「可以」。启用前就能在设置中体验候选变化。</p>
+    <p>Choose full Pinyin or one of seven Shuangpin layouts, save names and
+    phrases in a personal dictionary and preview 16 candidate themes.</p>
+    <p xml:lang="zh_CN">支持全拼和七种双拼，可在个人词库里保存人名和短语，预览 16 套候选窗主题。</p>
     <p>Keyboard input works offline. Optional Mandarin dictation uses a
     local speech model, a compatible runtime and a PipeWire microphone.</p>
     <p xml:lang="zh_CN">键盘输入无需联网。本地普通话听写需另备语音模型、配套运行库和 PipeWire 麦克风。</p>
   </description>
+  <keywords>
+    <keyword>Pinyin</keyword>
+    <keyword>Shuangpin</keyword>
+    <keyword>Mandarin</keyword>
+    <keyword>Fcitx</keyword>
+    <keyword xml:lang="zh_CN">拼音</keyword>
+    <keyword xml:lang="zh_CN">双拼</keyword>
+    <keyword xml:lang="zh_CN">中英混输</keyword>
+    <keyword xml:lang="zh_CN">语音输入</keyword>
+  </keywords>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Try Pinyin and English suggestions before setup</caption>
+      <caption xml:lang="zh_CN">启用前预览中英文候选</caption>
+      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/lookup-en.png</image>
+      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/lookup-zh.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Preview the Mint Cat color scheme for Fcitx Classic UI</caption>
+      <caption xml:lang="zh_CN">为 Fcitx 经典界面预览薄荷猫咪配色</caption>
+      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/appearance-en.png</image>
+      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/appearance-zh.png</image>
+    </screenshot>
+  </screenshots>
   <icon type="stock">modern-ime</icon>
   <launchable type="desktop-id">modern-ime-settings.desktop</launchable>
   <provides>
