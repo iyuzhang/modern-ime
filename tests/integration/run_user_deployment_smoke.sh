@@ -39,6 +39,10 @@ cat > "$root/bin/dpkg-query" <<'MOCK'
 #!/usr/bin/env bash
 if [[ -n ${PACKAGE_STATE:-} ]]; then printf '%s' "$PACKAGE_STATE"; else exit 1; fi
 MOCK
+cat > "$root/bin/rpm" <<'MOCK'
+#!/usr/bin/env bash
+[[ $* == '-q --quiet modern-ime' && ${RPM_INSTALLED:-} == 1 ]]
+MOCK
 chmod +x "$root/bin/"*
 ln -s /usr/bin/true "$root/bin/ctest"
 
@@ -71,6 +75,7 @@ expect_failure() {
 
 install=(bash "$tools/install-user.sh" "$root/build")
 expect_failure env PACKAGE_STATE=installed "${install[@]}"
+expect_failure env RPM_INSTALLED=1 "${install[@]}"
 exec 7<"$state_home/modern-ime"
 flock -n 7
 expect_failure "${install[@]}"

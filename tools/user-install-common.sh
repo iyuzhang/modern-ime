@@ -21,8 +21,9 @@ modern_ime_user_paths() {
   done
 }
 
-modern_ime_deb_present() {
+modern_ime_package_present() {
   local status
+  if command -v rpm >/dev/null 2>&1 && rpm -q --quiet modern-ime 2>/dev/null; then return 0; fi
   command -v dpkg-query >/dev/null 2>&1 || return 1
   status=$(dpkg-query --show --showformat='${db:Status-Status}' modern-ime 2>/dev/null) || return 1
   case "$status" in

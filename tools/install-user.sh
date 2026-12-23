@@ -31,8 +31,8 @@ main() {
 }
 
 check_package() {
-  if modern_ime_deb_present; then
-    printf 'Modern IME is installed by apt. Remove the package before switching to a user installation.\n' >&2
+  if modern_ime_package_present; then
+    printf 'Modern IME is installed by the system package manager. Remove the package before switching to a user installation.\n' >&2
     exit 1
   fi
 }
