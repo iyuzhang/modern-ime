@@ -83,10 +83,10 @@ std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const 
     return point;
 }
 
-std::string withContextSpacing(uint32_t previous, std::string text) {
+std::string withContextSpacing(uint32_t previous, std::string text, bool afterNumber = false) {
     if (text.empty()) return text;
     const auto first = fcitx::utf8::getChar(text);
-    const bool previousAsciiWord = previous < 128 && std::isalnum(static_cast<unsigned char>(previous));
+    const bool previousAsciiWord = afterNumber || (previous < 128 && std::isalnum(static_cast<unsigned char>(previous)));
     const bool firstAsciiWord = first < 128 && std::isalnum(static_cast<unsigned char>(first));
     if ((isHanChar(previous) && firstAsciiWord) || (previousAsciiWord && isHanChar(first))) {
         text.insert(text.begin(), ' ');
@@ -299,6 +299,8 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
             const auto before = text.substr(0, point->byte_offset);
             features.quantity = QuantityHints(before, text.substr(text.size() - point->following_bytes));
             features.after_version_label = current->buffer.starts_with('v') && InputClassifier::followsVersionLabel(before);
+        } else if (const auto number = current->pending_text.pendingNumber(context); !number.empty()) {
+            features.quantity = QuantityHints(number);
         }
     }
 
@@ -432,7 +434,10 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     // A Unicode lookup for ux20 explicitly requests a space.
     if (text != " ") text = language_.normalizeForCommit(text);
     if (config_.insert_spacing) {
-        text = withContextSpacing(characterBeforeCursor(context, insertionPoint(context, *current)), std::move(text));
+        const auto point = insertionPoint(context, *current);
+        text = withContextSpacing(characterBeforeCursor(context, point), std::move(text),
+                                  !point && current->last_commit_was_digit &&
+                                      !current->pending_text.pendingNumber(context).empty());
     }
 
     if (isChinese && !text.empty() && !isPrivateInput(context)) {
@@ -456,7 +461,10 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     const bool trackChinese = suffix.empty() && !current->recent_chinese_words.empty();
     auto pending = trackChinese ? pendingInlineCommit(context, *current, text) : std::nullopt;
     auto sent = current->pending_text;
-    if (trackChinese) sent.append(context, text);
+    if (trackChinese) {
+        using Ending = CompositionState::PendingText::Ending;
+        sent.append(context, text, pending && pending->han_ending.bytes ? Ending::Han : Ending::Other);
+    }
     // Clear the client preedit before a GTK commit handler can move focus and submit it again.
     clear(context);
     if (trackChinese) current->pending_text = sent;
@@ -516,7 +524,10 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     if (separator == ',' && pctx.mode == PunctuationMode::Smart && pctx.input_mode == InputMode::Auto &&
         !pctx.terminal && !pctx.url && !pctx.email && !pctx.code_context && !current->hasInlineEcho() &&
         !context->capabilityFlags().testAny(numeric)) {
-        if (const auto point = insertionPoint(context, *current)) {
+        const auto number = current->pending_text.pendingNumber(context);
+        if (pending.empty() && !number.empty()) {
+            pctx.after_mixed_term = PunctuationEngine::followsMixedTerm(number);
+        } else if (const auto point = insertionPoint(context, *current)) {
             const std::string_view text = context->surroundingText().text();
             pctx.after_mixed_term = PunctuationEngine::followsMixedTerm(text.substr(0, point->byte_offset), pending);
         }

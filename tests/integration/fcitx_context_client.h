@@ -119,6 +119,7 @@ private:
     void checkDigitSpacing();
     void checkDelayedCommit();
     void checkDelayedNumber();
+    void checkPendingQuantity();
     void checkDelayedSeparators();
     void checkConsecutiveCommits();
     void checkInlineCommitEcho();

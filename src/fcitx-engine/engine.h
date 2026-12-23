@@ -51,15 +51,21 @@ public:
         void append(std::string_view text);
         bool matchesEnd(std::string_view text) const;
     };
-    // Track a short burst of commits until the editor reports their exact text and caret.
+    // Tracks a short burst of commits until the editor reports their exact text and caret.
     struct PendingText {
+        enum class Ending { Other, Han, Number, ForwardedNumber };
         PreeditOrigin origin{};
         EditFingerprint before;
         EditFingerprint after;
         std::array<EditFingerprint, 8> edits{};
         size_t count = 0;
+        Ending ending = Ending::Other;
+        std::string number_context;
+        std::chrono::steady_clock::time_point expires{};
 
-        void append(const fcitx::InputContext *context, std::string_view text);
+        bool awaitingReply(const fcitx::InputContext *context) const;
+        std::string_view pendingNumber(const fcitx::InputContext *context) const;
+        void append(const fcitx::InputContext *context, std::string_view text, Ending tail = Ending::Other);
         bool acknowledge(const fcitx::InputContext *context);
     };
     struct SpacedDigit {

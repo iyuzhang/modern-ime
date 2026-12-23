@@ -39,6 +39,40 @@ std::optional<CompositionState::SpacedDigit> spacedDigit(const fcitx::InputConte
                                          CompositionState::EditFingerprint::trailing(text.substr(0, point->byte_offset))};
 }
 
+bool handleQueuedNumberKey(fcitx::InputContext *context, CompositionState &state, fcitx::KeyEvent &event,
+                           const std::string &text) {
+    using Ending = CompositionState::PendingText::Ending;
+    auto &sent = state.pending_text;
+    if (text.size() != 1 || !sent.awaitingReply(context) || sent.count == sent.edits.size()) return false;
+    const bool digit = text.front() >= '0' && text.front() <= '9';
+    const bool first = sent.ending == Ending::Han;
+    const bool space = text == " ";
+    if (first) {
+        if (!digit && !space) return false;
+        // Use only our own committed label and numeric keys, never a copy of the editor's text.
+        if (!state.recent_chinese_words.empty() && state.recent_chinese_words.back().size() <= 48) {
+            sent.number_context = state.recent_chinese_words.back();
+        }
+    } else if (space || sent.number_context.empty() || sent.number_context.size() >= 64) {
+        return false;
+    }
+
+    // Keep the number on one channel. Mixing forwarded keys and D-Bus commits
+    // can reorder digits when the editor is still processing the previous word.
+    const bool forward = space || sent.ending == Ending::ForwardedNumber;
+    const auto value = first && digit ? " " + text : text;
+    sent.number_context += value;
+    sent.append(context, value, forward ? Ending::ForwardedNumber : Ending::Number);
+    state.clearChineseContext();
+    state.last_commit_was_ascii_word = false;
+    state.last_commit_was_digit = digit;
+    if (!forward) {
+        context->commitString(value);
+        event.filterAndAccept();
+    }
+    return true;
+}
+
 bool changesInsertionPoint(const fcitx::Key &key) {
     if (key.isCursorMove() || key.check(FcitxKey_space) || key.check(FcitxKey_Tab) ||
         key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter)) return true;
@@ -103,8 +137,11 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     const bool spacedNumber = pending && !pending->acknowledged && (!pending->interrupted || current->last_commit_was_digit);
     const bool directDigit = digit && text.size() == 1 && text.front() >= '0' && text.front() <= '9' &&
                              current->voice_session_id.empty() && canTrackDigits(context);
-    if (directDigit && !spacedNumber && !current->unconfirmed_number.bytes && !afterSpace &&
-        !current->last_commit_was_digit && config_.insert_spacing) {
+    const bool trackNumber = config_.insert_spacing && !spacedNumber &&
+                             !current->unconfirmed_number.bytes && current->voice_session_id.empty();
+    if (trackNumber && (directDigit || (key.check(FcitxKey_space) && canTrackDigits(context))) &&
+        handleQueuedNumberKey(context, *current, event, text)) return;
+    if (trackNumber && directDigit && !afterSpace && !current->last_commit_was_digit) {
         current->spaced_digit = spacedDigit(context, *current, text.front());
         if (current->spaced_digit) {
             current->last_commit_was_ascii_word = false;
@@ -133,6 +170,8 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
                                (previous == ' ' || previous == '\n' || previous == '\t' ||
                                 (previous == fcitx::utf8::INVALID_CHAR && current->recent_chinese_words.empty()));
         if (!prefix && !pathStart && handlePunctuationKey(context, event, nullptr)) return;
+        if (trackNumber && current->last_commit_was_digit && PunctuationEngine::isNumberSeparator(ch) &&
+            canTrackDigits(context) && handleQueuedNumberKey(context, *current, event, text)) return;
         if (prefix || pathStart || (automatic && current->last_commit_was_ascii_word &&
                        literal::kCodeSymbols.find(ch) != std::string_view::npos)) {
             beginLiteral(context, text, position ? position : caretPosition(context, kMaxLiteralScanBytes));
@@ -182,6 +221,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         current->inline_commit.reset();
         current->unconfirmed_space = false;
         current->unconfirmed_number = {};
+        current->pending_text = {};
         current->spaced_digit.reset();
     }
     if (!token.length) {
