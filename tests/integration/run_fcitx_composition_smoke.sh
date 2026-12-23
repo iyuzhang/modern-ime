@@ -161,17 +161,40 @@ select_candidate_word() {
 }
 
 move_to_candidate_popup() {
-  local x_offset=$1 y_offset=$2 status popup_x popup_y popup_width scale mouse_x mouse_y
-  status=$(gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
-    --method org.modernime.UI1.Status)
-  popup_x=$(sed -nE 's/.*"x":(-?[0-9]+).*/\1/p' <<<"$status")
-  popup_y=$(sed -nE 's/.*"y":(-?[0-9]+).*/\1/p' <<<"$status")
-  popup_width=$(sed -nE 's/.*"window_width":([0-9]+).*/\1/p' <<<"$status")
-  scale=$(sed -nE 's/.*"device_pixel_ratio":([0-9.]+).*/\1/p' <<<"$status")
-  if (( x_offset < 0 )); then x_offset=$((popup_width + x_offset)); fi
-  read -r mouse_x mouse_y < <(awk -v x="$((popup_x + x_offset))" -v y="$((popup_y + y_offset))" -v scale="$scale" \
-    'BEGIN { printf "%.0f %.0f\n", x * scale, y * scale }')
-  xdotool mousemove "$mouse_x" "$mouse_y"
+  local x_offset=$1 y_offset=$2 status popup geometry previous='' target pointer mouse_x mouse_y
+  local scale popup_x popup_y popup_width
+  # The D-Bus model can precede the X11 resize. Wait for the actual surface
+  # to settle and check the target before the test sends a single mouse press.
+  for _ in $(seq 1 30); do
+    status=$(gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
+      --method org.modernime.UI1.Status)
+    popup=$(xdotool search --onlyvisible --limit 1 --pid "$candidate_ui_pid" 2>/dev/null || true)
+    geometry=$(xdotool getwindowgeometry --shell "$popup" 2>/dev/null || true)
+    if [[ -n $geometry && $geometry == "$previous" ]]; then
+      popup_x=$(sed -nE 's/.*"x":(-?[0-9]+).*/\1/p' <<<"$status")
+      popup_y=$(sed -nE 's/.*"y":(-?[0-9]+).*/\1/p' <<<"$status")
+      popup_width=$(sed -nE 's/.*"window_width":([0-9]+).*/\1/p' <<<"$status")
+      scale=$(sed -nE 's/.*"device_pixel_ratio":([0-9.]+).*/\1/p' <<<"$status")
+      target=$(awk -F= -v x="$popup_x" -v y="$popup_y" -v w="$popup_width" -v scale="$scale" \
+        -v dx="$x_offset" -v dy="$y_offset" '
+        { window[$1] = $2 }
+        function matches(actual, expected) { return (actual - expected * scale)^2 <= 1 }
+        END {
+          if (scale > 0 && matches(window["X"], x) && matches(window["Y"], y) && matches(window["WIDTH"], w))
+            printf "%.0f %.0f\n", (x + dx + (dx < 0 ? w : 0)) * scale, (y + dy) * scale
+        }' <<<"$geometry")
+      if [[ -n $target ]]; then
+        read -r mouse_x mouse_y <<<"$target"
+        xdotool mousemove "$mouse_x" "$mouse_y"
+        pointer=$(xdotool getmouselocation --shell)
+        if grep -Fxq "WINDOW=$popup" <<<"$pointer"; then return; fi
+      fi
+    fi
+    previous=$geometry
+    sleep 0.02
+  done
+  printf 'Candidate popup not ready for mouse input.\n%s\n%s\n%s\n' "$status" "$geometry" "${pointer:-}" >&2
+  exit 18
 }
 
 click_candidate_popup() {
