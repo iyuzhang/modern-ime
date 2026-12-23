@@ -17,7 +17,7 @@ cd "$top/checkout"
 spec="$PWD/packaging/fedora/modern-ime.spec"
 sudo dnf builddep "$spec"
 tools/build-source.sh "$top/SOURCES"
-rpmbuild -ba --define "_topdir $top" "$spec"
+rpmbuild -ba --define "_topdir $top" --define 'packager Local build' "$spec"
 rpmlint "$spec" "$top"/SRPMS/*.rpm "$top"/RPMS/*/*.rpm
 printf 'Local packages in %s\n' "$top"
 ```
