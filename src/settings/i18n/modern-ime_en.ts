@@ -178,6 +178,18 @@
         <source>拆字 %1</source>
         <translation>Parts %1</translation>
     </message>
+    <message>
+        <source>上一页</source>
+        <translation>Previous page</translation>
+    </message>
+    <message>
+        <source>下一页</source>
+        <translation>Next page</translation>
+    </message>
+    <message>
+        <source>定字</source>
+        <translation>Character</translation>
+    </message>
 </context>
 <context>
     <name>CandidatePreview</name>
@@ -1819,6 +1831,193 @@
     <message>
         <source>选择麦克风</source>
         <translation>Select a microphone</translation>
+    </message>
+</context>
+<context>
+    <name>Panel</name>
+    <message>
+        <source>联想</source>
+        <translation>Next word</translation>
+    </message>
+    <message>
+        <source>英文</source>
+        <translation>English</translation>
+    </message>
+    <message>
+        <source>智能</source>
+        <translation>Smart</translation>
+    </message>
+    <message>
+        <source>临时中文</source>
+        <translation>Chinese first</translation>
+    </message>
+    <message>
+        <source>中文</source>
+        <translation>Chinese</translation>
+    </message>
+    <message>
+        <source>·繁</source>
+        <translation>·Trad</translation>
+    </message>
+    <message>
+        <source>·单字</source>
+        <translation>·Char</translation>
+    </message>
+    <message>
+        <source>·英标</source>
+        <translation>·EN punct</translation>
+    </message>
+    <message>
+        <source>数字直输</source>
+        <translation>Type digits</translation>
+    </message>
+    <message>
+        <source>数字续写</source>
+        <translation>Add digits</translation>
+    </message>
+    <message>
+        <source> · ←→ 选词</source>
+        <translation> · ←→ Choose</translation>
+    </message>
+    <message>
+        <source>↻ 正在连接麦克风</source>
+        <translation>↻ Connecting microphone</translation>
+    </message>
+    <message>
+        <source>聆听中</source>
+        <translation>Listening</translation>
+    </message>
+    <message>
+        <source>正在整理</source>
+        <translation>Finishing</translation>
+    </message>
+    <message>
+        <source>识别完成</source>
+        <translation>Ready to review</translation>
+    </message>
+    <message>
+        <source>! 语音错误</source>
+        <translation>! Dictation error</translation>
+    </message>
+    <message>
+        <source>%1 提交  %2 取消</source>
+        <translation>%1 Insert  %2 Cancel</translation>
+    </message>
+    <message>
+        <source>再按 %1 结束  %2 取消</source>
+        <translation>Press %1 again to stop  %2 Cancel</translation>
+    </message>
+    <message>
+        <source>松开 %1 结束  %2 取消</source>
+        <translation>Release %1 to stop  %2 Cancel</translation>
+    </message>
+    <message>
+        <source>%1 取消</source>
+        <translation>%1 Cancel</translation>
+    </message>
+    <message>
+        <source>未找到可用麦克风</source>
+        <translation>Microphone not found</translation>
+    </message>
+    <message>
+        <source>麦克风权限被拒绝</source>
+        <translation>Microphone access denied</translation>
+    </message>
+    <message>
+        <source>录音缓冲区溢出</source>
+        <translation>Audio buffer overrun</translation>
+    </message>
+    <message>
+        <source>麦克风没有传入声音</source>
+        <translation>No sound from the microphone</translation>
+    </message>
+    <message>
+        <source>语音模型未安装</source>
+        <translation>Speech model not installed</translation>
+    </message>
+    <message>
+        <source>语音模型已损坏</source>
+        <translation>Damaged speech model</translation>
+    </message>
+    <message>
+        <source>语音模型无法加载</source>
+        <translation>Could not load the speech model</translation>
+    </message>
+    <message>
+        <source>语音识别速度过慢</source>
+        <translation>Recognition is too slow</translation>
+    </message>
+    <message>
+        <source>输入焦点已改变</source>
+        <translation>Input focus changed</translation>
+    </message>
+    <message>
+        <source>未检测到语音</source>
+        <translation>No speech detected</translation>
+    </message>
+    <message>
+        <source>听到了语音，但未识别出文字</source>
+        <translation>Heard speech but could not transcribe it</translation>
+    </message>
+    <message>
+        <source>语音配置无法保存</source>
+        <translation>Could not save dictation settings</translation>
+    </message>
+    <message>
+        <source>语音请求未完成</source>
+        <translation>Dictation did not finish</translation>
+    </message>
+    <message>
+        <source>请在设置的「语音」页选择麦克风</source>
+        <translation>Select a microphone in Settings → Dictation</translation>
+    </message>
+    <message>
+        <source>请检查静音开关，或重连麦克风</source>
+        <translation>Check mute or reconnect the microphone</translation>
+    </message>
+    <message>
+        <source>靠近麦克风说话，或检查输入音量</source>
+        <translation>Move closer or check the input level</translation>
+    </message>
+    <message>
+        <source>在设置的「语音」页安装或修复模型</source>
+        <translation>Install or repair the model in Settings → Dictation</translation>
+    </message>
+    <message>
+        <source>短词或专名可加入个人词库后重试</source>
+        <translation>Try adding short phrases or names to your dictionary</translation>
+    </message>
+    <message>
+        <source>请稍后重试</source>
+        <translation>Try again later</translation>
+    </message>
+    <message>
+        <source>请说话…</source>
+        <translation>Speak now…</translation>
+    </message>
+    <message>
+        <source>小鹤</source>
+        <translation>Xiaohe</translation>
+    </message>
+    <message>
+        <source>自然码</source>
+        <translation>Ziranma</translation>
+    </message>
+    <message>
+        <source>微软</source>
+        <translation>Microsoft</translation>
+    </message>
+    <message>
+        <source>紫光</source>
+        <translation>Ziguang</translation>
+    </message>
+    <message>
+        <source>中星</source>
+        <translation>Star</translation>
+    </message>
+    <message>
+        <source>加加</source>
+        <translation>Jiajia</translation>
     </message>
 </context>
 <context>

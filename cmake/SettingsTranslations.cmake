@@ -2,6 +2,10 @@ target_sources(modern-ime-settings PRIVATE
     src/settings/settings_language.cpp
     src/settings/settings_language.h)
 
+foreach(_client modern-ime-settings modern-ime-candidate-ui modern-ime-engine-addon)
+    target_link_libraries(${_client} PRIVATE modern-ime-interface)
+endforeach()
+
 option(MODERN_IME_REQUIRE_TRANSLATIONS "Require a bilingual settings application" OFF)
 find_program(MODERN_IME_LRELEASE_EXECUTABLE
     NAMES lrelease-qt6 lrelease6 lrelease
@@ -24,7 +28,7 @@ if(MODERN_IME_SETTINGS_ENGLISH_AVAILABLE)
         COMMAND "${MODERN_IME_LRELEASE_EXECUTABLE}" "${_settings_ts}" -nounfinished -qm "${_settings_qm}"
         DEPENDS "${_settings_ts}"
         VERBATIM)
-    qt6_add_resources(modern-ime-settings settings_translations
+    qt6_add_resources(modern-ime-interface interface_translations
         PREFIX "/i18n"
         BASE "${CMAKE_CURRENT_BINARY_DIR}"
         FILES "${_settings_qm}")

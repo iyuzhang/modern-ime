@@ -114,6 +114,24 @@ xdotool type --delay 45 shijie
 wait_for '"preedit":"shijie"' candidate
 keys ctrl+l
 wait_for '"visible":false' candidate
+if [[ ${MODERN_IME_TEST_TRANSLATIONS:-OFF} == ON ]]; then
+    for language in en zh; do
+        keys alt+l
+        if [[ "$language" == en ]]; then
+            wait_for '"tech_label":"Tech"' candidate
+            badge=Smart
+        else
+            wait_for '"tech_label":"开发词"' candidate
+            badge=智能
+        fi
+        keys alt+t
+        xdotool type --delay 45 keyi
+        wait_for '"mode":"'"$badge"'"' candidate
+        wait_for '"可以":1' candidate
+        keys ctrl+l
+        wait_for '"visible":false' candidate
+    done
+fi
 xdotool type --delay 45 nihao
 wait_for '"preedit":"nihao"' candidate
 keys space

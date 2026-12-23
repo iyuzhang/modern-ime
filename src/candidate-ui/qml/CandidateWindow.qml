@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import "CandidateLabels.js" as CandidateLabels
 import "CandidateThemes.js" as CandidateThemes
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
@@ -385,7 +386,7 @@ Item {
 
                     PageButton {
                         text: "‹"
-                        Accessible.name: "上一页"
+                        Accessible.name: CandidateLabels.previousPage()
                         enabled: controller.previousPageAvailable
                         onClicked: controller.changePage(false, pressedToken)
                     }
@@ -400,7 +401,7 @@ Item {
 
                     PageButton {
                         text: "›"
-                        Accessible.name: "下一页"
+                        Accessible.name: CandidateLabels.nextPage()
                         enabled: controller.nextPageAvailable
                         onClicked: controller.changePage(true, pressedToken)
                     }

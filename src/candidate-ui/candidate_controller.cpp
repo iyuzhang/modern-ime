@@ -1,15 +1,17 @@
 #include "candidate-ui/candidate_controller.h"
 #include "candidate-ui/candidate_geometry.h"
 #include "contracts/hotkeys.h"
-#include "contracts/voice_feedback.h"
 #include "contracts/xdg.h"
 #include "shared/candidate_items.h"
-#include <QFile>
+#include "shared/interface_language.h"
+
+#include <QCoreApplication>
 #include <QDBusConnection>
-#include <QDBusServiceWatcher>
 #include <QDBusMessage>
-#include <QGuiApplication>
+#include <QDBusServiceWatcher>
+#include <QFile>
 #include <QFontMetrics>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QScreen>
@@ -47,6 +49,7 @@ CandidateController::CandidateController(QObject *parent) : QObject(parent) {
         if (voiceActive()) HideSession(QString::fromStdString(voice_.session_id));
     });
     loadAppearance();
+    ReloadLanguage();
     error_timer_.setSingleShot(true);
     error_timer_.setInterval(6'000);
     connect(&error_timer_, &QTimer::timeout, this, [this] {
@@ -70,8 +73,8 @@ QString CandidateController::displayPreedit() const {
     return QString::fromUtf8(source);
 }
 QString CandidateController::mode() const {
-    const auto *label = voiceStatusText(voice_.state);
-    return label ? QString::fromUtf8(label) : QString::fromStdString(snapshot_.mode);
+    const auto status = panel_text_.voiceStatus(voice_.state);
+    return QString::fromStdString(status.empty() ? snapshot_.mode : status);
 }
 
 QString CandidateController::digitHint() const {
@@ -84,10 +87,10 @@ QVariantList CandidateController::candidates() const {
     const auto *items = &snapshot_.candidates;
     if (showingVoice) {
         const auto error = voice_.error.value_or(ErrorCode::InvalidRequest);
-        const auto text = voice_.text.empty() ? (voice_.state == VoiceState::Error ? voiceErrorText(error) :
-                                                listening() ? "请说话…" : "…") : voice_.text;
-        const auto annotation = voice_.state == VoiceState::Error ? voiceErrorHint(error)
-                                                                  : voiceControlHint(voice_.state, appearance_);
+        const auto text = voice_.text.empty() ? (voice_.state == VoiceState::Error ? panel_text_.voiceErrorText(error) :
+                                                listening() ? panel_text_.listeningPrompt() : "…") : voice_.text;
+        const auto annotation = voice_.state == VoiceState::Error ? panel_text_.voiceErrorHint(error)
+                                                                  : panel_text_.voiceControlHint(voice_.state, appearance_);
         voiceItems.push_back({text, annotation, false, false});
         items = &voiceItems;
     }
@@ -162,7 +165,7 @@ int CandidateController::preferredWindowWidth() const {
     for (const auto &candidate : candidates()) {
         const auto item = candidate.toMap();
         int candidateWidth = 16 + textWidth(item.value(QStringLiteral("text")).toString(), candidateSize);
-        const auto annotation = item.value(QStringLiteral("annotation")).toString();
+        const auto annotation = panel_text_.annotation(item.value(QStringLiteral("annotation")).toString());
         if (voiceActive()) {
             candidateWidth = std::max(candidateWidth, textWidth(annotation, annotationSize));
         } else {
@@ -275,6 +278,16 @@ QRect CandidateController::workArea() const {
     const auto *screen = logicalCursor().screen;
     return screen ? candidateWorkArea(screen->availableGeometry()) : QRect{};
 }
+void CandidateController::ReloadLanguage() {
+    auto *previous = panel_text_.translator();
+    if (!panel_text_.setEnglish(prefersEnglishInterface())) return;
+    if (previous) QCoreApplication::removeTranslator(previous);
+    if (auto *next = panel_text_.translator()) QCoreApplication::installTranslator(next);
+    emit languageChanged();
+    emit candidatesChanged();
+    emit changed();
+}
+
 void CandidateController::ShowSnapshot(const QString &serialized) {
     const auto value = parseCandidateSnapshot(serialized.toUtf8().toStdString());
     if (!value) return;
@@ -320,6 +333,8 @@ QString CandidateController::Status() const {
     value.insert(QStringLiteral("visible"), visible_);
     if (qEnvironmentVariableIntValue("MODERN_IME_TEST_UI_STATUS") == 1) {
         value.insert(QStringLiteral("preedit"), preedit());
+        value.insert(QStringLiteral("mode"), mode());
+        value.insert(QStringLiteral("tech_label"), QCoreApplication::translate("CandidateLabels", "开发词"));
         value.insert(QStringLiteral("digit_hint"), digitHint());
         QJsonObject keys;
         if (visible_ && !voiceActive() && digitHint().isEmpty()) {

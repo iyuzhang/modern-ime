@@ -3,6 +3,7 @@
 #include "contracts/hotkeys.h"
 #include "contracts/xdg.h"
 #include "fcitx-engine/engine_candidate.h"
+#include "shared/interface_language.h"
 
 #include <fcitx-config/configuration.h>
 
@@ -292,9 +293,13 @@ const fcitx::Configuration *ModernEngine::getConfig() const {
 }
 
 void ModernEngine::reloadConfig() {
+    const bool languageChanged = panel_text_.setEnglish(prefersEnglishInterface());
     const auto path = xdgPaths().config / "config.json";
     const auto fileState = userFileState(path);
-    if (fileState == UserFileState::Missing) return;
+    if (fileState == UserFileState::Missing) {
+        if (languageChanged) refreshCompositions(UpdateReason::Refresh);
+        return;
+    }
     QFile file(QString::fromStdString(path.string()));
     std::optional<ConfigSnapshot> parsed;
     if (fileState == UserFileState::Regular && file.open(QIODevice::ReadOnly) &&

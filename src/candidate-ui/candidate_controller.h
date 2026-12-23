@@ -1,5 +1,6 @@
 #pragma once
 #include "contracts/contracts.h"
+#include "shared/panel_text.h"
 #include <QDBusContext>
 #include <QObject>
 #include <QPoint>
@@ -71,6 +72,7 @@ public:
     Q_INVOKABLE void forgetCandidate(int index, const QString &token);
     Q_INVOKABLE void changePage(bool forward, const QString &token);
 public slots:
+    void ReloadLanguage();
     void ShowSnapshot(const QString &serialized);
     void Hide();
     void HideSession(const QString &sessionId);
@@ -79,6 +81,7 @@ public slots:
     QString Status() const;
 signals:
     void changed();
+    void languageChanged();
     void candidatesChanged();
     void voiceLevelChanged();
 private:
@@ -93,6 +96,7 @@ private:
     QRect workArea() const;
     void loadAppearance();
     void sendCandidateAction(CandidateAction action, int index, const QString &token) const;
+    PanelText panel_text_;
     CandidateSnapshot snapshot_;
     QString snapshot_sender_;
     ConfigSnapshot appearance_;

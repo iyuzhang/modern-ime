@@ -2,6 +2,7 @@
 
 #include "contracts/contracts.h"
 #include "language-core/language_core.h"
+#include "shared/panel_text.h"
 
 #include <fcitx/addonfactory.h>
 #include <fcitx/inputcontextproperty.h>
@@ -105,7 +106,7 @@ public:
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }
     bool hasInlineEcho() const { return inline_commit && inline_commit->echo == InlineCommit::Echo::Complete; }
     bool hasVisibleCandidates() const { return hasComposition() || prediction_active; }
-    std::string digitHint() const;
+    std::string digitHint(const PanelText &text) const;
     void clearChineseContext() {
         recent_chinese_words.clear();
         last_chinese_full_pinyin.clear();
@@ -331,6 +332,7 @@ private:
     fcitx::Instance *instance_;
     fcitx::dbus::Bus bus_;
     LanguageCore language_;
+    PanelText panel_text_;
     fcitx::FactoryFor<CompositionState> factory_;
     fcitx::dbus::ServiceWatcher service_watcher_;
     std::unique_ptr<fcitx::dbus::Slot> commit_applied_slot_;

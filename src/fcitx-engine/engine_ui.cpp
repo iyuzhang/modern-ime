@@ -25,42 +25,15 @@
 #include <algorithm>
 
 namespace modernime {
-namespace {
-
-const char *shuangpinShortLabel(PinyinScheme scheme) {
-    switch (scheme) {
-    case PinyinScheme::ShuangpinXiaohe: return "小鹤";
-    case PinyinScheme::ShuangpinZiranma: return "自然码";
-    case PinyinScheme::ShuangpinMS: return "微软";
-    case PinyinScheme::ShuangpinZiguang: return "紫光";
-    case PinyinScheme::ShuangpinABC: return "ABC";
-    case PinyinScheme::ShuangpinZhongwenzhixing: return "中星";
-    case PinyinScheme::ShuangpinPinyinJiajia: return "加加";
-    default: return "";
-    }
-}
-
-} // namespace
-
 std::string ModernEngine::modeBadge(const CompositionState *current) const {
-    const auto mode = effectiveInputMode(current);
-    std::string label = mode == InputMode::Auto ? "智能"
-                      : mode == InputMode::English ? "英文"
-                      : current->manual_chinese ? "临时中文"
-                                                : "中文";
-    if (current && current->prediction_active && !current->hasComposition()) {
-        return "联想";
-    }
-    if (mode != InputMode::English) {
-        if (const char *sp = shuangpinShortLabel(config_.pinyin_scheme); *sp != '\0') {
-            label += "·";
-            label += sp;
-        }
-        if (effectiveTraditional(current)) label += "·繁";
-        if (current && current->single_char_only) label += "·单字";
-        if (effectivePunctuationMode(current) == PunctuationMode::English) label += "·英标";
-    }
-    return label;
+    return panel_text_.modeBadge({
+        effectiveInputMode(current), config_.pinyin_scheme,
+        current && current->prediction_active && !current->hasComposition(),
+        current && current->manual_chinese,
+        effectiveTraditional(current),
+        current && current->single_char_only,
+        effectivePunctuationMode(current) == PunctuationMode::English,
+    });
 }
 
 void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
@@ -92,7 +65,7 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
                                   ? static_cast<int>(current->selected_text.size() + current->buffer_cursor)
                                   : -1;
     snapshot.mode = modeBadge(current);
-    snapshot.digit_hint = current->digitHint();
+    snapshot.digit_hint = current->digitHint(panel_text_);
     snapshot.layout = current->candidate_layout;
     snapshot.visible = visible;
 

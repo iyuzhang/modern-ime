@@ -1,6 +1,5 @@
 #include "fcitx-engine/engine.h"
 
-#include "contracts/voice_feedback.h"
 
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputcontextmanager.h>
@@ -10,8 +9,6 @@ namespace modernime {
 namespace {
 constexpr auto SERVICE_NAME = "org.modernime.Service1";
 constexpr auto SERVICE_PATH = "/org/modernime/Service1";
-constexpr auto UI_NAME = "org.modernime.UI1";
-constexpr auto UI_PATH = "/org/modernime/UI1";
 constexpr uint64_t VOICE_REQUEST_TIMEOUT_US = 6'000'000;
 constexpr uint64_t VOICE_NOTICE_TIMEOUT_US = 6'000'000;
 
@@ -57,13 +54,12 @@ void setNativeFeedback(fcitx::InputContext *context, const std::string &title, c
     context->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
 }
 
-void showNativeProgress(fcitx::InputContext *context, const ConfigSnapshot &config,
+void showNativeProgress(fcitx::InputContext *context, const PanelText &labels, const ConfigSnapshot &config,
                         VoiceState state, std::string_view text = {}) {
-    const auto *label = voiceStatusText(state);
-    if (!label) return;
-    std::string title = label;
+    auto title = labels.voiceStatus(state);
+    if (title.empty()) return;
     if (!text.empty()) title += "  " + voiceExcerpt(text);
-    setNativeFeedback(context, title, voiceControlHint(state, config));
+    setNativeFeedback(context, title, labels.voiceControlHint(state, config));
 }
 
 } // namespace
@@ -97,7 +93,7 @@ void ModernEngine::requestVoice(fcitx::InputContext *context) {
     current->voice_session_id = session;
     current->voice_state = VoiceState::Starting;
     current->voice_native_panel = !wantsModernUi(context);
-    if (current->voice_native_panel) showNativeProgress(context, config_, VoiceState::Starting);
+    if (current->voice_native_panel) showNativeProgress(context, panel_text_, config_, VoiceState::Starting);
     const auto *method = current->voice_native_panel ? "StartVoiceForInputPanel" : "StartVoice";
     auto message = bus_.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, method);
     message << session << generation;
@@ -114,7 +110,7 @@ void ModernEngine::requestVoice(fcitx::InputContext *context) {
                 return true;
             }
             latest->voice_state = VoiceState::Listening;
-            if (latest->voice_native_panel) showNativeProgress(target, config_, VoiceState::Listening);
+            if (latest->voice_native_panel) showNativeProgress(target, panel_text_, config_, VoiceState::Listening);
             if (latest->voice_stop_requested) stopVoice(target);
             return true;
         });
@@ -130,7 +126,7 @@ void ModernEngine::stopVoice(fcitx::InputContext *context) {
     if (current->voice_state != VoiceState::Listening) return;
     current->voice_stop_requested = false;
     current->voice_state = VoiceState::Finalizing;
-    if (current->voice_native_panel) showNativeProgress(context, config_, VoiceState::Finalizing);
+    if (current->voice_native_panel) showNativeProgress(context, panel_text_, config_, VoiceState::Finalizing);
     const auto session = current->voice_session_id;
     auto message = bus_.createMethodCall(SERVICE_NAME, SERVICE_PATH, SERVICE_NAME, "StopVoice");
     message << session;
@@ -170,12 +166,12 @@ void ModernEngine::hideVoicePanel(fcitx::InputContext *context) {
         setNativeFeedback(context, {}, {});
         return;
     }
-    auto message = bus_.createMethodCall(UI_NAME, UI_PATH, UI_NAME, "HideSession");
+    auto message = bus_.createMethodCall(CANDIDATE_UI_SERVICE, CANDIDATE_UI_PATH, CANDIDATE_UI_SERVICE, "HideSession");
     (message << current->voice_session_id).send();
 }
 
 void ModernEngine::showVoiceNotice(fcitx::InputContext *context, ErrorCode error) {
-    setNativeFeedback(context, voiceErrorText(error), voiceErrorHint(error));
+    setNativeFeedback(context, panel_text_.voiceErrorText(error), panel_text_.voiceErrorHint(error));
     auto *current = state(context);
     current->voice_notice_timeout = instance_->eventLoop().addTimeEvent(
         CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + VOICE_NOTICE_TIMEOUT_US, 0,
@@ -203,10 +199,10 @@ void ModernEngine::handleVoiceEvent(const VoiceEvent &event) {
             if (current->voice_commit_requested || current->voice_trigger == VoiceTriggerMode::PushToTalk || current->voice_auto_commit) {
                 commitVoiceResult(context);
             } else if (current->voice_native_panel) {
-                showNativeProgress(context, config_, VoiceState::Review, event.text);
+                showNativeProgress(context, panel_text_, config_, VoiceState::Review, event.text);
             }
         } else if (current->voice_native_panel && current->voice_state == event.state) {
-            showNativeProgress(context, config_, event.state, event.text);
+            showNativeProgress(context, panel_text_, config_, event.state, event.text);
         }
         return false;
     });

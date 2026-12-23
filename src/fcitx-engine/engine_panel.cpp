@@ -55,11 +55,9 @@ void setPreedit(fcitx::InputPanel &panel, const CompositionState &current, bool 
 
 } // namespace
 
-std::string CompositionState::digitHint() const {
+std::string CompositionState::digitHint(const PanelText &text) const {
     if (!hasComposition() || digit_action == DigitAction::Select) return {};
-    std::string hint = digit_action == DigitAction::AppendLiteral ? "数字直输" : "数字续写";
-    if (candidates.size() > 1) hint += " · ←→ 选词";
-    return hint;
+    return text.digitHint(digit_action == DigitAction::AppendLiteral, candidates.size() > 1);
 }
 
 void ModernEngine::renderCandidates(fcitx::InputContext *context, bool preservePosition) {
@@ -72,7 +70,7 @@ void ModernEngine::renderCandidates(fcitx::InputContext *context, bool preserveP
                             ? fcitx::CandidateLayoutHint::Vertical
                             : fcitx::CandidateLayoutHint::Horizontal);
     for (size_t i = 0; i < current->candidates.size(); ++i) {
-        list->append<ModernCandidate>(this, current->candidates[i], i);
+        list->append<ModernCandidate>(this, current->candidates[i], i, panel_text_);
     }
     if (list->size() > 0) list->setGlobalCursorIndex(0);
 
@@ -95,7 +93,7 @@ void ModernEngine::renderCandidates(fcitx::InputContext *context, bool preserveP
 
 void ModernEngine::refreshInputPanel(fcitx::InputContext *context) {
     const auto *current = state(context);
-    const auto hint = current->digitHint();
+    const auto hint = current->digitHint(panel_text_);
     if (auto *list = dynamic_cast<ModernCandidateList *>(context->inputPanel().candidateList().get());
         list && list->size() && list->label(0).empty() && hint.empty()) {
         list->setLabels({"1. ", "2. ", "3. ", "4. ", "5. ", "6. ", "7. ", "8. ", "9. "});

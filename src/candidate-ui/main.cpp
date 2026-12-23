@@ -3,6 +3,7 @@
 #include "contracts/contracts.h"
 #include "contracts/session_bus.h"
 #include "shared/gui_startup.h"
+#include "shared/interface_language.h"
 
 #include <QCommandLineParser>
 #include <QDBusConnection>
@@ -12,6 +13,7 @@
 #include <QQuickItem>
 #include <QQuickView>
 #include <QQmlContext>
+#include <QQmlEngine>
 #include <QScreen>
 #include <QTimer>
 
@@ -134,10 +136,13 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
 
         snapshot.sequence++;
         snapshot.layout = modernime::CandidateLayout::Vertical;
-        snapshot.mode = "智能·小鹤·繁·英标";
+        modernime::PanelText labels;
+        labels.setEnglish(modernime::prefersEnglishInterface());
+        snapshot.mode = labels.modeBadge({modernime::InputMode::Auto, modernime::PinyinScheme::ShuangpinXiaohe,
+                                          false, false, true, false, true});
         snapshot.preedit = "sha";
         snapshot.pages = 5;
-        snapshot.digit_hint = "数字直输 · ←→ 选词";
+        snapshot.digit_hint = labels.digitHint(true, true);
         snapshot.candidates.assign(9, {std::string(180, 'w'), {}, false, false});
         controller.ApplyConfig(2, QStringLiteral(R"({"protocol_version":1,"font_size":32,"theme":"starlight"})"));
         controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
@@ -189,6 +194,7 @@ int main(int argc, char **argv) {
     }
 
     QQuickView view;
+    QObject::connect(&controller, &modernime::CandidateController::languageChanged, view.engine(), &QQmlEngine::retranslate);
     view.setColor(Qt::transparent);
     auto windowFlags = Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool |
                        Qt::WindowDoesNotAcceptFocus;
@@ -226,6 +232,8 @@ int main(int argc, char **argv) {
     const bool visualSelfTest = parser.isSet(QStringLiteral("self-test"));
     const bool smokeTest = parser.isSet(QStringLiteral("smoke-test"));
     const bool voiceErrorSmokeTest = parser.isSet(QStringLiteral("smoke-test-voice-error"));
+    modernime::PanelText expected;
+    if (voiceErrorSmokeTest) expected.setEnglish(modernime::prefersEnglishInterface());
     bool voiceStartingVisible = false;
     if (visualSelfTest || smokeTest || voiceErrorSmokeTest) {
         modernime::CandidateSnapshot snapshot;
@@ -249,7 +257,8 @@ int main(int argc, char **argv) {
             voice.session_id = "silent-device-smoke";
             voice.state = modernime::VoiceState::Starting;
             controller.ShowVoiceEvent(QString::fromUtf8(modernime::serialize(voice)));
-            voiceStartingVisible = controller.visible() && controller.mode() == QStringLiteral("↻ 正在连接麦克风");
+            voiceStartingVisible = controller.visible() &&
+                controller.mode() == QString::fromStdString(expected.voiceStatus(voice.state));
             voice.state = modernime::VoiceState::Listening;
             voice.level = 0.25F;
             controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(voice)));
@@ -259,8 +268,12 @@ int main(int argc, char **argv) {
             voice.text = "你好";
             controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(voice)));
             const auto review = controller.candidates().value(0).toMap();
+            modernime::ConfigSnapshot controls;
+            controls.commit_raw_hotkey = "Control+Return";
+            controls.cancel_hotkey = "Alt+Escape";
             voiceStartingVisible = voiceStartingVisible &&
-                review.value(QStringLiteral("annotation")).toString() == QStringLiteral("Ctrl+Enter 提交  Alt+Esc 取消");
+                review.value(QStringLiteral("annotation")).toString() ==
+                    QString::fromStdString(expected.voiceControlHint(voice.state, controls));
             voice.text.clear();
             voice.state = modernime::VoiceState::Error;
             voice.error = modernime::ErrorCode::AudioStreamSilent;
@@ -290,9 +303,11 @@ int main(int argc, char **argv) {
         QTimer::singleShot(50, &app, [&] {
             const auto items = controller.candidates();
             const auto item = items.isEmpty() ? QVariantMap{} : items.front().toMap();
-            app.exit(voiceStartingVisible && view.isVisible() && controller.mode() == QStringLiteral("! 语音错误") &&
-                             item.value(QStringLiteral("text")).toString() == QStringLiteral("麦克风没有传入声音") &&
-                             item.value(QStringLiteral("annotation")).toString().contains(QStringLiteral("检查静音开关"))
+            constexpr auto error = modernime::ErrorCode::AudioStreamSilent;
+            app.exit(voiceStartingVisible && view.isVisible() &&
+                             controller.mode() == QString::fromStdString(expected.voiceStatus(modernime::VoiceState::Error)) &&
+                             item.value(QStringLiteral("text")).toString() == QString::fromStdString(expected.voiceErrorText(error)) &&
+                             item.value(QStringLiteral("annotation")).toString() == QString::fromStdString(expected.voiceErrorHint(error))
                          ? 0
                          : 4);
         });

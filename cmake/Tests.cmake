@@ -18,7 +18,10 @@ add_executable(modern-ime-tests
     tests/unit/technical_input_test.cpp
     tests/unit/voice_format_test.cpp
 )
-target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core Fcitx5::Core Catch2::Catch2WithMain)
+target_link_libraries(modern-ime-tests PRIVATE modern-ime-language-core modern-ime-interface Fcitx5::Core Catch2::Catch2WithMain)
+if(MODERN_IME_SETTINGS_ENGLISH_AVAILABLE)
+    target_compile_definitions(modern-ime-tests PRIVATE MODERN_IME_TEST_ENGLISH)
+endif()
 add_dependencies(modern-ime-tests modern-ime-wrong-runtime)
 target_compile_definitions(modern-ime-tests PRIVATE WRONG_RUNTIME_PATH="$<TARGET_FILE:modern-ime-wrong-runtime>")
 modern_ime_target_defaults(modern-ime-tests)
@@ -60,6 +63,9 @@ add_executable(modern-ime-fcitx-context-smoke
     tests/integration/fcitx_context_spacing.cpp)
 target_link_libraries(modern-ime-fcitx-context-smoke PRIVATE modern-ime-contracts Qt6::Core Qt6::DBus Fcitx5::Utils SQLite3::SQLite3)
 modern_ime_target_defaults(modern-ime-fcitx-context-smoke)
+if(MODERN_IME_SETTINGS_ENGLISH_AVAILABLE)
+    target_compile_definitions(modern-ime-fcitx-context-smoke PRIVATE MODERN_IME_TEST_ENGLISH)
+endif()
 
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
 set(MODERN_IME_ISOLATED_DBUS_ARGS --config-file=${CMAKE_SOURCE_DIR}/tests/fixtures/dbus-session-isolated.conf --)
@@ -80,6 +86,18 @@ add_test(NAME modern-ime-candidate-ui-voice-error-smoke
 set_tests_properties(modern-ime-candidate-ui-voice-error-smoke PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     TIMEOUT 10)
+if(MODERN_IME_SETTINGS_ENGLISH_AVAILABLE)
+    set(_english_config "${CMAKE_CURRENT_BINARY_DIR}/test-english")
+    file(GENERATE OUTPUT "${_english_config}/modern-ime/interface-language" CONTENT "en\n")
+    foreach(_case smoke-test smoke-test-voice-error)
+        add_test(NAME modern-ime-candidate-ui-english-${_case}
+            COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+                    $<TARGET_FILE:modern-ime-candidate-ui> --${_case})
+        set_tests_properties(modern-ime-candidate-ui-english-${_case} PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XDG_CONFIG_HOME=${_english_config};LC_ALL=C.UTF-8"
+            TIMEOUT 10)
+    endforeach()
+endif()
 add_test(NAME modern-ime-settings-smoke
     COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-settings> --smoke-test)
 set_tests_properties(modern-ime-settings-smoke PROPERTIES
@@ -199,7 +217,8 @@ if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE AND XDOTOOL_EXECUTABLE AND XKBCOMP_E
                 $<TARGET_FILE:modern-ime-settings>
                 $<TARGET_FILE:modern-ime-service>
                 $<TARGET_FILE:modern-ime-candidate-ui>)
-    set_tests_properties(modern-ime-settings-x11-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 30)
+    set_tests_properties(modern-ime-settings-x11-smoke PROPERTIES
+        ENVIRONMENT "LC_ALL=C.UTF-8;MODERN_IME_TEST_TRANSLATIONS=${MODERN_IME_SETTINGS_ENGLISH_AVAILABLE}" TIMEOUT 35)
     if(MODERN_IME_SETTINGS_ENGLISH_AVAILABLE)
         add_test(NAME modern-ime-settings-english-smoke
             COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1366x768x24 -noreset"

@@ -1,7 +1,7 @@
 #include "contracts/contracts.h"
 #include "contracts/hotkeys.h"
 #include "contracts/audio_health.h"
-#include "contracts/voice_feedback.h"
+#include "shared/panel_text.h"
 #include "contracts/voice_model.h"
 #include <QDir>
 #include <QFile>
@@ -363,8 +363,9 @@ TEST_CASE("restoreInvalidHotkeys_keepsNormalKeysAndValidCustomBindings") {
 TEST_CASE("voiceControlHint_describesTheConfiguredShortcutsInBothPanels") {
     using namespace modernime;
     ConfigSnapshot config;
-    CHECK(voiceControlHint(VoiceState::Review, config) == "Enter 提交  Esc 取消");
-    CHECK(voiceControlHint(VoiceState::Listening, config) == "松开 F8 结束  Esc 取消");
+    PanelText text;
+    CHECK(text.voiceControlHint(VoiceState::Review, config) == "Enter 提交  Esc 取消");
+    CHECK(text.voiceControlHint(VoiceState::Listening, config) == "松开 F8 结束  Esc 取消");
     config.voice_trigger = VoiceTriggerMode::Toggle;
     config.voice_hotkey = "Control+Shift+k";
     config.commit_raw_hotkey = "Control+Return";
@@ -373,11 +374,11 @@ TEST_CASE("voiceControlHint_describesTheConfiguredShortcutsInBothPanels") {
     CHECK(hotkeyLabel("Control+period") == "Ctrl+.");
     CHECK(hotkeyLabel("Shift+Page_Down") == "Shift+PgDn");
     CHECK(hotkeyLabel("bracketleft") == "[");
-    CHECK(voiceControlHint(VoiceState::Review, config) == "Ctrl+Enter 提交  Alt+Esc 取消");
-    CHECK(voiceControlHint(VoiceState::Listening, config) == "再按 Ctrl+Shift+K 结束  Alt+Esc 取消");
-    CHECK(voiceControlHint(VoiceState::Finalizing, config) == "Alt+Esc 取消");
+    CHECK(text.voiceControlHint(VoiceState::Review, config) == "Ctrl+Enter 提交  Alt+Esc 取消");
+    CHECK(text.voiceControlHint(VoiceState::Listening, config) == "再按 Ctrl+Shift+K 结束  Alt+Esc 取消");
+    CHECK(text.voiceControlHint(VoiceState::Finalizing, config) == "Alt+Esc 取消");
     config.voice_hotkey.clear();
-    CHECK(voiceControlHint(VoiceState::Listening, config) == "Alt+Esc 取消");
+    CHECK(text.voiceControlHint(VoiceState::Listening, config) == "Alt+Esc 取消");
 }
 
 TEST_CASE("restoreInvalidHotkeys_allowsDisablingGlobalActionsWithoutLosingCompositionKeys") {
@@ -435,3 +436,34 @@ TEST_CASE("parseConfigSnapshot_respectsLearningChoiceAndRejectsInvalidVersions")
     REQUIRE_FALSE(modernime::parseConfigSnapshot(R"({"protocol_version":1,"version":-1})"));
     REQUIRE_FALSE(modernime::parseConfigSnapshot(R"({"protocol_version":1,"version":1.5})"));
 }
+
+#ifdef MODERN_IME_TEST_ENGLISH
+TEST_CASE("panelText_localizesOnlyPresentationAndFollowsTheSelectedLanguage") {
+    using namespace modernime;
+    PanelText text;
+    const PanelMode mode{InputMode::Auto, PinyinScheme::ShuangpinXiaohe, false, false, true, false, true};
+    CHECK(text.modeBadge(mode) == "智能·小鹤·繁·英标");
+    REQUIRE(text.setEnglish(true));
+    CHECK_FALSE(text.setEnglish(true));
+    CHECK(text.modeBadge(mode) == "Smart·Xiaohe·Trad·EN punct");
+    CHECK(text.annotation(QStringLiteral("开发词")) == QStringLiteral("Tech"));
+    CHECK(text.annotation(QStringLiteral("拆字 木+木")) == QStringLiteral("Parts 木+木"));
+    CHECK(text.annotation(QStringLiteral("U+4E2D")) == QStringLiteral("U+4E2D"));
+    CHECK(text.correctionLabel() == "Typo");
+    CHECK(text.digitHint(true, false) == "Type digits");
+    CHECK(text.digitHint(false, true) == "Add digits · ←→ Choose");
+    CHECK(text.voiceStatus(VoiceState::Review) == "Ready to review");
+    CHECK(text.voiceErrorText(ErrorCode::AudioStreamSilent) == "No sound from the microphone");
+    CHECK(text.voiceErrorHint(ErrorCode::ModelMissing) == "Install or repair the model in Settings → Dictation");
+    ConfigSnapshot config;
+    config.cancel_hotkey = "Alt+Escape";
+    config.voice_hotkey = "Control+Shift+k";
+    CHECK(text.voiceControlHint(VoiceState::Review, config) == "Enter Insert  Alt+Esc Cancel");
+    CHECK(text.voiceControlHint(VoiceState::Listening, config) == "Release Ctrl+Shift+K to stop  Alt+Esc Cancel");
+    config.voice_trigger = VoiceTriggerMode::Toggle;
+    CHECK(text.voiceControlHint(VoiceState::Listening, config) == "Press Ctrl+Shift+K again to stop  Alt+Esc Cancel");
+    REQUIRE(text.setEnglish(false));
+    CHECK(text.annotation(QStringLiteral("开发词")) == QStringLiteral("开发词"));
+    CHECK(text.modeBadge(mode) == "智能·小鹤·繁·英标");
+}
+#endif

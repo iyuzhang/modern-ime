@@ -64,6 +64,12 @@ target_compile_definitions(modern-ime-contracts PUBLIC MODERN_IME_VERSION="${MOD
 target_link_libraries(modern-ime-contracts PUBLIC Qt6::Core PRIVATE Fcitx5::Utils Fcitx5::Config)
 modern_ime_target_defaults(modern-ime-contracts)
 
+add_library(modern-ime-interface STATIC
+    src/shared/interface_language.cpp
+    src/shared/panel_text.cpp)
+target_link_libraries(modern-ime-interface PUBLIC modern-ime-contracts)
+modern_ime_target_defaults(modern-ime-interface)
+
 add_library(modern-ime-language-core STATIC
     src/language-core/dictionary_files.cpp
     src/language-core/english_completer.cpp
@@ -83,7 +89,8 @@ add_library(modern-ime-language-core STATIC
     src/language-core/u_mode_resolver.cpp
     src/language-core/user_dictionary.cpp
 )
-set_target_properties(modern-ime-contracts modern-ime-language-core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(modern-ime-contracts modern-ime-interface modern-ime-language-core
+    PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(modern-ime-language-core PUBLIC src)
 target_link_libraries(modern-ime-language-core PUBLIC modern-ime-contracts SQLite3::SQLite3 LibIME::Pinyin PRIVATE PkgConfig::OPENCC)
 modern_ime_target_defaults(modern-ime-language-core)
@@ -151,7 +158,6 @@ else()
 endif()
 target_compile_definitions(modern-ime-settings PRIVATE MODERN_IME_INSTALLER_DIRECTORY="${installer_directory}")
 modern_ime_target_defaults(modern-ime-settings)
-include(cmake/SettingsTranslations.cmake)
 include(cmake/QuickResources.cmake)
 
 add_library(modern-ime-engine-addon MODULE
@@ -173,6 +179,7 @@ target_compile_definitions(modern-ime-engine-addon PRIVATE
     MODERN_IME_SETTINGS_EXECUTABLE="${CMAKE_INSTALL_FULL_BINDIR}/modern-ime-settings")
 modern_ime_target_defaults(modern-ime-engine-addon)
 
+include(cmake/SettingsTranslations.cmake)
 include(cmake/Install.cmake)
 if(BUILD_TESTING)
     include(cmake/Tests.cmake)

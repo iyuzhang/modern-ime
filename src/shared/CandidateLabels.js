@@ -1,6 +1,10 @@
+function previousPage() { return qsTranslate("CandidateLabels", "上一页") }
+function nextPage() { return qsTranslate("CandidateLabels", "下一页") }
+
 // Translates display hints without changing the candidate or its learning metadata.
 function annotation(tag) {
     switch (tag) {
+    case "定字": return qsTranslate("CandidateLabels", "定字")
     case "英文": return qsTranslate("CandidateLabels", "英文")
     case "开发词": return qsTranslate("CandidateLabels", "开发词")
     case "原文": return qsTranslate("CandidateLabels", "原文")

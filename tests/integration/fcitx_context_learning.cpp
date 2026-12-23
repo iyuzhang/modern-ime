@@ -130,8 +130,23 @@ void FcitxContextClient::checkPinyinCorrections() {
     key(FcitxKey_BackSpace);
     key(FcitxKey_i);
     await(labeled, "Backspace did not restore the correction");
+#ifdef MODERN_IME_TEST_ENGLISH
+    QFile preference(QString::fromStdString((xdgPaths().config / "interface-language").string()));
+    require(preference.open(QIODevice::NewOnly | QIODevice::WriteOnly), "Cannot create the test language preference");
+    require(preference.write("en\n") == 3, "Cannot write the test language preference");
+    preference.close();
+    controller("ReloadAddonConfig", {"modernime"});
+    await([&] {
+        return !candidates_.empty() && candidates_.first().second == expected + " Typo" && auxUp_.contains("[Smart]");
+    }, "Native panel did not switch language during composition");
+    require(clientPreedit_ == raw, "Switching language changed the editable reading");
+#endif
     key(FcitxKey_space);
     expectCommit(expected);
+#ifdef MODERN_IME_TEST_ENGLISH
+    require(preference.remove(), "Cannot reset the test language preference");
+    controller("ReloadAddonConfig", {"modernime"});
+#endif
     for (qsizetype i = 0; i < expected.size(); ++i) key(FcitxKey_BackSpace);
     type(raw);
     await(labeled, "Backspace penalized a correction");
