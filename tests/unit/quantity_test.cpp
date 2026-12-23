@@ -8,22 +8,23 @@
 
 using namespace modernime;
 
-TEST_CASE("numberBeforeCaret_distinguishesNumbersFromIdentifiers") {
-    for (const auto text : {"1", "今年2026", "付款 12.50", "时间09:30", "合计1,200.75", "-5", "第3", "¥98"}) {
+TEST_CASE("quantityHints_distinguishesNumbersFromIdentifiers") {
+    for (const auto text : {"1", "今年2026", "付款 12.50", "出发时间9", "合计1,200.75", "-5", "第3", "¥98"}) {
         CAPTURE(text);
-        CHECK(numberBeforeCaret(text) != NumberContext::None);
+        CHECK(QuantityHints(text).active());
     }
     for (const auto text : {"", "7 ", "8.", "lib64", "ARMv8", "v1.0", "a_42", "#345", "/tmp/3", "0x12", "1.2.3",
-                            "版本3", "版本 30.14", "订单号： 7", "型号: 2"}) {
+                            "版本3", "版本 30.14", "订单号： 7", "型号: 2", "方案1", "项目8", "图3",
+                            "选项 2", "错误码 401", "时间09:30", "用户10001", "频道5"}) {
         CAPTURE(text);
-        CHECK(numberBeforeCaret(text) == NumberContext::None);
+        CHECK_FALSE(QuantityHints(text).active());
     }
 }
 
 TEST_CASE("query_ranksCompleteUnitsAfterNumbers") {
     LanguageCore core(":memory:");
     InputContextFeatures number;
-    number.number = NumberContext::Integer;
+    number.quantity = QuantityHints("3");
     const auto check = [&](std::string_view reading, std::string_view expected) {
         CAPTURE(reading);
         const auto original = core.query(reading, 35);
@@ -46,15 +47,55 @@ TEST_CASE("query_ranksCompleteUnitsAfterNumbers") {
     check("dianban", "点半");
     check("xiaoshi", "小时");
     check("miao", "秒");
-    number.number = NumberContext::Decimal;
+    check("dao", "道");
+    check("fute", "伏特");
+    number.quantity = QuantityHints("第3");
+    check("ke", "课");
+    number.quantity = QuantityHints("8000");
+    CHECK(core.candidates("zhe", 9, number) == core.candidates("zhe", 9));
+    number.quantity = QuantityHints("9.5");
     check("yuan", "元");
     CHECK(core.candidates("hao", 9, number) == core.candidates("hao", 9));
-    number.number = NumberContext::Integer;
+    number.quantity = QuantityHints("3");
     ConfigSnapshot config;
     config.pinyin_scheme = PinyinScheme::ShuangpinXiaohe;
     core.applyConfig(config);
     check("dmbj", "点半");
     check("ge", "个");
+}
+
+TEST_CASE("query_resolvesCountersUsingExistingNeighbors") {
+    LanguageCore core(":memory:");
+    const auto check = [&](std::string_view before, std::string_view keys,
+                           std::string_view after, std::string_view expected) {
+        CAPTURE(before, keys, after);
+        InputContextFeatures features;
+        features.quantity = QuantityHints(before, after);
+        const auto result = core.query(keys, 7, features);
+        REQUIRE_FALSE(result.candidates.empty());
+        CHECK(result.candidates.front().text == expected);
+        CHECK(result.top_sentence == expected);
+        CHECK(result.candidates.front().consumed_input == keys.size());
+    };
+    check("2", "ke", "树", "棵");
+    check("2", "ke", "星", "颗");
+    check("2", "ke", "盐", "克");
+    check("旅行箱里有3", "jian", "衣服", "件");
+    check("3", "jian", "办公室", "间");
+    check("21", "shi", "纪", "世");
+    check("花园面积80", "ping", "方米", "平");
+    check("9", "dao", "15", "到");
+    check("9", "dao", "菜", "道");
+    check("3", "zhi", "蓝色钢笔", "支");
+    check("3", "zhi", "猫", "只");
+    check("复印5", "fen", "。", "份");
+    check("3", "mei", "元", "美");
+    check("3", "mei", "硬币", "枚");
+    check("25", "li", "米", "厘");
+    check("25", "li", "药", "粒");
+    check("第3", "zhang", "。", "章");
+    check("25", "duo", "花", "朵");
+    check("50", "duo", "次", "多");
 }
 
 TEST_CASE("query_respectsUserChoicesAndExcludesProtectedContexts") {
@@ -64,11 +105,11 @@ TEST_CASE("query_respectsUserChoicesAndExcludesProtectedContexts") {
         InputContextFeatures features;
         features.*field = true;
         const auto normal = core.candidates("ge", 9, features);
-        features.number = NumberContext::Integer;
+        features.quantity = QuantityHints("3");
         CHECK(core.candidates("ge", 9, features) == normal);
     }
     InputContextFeatures number;
-    number.number = NumberContext::Integer;
+    number.quantity = QuantityHints("3");
     for (const auto keys : {"git", "key", "yua", "gezi", "xian", "xiao", "xiaos"}) {
         CAPTURE(keys);
         CHECK(core.candidates(keys, 9, number) == core.candidates(keys, 9));
@@ -87,7 +128,7 @@ TEST_CASE("query_respectsUserChoicesAndExcludesProtectedContexts") {
 TEST_CASE("query_keepsUnitSymbolsEditableAndPreservesTypedCase") {
     LanguageCore core(":memory:");
     InputContextFeatures number;
-    number.number = NumberContext::Decimal;
+    number.quantity = QuantityHints("9.5");
     for (const auto *keys : {"g", "m", "kg", "mm", "cm", "ms", "min", "kw", "mah", "hz", "gb", "px", "fps"}) {
         CAPTURE(keys);
         const auto response = core.query(keys, 9, number);
@@ -122,18 +163,18 @@ TEST_CASE("query_respectsModeAndPreferencesBeforeUnitSymbols") {
         InputContextFeatures features;
         features.*field = true;
         const auto normal = core.candidates("kg", 7, features);
-        features.number = NumberContext::Integer;
+        features.quantity = QuantityHints("3");
         CHECK(core.candidates("kg", 7, features) == normal);
     }
     for (auto mode : {InputMode::Chinese, InputMode::English}) {
         InputContextFeatures features;
         features.mode = mode;
         const auto normal = core.candidates("kg", 7, features);
-        features.number = NumberContext::Integer;
+        features.quantity = QuantityHints("3");
         CHECK(core.candidates("kg", 7, features) == normal);
     }
     InputContextFeatures number;
-    number.number = NumberContext::Integer;
+    number.quantity = QuantityHints("3");
     number.scope = "editor";
     REQUIRE(core.lexicon().upsert({.reading = "ms", .output = "美食", .pinned = true}));
     REQUIRE(core.lexicon().recordInputPreference("min", number.scope, false));

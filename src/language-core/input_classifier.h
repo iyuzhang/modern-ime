@@ -33,13 +33,12 @@ struct InputContextFeatures {
     bool code_context = false;
     std::optional<bool> traditional_chinese;
     SubcommandHints subcommands{};
-    NumberContext number = NumberContext::None;
+    QuantityHints quantity{};
 
     // Limits unit symbols to automatic input in ordinary text.
     std::string_view suggestedUnit(std::string_view input) const {
-        if (number == NumberContext::None || mode != InputMode::Auto ||
-            terminal || email || url || code_context) return {};
-        return unitSymbol(input);
+        if (mode != InputMode::Auto || terminal || email || url || code_context) return {};
+        return quantity.unitSymbol(input);
     }
 };
 

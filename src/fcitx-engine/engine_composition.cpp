@@ -276,7 +276,8 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
     if (current->selected_text.empty() && !current->unconfirmed_space && current->preedit_origin) {
         if (const auto point = insertionPoint(context, *current)) {
             const std::string_view text = context->surroundingText().text();
-            features.number = numberBeforeCaret(text.substr(0, point->byte_offset));
+            features.quantity = QuantityHints(text.substr(0, point->byte_offset),
+                                              text.substr(text.size() - point->following_bytes));
         }
     }
 
@@ -321,7 +322,9 @@ void ModernEngine::selectWithSpace(fcitx::InputContext *context, const fcitx::Ca
     auto *current = state(context);
     const auto &selected = list.candidate(std::max(0, list.cursorIndex()));
     const auto *choice = dynamic_cast<const ModernCandidate *>(&selected);
-    if (!choice || !choice->candidate().literal || effectiveInputMode(current) != InputMode::Auto) {
+    // Confirm units like Chinese candidates, without adding an English word separator.
+    if (!choice || !choice->candidate().literal || choice->candidate().source == CandidateSource::Quantity ||
+        effectiveInputMode(current) != InputMode::Auto) {
         selected.select(context);
         return;
     }

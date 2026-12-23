@@ -499,10 +499,10 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
             !classifier_.hasLearnedChinesePreference(raw, features)) {
             retainTechnicalAlternatives(decoded, raw, *pinyin_);
         }
-        if (features.number != NumberContext::None && !preferLiteral && features.mode != InputMode::English &&
+        if (features.quantity.active() && !preferLiteral && features.mode != InputMode::English &&
             !features.terminal && !features.email && !features.url && !features.code_context &&
             !user_lexicon_index_.contains(normRaw)) {
-            preferQuantity(decoded, *pinyin_, raw, features.number);
+            features.quantity.rank(decoded, *pinyin_, raw);
         }
         response.syllable_boundaries = std::move(decoded.syllable_boundaries);
         if (!decoded.top_sentence.empty() &&

@@ -7,16 +7,24 @@ namespace modernime {
 class PinyinEngine;
 struct PinyinDecodeResult;
 
-enum class NumberContext { None, Integer, Decimal };
+// Retains only the kind of number and a static set of plausible characters.
+class QuantityHints {
+public:
+    QuantityHints() = default;
+    explicit QuantityHints(std::string_view before, std::string_view after = {});
 
-// Classifies the number adjacent to the caret without retaining client text.
-NumberContext numberBeforeCaret(std::string_view beforeCaret);
+    bool active() const { return kind_ != Kind::None; }
+    std::string_view unitSymbol(std::string_view keys) const;
+    void rank(PinyinDecodeResult &decoded, const PinyinEngine &engine, std::string_view keys) const;
 
-// Returns a conventional spelling for an exact lowercase unit or an empty view.
-std::string_view unitSymbol(std::string_view keys);
+private:
+    enum class Kind { None, Integer, LargeInteger, Decimal, Ordinal };
 
-// Moves complete unit homophones up without generating words absent from the decoder.
-void preferQuantity(PinyinDecodeResult &decoded, const PinyinEngine &engine,
-                    std::string_view keys, NumberContext context);
+    std::string_view usualCounter(std::string_view reading) const;
+    bool isUnit(std::string_view word) const;
+
+    Kind kind_ = Kind::None;
+    std::string_view preferred_;
+};
 
 } // namespace modernime
