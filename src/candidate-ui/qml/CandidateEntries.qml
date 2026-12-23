@@ -163,7 +163,7 @@ Flickable {
                     width: fullWidth ? candidateFlow.width : Math.min(candidateFlow.width, implicitWidth)
                     implicitWidth: paddingLeft + paddingRight
                                    + (numberBadge.visible ? numberBadge.width + 6 : 0)
-                                   + Math.ceil(labelMetrics.advanceWidth)
+                                   + Math.ceil(naturalLabel.implicitWidth)
                                    + (inlineHint.visible ? inlineHint.implicitWidth + 6 : 0)
                     height: Math.max(root.candidateRowHeight, labels.implicitHeight + 10)
                     radius: 9
@@ -239,11 +239,14 @@ Flickable {
                         }
                     }
 
-                    // Measure unwrapped text independently of the width this delegate allocates to it.
-                    TextMetrics {
-                        id: labelMetrics
+                    // Measure the complete line including overhanging glyphs such as the y in “key”.
+                    // Keep the measurement independent of the width assigned to the wrapping label.
+                    Text {
+                        id: naturalLabel
+                        visible: false
                         font: candidateLabel.font
-                        text: modelData.text
+                        text: candidateLabel.text
+                        textFormat: Text.PlainText
                     }
 
                     TextMetrics {
@@ -287,6 +290,7 @@ Flickable {
 
                             Text {
                                 id: candidateLabel
+                                objectName: "candidateText"
                                 width: Math.max(0, candidateLine.width
                                                - (numberBadge.visible ? numberBadge.width + candidateLine.spacing : 0)
                                                - (inlineHint.visible ? inlineHint.width + candidateLine.spacing : 0))
@@ -317,6 +321,7 @@ Flickable {
 
                                 Text {
                                     id: inlineHintText
+                                    objectName: "candidateAnnotation"
                                     anchors.centerIn: parent
                                     width: Math.max(0, parent.width - 8)
                                     horizontalAlignment: Text.AlignHCenter

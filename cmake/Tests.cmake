@@ -77,6 +77,17 @@ add_test(NAME modern-ime-service-voice-smoke
     COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
             $<TARGET_FILE:modern-ime-service-voice-smoke> $<TARGET_FILE:modern-ime-service>)
 set_tests_properties(modern-ime-service-voice-smoke PROPERTIES TIMEOUT 20)
+add_executable(modern-ime-candidate-text-smoke tests/integration/candidate_text_smoke.cpp)
+target_link_libraries(modern-ime-candidate-text-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+modern_ime_target_defaults(modern-ime-candidate-text-smoke)
+modern_ime_qml(modern-ime-candidate-text-smoke CandidateTextSmoke.qml
+    src/shared/CandidateLabels.js src/candidate-ui/qml/CandidateEntries.qml tests/integration/CandidateTextSmoke.qml)
+add_test(NAME modern-ime-candidate-ui-text-smoke
+    COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-candidate-text-smoke>)
+set_tests_properties(modern-ime-candidate-ui-text-smoke PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+    TIMEOUT 10)
+
 add_test(NAME modern-ime-candidate-ui-smoke
     COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-candidate-ui> --smoke-test)
 set_tests_properties(modern-ime-candidate-ui-smoke PROPERTIES
