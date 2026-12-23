@@ -1,6 +1,6 @@
 Tests: installed
 Depends: @, appstream, dbus-daemon, desktop-file-utils, fonts-noto-cjk,
- libglib2.0-bin, xauth, xdotool, xvfb
+ libglib2.0-bin, python3, xauth, xdotool, xvfb
 Restrictions: allow-stderr
 
 Test-Command: bash tests/integration/run_installed_input_smoke.sh
