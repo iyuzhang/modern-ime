@@ -975,6 +975,10 @@
         <source>中文候选翻页，智能混合保留常用赋值</source>
         <translation>Page through candidates. Smart Mix preserves common assignments.</translation>
     </message>
+    <message>
+        <source>未选麦克风，此快捷键留给应用使用</source>
+        <translation>Without a microphone selected, the app keeps this shortcut.</translation>
+    </message>
 </context>
 <context>
     <name>InputPage</name>
@@ -2165,6 +2169,10 @@
     <message>
         <source>请选择安装脚本通过 --prepare 生成的文件夹。导入时只校验和复制匹配的语音组件，不会联网下载。</source>
         <translation>Choose the folder created with the installer&apos;s --prepare option. Only matching speech components will be verified and copied. No files will be downloaded.</translation>
+    </message>
+    <message>
+        <source>选好麦克风后才能用 %1 听写。当前按键会交给应用。</source>
+        <translation>Select a microphone to dictate with %1. Until then, the shortcut goes to the current app.</translation>
     </message>
 </context>
 <context>

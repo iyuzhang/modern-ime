@@ -482,7 +482,7 @@ if [[ $(service_call ReloadDictionaries) != '(true,)' ]]; then
   exit 17
 fi
 
-navigation_config='{"protocol_version":1,"next_candidate_hotkey":"Down"}'
+navigation_config='{"protocol_version":1,"next_candidate_hotkey":"Down","microphone":"unavailable-test-device"}'
 if [[ $(service_call UpdateConfig "$navigation_config") != '(true,)' ]]; then
   printf 'Could not bind Down to the next candidate.\n' >&2
   exit 15

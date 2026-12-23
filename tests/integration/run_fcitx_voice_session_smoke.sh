@@ -103,7 +103,7 @@ fcitx_controller() {
 }
 
 set_voice_trigger() {
-  printf '{"protocol_version":1,"voice_trigger":"%s","voice_auto_commit":false,"voice_hotkey":"%s","candidate_ui_mode":"%s"}\n' \
+  printf '{"protocol_version":1,"microphone":"synthetic-test","voice_trigger":"%s","voice_auto_commit":false,"voice_hotkey":"%s","candidate_ui_mode":"%s"}\n' \
     "$1" "${2:-F8}" "${3:-auto}" > "$XDG_CONFIG_HOME/modern-ime/config.json"
   fcitx_controller ReloadAddonConfig modernime >/dev/null
 }
@@ -135,6 +135,7 @@ export PATH="$smoke_root/bin:$PATH"
 fcitx5 -D --disable=all --enable=modernime,dbus,dbusfrontend,xim,keyboard >"$smoke_root/fcitx.log" 2>&1 &
 fcitx_pid=$!
 wait_for 'private Fcitx controller' fcitx_ready
+set_voice_trigger push_to_talk
 "$fixture_executable" >"$smoke_root/fixture.log" 2>&1 &
 fixture_pid=$!
 wait_for 'voice fixture' fixture_has '"starts":0'

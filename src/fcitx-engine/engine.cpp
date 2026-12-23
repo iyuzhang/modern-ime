@@ -312,9 +312,14 @@ void ModernEngine::reloadConfig() {
     instance_->inputContextManager().foreach([this, &previous](fcitx::InputContext *context) {
         auto *current = state(context);
         if (!config_.learn_from_input) current->discardPendingCommit();
-        if (previous.voice_hotkey != config_.voice_hotkey || previous.voice_trigger != config_.voice_trigger) {
+        const bool bindingChanged = previous.voice_hotkey != config_.voice_hotkey ||
+                                    previous.voice_trigger != config_.voice_trigger;
+        if (bindingChanged) {
             current->voice_pressed_key.reset();
             current->pending_voice_release.reset();
+        }
+        if (bindingChanged || previous.microphone != config_.microphone || previous.model_id != config_.model_id) {
+            current->pending_voice_commit.reset();
             cancelVoice(context);
         }
         if (previous.input_mode != config_.input_mode || !config_.shift_tap_toggle) {
@@ -497,8 +502,8 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if (handleModeToggles(context, event)) return;
 
     // Handle voice input hotkey (press/release with X11 repeat debounce).
-    if (!isPrivateInput(context) &&
-        (matchesPressedVoiceKey || (!event.isRelease() && matchesHotkey(event, config_.voice_hotkey)))) {
+    const bool voicePress = !config_.microphone.empty() && !event.isRelease() && matchesHotkey(event, config_.voice_hotkey);
+    if (!isPrivateInput(context) && (matchesPressedVoiceKey || voicePress)) {
         if (isRepeatedKey(event)) {
             current->pending_voice_release.reset();
             event.filterAndAccept();

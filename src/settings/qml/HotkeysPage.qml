@@ -33,7 +33,8 @@ PageScroll {
         { field: "mode_toggle_hotkey", title: qsTr("智能混合 / 临时中文"), hint: config.control_mode_toggle === false ? switchedOff : qsTr("仅智能混合模式生效，需包含修饰键"), fallback: "Control+Alt+space" },
         { field: "punctuation_toggle_hotkey", title: qsTr("切换中英文标点"), hint: qsTr("实时在全角中文标点与半角标点间切换"), fallback: "Control+period" },
         { field: "traditional_toggle_hotkey", title: qsTr("切换简体 / 繁体中文"), hint: qsTr("通过本地 OpenCC 即时切换简繁输出"), fallback: "Control+Shift+F" },
-        { field: "voice_hotkey", title: qsTr("语音输入"), hint: qsTr("按住说话或点击切换（在语音页配置）"), fallback: "F8" },
+        { field: "voice_hotkey", title: qsTr("语音输入"), hint: config.microphone ? qsTr("按住说话或点击切换（在语音页配置）")
+                       : qsTr("未选麦克风，此快捷键留给应用使用"), fallback: "F8" },
         { field: "cancel_hotkey", title: qsTr("取消组合 / 取消语音"), hint: qsTr("清空当前拼音预编辑或放弃本次语音"), fallback: "Escape" },
         { field: "commit_raw_hotkey", title: qsTr("提交原文"), hint: qsTr("有预编辑时直接原样输出已敲字符"), fallback: "Return" },
         { field: "previous_page_hotkey", title: qsTr("上一页候选"), hint: qsTr("可在「输入」页开关 - / = 翻页"), fallback: "Page_Up" },

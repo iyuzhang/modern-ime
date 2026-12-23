@@ -68,6 +68,11 @@ void FcitxContextClient::checkNativePanel() {
     const auto voiceKey = [&](KeyState state, bool release) {
         return context("ProcessKeyEvent", {uint(FcitxKey_F8), 74u, static_cast<uint>(state), release, ++time_}).toBool();
     };
+    require(!voiceKey(KeyState::NoState, false), "Unconfigured dictation intercepted F8");
+    require(!voiceKey(KeyState::Repeat, false), "Unconfigured dictation intercepted a repeat");
+    require(!voiceKey(KeyState::NoState, true), "Unconfigured dictation intercepted the release");
+    config_.microphone = "unavailable-test-device";
+    configure();
     require(voiceKey(KeyState::NoState, false), "Voice hotkey leaked to the application");
     await([&] { return auxUp_.contains("麦克风") && auxUp_.contains("未找到"); }, "Missing native microphone error");
     require(voiceKey(KeyState::Repeat, false), "Repeated voice hotkey leaked to the application");
@@ -148,11 +153,13 @@ void FcitxContextClient::checkFocusAndModeChanges() {
     require(!key(FcitxKey_F, KeyState::Ctrl_Shift), "Disabled shortcut intercepted editor search");
     require(!key(FcitxKey_period, KeyState::Ctrl), "Disabled shortcut intercepted quick fixes");
     require(!key(FcitxKey_F8), "Disabled shortcut intercepted problem navigation");
+    config_.microphone.clear();
     const ConfigSnapshot defaults;
     config_.voice_hotkey = defaults.voice_hotkey;
     config_.traditional_toggle_hotkey = defaults.traditional_toggle_hotkey;
     config_.punctuation_toggle_hotkey = defaults.punctuation_toggle_hotkey;
     configure();
+    require(!key(FcitxKey_F8), "Clearing the microphone did not restore problem navigation");
     type("nihao");
     context("FocusOut");
     await([&] { return committed_ == "nihao"; }, "Fcitx did not commit raw input on focus out");

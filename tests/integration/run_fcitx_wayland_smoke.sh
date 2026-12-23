@@ -26,7 +26,8 @@ export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBI
 export GTK_IM_MODULE=wayland GDK_BACKEND=wayland NO_AT_BRIDGE=1 GTK_A11Y=none GSETTINGS_BACKEND=memory
 export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$HOME/no-system-bus" PULSE_SERVER="unix:$HOME/no-pulse" PIPEWIRE_REMOTE=none
 export PATH="$HOME/bin:$PATH"
-install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/fcitx5" "$HOME/bin"
+install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/fcitx5" "$XDG_CONFIG_HOME/modern-ime" "$HOME/bin"
+printf '%s\n' '{"protocol_version":1,"microphone":"unavailable-test-device"}' > "$XDG_CONFIG_HOME/modern-ime/config.json"
 install -m 0644 "$source_dir/tests/fixtures/fcitx-profile-modernime" "$XDG_CONFIG_HOME/fcitx5/profile"
 bus_config="$source_dir/tests/fixtures/dbus-session-isolated.conf"
 if [[ $2 == installed ]]; then
