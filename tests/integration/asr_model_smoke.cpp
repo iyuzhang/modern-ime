@@ -1,5 +1,6 @@
 #include "contracts/xdg.h"
 #include "contracts/voice_model.h"
+#include "language-core/voice_format.h"
 #include "voice-worker/sherpa_api.h"
 
 #include <QCoreApplication>
@@ -90,6 +91,7 @@ double characterErrorRate(const QString &expected, const QString &actual) {
 struct TimedTranscript {
     QString text;
     double seconds = 0.0;
+    bool punctuation_fallback = false;
 };
 
 int recognize(const modernime::SherpaApi &api, const modernime::SherpaOnnxOnlineRecognizerConfig &config,
@@ -145,8 +147,9 @@ int punctuate(const modernime::SherpaApi &api, const QString &modelPath, const Q
         const auto *output = api.addOfflinePunctuation(punctuation, input.toUtf8().constData());
         if (!output) return 8;
         const auto releaseText = qScopeGuard([&] { api.freeOfflinePunctuationText(output); });
-        if (!*output) return 8;
-        result.text = QString::fromStdString(modernime::finalizeVoiceTranscript(output));
+        const auto checked = modernime::applyVoicePunctuation(input.toStdString(), output);
+        result.text = QString::fromStdString(checked.text);
+        result.punctuation_fallback = checked.fallback;
         result.seconds = static_cast<double>(timer.nsecsElapsed()) / 1'000'000'000.0;
         return result.text.contains(QRegularExpression(QStringLiteral("[，。！？,.!?]"))) ? 0 : 9;
     } catch (...) {
@@ -253,6 +256,9 @@ int main(int argc, char **argv) {
         resultObject.insert(QStringLiteral("punctuation_seconds"), punctuated.seconds);
         resultObject.insert(QStringLiteral("raw_text"), raw.text);
         resultObject.insert(QStringLiteral("text"), punctuated.text);
+        resultObject.insert(QStringLiteral("punctuation_fallback"), punctuated.punctuation_fallback);
+        resultObject.insert(QStringLiteral("formatted_text"),
+                            QString::fromStdString(modernime::formatVoiceNumbers(punctuated.text.toStdString())));
         if (!expected.isEmpty()) {
             resultObject.insert(QStringLiteral("expected"), expected);
             resultObject.insert(QStringLiteral("cer"), cer);

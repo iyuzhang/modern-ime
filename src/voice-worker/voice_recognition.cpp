@@ -4,9 +4,11 @@
 #include "contracts/xdg.h"
 
 #include <QFileInfo>
+#include <QScopeGuard>
 #include <QThread>
 
 #include <algorithm>
+#include <utility>
 
 namespace modernime {
 namespace {
@@ -221,9 +223,10 @@ std::string VoiceWorker::punctuate(const std::string &text) {
             punctuation_failures_.fetch_add(1, std::memory_order_relaxed);
             return finalizeVoiceTranscript(text);
         }
-        std::string output(result);
-        sherpa_.freeOfflinePunctuationText(result);
-        return finalizeVoiceTranscript(output.empty() ? text : output);
+        const auto release = qScopeGuard([&] { sherpa_.freeOfflinePunctuationText(result); });
+        auto checked = applyVoicePunctuation(text, result);
+        if (checked.fallback) punctuation_failures_.fetch_add(1, std::memory_order_relaxed);
+        return std::move(checked.text);
     } catch (...) {
         punctuation_failures_.fetch_add(1, std::memory_order_relaxed);
     }

@@ -110,7 +110,7 @@ modern_ime_target_defaults(modern-ime-voice-worker)
 
 if(BUILD_TESTING OR MODERN_IME_INSTALL_TEST_TOOLS)
     add_executable(modern-ime-asr-smoke tests/integration/asr_model_smoke.cpp src/voice-worker/sherpa_api.cpp)
-    target_link_libraries(modern-ime-asr-smoke PRIVATE modern-ime-contracts Qt6::Core ${CMAKE_DL_LIBS})
+    target_link_libraries(modern-ime-asr-smoke PRIVATE modern-ime-language-core Qt6::Core ${CMAKE_DL_LIBS})
     modern_ime_target_defaults(modern-ime-asr-smoke)
 
     add_executable(modern-ime-latency-benchmark tests/integration/latency_benchmark.cpp)

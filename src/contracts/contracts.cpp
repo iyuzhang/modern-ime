@@ -195,6 +195,22 @@ std::string finalizeVoiceTranscript(std::string_view value) {
     return ss(text);
 }
 
+PunctuatedTranscript applyVoicePunctuation(std::string_view original, std::string_view restored) {
+    const auto source = cleanVoiceTranscript(original);
+    const auto candidate = cleanVoiceTranscript(restored);
+    constexpr QStringView marks = u"。！？；：，、.!?;:,…";
+    qsizetype matched = 0;
+    for (const auto ch : candidate) {
+        if (matched < source.size() && ch == source.at(matched)) {
+            ++matched;
+        } else if (!marks.contains(ch)) {
+            return {finalizeVoiceTranscript(original), true};
+        }
+    }
+    if (source.isEmpty() || matched != source.size()) return {finalizeVoiceTranscript(original), true};
+    return {finalizeVoiceTranscript(restored), false};
+}
+
 std::string previewVoiceTranscript(std::string_view value) {
     auto text = cleanVoiceTranscript(value);
     // A partial hypothesis frequently changes its last clause. Suppressing

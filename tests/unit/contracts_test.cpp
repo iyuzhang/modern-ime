@@ -130,6 +130,26 @@ TEST_CASE("final voice transcripts always have a clean sentence boundary") {
     REQUIRE(modernime::finalizeVoiceTranscript("已经有问号？") == "已经有问号？");
     REQUIRE(modernime::finalizeVoiceTranscript("   ").empty());
 }
+TEST_CASE("Punctuation restoration only inserts marks and keeps the entire recognition result") {
+    const auto accepted = modernime::applyVoicePunctuation("今天跑步明天开会", "今天跑步 ，明天开会！");
+    CHECK_FALSE(accepted.fallback);
+    CHECK(accepted.text == "今天跑步，明天开会！");
+    const auto mixed = modernime::applyVoicePunctuation("先运行 git status", "先运行， git status");
+    CHECK_FALSE(mixed.fallback);
+    CHECK(mixed.text == "先运行， git status。");
+
+    for (const auto candidate : {"请保留，前后两句。", "请保留前后两句话。", "请保留前后两句和版本314。",
+                                 "请保留后前两句和版本3.14。", "请保留前后两句和版本3.14和版本3.14。", " ", ""}) {
+        CAPTURE(candidate);
+        const auto checked = modernime::applyVoicePunctuation("请保留前后两句和版本3.14", candidate);
+        CHECK(checked.fallback);
+        CHECK(checked.text == "请保留前后两句和版本3.14。");
+    }
+    CHECK(modernime::applyVoicePunctuation("git status", "gitstatus.").fallback);
+    CHECK(modernime::applyVoicePunctuation("C++", "C.").fallback);
+    CHECK(modernime::applyVoicePunctuation("", "你好").text.empty());
+}
+
 TEST_CASE("live voice previews keep internal punctuation without an unstable sentence ending") {
     REQUIRE(modernime::previewVoiceTranscript("今天天气不错，我们下午三点开会。") == "今天天气不错，我们下午三点开会");
     REQUIRE(modernime::previewVoiceTranscript("你好 ，世界！") == "你好，世界");

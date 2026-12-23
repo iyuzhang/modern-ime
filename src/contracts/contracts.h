@@ -237,6 +237,11 @@ struct VoiceEvent {
     std::optional<ErrorCode> error;
 };
 
+struct PunctuatedTranscript {
+    std::string text;
+    bool fallback = false;
+};
+
 struct Lexeme {
     int64_t id = 0;
     std::string reading;
@@ -281,6 +286,8 @@ std::string escapeJson(std::string_view value);
 // Normalizes the final ASR result and guarantees a sentence boundary when the
 // statistical punctuation model leaves a non-empty utterance unpunctuated.
 std::string finalizeVoiceTranscript(std::string_view value);
+// Keeps the recognized words intact if the punctuation model loses or changes any of them.
+PunctuatedTranscript applyVoicePunctuation(std::string_view original, std::string_view restored);
 // Normalizes a live ASR preview while removing unstable trailing punctuation.
 // Internal punctuation restored by the model is retained.
 std::string previewVoiceTranscript(std::string_view value);
