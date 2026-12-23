@@ -123,7 +123,7 @@ PageScroll {
         if (!added) return qsTr("保留已有输入法和排列顺序。试打时会切换到 Modern IME。")
         if (!practice.editorFocused) return qsTr("按 Alt+T 开始试打。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。")
         if (active) return qsTr("试试下方示例。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。")
-        return qsTr("试打区正在使用其他输入法或键盘布局。按 Alt+T 切换，已输入的文字会保留。")
+        return qsTr("按 Alt+T 切换到 Modern IME。若仍未切换，请在 Fcitx 5 菜单中选择「Modern 输入法」。")
     }
 
     Rectangle {

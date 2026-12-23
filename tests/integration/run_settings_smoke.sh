@@ -108,6 +108,10 @@ sleep 0.25
 wait_for keyboard-us fcitx5-remote -n
 keys alt+1 Tab Tab space
 wait_for modernime fcitx5-remote -n
+xdotool type --delay 45 shijie
+wait_for '"preedit":"shijie"' candidate
+keys ctrl+l
+wait_for '"visible":false' candidate
 xdotool type --delay 45 nihao
 wait_for '"preedit":"nihao"' candidate
 keys space

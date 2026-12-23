@@ -11,7 +11,10 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QGuiApplication>
+#include <QPointer>
 #include <QStandardPaths>
+#include <QTimer>
+#include <QWindow>
 
 namespace modernime {
 
@@ -99,10 +102,14 @@ void SettingsController::checkInputMethod() {
     if (!checking_input_method_ && !refreshing_) queryInputMethod(false);
 }
 
-void SettingsController::queryInputMethod(bool switchToModernIme) {
-    const auto *window = QGuiApplication::focusWindow();
+void SettingsController::queryInputMethod(bool switchToModernIme, bool allowRetry) {
+    const QPointer<QWindow> window = QGuiApplication::focusWindow();
     if (!connected() || !window || !diagnostics_.value(QStringLiteral("profile_contains_modernime")).toBool()) return;
 
+    const QPointer<QObject> focus = QGuiApplication::focusObject();
+    const auto sameEditor = [window, focus] {
+        return window && window == QGuiApplication::focusWindow() && focus && focus == QGuiApplication::focusObject();
+    };
     auto bus = QDBusConnection::sessionBus();
     if (switchToModernIme) {
         bus.send(fcitxbus::setupRequest(fcitxsetup::kPractice, QStringLiteral("modern-ime-settings")));
@@ -113,14 +120,22 @@ void SettingsController::queryInputMethod(bool switchToModernIme) {
     checking_input_method_ = true;
     const auto request = fcitxbus::controllerCall(QStringLiteral("CurrentInputMethod"));
     auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(request, 2'000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, id, window, switchToModernIme] {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this, watcher, id, sameEditor, switchToModernIme, allowRetry] {
         watcher->deleteLater();
         if (id != input_method_request_) return;
         checking_input_method_ = false;
-        if (!connected() || window != QGuiApplication::focusWindow()) return;
+        if (!connected() || !sameEditor()) return;
         const bool active = watcher->reply().arguments().value(0).toString() == QStringLiteral("modernime");
-        if (switchToModernIme && !active) {
-            emit notification(tr("未能自动切换，请在 Fcitx5 菜单中选择 Modern 输入法。"), true);
+        if (switchToModernIme && allowRetry && !active) {
+            // Give the frontend time to register the new focus with Fcitx.
+            checking_input_method_ = true;
+            QTimer::singleShot(180, this, [this, id, sameEditor] {
+                if (id != input_method_request_) return;
+                checking_input_method_ = false;
+                if (sameEditor()) queryInputMethod(true, false);
+            });
+            return;
         }
         const auto key = QStringLiteral("fcitx_active");
         if (diagnostics_.value(key) == active) return;

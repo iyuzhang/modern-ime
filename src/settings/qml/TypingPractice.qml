@@ -38,8 +38,10 @@ SectionCard {
             focusPolicy: Qt.TabFocus
             variant: "ghost"
             implicitHeight: 30
-            enabled: scratch.text.length > 0
+            enabled: scratch.text.length > 0 || scratch.preeditText.length > 0
+            accelerator: scratch.activeFocus ? "Ctrl+L" : ""
             onClicked: {
+                practice.discardPreedit()
                 scratch.clear()
                 scratch.forceActiveFocus()
             }
@@ -57,7 +59,7 @@ SectionCard {
             result.push({label: full ? qsTr("拼音") : qsTr("双拼"),
                          hint: qsTr("输入 %1，按空格选择「你好」。").arg(keys), target: "你好"})
             if (mixed && full)
-                result.push({label: qsTr("中英混输"), hint: qsTr("输入 key，按 %1 保留英文。再输入 keyi，按空格选择「可以」。").arg(rawKey),
+                result.push({label: qsTr("中英混输"), hint: qsTr("输入 key，按 %1 保留英文。再输入 key，接着敲 i，按空格选择「可以」。").arg(rawKey),
                              target: config.insert_spacing === false ? "key可以" : "key 可以"})
         }
         if (mixed || english)
@@ -74,6 +76,18 @@ SectionCard {
             }
         }
         return result
+    }
+
+    function discardPreedit() {
+        if (!scratch.activeFocus || !scratch.preeditText.length) return
+        // Preserve the editor contents if the platform commits raw keys during reset.
+        const committed = scratch.text
+        const cursor = scratch.cursorPosition
+        Qt.inputMethod.reset()
+        if (scratch.text !== committed) {
+            scratch.text = committed
+            scratch.cursorPosition = cursor
+        }
     }
 
     function begin() {
@@ -104,7 +118,9 @@ SectionCard {
                 Accessible.description: modelData.hint
                 Accessible.selected: chosen
                 onClicked: {
+                    practice.discardPreedit()
                     practice.selected = index
+                    practice.previousText = scratch.text
                     scratch.forceActiveFocus()
                 }
 

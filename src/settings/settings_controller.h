@@ -118,7 +118,7 @@ private:
     };
 
     void watchServices();
-    void queryInputMethod(bool switchToModernIme);
+    void queryInputMethod(bool switchToModernIme, bool allowRetry = true);
     void disconnectService();
     void refreshDiagnostics(quint64 requestId, int retries);
     void request(const QString &method, const QVariantList &args, Completion done, int timeout = 5'000);

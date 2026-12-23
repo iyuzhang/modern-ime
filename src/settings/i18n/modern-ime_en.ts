@@ -1595,10 +1595,6 @@
         <translation>Try an example below. In other windows, use the Fcitx 5 shortcut, usually Ctrl+Space.</translation>
     </message>
     <message>
-        <source>试打区正在使用其他输入法或键盘布局。按 Alt+T 切换，已输入的文字会保留。</source>
-        <translation>Another input method or keyboard layout is active here. Press Alt+T to switch and keep your text.</translation>
-    </message>
-    <message>
         <source>启用并试打</source>
         <translation>Enable and try</translation>
     </message>
@@ -1633,6 +1629,10 @@
     <message>
         <source>请先在「诊断」中保留 GNOME 输入源，再注销并重新登录以加载插件。</source>
         <translation>Keep your GNOME input sources in Diagnostics first. Then sign out and back in to load the plugin.</translation>
+    </message>
+    <message>
+        <source>按 Alt+T 切换到 Modern IME。若仍未切换，请在 Fcitx 5 菜单中选择「Modern 输入法」。</source>
+        <translation>Press Alt+T to switch. If nothing changes, choose Modern IME in the Fcitx 5 menu.</translation>
     </message>
 </context>
 <context>
@@ -1701,10 +1701,6 @@
     <message>
         <source>中英混输</source>
         <translation>Mixed</translation>
-    </message>
-    <message>
-        <source>输入 key，按 %1 保留英文。再输入 keyi，按空格选择「可以」。</source>
-        <translation>Type key and press %1 to keep it in English. Then type keyi and press Space to choose 可以.</translation>
     </message>
     <message>
         <source>双拼</source>
@@ -1781,6 +1777,10 @@
     <message>
         <source>按 Alt+T 切换到 Modern IME。</source>
         <translation>Press Alt+T to switch to Modern IME.</translation>
+    </message>
+    <message>
+        <source>输入 key，按 %1 保留英文。再输入 key，接着敲 i，按空格选择「可以」。</source>
+        <translation>Type key and press %1 to keep it in English. Type key again, add i, then press Space for 可以.</translation>
     </message>
 </context>
 <context>
@@ -1947,10 +1947,6 @@ The license for the third-party Mandarin model weights is unverified. Check the 
     <message>
         <source>未保存，已请求刷新。请核对最新设置、快捷键冲突和写入权限。</source>
         <translation>Changes were not saved. Refreshing settings. Check for shortcut conflicts and file permissions.</translation>
-    </message>
-    <message>
-        <source>未能自动切换，请在 Fcitx5 菜单中选择 Modern 输入法。</source>
-        <translation>Could not switch automatically. Select Modern IME from the Fcitx 5 menu.</translation>
     </message>
     <message>
         <source>已复制诊断摘要，不含路径、设备名或输入内容。</source>
