@@ -24,6 +24,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkDigitSpacing();
     checkDelayedCommit();
     checkDelayedNumber();
+    checkDelayedSeparators();
     checkInlineCommitEcho();
     checkResetBeforeEcho();
     checkDigitReset();
@@ -413,6 +414,33 @@ void FcitxContextClient::checkDelayedNumber() {
     context("SetSurroundingText", {"3", 1u, 0u});
     type("ian ");
     expectSingleCommit("年");
+    context("SetSurroundingText", {"", 0u, 0u});
+}
+
+void FcitxContextClient::checkDelayedSeparators() {
+    context("Reset");
+    context("SetSurroundingText", {"终端", 2u, 2u});
+    type("git ");
+    expectSingleCommit(" git ");
+    type("status ");
+    expectSingleCommit("status ");
+
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("keyi ");
+    expectSingleCommit("可以");
+    direct(" ");
+    context("SetSurroundingText", {"可以", 2u, 2u});
+    direct("3.14");
+
+    context("Reset");
+    context("SetSurroundingText", {" ", 1u, 1u});
+    type("nihao ");
+    expectSingleCommit("你好");
+    direct("/");
+    context("SetSurroundingText", {" 你好/", 4u, 4u});
+    type("nihao ");
+    expectSingleCommit("你好");
     context("SetSurroundingText", {"", 0u, 0u});
 }
 

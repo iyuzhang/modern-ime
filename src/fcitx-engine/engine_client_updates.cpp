@@ -21,6 +21,15 @@ using Reply = Interrupted::Reply;
 
 constexpr size_t kMaxTokenBytes = 16 * 1024;
 constexpr auto kContinuationTimeout = std::chrono::milliseconds(500);
+bool confirmsWordBeforeSpace(const fcitx::InputContext *context, const CompositionState &state) {
+    const auto &commit = state.inline_commit;
+    if (!state.unconfirmed_space || !commit || !commit->han_ending.bytes) return false;
+    const auto caret = caretPosition(context);
+    if (!caret || caret->cursor != commit->cursor) return false;
+    const std::string_view text = context->surroundingText().text();
+    return commit->han_ending.matchesEnd(text.substr(0, caret->byte_offset));
+}
+
 bool updateInlineCommit(const fcitx::InputContext *context, CompositionState::InlineCommit &commit) {
     using Echo = CompositionState::InlineCommit::Echo;
     if (!hasCaret(context)) return false;
@@ -228,7 +237,8 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
     if (!current->hasComposition()) {
-        current->unconfirmed_space = false;
+        // An earlier Chinese commit can arrive before a space already passed to the client.
+        current->unconfirmed_space = confirmsWordBeforeSpace(context, *current);
         current->unconfirmed_number = {};
         const auto &surrounding = context->surroundingText();
         if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) current->clearChineseContext();

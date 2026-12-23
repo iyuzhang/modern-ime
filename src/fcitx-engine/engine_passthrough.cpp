@@ -100,10 +100,11 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // Only space the leading digit at a confirmed caret. A client can report
     // the same surrounding text for several digits in a single input batch.
     const bool digit = key.digitSelection() >= 0;
-    const bool inNumber = pending && !pending->acknowledged && (!pending->interrupted || current->last_commit_was_digit);
+    const bool spacedNumber = pending && !pending->acknowledged && (!pending->interrupted || current->last_commit_was_digit);
     const bool directDigit = digit && text.size() == 1 && text.front() >= '0' && text.front() <= '9' &&
                              current->voice_session_id.empty() && canTrackDigits(context);
-    if (directDigit && !inNumber && !afterSpace && !current->last_commit_was_digit && config_.insert_spacing) {
+    if (directDigit && !spacedNumber && !current->unconfirmed_number.bytes && !afterSpace &&
+        !current->last_commit_was_digit && config_.insert_spacing) {
         current->spaced_digit = spacedDigit(context, *current, text.front());
         if (current->spaced_digit) {
             current->last_commit_was_ascii_word = false;
@@ -121,7 +122,8 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
         const char ch = text.front();
         const bool automatic = effectiveInputMode(current) == InputMode::Auto;
         const auto previous = afterSpace ? ' ' : characterBeforeCursor(context, position);
-        const bool prefix = automatic && !isHanChar(previous) && !current->hasInlineEcho() &&
+        const bool pendingHan = !afterSpace && current->inline_commit && current->inline_commit->han_ending.bytes;
+        const bool prefix = automatic && !isHanChar(previous) && !pendingHan &&
                             std::string_view("/-@$").find(ch) != std::string_view::npos;
         // Allow ./ and ~/ at a word boundary without changing punctuation after Chinese.
         const bool pathStart = automatic && (ch == '.' || ch == '~') &&
@@ -142,12 +144,14 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // Preserve the leading edit across a complete burst such as 12:30.
     const bool separator = punctuation && current->last_commit_was_digit &&
                            PunctuationEngine::isNumberSeparator(text.front());
-    if (inNumber && (digit || separator)) current->spaced_digit = pending;
+    if (spacedNumber && (digit || separator)) current->spaced_digit = pending;
     // Match a delayed client insertion when the next composition has already started.
-    if (directDigit && !inNumber && current->unconfirmed_number.bytes < 32) {
-        current->unconfirmed_number.append(text);
+    auto &number = current->unconfirmed_number;
+    if (!spacedNumber && (directDigit || (separator && number.bytes)) && number.bytes < 32) {
+        if (afterSpace) number.append(" ");
+        number.append(text);
     } else {
-        current->unconfirmed_number = {};
+        number = {};
     }
     current->last_commit_was_digit = digit;
 }

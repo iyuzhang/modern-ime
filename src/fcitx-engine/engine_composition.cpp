@@ -467,6 +467,7 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     clear(context);
     if (trackChinese) current->unconfirmed_chinese_bytes = text.size();
     current->inline_commit = std::move(pending);
+    current->unconfirmed_space = suffix == " ";
     current->last_commit_was_ascii_word = suffix.empty() && endedAsciiWord;
     current->last_commit_was_digit = suffix.empty() && endedDigit;
     // Send a single commit to Wayland clients that retain only the final string per transaction.

@@ -673,7 +673,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
 
     if (current->buffer.empty() && !key.isLAZ() && !key.isUAZ()) {
         handleStandaloneKey(context, event);
-        if (!current->spaced_digit) current->inline_commit.reset();
+        if (!current->spaced_digit && !current->unconfirmed_space) current->inline_commit.reset();
         return;
     }
 

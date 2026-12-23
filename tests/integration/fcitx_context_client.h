@@ -119,6 +119,7 @@ private:
     void checkDigitSpacing();
     void checkDelayedCommit();
     void checkDelayedNumber();
+    void checkDelayedSeparators();
     void checkInlineCommitEcho();
     void checkResetBeforeEcho();
     void checkDigitReset();
