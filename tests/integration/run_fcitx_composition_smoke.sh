@@ -136,6 +136,20 @@ if [[ $active_input_method != modernime ]]; then
   exit 4
 fi
 
+# Let the asynchronous Qt client acknowledge each burst before queueing more events.
+# This keeps key and focus requests below the session bus pending-reply limit.
+await_editor() {
+  local text=$1 title
+  for _ in {1..80}; do
+    title=$(xdotool getwindowname "$window_id")
+    if [[ $title == "Modern IME Fcitx smoke ${#text}" ]]; then return; fi
+    sleep 0.02
+  done
+  printf 'Expected a committed length of %d after %s. Last title was %s.\n' "${#text}" "$text" "$title" >&2
+  cat "$smoke_root/client.log" >&2
+  exit 20
+}
+
 assert_candidate_status() {
   local expected=$1 status=
   for _ in $(seq 1 30); do
@@ -261,6 +275,9 @@ sleep 0.2
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 xdotool key --window "$window_id" space
 
+confirmed='妙你好妙控触摸板妙控触摸板'
+await_editor "$confirmed"
+
 # Pure-lowercase developer tokens rank literal first without mid-word auto-commit
 # so prefixes like ll->llm, tr->true, or stat->status never truncate. Space commits
 # the literal token with a trailing space. Structural code tokens (uppercase, digits,
@@ -273,6 +290,8 @@ xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 ls
 xdotool key --window "$window_id" comma
 xdotool key --window "$window_id" space
+confirmed+=" git status ls, "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 ll
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 llm
@@ -284,6 +303,8 @@ xdotool type --window "$window_id" --delay 10 React
 assert_candidate_status '"visible":false'
 assert_candidate_status '"preedit":""'
 xdotool key --window "$window_id" space
+confirmed+="ll llm true React "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 'std::vector'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 main
@@ -293,6 +314,8 @@ xdotool key --window "$window_id" 1
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 sha256
 xdotool key --window "$window_id" space
+confirmed+="std::vector main make sha256 "
+await_editor "$confirmed"
 # A learned one-letter raw preference must not submit the first letter of
 # a longer pinyin word and pass the rest through as English.
 for _ in 1 2; do
@@ -313,10 +336,14 @@ xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 nihao
 xdotool key --window "$window_id" space
 xdotool key --window "$window_id" space
+confirmed+="你好 gitlab agent 你好 "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 '/usr/local/bin'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 -- '--help'
 xdotool key --window "$window_id" space
+confirmed+="/usr/local/bin --help "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 '/tmp'
 xdotool key --window "$window_id" ctrl+c
 xdotool type --window "$window_id" --delay 10 nihao
@@ -326,7 +353,7 @@ assert_candidate_status '"preedit":"git"'
 xdotool key --window "$window_id" Return
 assert_candidate_status '"preedit":""'
 xdotool key --window "$window_id" Return
-text_after_git='妙你好妙控触摸板妙控触摸板 git status ls, ll llm true React std::vector main make sha256 你好 gitlab agent 你好 /usr/local/bin --help /tmp 你好。git'
+text_after_git="${confirmed}/tmp 你好。git"
 
 for token in ok pr; do
   xdotool key --window "$window_id" space
@@ -355,6 +382,8 @@ xdotool key --window "$window_id" ctrl+alt+space
 xdotool type --window "$window_id" --delay 10 git
 xdotool key --window "$window_id" space
 
+confirmed="$text_after_git ok pr React 你好 git "
+await_editor "$confirmed"
 xdotool key --window "$window_id" ctrl+slash
 xdotool type --window "$window_id" --delay 10 shang
 assert_candidate_status '"preedit":"shang"'
@@ -367,6 +396,8 @@ xdotool type --window "$window_id" --delay 10 '(nihao'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 gitgui
 xdotool key --window "$window_id" space
+confirmed+="上少（你好 gitgui "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 key
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 keyi
@@ -378,12 +409,16 @@ xdotool key --window "$window_id" space
 # v-mode arithmetic, and Ctrl+. punctuation toggle in the live Fcitx session.
 xdotool type --window "$window_id" --delay 10 '3.14'
 xdotool key --window "$window_id" space
+confirmed+="key 可以 3.14 "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 '3nian'
 xdotool key --window "$window_id" space
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 '1.nihao'
 xdotool key --window "$window_id" space
 xdotool key --window "$window_id" space
+confirmed+="3 年 1.你好 "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 React
 xdotool key --window "$window_id" --repeat 5 --delay 5 BackSpace
 xdotool type --window "$window_id" --delay 10 nihao
@@ -391,6 +426,8 @@ xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 '/nihao'
 xdotool key --window "$window_id" space
 xdotool key --window "$window_id" space
+confirmed+="你好/你好 "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 assert_candidate_status '"preedit":"miaokongchumoban"'
 xdotool key --window "$window_id" equal
@@ -480,7 +517,7 @@ client_pid=
 result=$(sed -n 's/^RESULT=//p' "$smoke_root/client.log")
 return_events=$(sed -n '/^RETURN_\(PRESS\|RELEASE\)=/p' "$smoke_root/client.log")
 slash_shortcut_count=$(sed -n 's/^SLASH_SHORTCUT_COUNT=//p' "$smoke_root/client.log")
-expected="$text_after_git ok pr React 你好 git 上少（你好 gitgui key 可以 3.14 3 年 1.你好 你好/你好 你好 7 你好. shifteng 鑫 kubernetes 你好 EnglishMode"
+expected="${confirmed}你好 7 你好. shifteng 鑫 kubernetes 你好 EnglishMode"
 if [[ $result != "$expected" ]]; then
   printf 'Expected %s, got %s\n' "$expected" "$result" >&2
   cat "$smoke_root/fcitx.log" >&2

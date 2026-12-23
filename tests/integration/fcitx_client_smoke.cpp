@@ -12,6 +12,7 @@ int main(int argc, char **argv) {
     QQmlComponent component(view.engine());
     component.setData(R"qml(
         import QtQuick 2.15
+        import QtQuick.Window 2.15
         Rectangle {
             id: root
             width: 480
@@ -25,6 +26,9 @@ int main(int argc, char **argv) {
                 anchors.fill: parent
                 anchors.margins: 20
                 focus: true
+                onTextChanged: {
+                    if (Window.window) Window.window.title = "Modern IME Fcitx smoke " + text.length
+                }
                 font.pixelSize: 28
                 color: "black"
                 Keys.onPressed: function(event) {
@@ -63,7 +67,7 @@ int main(int argc, char **argv) {
         std::cout << "SLASH_SHORTCUT_COUNT=" << root->property("forwardedSlashShortcuts").toInt() << '\n';
         app.quit();
     });
-    QTimer::singleShot(28'000, &app, [] {
+    QTimer::singleShot(45'000, &app, [] {
         std::cerr << "Timed out waiting for the end of the keyboard sequence\n";
         QCoreApplication::exit(3);
     });
