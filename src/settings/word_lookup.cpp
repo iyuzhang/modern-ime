@@ -18,13 +18,20 @@ WordLookup::~WordLookup() {
     worker_.waitForDone();
 }
 
+void WordLookup::prepareEditor(QQuickItem *editor) const {
+    // Keep another active input method from consuming the lookup keys.
+    if (editor) editor->setFlag(QQuickItem::ItemAcceptsInputMethod, false);
+}
+
 void WordLookup::query(const QString &keys) {
     reset();
-    failed_ = keys.size() > 64 || !std::all_of(keys.cbegin(), keys.cend(), [](QChar ch) {
-        return ch.unicode() >= 0x21 && ch.unicode() <= 0x7e;
-    });
-    busy_ = !failed_ && !keys.isEmpty();
-    if (busy_) worker_.start([this, id = request_, keys] { decode(id, keys); });
+    const auto printable = [](QChar ch) { return ch.unicode() >= 0x21 && ch.unicode() <= 0x7e; };
+    if (keys.size() > 64 || !std::all_of(keys.cbegin(), keys.cend(), printable)) {
+        status_ = Status::Invalid;
+    } else if (!keys.isEmpty()) {
+        status_ = Status::Searching;
+        worker_.start([this, id = request_, keys] { decode(id, keys); });
+    }
     emit changed();
 }
 
@@ -45,8 +52,7 @@ bool WordLookup::copy(int index) const {
 void WordLookup::reset() {
     ++request_;
     worker_.clear();
-    busy_ = false;
-    failed_ = false;
+    status_ = Status::Idle;
     spelling_.clear();
     candidates_.clear();
 }
@@ -70,8 +76,7 @@ void WordLookup::decode(quint64 id, const QString &keys) {
 
     QMetaObject::invokeMethod(this, [this, id, spelling, candidates, failed] {
         if (id != request_) return;
-        busy_ = false;
-        failed_ = failed;
+        status_ = failed ? Status::Failed : Status::Idle;
         spelling_ = spelling;
         candidates_ = candidates;
         emit changed();

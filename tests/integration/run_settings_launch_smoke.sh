@@ -220,8 +220,11 @@ check_desktop_actions() {
 }
 
 check_offline_lookup() {
-    keys ctrl+f End i
-    keys alt+1 Tab Tab Tab space
+    keys ctrl+f End i space Return
+    keys ctrl+f
+    # Reject the full expression instead of copying a truncated answer over 可以.
+    xdotool type --delay 3 "v1$(printf '+1%.0s' {1..32})"
+    keys Return
     [[ $(service ListLexemes '') == *'"entries":[]'* ]]
     keys alt+3 Tab
     xdotool type --delay 35 lookup

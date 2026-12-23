@@ -8,6 +8,7 @@ Rectangle {
     required property var candidates
     required property string spelling
     property int selected: 0
+    signal candidateClicked()
     readonly property real previewScale: popup.scale
     readonly property string theme: config.theme || "midnight"
     readonly property int fontSize: config.font_size || 15
@@ -70,7 +71,9 @@ Rectangle {
         function changePage() {}
         function forgetCandidate() {}
         function selectCandidate(index, token) {
-            if (token === actionToken && index >= 0 && index < candidates.length) stage.selected = index
+            if (token !== actionToken || index < 0 || index >= candidates.length) return
+            stage.selected = index
+            stage.candidateClicked()
         }
     }
 

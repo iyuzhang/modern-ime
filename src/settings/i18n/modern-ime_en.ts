@@ -1953,8 +1953,8 @@ The license for the third-party Mandarin model weights is unverified. Check the 
         <translation>Copied</translation>
     </message>
     <message>
-        <source>复制所选</source>
-        <translation>Copy selection</translation>
+        <source>复制所选 ↵</source>
+        <translation>Copy selection ↵</translation>
     </message>
     <message>
         <source>输入拼音、英文或算式</source>
@@ -1997,8 +1997,16 @@ The license for the third-party Mandarin model weights is unverified. Check the 
         <translation>The first suggestion is now %1. Try removing the i.</translation>
     </message>
     <message>
-        <source>点击候选词，或在输入框中按 ↑ ↓ 选择。按 Ctrl+F 重新查词。</source>
-        <translation>Click a suggestion or use ↑ ↓ in the input field. Press Ctrl+F to start a new lookup.</translation>
+        <source>点击或按 ↑ ↓ 选词，按 Enter 复制。按 Ctrl+F 重新查词。</source>
+        <translation>Click or use ↑ ↓ to choose, then press Enter to copy. Press Ctrl+F for a new lookup.</translation>
+    </message>
+    <message>
+        <source>按 Enter 复制「%1」</source>
+        <translation>Press Enter to copy “%1”</translation>
+    </message>
+    <message>
+        <source>请输入最多 64 个半角字母、数字或符号，中间不加空格。</source>
+        <translation>Use up to 64 ASCII letters, digits or symbols without spaces between them.</translation>
     </message>
 </context>
 <context>
