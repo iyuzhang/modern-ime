@@ -3,6 +3,7 @@
 #include "contracts/fcitx_bus.h"
 #include "contracts/logging.h"
 #include "contracts/voice_model.h"
+#include "language-core/voice_format.h"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -40,6 +41,7 @@ bool Service::startVoice(const QString &sessionId, qulonglong focusGeneration, b
     voice_.id = sessionId;
     voice_.generation = focusGeneration;
     voice_.input_panel = inputPanel;
+    voice_.format_numbers = config_.voice_format_numbers;
     voice_.owner = message().service();
     voice_client_watcher_.setWatchedServices({voice_.owner});
     if (!selectedMicrophoneAvailable()) {
@@ -190,8 +192,10 @@ void Service::onVoiceWorkerFinished(int, QProcess::ExitStatus) {
 
 void Service::onVoiceEvent(const QString &serialized) {
     if (!voice_.active()) return;
-    const auto event = parseVoiceEvent(serialized.toStdString());
+    auto event = parseVoiceEvent(serialized.toStdString());
     if (!event || event->session_id != voice_.id.toStdString() || event->focus_generation != voice_.generation) return;
+    if (voice_.format_numbers && event->state == VoiceState::Review && !event->error)
+        event->text = formatVoiceNumbers(event->text);
     publishVoiceEvent(*event);
 }
 

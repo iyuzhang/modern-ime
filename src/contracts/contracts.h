@@ -209,6 +209,7 @@ struct ConfigSnapshot {
     AnimationStyle animation_style = AnimationStyle::Pop;
     VoiceTriggerMode voice_trigger = VoiceTriggerMode::PushToTalk;
     bool voice_auto_commit = false;
+    bool voice_format_numbers = true;
     // These are portable Fcitx key names (for example "F8" or
     // "Control+Return"). Keeping them in the shared snapshot lets both the
     // settings application and the engine use exactly the same bindings.

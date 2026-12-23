@@ -204,6 +204,10 @@ keys Tab Return
 wait_for '"model_id":"wenetspeech-zipformer-small"' service GetConfig
 keys alt+1 alt+4 Tab Tab space Home Return Tab space
 wait_for '"model_id":"wenetspeech-zipformer-large"' service GetConfig
+keys alt+1 alt+4 shift+Tab space
+wait_for '"voice_format_numbers":false' service GetConfig
+keys space
+wait_for '"voice_format_numbers":true' service GetConfig
 
 if grep -q 'qrc:/qml/' "$root/settings.log"; then exit 1; fi
-printf 'Verified scaled settings, first use, trial typing, dictionary keyboard navigation, redaction, backup, failed-save recovery, shortcut capture and explicit voice model selection.\n'
+printf 'Verified scaled settings, first use, trial typing, dictionary keyboard navigation, redaction, backup, failed-save recovery, shortcut capture, voice model selection and number formatting.\n'

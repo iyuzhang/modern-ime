@@ -33,13 +33,14 @@ public slots:
             publish(modernime::VoiceState::Error);
             return false;
         }
+        event_.text = "下午三点半";
         publish(modernime::VoiceState::Listening);
         return true;
     }
 
     bool Stop(const QString &id) {
         if (event_.session_id != id.toStdString()) return false;
-        event_.text = "测试语句";
+        event_.text = "下午三点半，百分之三点五。";
         publish(modernime::VoiceState::Review);
         return true;
     }
@@ -72,9 +73,13 @@ class VoicePanel final : public QObject {
 public:
     int updates = 0;
     int hides = 0;
+    QString lastEvent;
 
 public slots:
-    void ShowVoiceEvent(const QString &) { ++updates; }
+    void ShowVoiceEvent(const QString &event) {
+        ++updates;
+        lastEvent = event;
+    }
     void HideSession(const QString &) { ++hides; }
 };
 
@@ -149,13 +154,19 @@ int runTests(const QString &binary, bool expiry) {
     check(!start(owner, "error"), "worker failure not reported");
     check(eventually([&] { return client.events.join("").contains("ModelMissing"); }), "worker error overwritten");
     check(start(owner, "first"), "first session did not start");
+    check(eventually([&] { return client.events.join("").contains("下午三点半"); }), "preview was reformatted");
+    check(call(owner, "UpdateConfig", {R"({"protocol_version":1,"voice_format_numbers":false})"}).toBool(),
+          "could not disable formatting");
     check(!call(second, "CancelVoice", {"first"}).toBool(), "observer could cancel a session");
     check(!call(second, "StopVoice", {"first"}).toBool(), "observer could stop a session");
     check(!call(owner, "UpsertLexeme", {R"({"reading":"nihao","output":"你好"})"}).toString().isEmpty(),
           "hotword update failed");
     check(call(owner, "StopVoice", {"first"}).toBool(), "hotword update interrupted capture");
-    check(eventually([&] { return client.events.join("").contains("测试语句"); }), "client did not receive final transcript");
-    check(call(owner, "GetVoiceResult", {"first"}).toString().contains("测试语句"), "session owner failed to read result");
+    const auto formatted = QStringLiteral("下午3:30，3.5%。");
+    check(eventually([&] { return client.events.join("").contains(formatted); }), "client transcript not formatted");
+    const auto result = call(owner, "GetVoiceResult", {"first"}).toString();
+    check(result.contains(formatted) && client.events.contains(result), "stored and delivered results differ");
+    check(eventually([&] { return panel.lastEvent == result; }), "panel and client results differ");
     check(call(second, "GetVoiceResult", {"first"}).toString().isEmpty(), "observer could read final transcript");
     check(call(owner, "CancelVoice", {"first"}).toBool(), "owner could not discard result");
     check(call(owner, "GetVoiceResult", {"first"}).toString().isEmpty(), "cancelled result still available");
@@ -165,8 +176,12 @@ int runTests(const QString &binary, bool expiry) {
     client.events.clear();
     check(call(owner, "StartVoiceForInputPanel", {"native", QVariant::fromValue<qulonglong>(42)}).toBool(),
           "native session did not start");
+    check(call(owner, "UpdateConfig", {R"({"protocol_version":1,"voice_format_numbers":true})"}).toBool(),
+          "could not re-enable formatting");
     check(call(owner, "StopVoice", {"native"}).toBool(), "native session did not stop");
-    check(eventually([&] { return client.events.join("").contains("测试语句"); }), "missing native voice result");
+    check(eventually([&] { return client.events.join("").contains("下午三点半，百分之三点五。"); }),
+          "format preference changed during capture");
+    check(client.events.contains(call(owner, "GetVoiceResult", {"native"}).toString()), "native result mismatch");
     check(call(owner, "CancelVoice", {"native"}).toBool(), "could not discard native result");
     QCoreApplication::processEvents();
     check(panel.updates == updates && panel.hides == 1, "native dictation contacted the external panel");

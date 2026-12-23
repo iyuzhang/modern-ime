@@ -2091,6 +2091,26 @@
         <source>未安装识别模型</source>
         <translation>No speech model installed</translation>
     </message>
+    <message>
+        <source>日期与数字</source>
+        <translation>Dates and numbers</translation>
+    </message>
+    <message>
+        <source>听写结束后，用阿拉伯数字表示日期、时间、百分比和带单位的数值。</source>
+        <translation>Use digits for dates, times, percentages and measurements when dictation ends.</translation>
+    </message>
+    <message>
+        <source>自动整理</source>
+        <translation>Auto-format</translation>
+    </message>
+    <message>
+        <source>自动整理日期与数字</source>
+        <translation>Automatically format dates and numbers</translation>
+    </message>
+    <message>
+        <source>示例&#x3000;%1</source>
+        <translation>Example   %1</translation>
+    </message>
 </context>
 <context>
     <name>WordLookupCard</name>

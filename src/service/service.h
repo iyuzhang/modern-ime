@@ -107,6 +107,7 @@ private:
         qulonglong generation = 0;
         QString result;
         bool input_panel = false;
+        bool format_numbers = true;
         std::optional<QDBusMessage> pending_start;
 
         bool active() const { return !id.isEmpty() && result.isEmpty(); }

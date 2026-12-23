@@ -194,4 +194,31 @@ PageScroll {
             }
         }
     }
+
+    SectionCard {
+        id: numberSection
+        title: qsTr("日期与数字")
+        subtitle: qsTr("听写结束后，用阿拉伯数字表示日期、时间、百分比和带单位的数值。")
+        headerRight: DarkSwitch {
+            id: formatNumbers
+            text: qsTr("自动整理")
+            Accessible.name: qsTr("自动整理日期与数字")
+            checked: page.config.voice_format_numbers !== false
+            onVisualFocusChanged: if (visualFocus) page.reveal(numberSection)
+            onToggled: page.saveField("voice_format_numbers", checked)
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: qsTr("示例　%1").arg(formatNumbers.checked
+                                    ? "5月1日下午3:30，徒步3.5公里。"
+                                    : "五月一日下午三点半，徒步三点五公里。")
+            textFormat: Text.PlainText
+            color: "#c8dbfb"
+            font.pixelSize: 14
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+        }
+    }
 }
