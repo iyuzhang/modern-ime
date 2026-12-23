@@ -1,0 +1,22 @@
+name: 改进建议 · Suggest an improvement
+description: 描述一个想打得更顺手的例子 · Share a typing task you would like to improve
+body:
+  - type: markdown
+    attributes:
+      value: |
+        可以用中文或英文。请使用虚构示例，避免提交个人信息。
+        Chinese and English are both welcome. Please use invented examples and keep private details out.
+  - type: textarea
+    id: task
+    attributes:
+      label: 你在做什么？ · What are you trying to do?
+      description: 描述应用、输入模式、按键和遇到的困难。 · Describe the app, input mode, keys and what gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 希望得到什么结果？ · What would a good result look like?
+      description: 可以写一个需要保留原有行为的例子。 · A second example where the current behaviour should stay the same is helpful.
+    validations:
+      required: true

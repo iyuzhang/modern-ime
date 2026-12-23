@@ -12,9 +12,9 @@ modern_ime_require_packaging() {
 modern_ime_stage_source() {
   local dest=$1
   local files=(CMakeLists.txt LICENSE LICENSES CHANGELOG.md CONTRIBUTING.md README.md README.en.md
-               THIRD_PARTY.md assets cmake data docs src tests tools)
+               PRIVACY.md SECURITY.md THIRD_PARTY.md assets cmake data docs src tests tools)
   local path
-  for path in .clang-format PRIVACY.md SECURITY.md packaging/fedora; do
+  for path in .clang-format packaging/fedora; do
     if [[ -e $path ]]; then files+=("$path"); fi
   done
   if [[ ${2:-} == --with-debian ]]; then files+=(debian); fi

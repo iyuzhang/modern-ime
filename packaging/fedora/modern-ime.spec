@@ -121,7 +121,7 @@ export QT_QUICK_BACKEND=software
 
 %files
 %license LICENSE LICENSES/Apache-2.0.txt THIRD_PARTY.md
-%doc README.md README.en.md CHANGELOG.md
+%doc README.md README.en.md CHANGELOG.md CONTRIBUTING.md PRIVACY.md SECURITY.md docs/usage.md docs/voice.md
 %{_bindir}/%{name}-candidate-ui
 %{_bindir}/%{name}-service
 %{_bindir}/%{name}-settings
