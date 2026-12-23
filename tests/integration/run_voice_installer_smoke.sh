@@ -85,6 +85,31 @@ MOVE
   rm /tmp/bin/mv
 }
 
+check_offline_import() {
+  local dir='/tmp/Speech files' installed='/tmp/Offline install' rc=0
+  local base="$installed/modern-ime"
+  local vad=models/silero-vad/silero_vad.onnx
+  cp -a --no-preserve=ownership /fixtures "$dir"
+  printf 'ignore' > "$dir/models/$model/model.json"
+  printf 'do not copy' > "$dir/runtime/$runtime/lib/extra.so"
+  printf 'bad' > "$dir/$vad"
+  XDG_DATA_HOME=$installed bash /tmp/install.sh small --from-dir "$dir" > /tmp/output 2>&1 || rc=$?
+  [[ $rc == 4 && ! -e $base/runtime/$runtime && ! -e $base/models/$model && ! -e /tmp/requests ]]
+  rm "$dir/$vad"
+  ln -s "/fixtures/$vad" "$dir/$vad"
+  rc=0
+  XDG_DATA_HOME=$installed bash /tmp/install.sh small --from-dir "$dir" > /tmp/output 2>&1 || rc=$?
+  [[ $rc == 4 && ! -e $base/models/$model && ! -e /tmp/requests ]]
+  rm "$dir/$vad"
+  cp "/fixtures/$vad" "$dir/$vad"
+  XDG_DATA_HOME=$installed bash /tmp/install.sh small --from-dir "$dir" > /tmp/output
+  [[ ! -e $base/runtime/$runtime/lib/extra.so && ! -e /tmp/requests ]]
+  cmp "$base/models/$model/model.json" /tmp/known-manifest
+  cmp "$base/$vad" "/fixtures/$vad"
+  XDG_DATA_HOME=$installed bash /tmp/install.sh small > /tmp/output
+  [[ ! -e /tmp/requests ]]
+}
+
 verify_installer() {
   local base="$XDG_DATA_HOME/modern-ime"
   local manifest="$base/models/$model/model.json" vad="$base/models/silero-vad/silero_vad.onnx"
@@ -137,7 +162,8 @@ verify_installer() {
   rm /tmp/requests
   expect_exit 0
   [[ ! -e /tmp/requests ]]
-  printf 'Offline verification, lock, repair, cancellation, failure cleanup and rollback passed.\n'
+  check_offline_import
+  printf 'Offline import, verification, lock, repair, cancellation, failure cleanup and rollback passed.\n'
 }
 
 if [[ $# != 1 ]]; then

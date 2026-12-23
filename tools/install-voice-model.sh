@@ -11,8 +11,11 @@ download_root=https://github.com/k2-fsa/sherpa-onnx/releases/download
 data_home="${XDG_DATA_HOME:-}"
 if [[ $data_home != /* ]]; then data_home="$HOME/.local/share"; fi
 data_home="$data_home/modern-ime"
-model_root="$data_home/models"
-runtime_root="$data_home/runtime"
+model_root=
+runtime_root=
+import_dir=
+export_dir=
+transfer_root=
 temp_root=
 previous_root=
 operation_pid=
@@ -21,8 +24,7 @@ targets=()
 touched=0
 
 main() {
-  select_model "$@"
-  select_runtime
+  parse_options "$@"
   prepare_directories
   write_manifests
   stage_component '1/4 语音运行时' "$runtime_root/$runtime_id" runtime runtime.json \
@@ -33,12 +35,41 @@ main() {
   stage_component '4/4 中英文标点模型' "$model_root/$punctuation_id" punctuation model.json \
     "$download_root/punctuation-models/$punctuation_id.tar.bz2" "$punctuation_sha256" 64717756
   publish_components
+  if [[ -n $export_dir ]]; then
+    mv -nT -- "$data_home" "$export_dir" && [[ ! -e $data_home ]] || exit 5
+    printf '已准备好语音组件。请在目标电脑上使用 --from-dir 导入。\n'
+    return
+  fi
   printf '离线语音组件已安装并通过校验。\n'
 }
 
+parse_options() {
+  local arch
+  arch=$(uname -m)
+  if [[ ${1-} == --help || ${1-} == -h ]]; then usage 0; fi
+  select_model "${1-large}"
+  if (( $# > 1 )); then
+    [[ -n ${3-} ]] || usage
+    case "$2" in
+      --from-dir)
+        (( $# == 3 )) || usage
+        [[ -d $3 && ! -L $3 ]] || exit 4
+        import_dir=$(realpath -e -- "$3") || exit 4
+        ;;
+      --prepare)
+        (( $# <= 4 )) || usage
+        export_dir=${3%/}
+        [[ -n $export_dir ]] || usage
+        arch=${4-$arch}
+        ;;
+      *) usage ;;
+    esac
+  fi
+  select_runtime "$arch"
+}
+
 select_model() {
-  if (( $# > 1 )); then usage; fi
-  local size=${1-large}
+  local size=$1
   case "$size" in
     small)
       revision=26e0e0501af3b8b32da2e2a600ae350e114111d2
@@ -61,12 +92,14 @@ select_model() {
 }
 
 usage() {
-  printf 'usage: %s [large|small]\n' "$0" >&2
-  exit 64
+  printf 'Usage: %s [large|small] [--prepare NEW_DIR [x86_64|aarch64] | --from-dir DIR]\n' "$0" >&2
+  printf '  --prepare    Download and verify components in a new folder without installing.\n' >&2
+  printf '  --from-dir   Install verified files from a prepared folder without network access.\n' >&2
+  exit "${1:-64}"
 }
 
 select_runtime() {
-  case $(uname -m) in
+  case "$1" in
     x86_64)
       runtime_archive="$runtime_id-linux-x64-shared-no-tts-lib.tar.bz2"
       runtime_bytes=10496079
@@ -92,14 +125,30 @@ select_runtime() {
 
 prepare_directories() {
   local dir
+  trap cleanup EXIT
+  trap 'exit 130' INT TERM HUP
+  if [[ -n $export_dir ]]; then
+    if [[ -e $export_dir || -L $export_dir ]]; then
+      printf '准备目录已存在，请指定一个新目录。\n' >&2
+      exit 5
+    fi
+    if [[ $export_dir != /* ]]; then export_dir="$PWD/$export_dir"; fi
+    transfer_root=$(mktemp -d -- "$export_dir.partial.XXXXXXXX") || exit 5
+    data_home="$transfer_root/components"
+  fi
+  model_root="$data_home/models"
+  runtime_root="$data_home/runtime"
   for dir in "$data_home" "$model_root" "$runtime_root"; do
     [[ ! -L $dir ]] && mkdir -p -- "$dir" && [[ -O $dir ]] && chmod 700 -- "$dir" || exit 5
   done
   exec 9<"$data_home"
   flock -n 9 || exit 3
-  temp_root=$(mktemp -d "$data_home/.voice-install.XXXXXXXX") || exit 5
-  trap cleanup EXIT
-  trap 'exit 130' INT TERM HUP
+  if [[ -n $transfer_root ]]; then
+    temp_root=$transfer_root/staging
+    mkdir -- "$temp_root" || exit 5
+  else
+    temp_root=$(mktemp -d "$data_home/.voice-install.XXXXXXXX") || exit 5
+  fi
 }
 
 cleanup() {
@@ -118,7 +167,8 @@ cleanup() {
     fi
   done
   if [[ -n $previous_root ]]; then rmdir -- "$previous_root" 2>/dev/null || true; fi
-  rm -rf -- "$temp_root"
+  if [[ -n $temp_root ]]; then rm -rf -- "$temp_root"; fi
+  if [[ -n $transfer_root ]]; then rm -rf -- "$transfer_root"; fi
 }
 
 write_manifests() {
@@ -185,20 +235,35 @@ stage_component() {
   fi
 
   mkdir -- "$stage" || exit 5
-  if [[ $key == asr ]]; then
+  if [[ -n $import_dir ]]; then
+    import_component "$key" "$import_dir/${target#"$data_home"/}" "$stage"
+  elif [[ $key == asr ]]; then
     stage_asr "$label" "$target" "$stage"
   elif [[ $key == vad ]]; then
     download "$label" "$5" "$6" "$7" "$stage/silero_vad.onnx"
   else
     download "$label" "$5" "$6" "$7" "$archive"
     printf '%s · 正在解压…\n' "$label"
-    extract_archive "$archive" "$stage"
+    extract_archive "$archive" "$stage" "$key"
     rm -- "$archive"
   fi
   verify_component "$stage" "$key" || exit 4
   mv -T -- "$temp_root/$key.json" "$stage/$manifest" || exit 5
   staged+=("$stage")
   targets+=("$target")
+}
+
+import_component() {
+  local key=$1 source=$2 stage=$3 file
+  # Read only the pinned files. Never copy executable extras or trust an external manifest.
+  if [[ -L ${source%/*} ]] || ! verify_component "$source" "$key"; then
+    printf '离线文件与所选模型、系统架构或版本不符，请检查准备目录。\n' >&2
+    exit 4
+  fi
+  if [[ $key == runtime ]]; then mkdir -- "$stage/lib" || exit 5; fi
+  while read -r _ file; do
+    cp --reflink=auto --no-preserve=mode -- "$source/$file" "$stage/$file" || exit 5
+  done < "$temp_root/$key.sha256"
 }
 
 stage_asr() {
@@ -224,9 +289,12 @@ stage_asr() {
 }
 
 extract_archive() {
-  local status=0
+  local status=0 file
+  local -a members=()
+  while read -r _ file; do members+=("*/$file"); done < "$temp_root/$3.sha256"
   # Keep Bash responsive to termination when the settings window closes mid-extraction.
-  tar -xjf "$1" -C "$2" --strip-components=1 --no-same-owner --no-same-permissions 9<&- &
+  tar -xjf "$1" -C "$2" --strip-components=1 --no-same-owner --no-same-permissions \
+    --wildcards --no-wildcards-match-slash -- "${members[@]}" 9<&- &
   operation_pid=$!
   wait "$operation_pid" || status=$?
   operation_pid=
@@ -260,7 +328,7 @@ download() {
 publish_components() {
   local i
   if (( ${#targets[@]} == 0 )); then return; fi
-  previous_root=$(mktemp -d "$data_home/.voice-previous.XXXXXXXX") || exit 5
+  previous_root=$(mktemp -d "${transfer_root:-$data_home}/.voice-previous.XXXXXXXX") || exit 5
   for i in "${!targets[@]}"; do
     touched=$((i+1))
     if [[ -e ${targets[i]} || -L ${targets[i]} ]]; then
