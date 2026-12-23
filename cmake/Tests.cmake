@@ -226,15 +226,18 @@ if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE AND XDOTOOL_EXECUTABLE AND XKBCOMP_E
                 bash ${CMAKE_SOURCE_DIR}/tests/integration/run_classic_colors_smoke.sh
                 $<TARGET_FILE:modern-ime-settings> $<TARGET_FILE:modern-ime-service>)
     set_tests_properties(modern-ime-classic-colors-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 35)
-    add_test(NAME modern-ime-settings-x11-smoke
-        COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1366x768x24 -noreset"
-                ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
-                bash ${CMAKE_SOURCE_DIR}/tests/integration/run_settings_smoke.sh
-                ${CMAKE_SOURCE_DIR}
-                $<TARGET_FILE:modern-ime-engine-addon>
-                $<TARGET_FILE:modern-ime-settings>
-                $<TARGET_FILE:modern-ime-service>
-                $<TARGET_FILE:modern-ime-candidate-ui>)
+    set(_settings_smoke ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1366x768x24 -noreset"
+        ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+        bash ${CMAKE_SOURCE_DIR}/tests/integration/run_settings_smoke.sh
+        ${CMAKE_SOURCE_DIR}
+        $<TARGET_FILE:modern-ime-engine-addon>
+        $<TARGET_FILE:modern-ime-settings>
+        $<TARGET_FILE:modern-ime-service>
+        $<TARGET_FILE:modern-ime-candidate-ui>)
+    add_test(NAME modern-ime-settings-x11-smoke COMMAND ${_settings_smoke})
+    add_test(NAME modern-ime-settings-x11-preference-smoke
+        COMMAND ${_settings_smoke} $<TARGET_FILE:modern-ime-fcitx-client-smoke>)
+    set_tests_properties(modern-ime-settings-x11-preference-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 30)
     set_tests_properties(modern-ime-settings-x11-smoke PROPERTIES
         ENVIRONMENT "LC_ALL=C.UTF-8;MODERN_IME_TEST_TRANSLATIONS=${MODERN_IME_SETTINGS_ENGLISH_AVAILABLE}" TIMEOUT 35)
     if(MODERN_IME_SETTINGS_ENGLISH_AVAILABLE)

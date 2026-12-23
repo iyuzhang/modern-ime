@@ -96,6 +96,46 @@ void SettingsController::repairFcitx() {
     });
 }
 
+QVariantMap SettingsController::fcitxChoice() const {
+    auto choice = diagnostics_.value(QStringLiteral("fcitx_preference")).toMap();
+    if (choice.isEmpty()) return {};
+    const auto modern = QStringLiteral("modernime");
+    const bool restore = choice.value(QStringLiteral("method")) == modern;
+    choice.insert(QStringLiteral("restore"), restore);
+    if (restore) {
+        const auto &before = previous_fcitx_preference_;
+        if (before.isEmpty() || choice.value(QStringLiteral("owner")) != before.value(QStringLiteral("owner")) ||
+            choice.value(QStringLiteral("group")) != before.value(QStringLiteral("group"))) return {};
+        choice.insert(QStringLiteral("target"), before.value(QStringLiteral("method")));
+        choice.insert(QStringLiteral("label"), before.value(QStringLiteral("label")));
+    } else {
+        choice.insert(QStringLiteral("target"), modern);
+    }
+    return choice;
+}
+
+void SettingsController::applyFcitxChoice(const QVariantMap &choice) {
+    if (choice.isEmpty() || choice != fcitxChoice() || sourceProtectionNeeded()) {
+        emit notification(tr("输入法设置已变化，请刷新后重试。"), true);
+        refresh();
+        return;
+    }
+    const QVariantList args{choice.value(QStringLiteral("owner")), choice.value(QStringLiteral("group")),
+                            choice.value(QStringLiteral("method")), choice.value(QStringLiteral("target")),
+                            gnomeWaylandSession()};
+    submit(QStringLiteral("SetFcitxPreference"), args, [this, choice](const QVariant &reply) {
+        if (!reply.isValid()) return;
+        if (reply.toBool()) {
+            const bool restore = choice.value(QStringLiteral("restore")).toBool();
+            previous_fcitx_preference_ = restore ? QVariantMap{} : choice;
+            emit notification(restore ? tr("已还原当前组的首选输入法。") : tr("已将 Modern IME 设为当前组的首选输入法。"));
+        } else {
+            emit notification(tr("未能确认更改。请检查 Fcitx 5 当前分组和首选输入法。"), true);
+        }
+        refresh();
+    });
+}
+
 void SettingsController::switchForTyping() { queryInputMethod(true); }
 
 void SettingsController::checkInputMethod() {

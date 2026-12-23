@@ -15,7 +15,7 @@ inline QDBusMessage controllerCall(const QString &method, const QString &destina
     return message;
 }
 
-inline QDBusMessage setupRequest(const char *path, const QString &value, const QString &destination = kService) {
+inline QDBusMessage setupRequest(const char *path, const QVariant &value, const QString &destination = kService) {
     auto message = controllerCall(QStringLiteral("SetConfig"), destination);
     message << QStringLiteral("fcitx://config/addon/modernime/") + QString::fromLatin1(path)
             << QVariant::fromValue(QDBusVariant(value));

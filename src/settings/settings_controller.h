@@ -15,6 +15,7 @@ class SettingsController final : public QObject {
     Q_PROPERTY(QVariantMap config READ config NOTIFY configChanged)
     Q_PROPERTY(QVariantMap previewConfig READ previewConfig NOTIFY configChanged)
     Q_PROPERTY(bool adjusting READ adjusting NOTIFY savingChanged)
+    Q_PROPERTY(QVariantMap fcitxChoice READ fcitxChoice NOTIFY statusChanged)
     Q_PROPERTY(QVariantMap diagnostics READ diagnostics NOTIFY statusChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
     Q_PROPERTY(bool wayland READ wayland CONSTANT)
@@ -44,6 +45,7 @@ public:
     QVariantMap previewConfig() const;
     bool adjusting() const;
     QVariantMap diagnostics() const;
+    QVariantMap fcitxChoice() const;
     bool connected() const;
     bool wayland() const;
     bool sourceProtectionNeeded() const;
@@ -75,6 +77,7 @@ public slots:
     bool startFcitx();
     void openDesktopSetup();
     void repairFcitx();
+    void applyFcitxChoice(const QVariantMap &choice);
     void switchForTyping();
     void checkInputMethod();
     QString formatHotkey(const QString &key) const;
@@ -153,6 +156,7 @@ private:
     QVariantMap preview_;
     QVariantMap queued_;
     QVariantMap diagnostics_;
+    QVariantMap previous_fcitx_preference_;
     bool refreshing_ = false;
     bool saving_ = false;
     quint64 connection_epoch_ = 0;

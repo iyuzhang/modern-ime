@@ -303,6 +303,7 @@ QString Service::Diagnostics() {
     result.insert(QStringLiteral("fcitx_group_available"), fcitx.group_available);
     result.insert(QStringLiteral("profile_contains_modernime"), fcitx.in_group);
     result.insert(QStringLiteral("fcitx_active"), fcitx.active);
+    result.insert(QStringLiteral("fcitx_preference"), fcitx.preference);
     return QJsonDocument(result).toJson(QJsonDocument::Compact);
 }
 QString Service::ListMicrophones() { return QJsonDocument(microphoneSources()).toJson(QJsonDocument::Compact); }
@@ -324,6 +325,11 @@ QString Service::ListVoiceModels() {
 bool Service::RepairFcitx() { return enableInCurrentGroup(); }
 
 bool Service::RepairFcitxPreservingLayout() { return enableInCurrentGroup(true); }
+
+bool Service::SetFcitxPreference(const QString &owner, const QString &group, const QString &expected,
+                                  const QString &target, bool protectLayout) {
+    return changeFcitxPreference(owner, group, expected, target, protectLayout);
+}
 bool Service::ReloadVoiceModels() {
     const bool ok = refreshVoiceHotwords();
     restartVoiceWorkerForModelConfig();

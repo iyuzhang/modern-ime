@@ -195,7 +195,7 @@ PageScroll {
             }
             ToggleRow {
                 title: qsTr("英文单词前缀补全")
-                desc: qsTr("智能混合模式下，输入 kuber 可选择 kubernetes")
+                desc: qsTr("智能混合模式下，输入 insta 可选择 install")
                 field: "enable_english_completion"
             }
             ToggleRow {

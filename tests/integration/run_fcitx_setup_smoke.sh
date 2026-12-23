@@ -319,3 +319,36 @@ grep -Fxq 'DefaultIM=keyboard-fr' "$profile"
 [[ $(controller InputMethodGroupInfo "$group") == "$after" ]]
 [[ $(grep -c '^Name=modernime$' "$profile") == 2 ]]
 printf 'Offline profile preserved, current-group setup verified twice against live Fcitx.\n'
+
+# The trial switches only the settings editor. Changing the preference requires
+# an explicit request bound to the daemon, group and current method.
+diagnostics=$(service Diagnostics)
+[[ $diagnostics == *'"method":"keyboard-fr"'* && $diagnostics == *'"group":"Work 中文"'* ]]
+owner=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.GetNameOwner org.fcitx.Fcitx5 | cut -d"'" -f2)
+[[ $owner == :* ]]
+prefer() {
+    service SetFcitxPreference "$owner" "$group" "$1" "$2" true
+}
+
+[[ $(service SetFcitxPreference :0.0 "$group" keyboard-fr modernime false) == '(false,)' ]]
+[[ $(service SetFcitxPreference "$owner" Other keyboard-fr modernime false) == '(false,)' ]]
+[[ $(prefer keyboard-us modernime) == '(false,)' ]]
+[[ $(prefer keyboard-fr keyboard-us) == '(false,)' ]]
+echo 'Allow Overriding System XKB Settings=True' > "$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
+[[ $(prefer keyboard-fr modernime) == '(false,)' ]]
+echo 'Allow Overriding System XKB Settings=False' > "$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
+[[ $(controller FullInputMethodGroupInfo "$group") == "('$group', 'keyboard-fr',"* ]]
+cp "$profile" "$root/before-change"
+
+[[ $(prefer keyboard-fr modernime) == '(true,)' ]]
+[[ $(controller FullInputMethodGroupInfo "$group") == "('$group', 'modernime',"* ]]
+[[ $(controller InputMethodGroupInfo "$group") == "$after" ]]
+[[ $(controller FullInputMethodGroupInfo Other) == "$other" ]]
+[[ $(grep -c '^DefaultIM=modernime$' "$profile") == 2 ]]
+[[ $(prefer keyboard-fr modernime) == '(false,)' ]]
+[[ $(prefer modernime missing) == '(false,)' ]]
+[[ $(prefer modernime keyboard-de) == '(false,)' ]]
+[[ $(prefer modernime keyboard-fr) == '(true,)' ]]
+cmp "$root/before-change" "$profile"
+printf 'Changing and restoring the preferred method preserved the group, keyboard layout and other groups.\n'

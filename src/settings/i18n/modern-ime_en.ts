@@ -1138,8 +1138,8 @@
         <translation>Complete English words</translation>
     </message>
     <message>
-        <source>智能混合模式下，输入 kuber 可选择 kubernetes</source>
-        <translation>In Smart Mix, type kuber to suggest kubernetes.</translation>
+        <source>智能混合模式下，输入 insta 可选择 install</source>
+        <translation>In Smart Mix, type insta to suggest install.</translation>
     </message>
     <message>
         <source>- / = 键快捷翻页</source>
@@ -1906,6 +1906,50 @@
     <message>
         <source>选择麦克风</source>
         <translation>Select a microphone</translation>
+    </message>
+    <message>
+        <source>还原首选输入法？</source>
+        <translation>Restore the previous input method?</translation>
+    </message>
+    <message>
+        <source>将 Modern IME 设为首选？</source>
+        <translation>Make Modern IME the default?</translation>
+    </message>
+    <message>
+        <source>将当前 Fcitx 5 分组的首选输入法还原为「%1」。其他分组、布局和排序保持不变。</source>
+        <translation>Restore “%1” as the default in this Fcitx 5 group. Other groups, layouts and the order of input methods will stay the same.</translation>
+    </message>
+    <message>
+        <source>在当前 Fcitx 5 分组中，切换键将优先启用 Modern IME，取代「%1」。其他分组、布局和排序保持不变。关闭设置窗口前可在此还原，以后可在 Fcitx 5 菜单改回。</source>
+        <translation>The Fcitx 5 shortcut will activate Modern IME instead of “%1” in this group. Other groups, layouts and the order of input methods will stay the same. Undo here before closing Settings, or switch back later in the Fcitx 5 menu.</translation>
+    </message>
+    <message>
+        <source>还原首选</source>
+        <translation>Restore default</translation>
+    </message>
+    <message>
+        <source>设为首选</source>
+        <translation>Make default</translation>
+    </message>
+    <message>
+        <source>保留输入源并还原</source>
+        <translation>Keep sources and restore</translation>
+    </message>
+    <message>
+        <source>保留输入源并设为首选</source>
+        <translation>Keep sources and make default</translation>
+    </message>
+    <message>
+        <source>试打不会改动首选输入法。在其他应用中，Fcitx 5 切换键会启用「%1」。</source>
+        <translation>Trying Modern IME here keeps your default. In other apps, the Fcitx 5 shortcut selects “%1”.</translation>
+    </message>
+    <message>
+        <source>还原首选…</source>
+        <translation>Restore default…</translation>
+    </message>
+    <message>
+        <source>设为首选…</source>
+        <translation>Make default…</translation>
     </message>
 </context>
 <context>
@@ -2964,6 +3008,22 @@
     <message>
         <source>向前删除字符</source>
         <translation>Delete the next character</translation>
+    </message>
+    <message>
+        <source>输入法设置已变化，请刷新后重试。</source>
+        <translation>Input method settings have changed. Refresh and try again.</translation>
+    </message>
+    <message>
+        <source>已还原当前组的首选输入法。</source>
+        <translation>Restored the previous default for this group.</translation>
+    </message>
+    <message>
+        <source>已将 Modern IME 设为当前组的首选输入法。</source>
+        <translation>Modern IME is now the default for this group.</translation>
+    </message>
+    <message>
+        <source>未能确认更改。请检查 Fcitx 5 当前分组和首选输入法。</source>
+        <translation>Could not verify the change. Check the current Fcitx 5 group and default input method.</translation>
     </message>
 </context>
 <context>

@@ -36,6 +36,14 @@
     <method name="ReloadVoiceModels"><arg name="success" type="b" direction="out"/></method>
     <method name="RepairFcitx"><arg name="success" type="b" direction="out"/></method>
     <method name="RepairFcitxPreservingLayout"><arg name="success" type="b" direction="out"/></method>
+    <method name="SetFcitxPreference">
+        <arg name="owner" type="s" direction="in"/>
+        <arg name="group" type="s" direction="in"/>
+        <arg name="expected" type="s" direction="in"/>
+        <arg name="target" type="s" direction="in"/>
+        <arg name="protectLayout" type="b" direction="in"/>
+        <arg name="success" type="b" direction="out"/>
+    </method>
     <method name="StartVoice"><arg name="session_id" type="s" direction="in"/><arg name="focus_generation" type="t" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="StartVoiceForInputPanel"><arg name="session_id" type="s" direction="in"/><arg name="focus_generation" type="t" direction="in"/><arg name="success" type="b" direction="out"/></method>
     <method name="StopVoice"><arg name="session_id" type="s" direction="in"/><arg name="success" type="b" direction="out"/></method>

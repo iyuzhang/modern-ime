@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 5 ]]; then
-    printf 'Usage: %s SOURCE_DIR ENGINE_LIBRARY SETTINGS SERVICE CANDIDATE_UI\n' "$0" >&2
+if (( $# != 5 && $# != 6 )); then
+    printf 'Usage: %s SOURCE_DIR ENGINE_LIBRARY SETTINGS SERVICE CANDIDATE_UI [PREFERENCE_TEST_EDITOR]\n' "$0" >&2
     exit 64
 fi
 
@@ -49,6 +49,14 @@ wait_for() {
     return 1
 }
 
+focus_client() {
+    xdotool windowfocus --sync "$1"
+    # Wait for Qt to register its input context after the X11 focus event.
+    wait_for "program:$2 frontend:dbus focus:1" \
+        gdbus call --session --dest org.fcitx.Fcitx5 --object-path /controller \
+        --method org.fcitx.Fcitx.Controller1.DebugInfo
+}
+
 require_owner() {
     local owner
     gdbus wait --session --timeout 4 "$1"
@@ -74,8 +82,13 @@ install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/fcitx5" "$XDG_DATA_HOME/
     "$XDG_DATA_HOME/fcitx5/inputmethod" "$root/bin"
 sed "s|^Library=.*|Library=${2%.so}|" "$1/data/fcitx5/modernime.conf" > "$XDG_DATA_HOME/fcitx5/addon/modernime.conf"
 install -m 0644 "$1/data/fcitx5/modernime-inputmethod.conf" "$XDG_DATA_HOME/fcitx5/inputmethod/modernime.conf"
-sed -e 's/^DefaultIM=.*/DefaultIM=keyboard-us/' -e '/Groups\/0\/Items\/1/,/^$/d' \
-    "$1/tests/fixtures/fcitx-profile-modernime" > "$XDG_CONFIG_HOME/fcitx5/profile"
+profile="$XDG_CONFIG_HOME/fcitx5/profile"
+if [[ -n ${6:-} ]]; then
+    sed 's/modernime/keyboard-fr/g' "$1/tests/fixtures/fcitx-profile-modernime" > "$profile"
+else
+    sed -e 's/^DefaultIM=.*/DefaultIM=keyboard-us/' -e '/Groups\/0\/Items\/1/,/^$/d' \
+        "$1/tests/fixtures/fcitx-profile-modernime" > "$profile"
+fi
 ln -s "$5" "$root/bin/modern-ime-candidate-ui"
 
 "$4" > "$root/service.log" 2>&1 &
@@ -104,6 +117,37 @@ read -r screen_width screen_height < <(xdotool getdisplaygeometry)
 (( width > 0 && height > 0 && width <= screen_width && height <= screen_height ))
 
 sleep 0.3
+if [[ -n ${6:-} ]]; then
+    keys alt+1 Tab Tab space
+    wait_for modernime fcitx5-remote -n
+    wait_for '"method":"keyboard-fr"' service Diagnostics
+    cp "$profile" "$root/before-choice"
+    keys alt+1 Tab Tab Tab space Escape
+    cmp "$root/before-choice" "$profile"
+    keys alt+1 Tab Tab Tab space Tab space
+    wait_for '"method":"modernime"' service Diagnostics
+
+    "$6" > "$root/editor.log" 2>&1 &
+    editor_pid=$!
+    pids+=("$editor_pid")
+    editor=$(timeout 5 xdotool search --sync --onlyvisible --limit 1 --pid "$editor_pid")
+    focus_client "$editor" modern-ime-fcitx-client-smoke
+    wait_for keyboard-us fcitx5-remote -n
+    keys ctrl+space
+    wait_for modernime fcitx5-remote -n
+    xdotool type --delay 40 nihao
+    wait_for '"preedit":"nihao"' candidate
+    keys space F12
+    wait "$editor_pid"
+    grep -Fxq 'RESULT=你好' "$root/editor.log"
+
+    focus_client "$window" modern-ime-settings
+    keys alt+1 Tab Tab Tab space Tab space
+    wait_for '"method":"keyboard-fr"' service Diagnostics
+    cmp "$root/before-choice" "$profile"
+    printf 'Verified local trial, explicit default, new editor and undo.\n'
+    exit 0
+fi
 keys alt+1 Tab Tab Tab space
 wait_for '"profile_contains_modernime":true' service Diagnostics
 sleep 0.25

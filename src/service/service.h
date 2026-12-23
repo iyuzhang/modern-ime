@@ -47,6 +47,8 @@ public slots:
     bool ReloadVoiceModels();
     bool RepairFcitx();
     bool RepairFcitxPreservingLayout();
+    bool SetFcitxPreference(const QString &owner, const QString &group, const QString &expected,
+                            const QString &target, bool protectLayout);
     bool StartVoice(const QString &sessionId, qulonglong focusGeneration);
     bool StartVoiceForInputPanel(const QString &sessionId, qulonglong focusGeneration);
     bool StopVoice(const QString &sessionId);

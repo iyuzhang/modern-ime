@@ -44,7 +44,9 @@ Run this from the directory containing `SHA256SUMS`. It selects the package for 
 1. Open **Modern IME** from the applications menu, or run `modern-ime-settings`. Before setup, choose **Add i** to see the suggestions change. Use `Ctrl+F` to look up your own Pinyin. The preview leaves your personal dictionary untouched.
 2. Follow **Overview** to start Fcitx 5. On GNOME Wayland with multiple input sources, review the prompt to preserve them. On Plasma Wayland, select Fcitx 5 in **System Settings → Virtual Keyboard**.
 3. Choose **Enable and try**. Type `nihao` and press Space to get 你好. If already enabled, press `Alt+T` to focus the practice area.
-4. Open an editor and choose Modern IME from the Fcitx menu. The Fcitx switching shortcut is often `Ctrl+Space`. For persistent setup, follow **Use Fcitx 5 at sign-in** in the settings window.
+4. Open an editor and choose Modern IME from the Fcitx menu. If the Fcitx shortcut (often `Ctrl+Space`) activates a different input method, choose **Make default** in **Overview**.
+
+To use Fcitx 5 after you log out, follow **Use Fcitx 5 at sign-in** in Settings.
 
 ## Things to try
 

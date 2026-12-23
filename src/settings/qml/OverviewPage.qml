@@ -42,6 +42,8 @@ PageScroll {
     readonly property bool registered: running && diag.fcitx_registers_modernime === true
     readonly property bool canEnable: registered && diag.fcitx_group_available !== false
     readonly property bool added: canEnable && diag.profile_contains_modernime === true
+    readonly property var preference: settings.fcitxChoice
+    readonly property bool canChoose: added && !!preference.target
     readonly property bool active: added && diag.fcitx_active === true
     readonly property bool lexiconIssue: settings.connected && diag.lexicon_healthy === false
     readonly property bool nativePanel: settings.wayland || settings.config.candidate_ui_mode === "native"
@@ -108,6 +110,18 @@ PageScroll {
         })
     }
 
+    function requestPreference() {
+        const choice = preference
+        const restore = choice.restore
+        const title = restore ? qsTr("还原首选输入法？") : qsTr("将 Modern IME 设为首选？")
+        const message = restore
+            ? qsTr("将当前 Fcitx 5 分组的首选输入法还原为「%1」。其他分组、布局和排序保持不变。").arg(choice.label)
+            : qsTr("在当前 Fcitx 5 分组中，切换键将优先启用 Modern IME，取代「%1」。其他分组、布局和排序保持不变。关闭设置窗口前可在此还原，以后可在 Fcitx 5 菜单改回。").arg(choice.label)
+        confirmation.request(title, message, restore ? qsTr("还原首选") : qsTr("设为首选"),
+                             restore ? qsTr("保留输入源并还原") : qsTr("保留输入源并设为首选"),
+                             function() { settings.applyFcitxChoice(choice) })
+    }
+
     readonly property string headline: {
         if (waiting) return qsTr("正在连接本地服务…")
         if (!settings.connected) return qsTr("未连接到 Modern IME 服务")
@@ -132,6 +146,8 @@ PageScroll {
         if (!registered) return qsTr("初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。")
         if (!canEnable) return qsTr("请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。")
         if (!added) return qsTr("保留已有输入法和排列顺序。试打时会切换到 Modern IME。")
+        if (canChoose && !preference.restore)
+            return qsTr("试打不会改动首选输入法。在其他应用中，Fcitx 5 切换键会启用「%1」。").arg(preference.label)
         if (!practice.editorFocused) return qsTr("按 Alt+T 开始试打。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。")
         if (active) return qsTr("试试下方示例。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。")
         return qsTr("按 Alt+T 切换到 Modern IME。若仍未切换，请在 Fcitx 5 菜单中选择「Modern 输入法」。")
@@ -172,6 +188,7 @@ PageScroll {
                 Text {
                     Layout.fillWidth: true
                     text: page.hint
+                    textFormat: Text.PlainText
                     Accessible.role: Accessible.StaticText
                     Accessible.name: text
                     color: page.normalState ? "#c3d5f2" : "#efd9c5"
@@ -204,6 +221,15 @@ PageScroll {
                     else if (!page.added) page.requestAdd(true)
                     else practice.begin()
                 }
+            }
+
+            DarkButton {
+                objectName: "preferenceAction"
+                visible: page.canChoose
+                enabled: action.enabled
+                text: page.preference.restore ? qsTr("还原首选…") : qsTr("设为首选…")
+                Accessible.description: page.hint
+                onClicked: page.requestPreference()
             }
 
             DarkButton {

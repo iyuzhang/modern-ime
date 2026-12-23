@@ -4,6 +4,7 @@
 #include "contracts/fcitx_layout.h"
 #include "contracts/fcitx_setup.h"
 
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -35,6 +36,9 @@ public:
     bool registered() const;
     std::optional<Group> currentGroup() const;
     bool saveGroup(const Group &group, bool protectLayout) const;
+    QJsonObject preference(const Group &group) const;
+    bool select(const QString &owner, const QString &name, const QString &expected,
+                const QString &target, bool protectLayout) const;
     void reload() const;
 
 private:
@@ -57,6 +61,7 @@ FcitxStatus fcitxStatus() {
         .group_available = group.has_value(),
         .in_group = group && group->containsModernIme(),
         .active = controller.query(QStringLiteral("CurrentInputMethod")) == QStringLiteral("modernime"),
+        .preference = group ? controller.preference(*group) : QJsonObject{},
     };
 }
 
@@ -68,6 +73,13 @@ bool enableInCurrentGroup(bool protectLayout) {
     if (group->containsModernIme()) return true;
     group->items.append({QStringLiteral("modernime"), QString{}});
     return controller.saveGroup(*group, protectLayout || gnomeWaylandSession());
+}
+
+bool changeFcitxPreference(const QString &owner, const QString &group, const QString &expected,
+                           const QString &target, bool protectLayout) {
+    if (owner.isEmpty() || group.isEmpty() || expected.isEmpty() || target.isEmpty()) return false;
+    if ((expected == QStringLiteral("modernime")) == (target == QStringLiteral("modernime"))) return false;
+    return Controller{}.select(owner, group, expected, target, protectLayout || gnomeWaylandSession());
 }
 
 void reloadEngine() {
@@ -122,6 +134,47 @@ bool Controller::saveGroup(const Group &group, bool protectLayout) const {
     // Allow the first request to load the engine and dictionaries on demand.
     const auto reply = bus_.call(message, QDBus::Block, 2'500);
     return reply.type() == QDBusMessage::ReplyMessage && currentGroup() == group;
+}
+
+QJsonObject Controller::preference(const Group &group) const {
+    if (group.items.size() < 3 || !group.containsModernIme()) return {};
+    const auto reply = call(QStringLiteral("FullInputMethodGroupInfo"), {group.name});
+    if (reply.type() != QDBusMessage::ReplyMessage ||
+        reply.signature() != QStringLiteral("sssa{sv}a(sssssssbsa{sv})")) return {};
+    const auto args = reply.arguments();
+    const auto method = args.at(1).toString();
+    if (args.at(0).toString() != group.name || method.isEmpty()) return {};
+
+    // Read the display name from the same Fcitx snapshot as the preferred method.
+    const auto entries = args.at(4).value<QDBusArgument>();
+    QString label;
+    entries.beginArray();
+    while (!entries.atEnd()) {
+        entries.beginStructure();
+        QString id, name;
+        entries >> id >> name;
+        if (id == method) label = name;
+        while (!entries.atEnd()) entries.asVariant();
+        entries.endStructure();
+    }
+    entries.endArray();
+    if (label.isEmpty()) return {};
+    return {{QStringLiteral("owner"), owner_}, {QStringLiteral("group"), group.name},
+            {QStringLiteral("method"), method}, {QStringLiteral("label"), label}};
+}
+
+bool Controller::select(const QString &owner, const QString &name, const QString &expected,
+                        const QString &target, bool protectLayout) const {
+    if (owner != owner_ || (protectLayout && !preservesInputSources(fcitxWaylandConfig()))) return false;
+    const auto group = currentGroup();
+    if (!group || group->name != name || preference(*group).value(QStringLiteral("method")) != expected) return false;
+
+    const QVariantMap change{{QStringLiteral("Group"), name}, {QStringLiteral("Method"), expected},
+                             {QStringLiteral("Target"), target}};
+    const auto path = protectLayout ? fcitxsetup::kPreferenceProtected : fcitxsetup::kPreference;
+    const auto reply = bus_.call(fcitxbus::setupRequest(path, change, owner_), QDBus::Block, 1'500);
+    return reply.type() == QDBusMessage::ReplyMessage && currentGroup() == group &&
+           preference(*group).value(QStringLiteral("method")) == target;
 }
 
 void Controller::reload() const {
