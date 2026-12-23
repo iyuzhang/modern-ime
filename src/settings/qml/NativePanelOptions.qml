@@ -1,19 +1,41 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
+import QtQuick.Window 2.15
 
-RowLayout {
+GridLayout {
     id: options
     required property var themeData
     required property bool available
     signal openDisplaySettings()
 
     visible: available
-    Layout.fillWidth: true
-    spacing: 10
+    columns: width < buttons.implicitWidth + 235 ? 1 : 2
+    rowSpacing: 8
+    columnSpacing: 12
+    readonly property bool applied: classicColors.available && classicColors.appliedId === themeData.id
+    readonly property bool running: settings.diagnostics.fcitx_running === true
+    readonly property string label: qsTranslate("CandidateThemes", themeData.name)
+
+    function refresh() {
+        if (available && !confirmation.visible && !outcome.visible) classicColors.refresh()
+    }
+
+    function confirmChange(restoring) {
+        const theme = themeData
+        const scope = qsTr("所有共用 Fcitx 5 经典界面的输入法都会使用此配色。动画和角色图案仅用于 X11 的 Modern 候选窗。")
+        const slots = classicColors.separateDark ? qsTr("常规和深色两套配色都会更改。") : ""
+        const undo = restoring ? "" : qsTr("可以从这里还原首次应用前的配色。")
+        const message = [scope, slots, undo].filter(function(line) { return line.length > 0 }).join("\n\n")
+        confirmation.ask(restoring ? qsTr("还原原来的 Fcitx 配色？") : qsTr("将「%1」应用到 Fcitx？").arg(label),
+                         message, restoring ? qsTr("还原配色") : qsTr("应用配色"), false, function() {
+                             if (!options.available) return
+                             if (restoring) classicColors.restore()
+                             else classicColors.apply(theme)
+                         })
+    }
 
     function confirmExport() {
         const theme = themeData
-        const label = qsTranslate("CandidateThemes", theme.name)
         const contents = qsTr("为 Fcitx5 经典用户界面创建一份独立配色。仅导出颜色，不包含动画和角色图案。")
         const scope = qsTr("导出不会自动切换主题。在 Fcitx 中手动选用后，共用这个面板的其他输入法也会使用该配色。")
         confirmation.ask(qsTr("导出「%1」的配色？").arg(label), contents + "\n\n" + scope,
@@ -38,7 +60,16 @@ RowLayout {
         }
     }
 
+    onRunningChanged: Qt.callLater(refresh)
+    Connections {
+        target: options.Window.window
+        function onActiveChanged() {
+            if (options.Window.window.active) options.refresh()
+        }
+    }
+
     onAvailableChanged: {
+        if (available) Qt.callLater(refresh)
         if (!available) {
             confirmation.close()
             outcome.close()
@@ -53,25 +84,51 @@ RowLayout {
 
     Text {
         Layout.fillWidth: true
-        text: settings.wayland
-              ? qsTr("Wayland 使用原生面板。导出配色后，可在 Fcitx 5 的「经典用户界面」中手动启用。")
-              : qsTr("Fcitx 5 原生面板不会自动采用下方主题。")
+        text: {
+            if (options.applied) return qsTr("Fcitx 经典界面正在使用「%1」。").arg(options.label)
+            if (classicColors.available) return qsTr("原生面板可使用所选主题的配色，动画和角色仅适用于 X11。")
+            if (!options.running) return qsTr("启动 Fcitx 5 后可应用配色。现在也可以仅导出。")
+            return qsTr("当前面板由桌面管理。可为 Fcitx 5 经典界面导出配色。")
+        }
         Accessible.role: Accessible.StaticText
         Accessible.name: text
-        color: "#f5ce83"
+        color: options.applied ? "#61d7ad" : "#c4d1e9"
         font.pixelSize: 13
         wrapMode: Text.Wrap
     }
-    DarkButton {
-        visible: !settings.wayland
-        text: qsTr("更改显示方式")
-        implicitHeight: 32
-        onClicked: options.openDisplaySettings()
-    }
-    DarkButton {
-        text: qsTr("导出配色…")
-        variant: settings.wayland ? "primary" : "secondary"
-        implicitHeight: 32
-        onClicked: options.confirmExport()
+
+    RowLayout {
+        id: buttons
+        Layout.alignment: Qt.AlignRight
+        spacing: 8
+        enabled: !classicColors.writing && !settings.saving
+        DarkButton {
+            visible: !settings.wayland
+            text: qsTr("显示方式")
+            variant: "ghost"
+            implicitHeight: 32
+            onClicked: options.openDisplaySettings()
+        }
+        DarkButton {
+            text: qsTr("仅导出…")
+            variant: classicColors.available ? "secondary" : "primary"
+            implicitHeight: 32
+            onClicked: options.confirmExport()
+        }
+        DarkButton {
+            visible: classicColors.canRestore
+            text: qsTr("还原配色…")
+            implicitHeight: 32
+            enabled: !classicColors.busy
+            onClicked: options.confirmChange(true)
+        }
+        DarkButton {
+            visible: classicColors.available
+            text: options.applied ? qsTr("已应用") : qsTr("应用到 Fcitx…")
+            variant: "primary"
+            implicitHeight: 32
+            enabled: !options.applied && !classicColors.busy
+            onClicked: options.confirmChange(false)
+        }
     }
 }

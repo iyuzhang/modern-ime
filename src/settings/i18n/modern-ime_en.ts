@@ -1503,14 +1503,6 @@
         <translation>Close</translation>
     </message>
     <message>
-        <source>更改显示方式</source>
-        <translation>Change panel</translation>
-    </message>
-    <message>
-        <source>导出配色…</source>
-        <translation>Export colors…</translation>
-    </message>
-    <message>
         <source>目标路径已存在，未覆盖任何文件。请核对目录，或选择其他配色。</source>
         <translation>The target path already exists. Nothing was overwritten. Check the folder or choose a different color scheme.</translation>
     </message>
@@ -1523,12 +1515,68 @@
         <translation>Check write permissions and free space. Make sure the fcitx5 and themes folders are not symbolic links.</translation>
     </message>
     <message>
-        <source>Wayland 使用原生面板。导出配色后，可在 Fcitx 5 的「经典用户界面」中手动启用。</source>
-        <translation>Wayland uses the native panel. Export the colors and select them in the Fcitx 5 Classic User Interface.</translation>
+        <source>所有共用 Fcitx 5 经典界面的输入法都会使用此配色。动画和角色图案仅用于 X11 的 Modern 候选窗。</source>
+        <translation>All input methods using the Fcitx 5 Classic User Interface will share these colors. Animations and characters are only available in the Modern panel on X11.</translation>
     </message>
     <message>
-        <source>Fcitx 5 原生面板不会自动采用下方主题。</source>
-        <translation>The native Fcitx 5 panel does not apply these themes automatically.</translation>
+        <source>常规和深色两套配色都会更改。</source>
+        <translation>This changes both regular and dark colors.</translation>
+    </message>
+    <message>
+        <source>可以从这里还原首次应用前的配色。</source>
+        <translation>You can restore your original colors here.</translation>
+    </message>
+    <message>
+        <source>还原原来的 Fcitx 配色？</source>
+        <translation>Restore your original Fcitx colors?</translation>
+    </message>
+    <message>
+        <source>将「%1」应用到 Fcitx？</source>
+        <translation>Use “%1” in Fcitx?</translation>
+    </message>
+    <message>
+        <source>还原配色</source>
+        <translation>Restore colors</translation>
+    </message>
+    <message>
+        <source>应用配色</source>
+        <translation>Apply colors</translation>
+    </message>
+    <message>
+        <source>Fcitx 经典界面正在使用「%1」。</source>
+        <translation>Fcitx Classic UI is using “%1”.</translation>
+    </message>
+    <message>
+        <source>原生面板可使用所选主题的配色，动画和角色仅适用于 X11。</source>
+        <translation>Apply the colors to the native panel. Animations and characters require X11.</translation>
+    </message>
+    <message>
+        <source>启动 Fcitx 5 后可应用配色。现在也可以仅导出。</source>
+        <translation>Start Fcitx 5 to apply colors. You can export them now.</translation>
+    </message>
+    <message>
+        <source>当前面板由桌面管理。可为 Fcitx 5 经典界面导出配色。</source>
+        <translation>Your desktop manages this panel. You can export colors for the Fcitx 5 Classic UI.</translation>
+    </message>
+    <message>
+        <source>显示方式</source>
+        <translation>Panel</translation>
+    </message>
+    <message>
+        <source>仅导出…</source>
+        <translation>Export only…</translation>
+    </message>
+    <message>
+        <source>还原配色…</source>
+        <translation>Restore…</translation>
+    </message>
+    <message>
+        <source>已应用</source>
+        <translation>Applied</translation>
+    </message>
+    <message>
+        <source>应用到 Fcitx…</source>
+        <translation>Apply to Fcitx…</translation>
     </message>
 </context>
 <context>
@@ -2054,6 +2102,10 @@
         <source>正在保存，完成后将自动关闭。</source>
         <translation>Saving changes. This window will close when they’re saved.</translation>
     </message>
+    <message>
+        <source>正在保存配色，完成后将自动关闭。</source>
+        <translation>Saving colors. The window will close when finished.</translation>
+    </message>
 </context>
 <context>
     <name>SourceProtectionDialog</name>
@@ -2507,6 +2559,45 @@
     <message>
         <source>点击候选词，再按 Enter 复制。按 Ctrl+F 重新查词。</source>
         <translation>Click a suggestion, then press Enter to copy it. Press Ctrl+F to start a new search.</translation>
+    </message>
+</context>
+<context>
+    <name>modernime::ClassicColors</name>
+    <message>
+        <source>无法锁定配色记录，请关闭其他设置窗口并检查目录权限。</source>
+        <translation>Cannot lock the color settings. Close other settings windows and check folder permissions.</translation>
+    </message>
+    <message>
+        <source>Fcitx 面板或配色已变化。本次未更改，请核对后重试。</source>
+        <translation>The active Fcitx panel or colors changed. Review them and try again.</translation>
+    </message>
+    <message>
+        <source>无法确认磁盘上的 Fcitx 配置。请在 Fcitx 配置中手动选择配色。</source>
+        <translation>Could not verify the Fcitx configuration on disk. Select the colors in Fcitx Configuration.</translation>
+    </message>
+    <message>
+        <source>无法导出配色。请检查目录权限或同名主题，已有文件未被覆盖。</source>
+        <translation>Could not export colors. Check permissions or look for a theme with the same name. Existing files were preserved.</translation>
+    </message>
+    <message>
+        <source>Fcitx 已在使用此配色。</source>
+        <translation>Fcitx already uses these colors.</translation>
+    </message>
+    <message>
+        <source>未能保存原配色记录，Fcitx 设置未更改。</source>
+        <translation>Could not save the original colors. Fcitx settings are unchanged.</translation>
+    </message>
+    <message>
+        <source>无法确认 Fcitx 是否已保存配色，请在 Fcitx 配置中核对。</source>
+        <translation>Could not verify the saved colors. Check Fcitx Configuration.</translation>
+    </message>
+    <message>
+        <source>已还原原来的 Fcitx 配色。若面板未更新，请重新打开应用。</source>
+        <translation>Restored the original Fcitx colors. Reopen the app if the panel has not updated.</translation>
+    </message>
+    <message>
+        <source>已应用到 Fcitx 经典界面。若面板未更新，请重新打开应用。</source>
+        <translation>Applied to Fcitx Classic UI. Reopen the app if the panel has not updated.</translation>
     </message>
 </context>
 <context>

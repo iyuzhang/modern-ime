@@ -208,6 +208,12 @@ if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE AND XDOTOOL_EXECUTABLE AND XKBCOMP_E
                 ${CMAKE_SOURCE_DIR} $<TARGET_FILE:modern-ime-engine-addon>
                 $<TARGET_FILE:modern-ime-settings> $<TARGET_FILE:modern-ime-service>)
     set_tests_properties(modern-ime-settings-launch-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 35)
+    add_test(NAME modern-ime-classic-colors-smoke
+        COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1366x768x24 -noreset"
+                ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+                bash ${CMAKE_SOURCE_DIR}/tests/integration/run_classic_colors_smoke.sh
+                $<TARGET_FILE:modern-ime-settings> $<TARGET_FILE:modern-ime-service>)
+    set_tests_properties(modern-ime-classic-colors-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 35)
     add_test(NAME modern-ime-settings-x11-smoke
         COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1366x768x24 -noreset"
                 ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}

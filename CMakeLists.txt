@@ -138,6 +138,7 @@ add_library(modern-ime-settings-controller STATIC
     src/settings/settings_controller_fcitx.cpp
     src/settings/settings_controller_lexicon.cpp
     src/settings/settings_controller_installer.cpp
+    src/settings/classic_colors.cpp
     src/settings/classic_theme.cpp
 )
 target_link_libraries(modern-ime-settings-controller PUBLIC modern-ime-contracts Qt6::DBus Qt6::Gui)

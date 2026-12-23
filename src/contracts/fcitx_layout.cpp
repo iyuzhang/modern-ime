@@ -27,11 +27,11 @@ constexpr qint64 kMaxConfigBytes = 256 * 1024;
 
 struct Settings {
     QByteArray contents;
-    unsigned int option_line = 0;
-    bool disabled = false;
+    fcitx::RawConfig options;
     bool missing = false;
 };
 
+std::filesystem::path addonConfigDirectory();
 std::optional<Settings> readSettings(const std::filesystem::path &file);
 bool createSettings(const QString &path, const QByteArray &contents);
 bool updateSettings(const std::filesystem::path &file, const Settings &previous, const QByteArray &contents);
@@ -50,31 +50,51 @@ bool gnomeWaylandSession() {
            QFileInfo::exists(QDir(runtime).filePath(QStringLiteral("wayland-0")));
 }
 
-std::filesystem::path fcitxWaylandConfig() {
-#if __has_include(<fcitx-utils/standardpaths.h>)
-    const auto base = fcitx::StandardPaths::global().userDirectory(fcitx::StandardPathsType::PkgConfig);
-#else
-    const std::filesystem::path base = fcitx::StandardPath::global().userDirectory(fcitx::StandardPath::Type::PkgConfig);
-#endif
-    return base / "conf" / "wayland.conf";
+std::filesystem::path fcitxWaylandConfig() { return addonConfigDirectory() / "wayland.conf"; }
+
+bool matchesClassicColors(const QVariantMap &selection, bool allowMissing) {
+    const auto settings = readSettings(addonConfigDirectory() / "classicui.conf");
+    if (!settings) return false;
+    if (settings->missing) return allowMissing;
+
+    // Use Fcitx's parser for the same quoting rules and localized comments as the running panel.
+    const auto &options = settings->options;
+    if (const auto *dark = options.valueByPath("UseDarkTheme")) {
+        if ((*dark == "True") != selection.contains(QStringLiteral("DarkTheme"))) return false;
+    }
+    for (auto entry = selection.cbegin(); entry != selection.cend(); ++entry) {
+        const auto &key = entry.key();
+        const auto expected = entry.value().toString();
+        if (const auto *value = options.valueByPath(key.toStdString())) {
+            if (*value != expected.toStdString()) return false;
+        } else if (!allowMissing) {
+            // Fcitx 5.1.25 comments out implicit defaults. Also require a matching live GetConfig reply.
+            const auto line = QByteArray("# ") + key.toUtf8() + '=' + expected.toUtf8();
+            if (!settings->contents.split('\n').contains(line)) return false;
+        }
+    }
+    return true;
 }
 
 bool preservesInputSources(const std::filesystem::path &file) {
     const auto settings = readSettings(file);
-    return settings && settings->disabled;
+    if (!settings) return false;
+    const auto option = settings->options.get(kOverride);
+    return option && option->value() == "False";
 }
 
 bool preserveInputSources(const std::filesystem::path &file) {
     const auto settings = readSettings(file);
     if (!settings) return false;
-    if (settings->disabled) return true;
+    const auto option = settings->options.get(kOverride);
+    if (option && option->value() == "False") return true;
 
     // Change only the effective top-level option. Keep comments, other
     // sections and line endings as written by the user.
     auto lines = settings->contents.split('\n');
     const bool crlf = settings->contents.contains("\r\n");
-    if (settings->option_line) {
-        const auto index = settings->option_line - 1;
+    if (option && option->lineNumber()) {
+        const auto index = option->lineNumber() - 1;
         if (index >= lines.size()) return false;
         auto &line = lines[index];
         if (!line.trimmed().startsWith(QByteArray(kOverride) + '=')) return false;
@@ -89,6 +109,15 @@ bool preserveInputSources(const std::filesystem::path &file) {
 }
 
 namespace {
+
+std::filesystem::path addonConfigDirectory() {
+#if __has_include(<fcitx-utils/standardpaths.h>)
+    const auto base = fcitx::StandardPaths::global().userDirectory(fcitx::StandardPathsType::PkgConfig);
+#else
+    const std::filesystem::path base = fcitx::StandardPath::global().userDirectory(fcitx::StandardPath::Type::PkgConfig);
+#endif
+    return base / "conf";
+}
 
 std::optional<Settings> readSettings(const std::filesystem::path &file) {
     if (!file.is_absolute() || QFileInfo(QString::fromStdString(file.parent_path().parent_path().string())).isSymLink()) {
@@ -113,12 +142,7 @@ std::optional<Settings> readSettings(const std::filesystem::path &file) {
         settings.contents.contains('\0')) return std::nullopt;
     if (settings.contents.isEmpty()) return settings;
     if (::lseek(fd, 0, SEEK_SET) != 0) return std::nullopt;
-    fcitx::RawConfig config;
-    fcitx::readFromIni(config, fd);
-    if (const auto option = config.get(kOverride)) {
-        settings.option_line = option->lineNumber();
-        settings.disabled = option->value() == "False";
-    }
+    fcitx::readFromIni(settings.options, fd);
     return settings;
 }
 

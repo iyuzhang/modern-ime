@@ -1,4 +1,5 @@
 #include "contracts/fcitx_layout.h"
+#include "settings/classic_colors.h"
 #include "settings/settings_controller.h"
 #include "settings/settings_language.h"
 #include "settings/word_lookup.h"
@@ -79,6 +80,7 @@ int main(int argc, char **argv) {
 
     modernime::SettingsController controller(QStringLiteral(MODERN_IME_INSTALLER_DIRECTORY));
     modernime::WordLookup lookup;
+    modernime::ClassicColors classicColors;
     bool qmlWarnings = false;
     QQuickView view;
     QObject::connect(view.engine(), &QQmlEngine::quit, &app, &QCoreApplication::quit);
@@ -97,6 +99,7 @@ int main(int argc, char **argv) {
     view.rootContext()->setContextProperty(QStringLiteral("settings"), &controller);
     view.rootContext()->setContextProperty(QStringLiteral("uiLanguage"), &language);
     view.rootContext()->setContextProperty(QStringLiteral("wordLookup"), &lookup);
+    view.rootContext()->setContextProperty(QStringLiteral("classicColors"), &classicColors);
     view.setSource(QUrl(QStringLiteral(MODERN_IME_QML_URL)));
     if (view.status() == QQuickView::Error || !view.rootObject()) return 2;
     view.show();

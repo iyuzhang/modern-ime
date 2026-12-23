@@ -11,6 +11,7 @@ Rectangle {
     property int page: 0
     property bool closingConfirmed: false
     property bool closeAfterSave: false
+    property bool closeAfterColors: false
     readonly property bool small: width < 860
     readonly property bool canEdit: settings.connected && !settings.saving
     readonly property bool canAdjust: canEdit || settings.adjusting
@@ -34,9 +35,10 @@ Rectangle {
         settings.adjustConfig({fuzzy_pinyin: fuzzy})
     }
 
-    function notify(message, error) {
+    function notify(message, error, belowHeader = false) {
         const focusItem = root.Window.window && root.Window.window.activeFocusItem
-        toast.above = !!focusItem && focusItem.mapToItem(root, 0, focusItem.height).y > root.height - 80
+        toast.above = !belowHeader && !!focusItem
+                      && focusItem.mapToItem(root, 0, focusItem.height).y > root.height - 80
         toast.label = message
         toast.error = error
         toastTimer.restart()
@@ -56,6 +58,16 @@ Rectangle {
         running: root.visible && !!root.Window.window && root.Window.window.visible && root.Window.window.active
                  && (root.page === 0 || root.page === 6) && overview.added
         onTriggered: settings.checkInputMethod()
+    }
+
+    Connections {
+        target: classicColors
+        function onFinished(success, message) {
+            root.notify(message, !success, true)
+            if (!root.closeAfterColors) return
+            root.closeAfterColors = false
+            if (success) Qt.callLater(function() { root.Window.window.close() })
+        }
     }
 
     Connections {
@@ -91,6 +103,12 @@ Rectangle {
     Connections {
         target: root.Window.window
         function onClosing(event) {
+            if (classicColors.writing) {
+                event.accepted = false
+                root.closeAfterColors = true
+                root.notify(qsTr("正在保存配色，完成后将自动关闭。"), false)
+                return
+            }
             if (settings.adjusting) {
                 event.accepted = false
                 root.closeAfterSave = true

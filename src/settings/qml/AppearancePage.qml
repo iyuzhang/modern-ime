@@ -23,14 +23,14 @@ Item {
         implicitHeight: header.implicitHeight
     }
 
-    ColumnLayout {
+    Column {
         id: header
         parent: page.pinPreview ? pinnedHeader : scrollHeader
         width: parent.width
         spacing: 13
 
         RowLayout {
-            Layout.fillWidth: true
+            width: header.width
             Text {
                 Layout.fillWidth: true
                 text: qsTr("外观")
@@ -48,12 +48,14 @@ Item {
         }
 
         NativePanelOptions {
+            width: header.width
             available: page.visible && page.nativePanel
             themeData: page.activeTheme
             onOpenDisplaySettings: page.openDisplaySettings()
         }
 
         CandidatePreview {
+            width: header.width
             config: page.config
             themeName: page.nativePanel ? qsTr("X11 预览 · %1").arg(page.themeLabel) : page.themeLabel
             heightLimit: page.pinPreview ? Math.floor(page.height * 0.42) : 300
