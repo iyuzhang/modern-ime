@@ -1,11 +1,11 @@
 """Exercises GTK's native text-input-v3 path in an isolated headless Sway session."""
 
-from contextlib import contextmanager, ExitStack
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
 
 import gi
 
@@ -118,7 +118,7 @@ def exercise_client(wtype, grim, remote):
     updated, = bus.call_sync(
         "org.modernime.Service1", "/org/modernime/Service1", "org.modernime.Service1", "UpdateConfig",
         GLib.Variant("(s)", ('{"protocol_version":1,"candidate_ui_mode":"modern"}',)), None,
-        Gio.DBusCallFlags.NONE, 3000, None
+        Gio.DBusCallFlags.NO_AUTO_START, 3000, None
     ).unpack()
     if not updated:
         raise RuntimeError("Could not set the X11 floating panel override")
@@ -154,11 +154,17 @@ def run(service, sway, wtype, grim, fcitx, remote):
         os.environ["WAYLAND_DISPLAY"] = sockets()[0].name
         # Keep a virtual keyboard on the headless seat for GTK focus between key sequences.
         stack.enter_context(child([wtype, "-"], stdin=subprocess.PIPE))
-        stack.enter_context(child([service]))
+        if service != "installed":
+            stack.enter_context(child([service]))
         # Exclude the D-Bus input frontend and X11 so input must use Wayland protocols.
-        stack.enter_context(child([fcitx, "-D", "--disable=all",
-                                   "--enable=modernime,dbus,keyboard,wayland,waylandim,classicui"]))
+        addons = "modernime,dbus,keyboard,wayland,waylandim,classicui"
+        process = stack.enter_context(child([fcitx, "-D", "--disable=all", f"--enable={addons}"]))
         exercise_client(wtype, grim, remote)
+        if service == "installed":
+            mappings = Path(f"/proc/{process.pid}/maps").read_bytes().splitlines()
+            if not any(b" /usr/lib" in line and line.endswith(b"/fcitx5/libmodernime.so") for line in mappings):
+                raise RuntimeError("Fcitx did not load the system plugin")
+            print("Loaded the installed Fcitx plugin and activated the service over D-Bus")
         print("Native Wayland preedit, rendered paging, commit, cancellation and password bypass passed")
 
 

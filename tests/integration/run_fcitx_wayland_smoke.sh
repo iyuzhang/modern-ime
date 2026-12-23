@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 9 ]]; then
-  printf 'usage: %s SOURCE_DIR ENGINE SERVICE PYTHON SWAY WTYPE GRIM FCITX REMOTE\n' "$0" >&2
+if [[ $# -eq 1 && $1 == --installed ]]; then
+  source_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  set -- "$source_dir" installed installed /usr/bin/python3 sway /usr/bin/wtype /usr/bin/grim /usr/bin/fcitx5 /usr/bin/fcitx5-remote
+elif [[ $# -ne 9 ]]; then
+  printf 'usage: %s --installed | SOURCE_DIR ENGINE SERVICE PYTHON SWAY WTYPE GRIM FCITX REMOTE\n' "$0" >&2
   exit 64
 fi
 if (( EUID == 0 )); then
@@ -11,7 +14,6 @@ if (( EUID == 0 )); then
 fi
 
 source_dir=$1
-engine_library=${2%.so}
 # Keep the Wayland socket path below the UNIX socket length limit on deeply nested builds.
 test_root=$(mktemp -d /tmp/modern-ime-wayland.XXXXXXXX)
 trap 'rm -rf "$test_root"' EXIT
@@ -24,12 +26,20 @@ export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBI
 export GTK_IM_MODULE=wayland GDK_BACKEND=wayland NO_AT_BRIDGE=1 GTK_A11Y=none GSETTINGS_BACKEND=memory
 export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$HOME/no-system-bus" PULSE_SERVER="unix:$HOME/no-pulse" PIPEWIRE_REMOTE=none
 export PATH="$HOME/bin:$PATH"
-install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/fcitx5" "$HOME/bin" \
-  "$XDG_DATA_HOME/fcitx5/addon" "$XDG_DATA_HOME/fcitx5/inputmethod"
+install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/fcitx5" "$HOME/bin"
 install -m 0644 "$source_dir/tests/fixtures/fcitx-profile-modernime" "$XDG_CONFIG_HOME/fcitx5/profile"
-sed "s|^Library=.*|Library=$engine_library|" "$source_dir/data/fcitx5/modernime.conf" \
-  > "$XDG_DATA_HOME/fcitx5/addon/modernime.conf"
-install -m 0644 "$source_dir/data/fcitx5/modernime-inputmethod.conf" "$XDG_DATA_HOME/fcitx5/inputmethod/modernime.conf"
+bus_config="$source_dir/tests/fixtures/dbus-session-isolated.conf"
+if [[ $2 == installed ]]; then
+  # Use the packaged Fcitx descriptors and allow only the installed service on the private bus.
+  install -Dm 0644 -t "$HOME/services" /usr/share/dbus-1/services/org.modernime.Service1.service
+  sed '/<type>session<\/type>/a\  <servicedir>services</servicedir>' "$bus_config" > "$HOME/bus.conf"
+  bus_config="$HOME/bus.conf"
+else
+  install -d -m 0700 "$XDG_DATA_HOME/fcitx5/addon" "$XDG_DATA_HOME/fcitx5/inputmethod"
+  sed "s|^Library=.*|Library=${2%.so}|" "$source_dir/data/fcitx5/modernime.conf" \
+    > "$XDG_DATA_HOME/fcitx5/addon/modernime.conf"
+  install -m 0644 "$source_dir/data/fcitx5/modernime-inputmethod.conf" "$XDG_DATA_HOME/fcitx5/inputmethod/modernime.conf"
+fi
 cat > "$HOME/bin/modern-ime-candidate-ui" <<'POPUP'
 #!/bin/sh
 : > "$HOME/external-popup"
@@ -42,5 +52,5 @@ focus_follows_mouse no
 default_border none
 SWAY
 
-dbus-run-session --config-file="$source_dir/tests/fixtures/dbus-session-isolated.conf" -- \
+dbus-run-session --config-file="$bus_config" -- \
   "$4" -I "$source_dir/tests/integration/fcitx_wayland_smoke.py" "$3" "${@:5}"

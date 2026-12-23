@@ -1,13 +1,47 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(mktemp -d)
-export HOME="$root" XDG_RUNTIME_DIR="$root/run" XDG_CONFIG_HOME="$root/config"
-export XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" XDG_STATE_HOME="$root/state"
-export XDG_DATA_DIRS="$root/data:/usr/share" XDG_CONFIG_DIRS=/etc/xdg
-export XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software
-export PULSE_SERVER="unix:$root/run/pulse/native" QT_SCALE_FACTOR=1 NO_AT_BRIDGE=1
-unset WAYLAND_DISPLAY SESSION_MANAGER MODERN_IME_TEST_UI_STATUS
+if [[ $# == 1 && $1 == --installed ]]; then
+    if (( EUID == 0 )); then
+        printf 'Run the installed launcher test as an unprivileged user.\n' >&2
+        exit 1
+    fi
+    source_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+    root=$(mktemp -d)
+    trap 'rm -rf -- "$root"' EXIT
+    install -d -m 0700 "$root/run" "$root/config" "$root/data" "$root/services"
+    cp /usr/share/dbus-1/services/org.modernime.*.service "$root/services/"
+    sed '/<type>session<\/type>/a\  <servicedir>services</servicedir>' \
+        "$source_dir/tests/fixtures/dbus-session-isolated.conf" > "$root/bus.conf"
+    env -i HOME="$root" XDG_RUNTIME_DIR="$root/run" XDG_CONFIG_HOME="$root/config" \
+        XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" XDG_STATE_HOME="$root/state" \
+        XDG_DATA_DIRS=/usr/share XDG_SESSION_TYPE=x11 LC_ALL=C.UTF-8 PATH=/usr/bin:/bin \
+        DBUS_SYSTEM_BUS_ADDRESS="unix:path=$root/no-system-bus" PULSE_SERVER="unix:$root/no-pulse" \
+        QT_QUICK_BACKEND=software NO_AT_BRIDGE=1 \
+        xvfb-run -a -s "-screen 0 1366x768x24 -noreset" dbus-run-session --config-file="$root/bus.conf" -- \
+        bash "$0" --session "$root"
+    exit 0
+fi
+
+mode=build
+if [[ $# == 2 && $1 == --session && $2 == "$HOME" && -f $HOME/bus.conf ]]; then
+    mode=installed
+    root=$HOME
+elif [[ $# == 4 ]]; then
+    root=$(mktemp -d)
+    export HOME="$root" XDG_RUNTIME_DIR="$root/run" XDG_CONFIG_HOME="$root/config"
+    export XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" XDG_STATE_HOME="$root/state"
+    export XDG_DATA_DIRS="$root/data:/usr/share" XDG_CONFIG_DIRS=/etc/xdg
+    export XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software
+    export PULSE_SERVER="unix:$root/run/pulse/native" QT_SCALE_FACTOR=1 NO_AT_BRIDGE=1
+    unset WAYLAND_DISPLAY SESSION_MANAGER MODERN_IME_TEST_UI_STATUS
+else
+    printf 'usage: %s --installed | SOURCE_DIR ENGINE SETTINGS SERVICE\n' "$0" >&2
+    exit 64
+fi
+
+profile="$root/config/fcitx5/profile"
+fcitx_pid=
 settings_pid=
 service_pid=
 
@@ -15,13 +49,13 @@ cleanup() {
     local rc=$?
     if (( rc )); then cat "$root"/*.log >&2; fi
     if [[ -f $root/fcitx.pid ]]; then kill "$(cat "$root/fcitx.pid")" 2>/dev/null || true; fi
-    for pid in "$settings_pid" "$service_pid"; do
+    for pid in "$settings_pid" "$service_pid" "$fcitx_pid"; do
         if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; fi
     done
     wait || true
     # Wait for the detached Fcitx process to finish saving its temporary profile.
     if [[ -f $root/fcitx.lock ]]; then flock -w 4 "$root/fcitx.lock" true; fi
-    rm -rf "$root"
+    if [[ $mode == build ]]; then rm -rf "$root"; fi
 }
 trap cleanup EXIT
 
@@ -39,17 +73,36 @@ keys() {
     sleep 0.18
 }
 
-install -d -m 700 "$root/bin" "$root/run" "$root/config/fcitx5" "$root/data/fcitx5/"{addon,inputmethod}
-profile="$root/config/fcitx5/profile"
-sed -e 's/^DefaultIM=.*/DefaultIM=keyboard-us/' -e '/Groups\/0\/Items\/1/,/^$/d' \
-    "$1/tests/fixtures/fcitx-profile-modernime" > "$profile"
-sed "s|^Library=.*|Library=${2%.so}|" "$1/data/fcitx5/modernime.conf" > "$root/data/fcitx5/addon/modernime.conf"
-cp "$1/data/fcitx5/modernime-inputmethod.conf" "$root/data/fcitx5/inputmethod/modernime.conf"
-cp "$profile" "$root/original"
-export FCITX_TEST_EXECUTABLE
-FCITX_TEST_EXECUTABLE=$(command -v fcitx5)
-export PATH="$root/bin:$PATH"
-cat > "$root/bin/fcitx5" <<'SH'
+service() {
+    local method=$1
+    shift
+    gdbus call --session --dest org.modernime.Service1 --object-path /org/modernime/Service1 \
+        --method "org.modernime.Service1.$method" "$@"
+}
+
+wait_for() {
+    local expected=$1 response=
+    shift
+    for _ in {1..70}; do
+        response=$("$@" 2>/dev/null || true)
+        if [[ $response == *"$expected"* ]]; then return; fi
+        sleep 0.06
+    done
+    printf 'Expected %s from %s, last response %s\n' "$expected" "$*" "$response" >&2
+    return 1
+}
+
+prepare_build_session() {
+    install -d -m 700 "$root/bin" "$root/run" "$root/config/fcitx5" "$root/data/fcitx5/"{addon,inputmethod}
+    sed -e 's/^DefaultIM=.*/DefaultIM=keyboard-us/' -e '/Groups\/0\/Items\/1/,/^$/d' \
+        "$1/tests/fixtures/fcitx-profile-modernime" > "$profile"
+    sed "s|^Library=.*|Library=${2%.so}|" "$1/data/fcitx5/modernime.conf" > "$root/data/fcitx5/addon/modernime.conf"
+    cp "$1/data/fcitx5/modernime-inputmethod.conf" "$root/data/fcitx5/inputmethod/modernime.conf"
+    cp "$profile" "$root/original"
+    export FCITX_TEST_EXECUTABLE
+    FCITX_TEST_EXECUTABLE=$(command -v fcitx5)
+    export PATH="$root/bin:$PATH"
+    cat > "$root/bin/fcitx5" <<'SH'
 #!/bin/sh
 [ "$#" = 0 ] || exit 1
 [ -z "${QT_IM_MODULE+x}" ] || exit 1
@@ -58,82 +111,108 @@ flock -n 9
 echo $$ > "$HOME/fcitx.pid"
 exec "$FCITX_TEST_EXECUTABLE" -D --disable=all --enable=modernime,dbus,dbusfrontend,keyboard > "$HOME/fcitx.log" 2>&1
 SH
-cat > "$root/bin/desktop-tool" <<'SH'
+    cat > "$root/bin/desktop-tool" <<'SH'
 #!/bin/sh
 echo "${0##*/} $*" >> "$HOME/actions.log"
 SH
-chmod 0700 "$root/bin/fcitx5" "$root/bin/desktop-tool"
-for tool in systemsettings systemsettings5 gnome-language-selector im-config; do
-    ln -s desktop-tool "$root/bin/$tool"
-done
+    chmod 0700 "$root/bin/fcitx5" "$root/bin/desktop-tool"
+    for tool in systemsettings systemsettings5 gnome-language-selector im-config; do
+        ln -s desktop-tool "$root/bin/$tool"
+    done
 
-"$4" > "$root/service.log" 2>&1 &
-service_pid=$!
-gdbus wait --session --timeout 4 org.modernime.Service1
-export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE
-open_settings "$3"
-keys alt+1 Tab Tab space
-grep -Fxq 'systemsettings kcm_virtualkeyboard' "$root/actions.log"
-[[ ! -e $root/fcitx.pid ]]
-theme="$XDG_DATA_HOME/fcitx5/themes/modern-ime-midnight/theme.conf"
-keys alt+5 Tab Tab Tab space
-keys space
-[[ ! -e $theme ]]
-keys alt+5 Tab Tab Tab space
-keys Tab space
-grep -Fxq 'Name=Modern IME · Midnight' "$theme"
-[[ ! -e $XDG_CONFIG_HOME/fcitx5/conf/classicui.conf ]]
-keys space
-kill "$settings_pid"
-wait "$settings_pid" || true
-settings_pid=
+    "$4" > "$root/service.log" 2>&1 &
+    service_pid=$!
+    gdbus wait --session --timeout 4 org.modernime.Service1
+}
 
-export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=ubuntu:GNOME
-unset QT_IM_MODULE QT_IM_MODULES XMODIFIERS
-ln -s /bin/true "$root/bin/modern-ime-candidate-ui"
-open_settings "$3"
-keys alt+1 Tab Tab Tab space
-grep -Fxq 'gnome-language-selector ' "$root/actions.log"
+check_desktop_actions() {
+    export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE
+    open_settings "$1"
+    keys alt+1 Tab Tab space
+    grep -Fxq 'systemsettings kcm_virtualkeyboard' "$root/actions.log"
+    [[ ! -e $root/fcitx.pid ]]
+    theme="$XDG_DATA_HOME/fcitx5/themes/modern-ime-midnight/theme.conf"
+    keys alt+5 Tab Tab Tab space
+    keys space
+    [[ ! -e $theme ]]
+    keys alt+5 Tab Tab Tab space
+    keys Tab space
+    grep -Fxq 'Name=Modern IME · Midnight' "$theme"
+    [[ ! -e $XDG_CONFIG_HOME/fcitx5/conf/classicui.conf ]]
+    keys space
+    kill "$settings_pid"
+    wait "$settings_pid" || true
+    settings_pid=
+
+    export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=ubuntu:GNOME
+    unset QT_IM_MODULE QT_IM_MODULES XMODIFIERS
+    ln -s /bin/true "$root/bin/modern-ime-candidate-ui"
+    open_settings "$1"
+    keys alt+1 Tab Tab Tab space
+    grep -Fxq 'gnome-language-selector ' "$root/actions.log"
+}
+
+open_installed_launcher() {
+    local window
+    gio launch /usr/share/applications/modern-ime-settings.desktop > "$root/settings.log" 2>&1
+    window=$(timeout 6 xdotool search --sync --onlyvisible --limit 1 --name 'Modern IME')
+    settings_pid=$(xdotool getwindowpid "$window")
+    xdotool windowfocus --sync "$window"
+    gdbus wait --session --timeout 5 org.modernime.Service1
+    wait_for '"fcitx_running":false' service Diagnostics
+    [[ ! -e $profile ]]
+    sleep 0.6
+}
+
+if [[ $mode == installed ]]; then
+    open_installed_launcher
+else
+    prepare_build_session "$@"
+    check_desktop_actions "$3"
+fi
+
 keys alt+1 Tab Tab space
 keys Escape
 [[ ! -e $root/fcitx.pid && ! -e $root/.xinputrc ]]
-cmp "$profile" "$root/original"
+wait_for '"fcitx_running":false' service Diagnostics
+if [[ $mode == installed ]]; then
+    [[ ! -e $profile ]]
+else
+    cmp "$profile" "$root/original"
+fi
+
 keys alt+1 Tab Tab space
 keys Tab space
 gdbus wait --session --timeout 5 org.fcitx.Fcitx5
-[[ -s $root/fcitx.pid && ! -e $root/.xinputrc && $(wc -l < "$root/actions.log") == 2 ]]
-diagnostics() {
-    gdbus call --session --dest org.modernime.Service1 --object-path /org/modernime/Service1 \
-        --method org.modernime.Service1.Diagnostics
-}
-for _ in {1..60}; do
-    if [[ $(diagnostics) == *'"fcitx_registers_modernime":true'* ]]; then break; fi
-    sleep 0.05
-done
-[[ $(diagnostics) == *'"profile_contains_modernime":false'* ]]
-sleep 0.5
+[[ ! -e $root/.xinputrc ]]
+if [[ $mode == installed ]]; then
+    owner=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.GetConnectionUnixProcessID org.fcitx.Fcitx5)
+    fcitx_pid=$(sed -nE 's/.*uint32 ([0-9]+).*/\1/p' <<< "$owner")
+    [[ -n $fcitx_pid ]]
+else
+    [[ -s $root/fcitx.pid && $(wc -l < "$root/actions.log") == 2 ]]
+fi
+wait_for '"fcitx_registers_modernime":true' service Diagnostics
+wait_for '"fcitx_group_available":true' service Diagnostics
+wait_for '"profile_contains_modernime":false' service Diagnostics
+sleep 0.6
+xdotool windowfocus --sync "$(xdotool search --onlyvisible --limit 1 --pid "$settings_pid")"
 keys alt+1 Tab Tab space
-for _ in {1..60}; do
-    if [[ $(diagnostics) == *'"profile_contains_modernime":true'* ]]; then break; fi
-    sleep 0.05
-done
-[[ $(diagnostics) == *'"profile_contains_modernime":true'* ]]
-for _ in {1..60}; do
-    if [[ $(fcitx5-remote -n) == modernime ]]; then break; fi
-    sleep 0.05
-done
-[[ $(fcitx5-remote -n) == modernime ]]
-xdotool type --delay 75 nihao
+wait_for '"profile_contains_modernime":true' service Diagnostics
+wait_for modernime fcitx5-remote -n
+xdotool type --delay 90 nihao
+if [[ $mode == installed ]]; then
+    gdbus wait --session --timeout 5 org.modernime.UI1
+    wait_for '"visible":true' gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
+        --method org.modernime.UI1.Status
+    grep -Eq '/usr/lib(64)?/([^/]+/)?fcitx5/libmodernime\.so$' "/proc/$fcitx_pid/maps"
+    if grep -Eq 'qrc:/qml/|[Ff]ailed to load|[Nn]ot installed' "$root/settings.log"; then exit 1; fi
+fi
 keys space ctrl+a ctrl+c
 fcitx5-remote -c
 keys alt+3 Tab
 xdotool type --delay 35 typed
 keys Tab ctrl+v Return
-for _ in {1..40}; do
-    phrases=$(gdbus call --session --dest org.modernime.Service1 --object-path /org/modernime/Service1 \
-        --method org.modernime.Service1.ListLexemes typed)
-    if [[ $phrases == *'"output":"你好"'* ]]; then break; fi
-    sleep 0.05
-done
-[[ $phrases == *'"output":"你好"'* ]]
-printf 'Desktop actions, cancellation, explicit startup and unconfigured X11 practice passed.\n'
+wait_for '"output":"你好"' service ListLexemes typed
+printf 'Verified %s launcher, cancellation, Fcitx startup, enablement and X11 practice without preset input modules.\n' "$mode"
