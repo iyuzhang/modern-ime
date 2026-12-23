@@ -15,9 +15,16 @@
 
 namespace {
 
-bool needsX11InputModule() {
-    if (qEnvironmentVariableIsSet("QT_IM_MODULE") || qEnvironmentVariableIsSet("QT_IM_MODULES")) return false;
-    if (qgetenv("XDG_SESSION_TYPE") != "x11" || !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) return false;
+bool needsFcitxInputModule(const QByteArray &configured) {
+    if (qEnvironmentVariableIsSet("QT_IM_MODULES")) return false;
+    const auto session = qgetenv("XDG_SESSION_TYPE");
+    if (session == "wayland" && configured == "ibus") {
+        const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'));
+        // The IBus bridge keeps the old caret position if this window moves
+        // after Fcitx starts. Connect the practice field to Fcitx directly.
+        return desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive);
+    }
+    if (!configured.isNull() || session != "x11" || !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) return false;
     const auto platform = qgetenv("QT_QPA_PLATFORM");
     return platform.isEmpty() || platform == "xcb" || platform.startsWith("xcb:");
 }
@@ -55,11 +62,16 @@ int main(int argc, char **argv) {
                       QStringLiteral("fixture")});
     if (!modernime::prepareGui(argc, argv, parser, QStringLiteral("modern-ime-settings"))) return 1;
 
-    // Connect the practice field on a fresh X11 login without changing the environment of child processes.
-    const bool useFcitx = needsX11InputModule() && qputenv("QT_IM_MODULE", "fcitx");
+    // Scope the module choice to this application. Child processes must
+    // still see the original session configuration.
+    const auto previousModule = qgetenv("QT_IM_MODULE");
+    const bool useFcitx = needsFcitxInputModule(previousModule) && qputenv("QT_IM_MODULE", "fcitx");
     QGuiApplication app(argc, argv);
+    if (useFcitx) {
+        if (previousModule.isNull()) qunsetenv("QT_IM_MODULE");
+        else qputenv("QT_IM_MODULE", previousModule);
+    }
     parser.process(app);
-    if (useFcitx) qunsetenv("QT_IM_MODULE");
     modernime::SettingsLanguage language;
     app.setApplicationDisplayName(language.windowTitle());
     app.setDesktopFileName(QStringLiteral("modern-ime-settings"));

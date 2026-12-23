@@ -131,6 +131,9 @@ SH
     cat > "$root/bin/desktop-tool" <<'SH'
 #!/bin/sh
 echo "${0##*/} $*" >> "$HOME/actions.log"
+if [ "$XDG_CURRENT_DESKTOP" = ubuntu:GNOME ] && [ "$XDG_SESSION_TYPE" = wayland ]; then
+    echo "${QT_IM_MODULE:-unset}" > "$HOME/child-module"
+fi
 SH
     chmod 0700 "$root/bin/fcitx5" "$root/bin/desktop-tool"
     for tool in systemsettings systemsettings5 gnome-language-selector im-config; do
@@ -157,6 +160,17 @@ check_desktop_actions() {
     grep -Fxq 'Name=Modern IME · Midnight' "$theme"
     [[ ! -e $XDG_CONFIG_HOME/fcitx5/conf/classicui.conf ]]
     keys space
+    kill "$settings_pid"
+    wait "$settings_pid" || true
+    settings_pid=
+
+    export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME QT_IM_MODULE=ibus
+    unset QT_IM_MODULES
+    open_settings "$1"
+    grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
+    keys alt+1 Tab Tab Tab space
+    grep -Fxq ibus "$root/child-module"
+    [[ ! -e $root/fcitx.pid ]]
     kill "$settings_pid"
     wait "$settings_pid" || true
     settings_pid=
@@ -208,7 +222,7 @@ if [[ $mode == installed ]]; then
     fcitx_pid=$(sed -nE 's/.*uint32 ([0-9]+).*/\1/p' <<< "$owner")
     [[ -n $fcitx_pid ]]
 else
-    [[ -s $root/fcitx.pid && $(wc -l < "$root/actions.log") == 2 ]]
+    [[ -s $root/fcitx.pid && $(wc -l < "$root/actions.log") == 3 ]]
 fi
 wait_for '"fcitx_registers_modernime":true' service Diagnostics
 wait_for '"fcitx_group_available":true' service Diagnostics
