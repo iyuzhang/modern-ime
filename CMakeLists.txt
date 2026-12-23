@@ -164,7 +164,12 @@ if(BUILD_TESTING)
     include(cmake/Tests.cmake)
 endif()
 
+# Restrict formatting to source files, excluding generated Qt artifacts.
+file(GLOB core_format_sources CONFIGURE_DEPENDS
+    src/contracts/*.cpp src/contracts/*.h
+    src/language-core/*.cpp src/language-core/*.h)
 add_custom_target(format
-    COMMAND clang-format -i $<TARGET_PROPERTY:modern-ime-contracts,SOURCES> $<TARGET_PROPERTY:modern-ime-language-core,SOURCES>
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    COMMENT "Formatting core C++ sources")
+    COMMAND clang-format -i ${core_format_sources}
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Formatting core C++ sources"
+    VERBATIM)

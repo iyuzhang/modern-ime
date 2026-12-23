@@ -6,6 +6,7 @@ umask 022
 project_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=tools/source-common.sh
 source "$project_root/tools/source-common.sh"
+modern_ime_require_packaging "$project_root"
 output_dir=${1:-"$project_root/dist"}
 mkdir -p -- "$output_dir"
 output_dir=$(realpath "$output_dir")

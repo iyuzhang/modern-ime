@@ -5,6 +5,7 @@ umask 022
 project_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=tools/source-common.sh
 source "$project_root/tools/source-common.sh"
+modern_ime_require_packaging "$project_root"
 build_dir=${1:-"$project_root/build-package"}
 output_dir=${2:-"$project_root/dist"}
 arch=$(dpkg --print-architecture)

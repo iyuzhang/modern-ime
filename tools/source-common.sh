@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 
+# Explains the difference between an upstream tarball and a Debian source package.
+modern_ime_require_packaging() {
+  if [[ ! -f $1/debian/changelog || ! -f $1/debian/control ]]; then
+    printf '%s\n' 'Missing debian/ packaging. Use a Git checkout or extract the Debian source package with dpkg-source -x.' >&2
+    return 2
+  fi
+}
+
 # Stages tracked files from a checkout or paths from a clean source export.
 modern_ime_stage_source() {
   local dest=$1
   local files=(CMakeLists.txt LICENSE LICENSES CHANGELOG.md CONTRIBUTING.md README.md README.en.md
                THIRD_PARTY.md assets cmake data docs src tests tools)
   local path
-  for path in PRIVACY.md SECURITY.md packaging/fedora; do
+  for path in .clang-format PRIVACY.md SECURITY.md packaging/fedora; do
     if [[ -e $path ]]; then files+=("$path"); fi
   done
   if [[ ${2:-} == --with-debian ]]; then files+=(debian); fi
