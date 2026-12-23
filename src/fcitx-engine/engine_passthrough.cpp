@@ -37,13 +37,19 @@ bool matchesInlineCommit(const fcitx::InputContext *context, CompositionState::I
            text.substr(start->byte_offset, commit.preedit.size()) == commit.preedit;
 }
 
-bool canSpaceDigit(fcitx::InputContext *context) {
+bool canSpaceDigit(fcitx::InputContext *context, const CompositionState &state) {
     using fcitx::CapabilityFlag;
     static constexpr fcitx::CapabilityFlags restricted{
         CapabilityFlag::Terminal, CapabilityFlag::Email, CapabilityFlag::Url, CapabilityFlag::Digit,
         CapabilityFlag::Number, CapabilityFlag::Dialable, CapabilityFlag::PasswordOrSensitive,
     };
-    return !context->capabilityFlags().testAny(restricted) && isHanChar(characterBeforeCursor(context));
+    if (context->capabilityFlags().testAny(restricted) || !hasCaret(context)) return false;
+    // Use the confirmed Chinese candidate when the client still reports its
+    // preedit at the new caret, until the next key acknowledges the commit.
+    if (state.hasInlineEcho()) {
+        return !state.recent_chinese_words.empty() && isAllHan(state.recent_chinese_words.back());
+    }
+    return isHanChar(characterBeforeCursor(context));
 }
 
 bool changesInsertionPoint(const fcitx::Key &key) {
@@ -201,7 +207,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     const bool digit = key.digitSelection() >= 0;
     if (digit && !afterSpace && !current->last_commit_was_digit && config_.insert_spacing &&
         current->voice_session_id.empty() && text.size() == 1 && text.front() >= '0' && text.front() <= '9' &&
-        canSpaceDigit(context)) {
+        canSpaceDigit(context, *current)) {
         current->last_commit_was_ascii_word = false;
         current->last_commit_was_digit = true;
         current->clearChineseContext();
