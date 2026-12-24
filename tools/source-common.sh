@@ -11,7 +11,7 @@ modern_ime_require_packaging() {
 # Stages tracked files from a checkout or paths from a clean source export.
 modern_ime_stage_source() {
   local dest=$1
-  local files=(CMakeLists.txt LICENSE LICENSES CHANGELOG.md CONTRIBUTING.md README.md README.en.md
+  local files=(CMakeLists.txt LICENSE LICENSES CITATION.cff CHANGELOG.md CONTRIBUTING.md README.md README.en.md
                PRIVACY.md SECURITY.md THIRD_PARTY.md assets cmake data docs src tests tools)
   local path
   for path in .clang-format packaging/fedora; do
