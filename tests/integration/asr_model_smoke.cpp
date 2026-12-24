@@ -94,12 +94,9 @@ struct TimedTranscript {
     bool punctuation_fallback = false;
 };
 
-int recognize(const modernime::SherpaApi &api, const modernime::SherpaOnnxOnlineRecognizerConfig &config,
+int recognize(const modernime::SherpaApi &api, const modernime::SherpaOnnxOnlineRecognizer *recognizer,
               int sampleRate, const std::vector<float> &samples, TimedTranscript &result) {
     try {
-        const auto *recognizer = api.createRecognizer(&config);
-        if (!recognizer) return 4;
-        const auto releaseRecognizer = qScopeGuard([&] { api.destroyRecognizer(recognizer); });
         const auto *stream = api.createStream(recognizer);
         if (!stream) return 5;
         const auto releaseStream = qScopeGuard([&] { api.destroyStream(stream); });
@@ -119,29 +116,16 @@ int recognize(const modernime::SherpaApi &api, const modernime::SherpaOnnxOnline
         if (!output->text) return 6;
         result.text = QString::fromUtf8(output->text).trimmed();
         result.seconds = static_cast<double>(timer.nsecsElapsed()) / 1'000'000'000.0;
-        return result.text.isEmpty() ? 6 : 0;
+        return 0;
     } catch (...) {
         QTextStream(stderr) << "Could not load or run the speech recognizer. Check the model and runtime.\n";
         return 4;
     }
 }
 
-int punctuate(const modernime::SherpaApi &api, const QString &modelPath, const QString &input, TimedTranscript &result) {
-    if (!QFileInfo(modelPath).isFile()) {
-        QTextStream(stderr) << "The offline punctuation model is missing.\n";
-        return 7;
-    }
-    const auto encodedPath = modelPath.toUtf8();
-    modernime::SherpaOnnxOfflinePunctuationConfig config{};
-    config.model.ct_transformer = encodedPath.constData();
-    config.model.num_threads = 1;
-    config.model.provider = "cpu";
-    bool loaded = false;
+int punctuate(const modernime::SherpaApi &api, const modernime::SherpaOnnxOfflinePunctuation *punctuation,
+              const QString &input, TimedTranscript &result) {
     try {
-        const auto *punctuation = api.createOfflinePunctuation(&config);
-        if (!punctuation) return 7;
-        const auto releaseModel = qScopeGuard([&] { api.destroyOfflinePunctuation(punctuation); });
-        loaded = true;
         QElapsedTimer timer;
         timer.start();
         const auto *output = api.addOfflinePunctuation(punctuation, input.toUtf8().constData());
@@ -151,10 +135,90 @@ int punctuate(const modernime::SherpaApi &api, const QString &modelPath, const Q
         result.text = QString::fromStdString(checked.text);
         result.punctuation_fallback = checked.fallback;
         result.seconds = static_cast<double>(timer.nsecsElapsed()) / 1'000'000'000.0;
-        return result.text.contains(QRegularExpression(QStringLiteral("[，。！？,.!?]"))) ? 0 : 9;
+        return 0;
     } catch (...) {
         QTextStream(stderr) << "Could not load or run the punctuation model.\n";
-        return loaded ? 8 : 7;
+        return 8;
+    }
+}
+
+struct Evaluation {
+    QStringList waves;
+    QString expected;
+    std::optional<double> max_cer;
+    bool json = false;
+};
+
+int evaluate(const modernime::SherpaApi &api, const modernime::SherpaOnnxOnlineRecognizer *recognizer,
+             const modernime::SherpaOnnxOfflinePunctuation *punctuation, const QString &wav, const Evaluation &options) {
+    int sampleRate = 0;
+    std::vector<float> samples;
+    if (!readPcm16Wave(wav, &sampleRate, &samples)) {
+        QTextStream(stderr) << "Cannot read mono PCM16 WAV (8–192 kHz): " << wav << '\n';
+        return 2;
+    }
+    TimedTranscript raw;
+    if (const int code = recognize(api, recognizer, sampleRate, samples, raw)) return code;
+    TimedTranscript punctuated;
+    if (!raw.text.isEmpty()) {
+        if (const int code = punctuate(api, punctuation, raw.text, punctuated)) return code;
+    }
+    // Preserve the single-sample smoke checks. Count empty hypotheses in a corpus instead of dropping them.
+    if (options.waves.size() == 1) {
+        if (raw.text.isEmpty()) return 6;
+        if (!punctuated.text.contains(QRegularExpression(QStringLiteral("[，。！？,.!?]")))) return 9;
+    }
+    const auto &expected = options.expected;
+    const double cer = expected.isEmpty() ? 0.0 : characterErrorRate(expected, raw.text);
+    if (options.json) {
+        QJsonObject resultObject;
+        resultObject.insert(QStringLiteral("wav"), wav);
+        resultObject.insert(QStringLiteral("audio_seconds"), static_cast<double>(samples.size()) / sampleRate);
+        resultObject.insert(QStringLiteral("decode_seconds"), raw.seconds);
+        resultObject.insert(QStringLiteral("rtf"), raw.seconds / (static_cast<double>(samples.size()) / sampleRate));
+        resultObject.insert(QStringLiteral("punctuation_seconds"), punctuated.seconds);
+        resultObject.insert(QStringLiteral("raw_text"), raw.text);
+        resultObject.insert(QStringLiteral("text"), punctuated.text);
+        resultObject.insert(QStringLiteral("punctuation_fallback"), punctuated.punctuation_fallback);
+        resultObject.insert(QStringLiteral("formatted_text"),
+                            QString::fromStdString(modernime::formatVoiceNumbers(punctuated.text.toStdString())));
+        if (!expected.isEmpty()) {
+            resultObject.insert(QStringLiteral("expected"), expected);
+            resultObject.insert(QStringLiteral("cer"), cer);
+        }
+        QTextStream(stdout) << QJsonDocument(resultObject).toJson(QJsonDocument::Compact) << '\n';
+    } else {
+        QTextStream(stdout) << punctuated.text << '\n';
+    }
+    if (options.max_cer && cer > *options.max_cer) return 11;
+    return 0;
+}
+
+int run(const modernime::SherpaApi &api, const modernime::SherpaOnnxOnlineRecognizerConfig &config,
+        const QString &punctuationPath, const Evaluation &options) {
+    if (!QFileInfo(punctuationPath).isFile()) {
+        QTextStream(stderr) << "The offline punctuation model is missing.\n";
+        return 7;
+    }
+    const auto encodedPath = punctuationPath.toUtf8();
+    modernime::SherpaOnnxOfflinePunctuationConfig punctuationConfig{};
+    punctuationConfig.model.ct_transformer = encodedPath.constData();
+    punctuationConfig.model.num_threads = 1;
+    punctuationConfig.model.provider = "cpu";
+    try {
+        const auto *recognizer = api.createRecognizer(&config);
+        if (!recognizer) return 4;
+        const auto releaseRecognizer = qScopeGuard([&] { api.destroyRecognizer(recognizer); });
+        const auto *punctuation = api.createOfflinePunctuation(&punctuationConfig);
+        if (!punctuation) return 7;
+        const auto releasePunctuation = qScopeGuard([&] { api.destroyOfflinePunctuation(punctuation); });
+        for (const auto &wav : options.waves) {
+            if (const int code = evaluate(api, recognizer, punctuation, wav, options)) return code;
+        }
+        return 0;
+    } catch (...) {
+        QTextStream(stderr) << "Could not load the recognition or punctuation model.\n";
+        return 4;
     }
 }
 } // namespace
@@ -166,40 +230,40 @@ int main(int argc, char **argv) {
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addOption({QStringLiteral("wav"), QStringLiteral("PCM16 mono WAV to evaluate"), QStringLiteral("path")});
+    parser.addOption({QStringLiteral("wav"), QStringLiteral("PCM16 mono WAV to evaluate (repeat with --json for a corpus)"), QStringLiteral("path")});
     parser.addOption({QStringLiteral("model-dir"), QStringLiteral("ASR model directory (defaults to the installed production model)"), QStringLiteral("path")});
     parser.addOption({QStringLiteral("expected"), QStringLiteral("Reference transcript used to calculate CER"), QStringLiteral("text")});
     parser.addOption({QStringLiteral("max-cer"), QStringLiteral("Fail when CER exceeds this ratio"), QStringLiteral("ratio")});
     parser.addOption({QStringLiteral("hotwords"), QStringLiteral("Optional sherpa hotwords file"), QStringLiteral("path")});
     parser.addOption({QStringLiteral("json"), QStringLiteral("Print machine-readable evaluation output")});
     parser.process(app);
-    const auto expected = parser.value(QStringLiteral("expected"));
-    std::optional<double> maxCer;
+    Evaluation options;
+    options.waves = parser.values(QStringLiteral("wav"));
+    options.expected = parser.value(QStringLiteral("expected"));
+    options.json = parser.isSet(QStringLiteral("json"));
+    if (options.waves.isEmpty() || options.waves.contains(QString{})) {
+        QTextStream(stderr) << "Specify --wav with a mono PCM16 recording. The installer does not download samples.\n";
+        return 2;
+    }
+    if (options.waves.size() > 1 && (!options.json || parser.isSet(QStringLiteral("expected")) ||
+                                     parser.isSet(QStringLiteral("max-cer")))) {
+        QTextStream(stderr) << "Multiple WAVs require --json without --expected or --max-cer.\n";
+        return 10;
+    }
     if (parser.isSet(QStringLiteral("max-cer"))) {
         bool parsed = false;
         const double maximum = parser.value(QStringLiteral("max-cer")).toDouble(&parsed);
-        if (!parsed || !std::isfinite(maximum) || maximum < 0.0 || normalizedForCer(expected).isEmpty()) {
+        if (!parsed || !std::isfinite(maximum) || maximum < 0.0 || normalizedForCer(options.expected).isEmpty()) {
             QTextStream(stderr) << "--max-cer requires a finite non-negative ratio and --expected text.\n";
             return 10;
         }
-        maxCer = maximum;
+        options.max_cer = maximum;
     }
     const auto paths = modernime::xdgPaths();
     const auto model = parser.value(QStringLiteral("model-dir")).isEmpty()
                            ? QString::fromStdString((paths.data / "models" / modernime::kDefaultVoiceModel).string())
                            : parser.value(QStringLiteral("model-dir"));
     const auto runtime = QString::fromStdString((paths.data / "runtime" / modernime::kSherpaRuntime / "lib" / "libsherpa-onnx-c-api.so").string());
-    const auto wav = parser.value(QStringLiteral("wav"));
-    if (wav.isEmpty()) {
-        QTextStream(stderr) << "Specify --wav with a mono PCM16 recording. The installer does not download samples.\n";
-        return 2;
-    }
-    int sampleRate = 0;
-    std::vector<float> samples;
-    if (!readPcm16Wave(wav, &sampleRate, &samples)) {
-        QTextStream(stderr) << "Cannot read mono PCM16 WAV (8–192 kHz): " << wav << '\n';
-        return 2;
-    }
     modernime::SherpaApi api;
     QString error;
     if (!api.load(runtime, &error)) {
@@ -241,32 +305,6 @@ int main(int argc, char **argv) {
         config.hotwords_file = hotwords.constData();
         config.hotwords_score = 2.0F;
     }
-    TimedTranscript raw;
-    if (const int code = recognize(api, config, sampleRate, samples, raw)) return code;
     const auto punctuationPath = QString::fromStdString((paths.data / "models" / modernime::kPunctuationModel / "model.int8.onnx").string());
-    TimedTranscript punctuated;
-    if (const int code = punctuate(api, punctuationPath, raw.text, punctuated)) return code;
-    const double cer = expected.isEmpty() ? 0.0 : characterErrorRate(expected, raw.text);
-    if (parser.isSet(QStringLiteral("json"))) {
-        QJsonObject resultObject;
-        resultObject.insert(QStringLiteral("wav"), wav);
-        resultObject.insert(QStringLiteral("audio_seconds"), static_cast<double>(samples.size()) / sampleRate);
-        resultObject.insert(QStringLiteral("decode_seconds"), raw.seconds);
-        resultObject.insert(QStringLiteral("rtf"), raw.seconds / (static_cast<double>(samples.size()) / sampleRate));
-        resultObject.insert(QStringLiteral("punctuation_seconds"), punctuated.seconds);
-        resultObject.insert(QStringLiteral("raw_text"), raw.text);
-        resultObject.insert(QStringLiteral("text"), punctuated.text);
-        resultObject.insert(QStringLiteral("punctuation_fallback"), punctuated.punctuation_fallback);
-        resultObject.insert(QStringLiteral("formatted_text"),
-                            QString::fromStdString(modernime::formatVoiceNumbers(punctuated.text.toStdString())));
-        if (!expected.isEmpty()) {
-            resultObject.insert(QStringLiteral("expected"), expected);
-            resultObject.insert(QStringLiteral("cer"), cer);
-        }
-        QTextStream(stdout) << QJsonDocument(resultObject).toJson(QJsonDocument::Compact) << '\n';
-    } else {
-        QTextStream(stdout) << punctuated.text << '\n';
-    }
-    if (maxCer && cer > *maxCer) return 11;
-    return 0;
+    return run(api, config, punctuationPath, options);
 }

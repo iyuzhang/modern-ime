@@ -124,3 +124,37 @@ ctest --test-dir build-release --output-on-failure -R 'modern-ime-(fcitx-voice-s
 - 识别进程测试还需要 `dbus-daemon`、`pipewire-bin`、`wireplumber`、`python3-dbus` 和 `python3-gi`。验证环境为 Ubuntu 24.04、PipeWire 1.0.5、WirePlumber 0.4.17。测试从 PipeWire 查询录音连接，核对听写时存在、预热及结束后消失。将轮数 `3` 改为 `100` 可循环三条不同采样率的样音，检查预览、句尾、暂停、断连和会话隔离，并输出启动与最终处理耗时的 P95 及按轮采样的常驻内存。
 
 单条样音的 CER 和重复会话的通过数只能用于回归检查。不同口音、真实噪声、麦克风权限和蓝牙切换仍需在获得授权后单独验证。
+
+### 用 945 段录音复测字错率
+
+只想验证安装时，可直接使用上面的三段样音。要评估模型，在同一个版本上使用完整的 [FLEURS 普通话测试集](https://huggingface.co/datasets/google/fleurs)（Conneau 等，2022，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。评测工具不联网，不使用个人热词，也不访问麦克风。下面的命令单独下载固定版本的音频和参考稿。请先在测试账号中安装所测模型并完成[开发构建](development.md)。
+
+```bash
+(
+  set -eu
+  lab=$(mktemp -d "$PWD/build-release/fleurs.XXXXXXXX")
+  data="${XDG_DATA_HOME:-$HOME/.local/share}/modern-ime"
+  source_url='https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/cmn_hans_cn'
+  curl -q -fL --proto '=https' --proto-redir '=https' -o "$lab/test.tar.gz" "$source_url/audio/test.tar.gz"
+  curl -q -fL --proto '=https' --proto-redir '=https' -o "$lab/test.tsv" "$source_url/test.tsv"
+  TMPDIR="$lab" python3 -B tests/integration/evaluate_fleurs.py "$lab/test.tar.gz" "$lab/test.tsv" \
+    --binary ./build-release/modern-ime-asr-smoke \
+    --model-dir "$data/models/wenetspeech-zipformer-small" \
+    --model-dir "$data/models/wenetspeech-zipformer-large"
+)
+```
+
+只测一种时，保留对应的 `--model-dir` 参数。测试数据需预留约 1 GB 空间。工具先校验两份文件的 SHA-256，在临时目录将录音转成单声道 16 kHz PCM16，结束后删除转换出的音频。下载的两份文件留在 `build-release/fleurs.*`。每个模型只加载一次，每段录音使用独立识别流。底层工具的 `--json` 配合多个 `--wav` 会按输入顺序逐行输出识别正文，评测脚本只打印进度和统计结果。
+
+每个模型输出一行 JSON，按全体、参考稿仅含常用汉字区间（U+4E00 至 U+9FFF）和其余录音分组。参考稿使用 `test.tsv` 第三列。双方均做 Unicode NFKC 规范化和大小写折叠，去掉空白、标点和符号。先分别累计每段录音的替换、插入和删除次数，再除以参考字符总数。空识别按整段删除计入。`raw_cer_percent` 使用原始识别，`formatted_cer_percent` 使用标点处理和数字整理后的文本。中文数词和阿拉伯数字仍按实际字符比较。
+
+以 0.5.0 候选版在 Linux x86_64 上的一次本地复测为例。总计 945 段录音和 35,655 个归一化参考字符。下表为字错率，越低越好。
+
+| 模型 | 全部录音，原始识别 | 全部录音，整理后 | 仅汉字，原始识别（654 段） | 其余录音，原始识别（291 段） |
+| --- | ---: | ---: | ---: | ---: |
+| WenetSpeech Large | 12.54% | 11.68% | 5.07% | 24.89% |
+| WenetSpeech Small | 14.31% | 13.48% | 6.84% | 26.66% |
+
+其余录音的参考稿中常见阿拉伯数字、外文和专名。按实际字符比较时，「三」和 `3` 也会计为一次替换。日常使用中遇到版本号、金额或姓名，可使用「按键切换」并关闭「焦点未变化时自动提交」，按确认键前先核对。
+
+这批录音含重复朗读的句子，也用于排查和调整数字整理规则。结果适合回归比较，无法代表所有口音、日常对话或真实设备的识别效果。

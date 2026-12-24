@@ -25,19 +25,30 @@ def main():
     parser.add_argument("archive", type=Path, help="Local copy of the pinned cmn_hans_cn audio/test.tar.gz")
     parser.add_argument("output", type=Path, help="New directory for the three WAVs")
     args = parser.parse_args()
-    with args.archive.open("rb") as source:
+    try:
+        prepare(args.archive, args.output, SAMPLES)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+def prepare(path, output, samples):
+    """Convert only the requested files from the verified archive into a new directory."""
+    with path.open("rb") as source:
         digest = hashlib.sha256()
         for block in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(block)
         if digest.hexdigest() != ARCHIVE_SHA256:
-            parser.error("Unexpected FLEURS archive. See docs/development.md for the pinned source.")
+            raise ValueError("Unexpected FLEURS archive. See docs/voice.md for the pinned source.")
         source.seek(0)
-        args.output.mkdir(mode=0o700)
+        output.mkdir(mode=0o700)
+        remaining = dict(samples)
         with tarfile.open(fileobj=source, mode="r|gz") as archive:
             for member in archive:
-                if member.name in SAMPLES:
-                    name, rate = SAMPLES[member.name]
-                    convert(archive.extractfile(member).read(), args.output / name, rate)
+                if member.name in remaining:
+                    name, rate = remaining.pop(member.name)
+                    convert(archive.extractfile(member).read(), output / name, rate)
+        if remaining:
+            raise ValueError(f"Missing {len(remaining)} FLEURS recordings")
 
 
 def convert(data, target, rate):

@@ -3,6 +3,7 @@ build-*/
 .cache/
 compile_commands.json
 Testing/
+__pycache__/
 /dist/
 *.user
 *.user.*

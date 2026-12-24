@@ -11,7 +11,7 @@ export XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME=
 export XDG_RUNTIME_DIR="$home" XDG_STATE_HOME="$home/state"
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET QT_QPA_PLATFORM XDG_SESSION_TYPE
 
-for component in settings candidate-ui service voice-worker; do
+for component in settings candidate-ui service voice-worker asr-smoke; do
     name="modern-ime-$component"
     for option in --version -v; do
         output=$("$bin/$name" "$option")
@@ -28,6 +28,15 @@ for component in settings candidate-ui service voice-worker; do
         [[ "$output" == *"$name"* && "$output" == *--version* && "$output" == *--help* ]]
     done
 done
+
+check_invalid_batch() {
+    local rc=0 output
+    output=$("$bin/modern-ime-asr-smoke" --wav one.wav --wav two.wav "$@" 2>&1) || rc=$?
+    [[ $rc == 10 && $output == *"Multiple WAVs"* ]]
+}
+check_invalid_batch
+check_invalid_batch --json --expected test
+check_invalid_batch --json --max-cer 0
 
 for component in settings candidate-ui; do
     rc=0
