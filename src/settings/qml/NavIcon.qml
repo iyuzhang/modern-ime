@@ -20,7 +20,17 @@ Canvas {
         ctx.lineCap = "round"
         ctx.lineJoin = "round"
 
-        if (name === "overview") {
+        if (name === "saved") {
+            ctx.lineWidth = 2
+            ctx.beginPath()
+            ctx.moveTo(2.5, 8); ctx.lineTo(6.2, 11.7); ctx.lineTo(13.5, 4.4)
+            ctx.stroke()
+        } else if (name === "pending") {
+            ctx.beginPath()
+            ctx.arc(8, 8, 6, 0, 2 * Math.PI)
+            ctx.moveTo(8, 4.5); ctx.lineTo(8, 8); ctx.lineTo(10.5, 9.5)
+            ctx.stroke()
+        } else if (name === "overview") {
             ctx.strokeRect(2, 2, 5, 5)
             ctx.strokeRect(9, 2, 5, 5)
             ctx.strokeRect(2, 9, 5, 5)

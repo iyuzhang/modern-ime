@@ -153,23 +153,12 @@ Rectangle {
 
         Item { Layout.fillHeight: true }
 
-        RowLayout {
-            visible: !rail.compact && (!rail.shortWindow || rail.height > 385)
-            Layout.leftMargin: 12
-            Layout.bottomMargin: 6
-            spacing: 9
-
-            Rectangle {
-                implicitWidth: 8
-                implicitHeight: 8
-                radius: 4
-                color: settings.connected ? "#5cdca8" : (settings.refreshing ? "#8cb7ff" : "#ff929a")
-            }
-            Text {
-                text: settings.connected ? qsTr("本地服务在线") : (settings.refreshing ? qsTr("正在连接…") : qsTr("服务未连接"))
-                color: settings.connected || settings.refreshing ? "#b2c2dc" : "#ffb4ab"
-                font.pixelSize: 12
-            }
+        NavigationStatus {
+            compact: rail.compact
+            visible: rail.height >= 354
+            Layout.fillWidth: true
+            Layout.leftMargin: rail.compact ? 0 : 8
+            Layout.bottomMargin: rail.shortWindow ? 0 : 4
         }
     }
 }

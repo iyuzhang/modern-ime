@@ -102,7 +102,7 @@ public slots:
 
 signals:
     void configChanged();
-    void configSaved(bool success);
+    void configSaved(bool success, const QString &error);
     void statusChanged();
     void savingChanged();
     void voiceChanged();

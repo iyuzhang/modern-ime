@@ -187,13 +187,10 @@ void SettingsController::finishConfigSave(const QVariant &reply, quint64 version
         emit configChanged();
     }
     if (reply.isValid() && (!ok || !diagnostics_.value(QStringLiteral("config_healthy"), true).toBool())) refresh();
-    emit configSaved(ok);
-    if (!reply.isValid()) return;
-    if (!ok) {
-        emit notification(tr("部分设置未能保存，正在刷新。请检查快捷键冲突和文件写入权限。"), true);
-        return;
-    }
-    emit notification(tr("设置已保存"));
+    const auto error = reply.isValid() && !ok
+        ? tr("部分设置未能保存，正在刷新。请检查快捷键冲突和文件写入权限。")
+        : QString{};
+    emit configSaved(ok, error);
 }
 
 void SettingsController::watchServices() {

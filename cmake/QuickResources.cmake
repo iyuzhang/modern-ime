@@ -32,6 +32,7 @@ set(settings_qml
     src/settings/qml/NativePanelOptions.qml
     src/settings/qml/NavIcon.qml
     src/settings/qml/Navigation.qml
+    src/settings/qml/NavigationStatus.qml
     src/settings/qml/OverviewPage.qml
     src/settings/qml/PageScroll.qml
     src/settings/qml/SectionCard.qml

@@ -1680,10 +1680,9 @@
         <source>诊断</source>
         <translation>Diagnostics</translation>
     </message>
-    <message>
-        <source>本地服务在线</source>
-        <translation>Service online</translation>
-    </message>
+</context>
+<context>
+    <name>NavigationStatus</name>
     <message>
         <source>正在连接…</source>
         <translation>Connecting…</translation>
@@ -1691,6 +1690,22 @@
     <message>
         <source>服务未连接</source>
         <translation>Service offline</translation>
+    </message>
+    <message>
+        <source>正在处理…</source>
+        <translation>Working…</translation>
+    </message>
+    <message>
+        <source>设置已保存</source>
+        <translation>Settings saved</translation>
+    </message>
+    <message>
+        <source>本地服务在线</source>
+        <translation>Service online</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Saved</translation>
     </message>
 </context>
 <context>
@@ -2745,10 +2760,6 @@
 </context>
 <context>
     <name>modernime::SettingsController</name>
-    <message>
-        <source>设置已保存</source>
-        <translation>Settings saved</translation>
-    </message>
     <message>
         <source>部分设置未能保存，正在刷新。请检查快捷键冲突和文件写入权限。</source>
         <translation>Some changes could not be saved. Refreshing settings. Check for shortcut conflicts and file permissions.</translation>

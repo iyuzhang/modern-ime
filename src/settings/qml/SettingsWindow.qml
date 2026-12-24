@@ -39,6 +39,7 @@ Rectangle {
         const focusItem = root.Window.window && root.Window.window.activeFocusItem
         toast.above = !belowHeader && !!focusItem
                       && focusItem.mapToItem(root, 0, focusItem.height).y > root.height - 80
+        toast.configError = false
         toast.label = message
         toast.error = error
         toastTimer.restart()
@@ -78,7 +79,12 @@ Rectangle {
                 if (root.page !== 6) root.page = 0
             }
         }
-        function onConfigSaved(success) {
+        function onConfigSaved(success, error) {
+            if (toast.configError) toastTimer.stop()
+            if (error && !configAlert.visible) {
+                root.notify(error, true)
+                toast.configError = true
+            }
             if (!root.closeAfterSave) return
             root.closeAfterSave = false
             if (success) Qt.callLater(function() { root.Window.window.close() })
@@ -217,6 +223,7 @@ Rectangle {
                 anchors.topMargin: 10
                 variant: "danger"
                 text: qsTr("设置文件不可用，已暂停保存。点击查看诊断")
+                onVisibleChanged: if (visible && toast.configError) toastTimer.stop()
                 onClicked: root.navigate(6)
             }
 
@@ -225,9 +232,11 @@ Rectangle {
                 property string label: ""
                 property bool error: false
                 property bool above: false
+                property bool configError: false
                 visible: toastTimer.running
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: above ? 16 : parent.height - height - 16
+                y: above ? (configAlert.visible ? configAlert.y + configAlert.height + 8 : 16)
+                         : parent.height - height - 16
                 width: Math.min(parent.width - 40, Math.ceil(toastMeasure.advanceWidth) + 36)
                 height: toastLabel.implicitHeight + 20
                 radius: 9

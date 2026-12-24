@@ -47,6 +47,15 @@ ScrollView {
             viewport.contentY = Math.max(0, Math.min(bottom + 8 - scroll.height, viewport.contentHeight - scroll.height))
     }
 
+    function revealFocus() {
+        const window = scroll.Window.window
+        if (window) reveal(window.activeFocusItem)
+    }
+
+    // Restore the focus position after a resize or a configuration warning changes the viewport.
+    onHeightChanged: if (visible) Qt.callLater(revealFocus)
+    onWidthChanged: if (visible) Qt.callLater(revealFocus)
+
     Connections {
         target: scroll.Window.window
         function onActiveFocusItemChanged() {
