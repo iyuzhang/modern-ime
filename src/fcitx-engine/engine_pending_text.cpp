@@ -15,6 +15,7 @@ namespace {
 
 constexpr size_t kMaxEndingBytes = 16;
 constexpr auto kReplyTimeout = std::chrono::milliseconds(500);
+constexpr auto kInlineReplacement = std::chrono::milliseconds(90);
 
 } // namespace
 
@@ -29,28 +30,56 @@ void ModernEngine::watchCursor(fcitx::InputContext *context, CompositionState::C
     if (rect.height() <= 0 || rect.width() < 0 || rect.width() > 1) return;
     auto *current = state(context);
     if (!current->voice_session_id.empty() || inputFeatures(context, current).terminal) return;
-    current->cursor_hint = {ending, {}, rect.left(), rect.top(), rect.height(), false,
-                               std::chrono::steady_clock::now() + kReplyTimeout};
+    current->cursor_hint = {ending, {}, rect.left(), rect.top(), rect.height(), std::chrono::steady_clock::now()};
 }
 
 void CompositionState::CursorHint::observe(const fcitx::InputContext *context) {
     if (pending == Ending::None) return;
     const auto &rect = context->cursorRect();
     const auto movement = static_cast<long long>(rect.left()) - left;
-    // Allow the caret to move left when replacing pinyin. A direct ASCII key
-    // must advance it. Reject selections, line wraps and subsequent movements.
-    if (moved || !movement || rect.top() != top || rect.height() != height || rect.width() < 0 || rect.width() > 1 ||
-        (pending != Ending::Han && (movement < 0 || movement > height))) {
+    if (rect.top() != top || rect.height() != height || rect.width() < 0 || rect.width() > 1) {
         *this = {};
         return;
     }
-    moved = true;
+    const bool step = movement > 0 && movement <= height;
+    if (!started_word && motion == Motion::None) {
+        if (!movement || (pending != Ending::Han && !step)) *this = {};
+        else motion = step ? Motion::Advance : Motion::Confirmed;
+        return;
+    }
+
+    // A client may paint the last Pinyin letter and then replace it with shorter Han text,
+    // even after the next word starts. A forward step alone could be that new word.
+    if (pending != Ending::Han || std::chrono::steady_clock::now() >= committed_at + kInlineReplacement) {
+        *this = {};
+    } else if (motion == Motion::None && step) {
+        motion = Motion::Advance;
+    } else if (motion != Motion::Confirmed && movement >= -2LL * height &&
+               (movement < 0 || (!movement && motion == Motion::Advance))) {
+        if (started_word) {
+            pending = Ending::None;
+            before = Ending::Han;
+        } else {
+            motion = Motion::Confirmed;
+        }
+    } else {
+        *this = {};
+    }
 }
 
-void CompositionState::CursorHint::beginKey() {
-    before = moved && std::chrono::steady_clock::now() < expires ? pending : Ending::None;
-    pending = Ending::None;
-    moved = false;
+void CompositionState::CursorHint::beginKey(bool composing, bool letter) {
+    if (composing) {
+        if (!letter) pending = Ending::None;
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    before = motion != Motion::None && !started_word && now < committed_at + kReplyTimeout ? pending : Ending::None;
+    if (letter && pending == Ending::Han && !started_word && motion == Motion::None &&
+        now < committed_at + kInlineReplacement) {
+        started_word = true;
+    } else {
+        pending = Ending::None;
+    }
 }
 
 CompositionState::EditFingerprint CompositionState::EditFingerprint::trailing(std::string_view text) {

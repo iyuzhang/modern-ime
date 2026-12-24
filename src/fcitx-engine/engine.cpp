@@ -570,7 +570,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if (event.isRelease()) return;
 
     const bool shortcutModifier = hasShortcutModifier(event);
-    if (!current->hasComposition() && !key.isModifier()) current->cursor_hint.beginKey();
+    if (!key.isModifier()) current->cursor_hint.beginKey(current->hasComposition(), !shortcutModifier && key.isLAZ());
     handlePendingCommitKey(context, event, shortcutModifier);
     const bool shiftedLetter = (current->shift_pressed || event.rawKey().states().test(fcitx::KeyState::Shift) ||
                                 event.origKey().states().test(fcitx::KeyState::Shift) || key.isUAZ()) &&

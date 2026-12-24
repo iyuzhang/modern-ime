@@ -68,7 +68,7 @@ public:
         void append(const fcitx::InputContext *context, std::string_view text, Ending tail = Ending::Other);
         bool acknowledge(const fcitx::InputContext *context);
     };
-    // Tracks one caret movement when the client never supplies surrounding text.
+    // Track a commit using caret motion only when the client supplies no surrounding text.
     struct CursorHint {
         enum class Ending { None, Han, Ascii, Digit };
         Ending pending = Ending::None;
@@ -76,11 +76,13 @@ public:
         int left = 0;
         int top = 0;
         int height = 0;
-        bool moved = false;
-        std::chrono::steady_clock::time_point expires{};
+        std::chrono::steady_clock::time_point committed_at{};
+        enum class Motion { None, Advance, Confirmed };
+        Motion motion = Motion::None;
+        bool started_word = false;
 
         void observe(const fcitx::InputContext *context);
-        void beginKey();
+        void beginKey(bool composing, bool letter);
     };
     struct SpacedDigit {
         size_t cursor;
