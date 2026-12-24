@@ -22,6 +22,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkFocusAndModeChanges();
     checkInlinePreedit();
     checkDigitSpacing();
+    checkCursorSpacing();
     checkDelayedCommit();
     checkDelayedNumber();
     checkPendingQuantity();

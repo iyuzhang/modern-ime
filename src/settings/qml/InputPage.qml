@@ -190,7 +190,7 @@ PageScroll {
 
             ToggleRow {
                 title: qsTr("单按 Shift 切换中英文")
-                desc: qsTr("松开即切，Shift+字母等组合键不误触")
+                desc: qsTr("若左 Shift 被 Fcitx 用来切换输入法，请用右 Shift")
                 field: "shift_tap_toggle"
             }
             ToggleRow {
@@ -224,7 +224,7 @@ PageScroll {
             }
             ToggleRow {
                 title: qsTr("中英文与数字间自动补空格")
-                desc: qsTr("中英混排时自动保持清晰排版间距")
+                desc: qsTr("例如「版本 3.14 发布」。部分应用需手动加空格")
                 field: "insert_spacing"
             }
             ToggleRow {

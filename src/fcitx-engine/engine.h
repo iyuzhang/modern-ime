@@ -68,6 +68,20 @@ public:
         void append(const fcitx::InputContext *context, std::string_view text, Ending tail = Ending::Other);
         bool acknowledge(const fcitx::InputContext *context);
     };
+    // Tracks one caret movement when the client never supplies surrounding text.
+    struct CursorHint {
+        enum class Ending { None, Han, Ascii, Digit };
+        Ending pending = Ending::None;
+        Ending before = Ending::None;
+        int left = 0;
+        int top = 0;
+        int height = 0;
+        bool moved = false;
+        std::chrono::steady_clock::time_point expires{};
+
+        void observe(const fcitx::InputContext *context);
+        void beginKey();
+    };
     struct SpacedDigit {
         size_t cursor;
         size_t following_bytes;
@@ -124,6 +138,7 @@ public:
     std::string buffer;
     std::optional<PreeditOrigin> preedit_origin;
     PendingText pending_text;
+    CursorHint cursor_hint;
     EditFingerprint unconfirmed_number;
     bool unconfirmed_space = false;
     std::optional<SpacedDigit> spaced_digit;
@@ -317,6 +332,7 @@ private:
 
     // State, config, and persistence helpers (engine.cpp)
     void resetContext(fcitx::InputContext *context);
+    void watchCursor(fcitx::InputContext *context, CompositionState::CursorHint::Ending ending);
     void handleCapabilityChange(const fcitx::CapabilityChangedEvent &event);
     void handleLearningReset();
     void refreshCompositions(UpdateReason reason = UpdateReason::Refresh);

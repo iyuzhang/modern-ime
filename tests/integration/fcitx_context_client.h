@@ -123,6 +123,7 @@ private:
     void checkCandidateRefresh();
     void checkInlinePreedit();
     void checkDigitSpacing();
+    void checkCursorSpacing();
     void checkDelayedCommit();
     void checkDelayedNumber();
     void checkPendingQuantity();

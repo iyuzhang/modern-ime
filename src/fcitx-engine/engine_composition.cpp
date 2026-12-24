@@ -83,12 +83,16 @@ std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const 
     return point;
 }
 
-std::string withContextSpacing(uint32_t previous, std::string text, bool afterNumber = false) {
+using CursorEnding = CompositionState::CursorHint::Ending;
+
+std::string withContextSpacing(uint32_t previous, std::string text, CursorEnding fallback) {
     if (text.empty()) return text;
     const auto first = fcitx::utf8::getChar(text);
-    const bool previousAsciiWord = afterNumber || (previous < 128 && std::isalnum(static_cast<unsigned char>(previous)));
+    const bool previousAsciiWord = fallback == CursorEnding::Ascii || fallback == CursorEnding::Digit ||
+                                   (previous < 128 && std::isalnum(static_cast<unsigned char>(previous)));
+    const bool previousHan = fallback == CursorEnding::Han || isHanChar(previous);
     const bool firstAsciiWord = first < 128 && std::isalnum(static_cast<unsigned char>(first));
-    if ((isHanChar(previous) && firstAsciiWord) || (previousAsciiWord && isHanChar(first))) {
+    if ((previousHan && firstAsciiWord) || (previousAsciiWord && isHanChar(first))) {
         text.insert(text.begin(), ' ');
     }
     return text;
@@ -131,6 +135,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->spaced_digit.reset();
     current->inline_commit.reset();
     current->pending_text = {};
+    current->cursor_hint = {};
     current->unconfirmed_number = {};
     current->pinyin_session.reset();
     current->buffer_cursor = 0;
@@ -302,6 +307,8 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
         } else if (const auto number = current->pending_text.pendingNumber(context); !number.empty()) {
             features.quantity = QuantityHints(number);
         }
+    } else if (current->selected_text.empty() && current->cursor_hint.before == CursorEnding::Digit) {
+        features.quantity = QuantityHints::afterDigit();
     }
 
     const size_t limit = static_cast<size_t>(current->candidate_page_size) * kCandidatePageCount;
@@ -319,7 +326,10 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
         language_.shouldAutoCommitLiteral(current->buffer, features, current->candidates)) {
         const auto start = insertionPoint(context, *current, kMaxLiteralScanBytes);
         auto text = language_.normalizeForCommit(current->buffer);
-        if (config_.insert_spacing) text = withContextSpacing(characterBeforeCursor(context, start), std::move(text));
+        if (config_.insert_spacing) {
+            text = withContextSpacing(characterBeforeCursor(context, start), std::move(text),
+                                      current->cursor_hint.before);
+        }
         clear(context);
         beginLiteral(context, text, start);
         current->last_commit_was_ascii_word = true;
@@ -435,9 +445,10 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     if (text != " ") text = language_.normalizeForCommit(text);
     if (config_.insert_spacing) {
         const auto point = insertionPoint(context, *current);
+        const bool afterNumber = !point && current->last_commit_was_digit &&
+                                 !current->pending_text.pendingNumber(context).empty();
         text = withContextSpacing(characterBeforeCursor(context, point), std::move(text),
-                                  !point && current->last_commit_was_digit &&
-                                      !current->pending_text.pendingNumber(context).empty());
+                                  afterNumber ? CursorEnding::Ascii : current->cursor_hint.before);
     }
 
     if (isChinese && !text.empty() && !isPrivateInput(context)) {
@@ -467,7 +478,10 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     }
     // Clear the client preedit before a GTK commit handler can move focus and submit it again.
     clear(context);
-    if (trackChinese) current->pending_text = sent;
+    if (trackChinese) {
+        current->pending_text = sent;
+        if (isAllHan(current->recent_chinese_words.back())) watchCursor(context, CursorEnding::Han);
+    }
     current->inline_commit = std::move(pending);
     current->unconfirmed_space = suffix == " ";
     current->last_commit_was_ascii_word = suffix.empty() && endedAsciiWord;

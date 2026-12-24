@@ -56,6 +56,13 @@ QuantityHints::QuantityHints(std::string_view before, std::string_view after) {
     }
 }
 
+QuantityHints QuantityHints::afterDigit() {
+    // Avoid inferring an ordinal, magnitude or label from the final keystroke.
+    QuantityHints hint;
+    hint.kind_ = Kind::Unspecified;
+    return hint;
+}
+
 std::string_view QuantityHints::unitSymbol(std::string_view keys) const {
     if (!active() || kind_ == Kind::Ordinal) return {};
     static const std::unordered_map<std::string_view, std::string_view> symbols{

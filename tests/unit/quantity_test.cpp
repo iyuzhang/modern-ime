@@ -49,6 +49,12 @@ TEST_CASE("query_ranksCompleteUnitsAfterNumbers") {
     check("miao", "秒");
     check("dao", "道");
     check("fute", "伏特");
+    number.quantity = QuantityHints::afterDigit();
+    check("ge", "个");
+    check("nian", "年");
+    check("yuan", "元");
+    check("hao", "号");
+    CHECK(core.candidates("shi", 7, number).front().text == core.candidates("shi", 7).front().text);
     number.quantity = QuantityHints("第3");
     check("ke", "课");
     number.quantity = QuantityHints("8000");

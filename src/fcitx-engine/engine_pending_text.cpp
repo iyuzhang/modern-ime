@@ -18,6 +18,41 @@ constexpr auto kReplyTimeout = std::chrono::milliseconds(500);
 
 } // namespace
 
+void ModernEngine::watchCursor(fcitx::InputContext *context, CompositionState::CursorHint::Ending ending) {
+    using fcitx::CapabilityFlag;
+    const auto flags = context->capabilityFlags();
+    if (!config_.insert_spacing && ending != CompositionState::CursorHint::Ending::Digit) return;
+    if (flags.test(CapabilityFlag::SurroundingText) ||
+        !flags.test(CapabilityFlag::Preedit) || !allowsSpacingHint(context) ||
+        context->surroundingText().isValid() || !context->hasFocus()) return;
+    const auto &rect = context->cursorRect();
+    if (rect.height() <= 0 || rect.width() < 0 || rect.width() > 1) return;
+    auto *current = state(context);
+    if (!current->voice_session_id.empty() || inputFeatures(context, current).terminal) return;
+    current->cursor_hint = {ending, {}, rect.left(), rect.top(), rect.height(), false,
+                               std::chrono::steady_clock::now() + kReplyTimeout};
+}
+
+void CompositionState::CursorHint::observe(const fcitx::InputContext *context) {
+    if (pending == Ending::None) return;
+    const auto &rect = context->cursorRect();
+    const auto movement = static_cast<long long>(rect.left()) - left;
+    // Allow the caret to move left when replacing pinyin. A direct ASCII key
+    // must advance it. Reject selections, line wraps and subsequent movements.
+    if (moved || !movement || rect.top() != top || rect.height() != height || rect.width() < 0 || rect.width() > 1 ||
+        (pending != Ending::Han && (movement < 0 || movement > height))) {
+        *this = {};
+        return;
+    }
+    moved = true;
+}
+
+void CompositionState::CursorHint::beginKey() {
+    before = moved && std::chrono::steady_clock::now() < expires ? pending : Ending::None;
+    pending = Ending::None;
+    moved = false;
+}
+
 CompositionState::EditFingerprint CompositionState::EditFingerprint::trailing(std::string_view text) {
     EditFingerprint ending;
     ending.append(text.substr(text.size() - std::min(text.size(), kMaxEndingBytes)));

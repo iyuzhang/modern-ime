@@ -104,8 +104,10 @@ ModernEngine::ModernEngine(fcitx::Instance *instance)
         fcitx::EventWatcherPhase::Default,
         [this](fcitx::Event &event) {
             auto *context = static_cast<fcitx::InputContextEvent &>(event).inputContext();
-            if (!context || !context->hasFocus() || !state(context)->hasVisibleCandidates()) return;
-            publish(context, true);
+            if (!context || !context->hasFocus()) return;
+            auto *current = state(context);
+            current->cursor_hint.observe(context);
+            if (current->hasVisibleCandidates()) publish(context, true);
         });
 
     bus_.attachEventLoop(&instance_->eventLoop());
@@ -175,6 +177,7 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
     auto *context = event.inputContext();
     auto *current = state(context);
     current->focus_generation++;
+    current->cursor_hint = {};
     current->subcommands = {};
     current->interrupted_literal.reset();
     current->unconfirmed_space = false;
@@ -226,6 +229,7 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
 void ModernEngine::handleCapabilityChange(const fcitx::CapabilityChangedEvent &event) {
     auto *context = event.inputContext();
     if (!context->hasFocus() || instance_->inputMethod(context) != "modernime") return;
+    state(context)->cursor_hint = {};
     const auto privacy = fcitx::CapabilityFlag::PasswordOrSensitive;
     if ((event.oldFlags() & privacy) != (event.newFlags() & privacy)) {
         state(context)->discardPendingCommit();
@@ -336,6 +340,9 @@ void ModernEngine::reloadConfig() {
         if (previous.input_mode != config_.input_mode || previous.punctuation_mode != config_.punctuation_mode) {
             current->punctuation.resetPairs();
             current->interrupted_literal.reset();
+        }
+        if (previous.input_mode != config_.input_mode || previous.insert_spacing != config_.insert_spacing) {
+            current->cursor_hint = {};
         }
         if (previous.input_mode != config_.input_mode) current->literal = {};
         if (previous.punctuation_mode != config_.punctuation_mode) current->punctuation_chinese_override.reset();
@@ -550,6 +557,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if (event.isRelease()) return;
 
     const bool shortcutModifier = hasShortcutModifier(event);
+    if (!current->hasComposition() && !key.isModifier()) current->cursor_hint.beginKey();
     handlePendingCommitKey(context, event, shortcutModifier);
     const bool shiftedLetter = (current->shift_pressed || event.rawKey().states().test(fcitx::KeyState::Shift) ||
                                 event.origKey().states().test(fcitx::KeyState::Shift) || key.isUAZ()) &&
@@ -623,6 +631,9 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         else if (current->prediction_active) dismissPredictions(context);
         current->last_commit_was_ascii_word = key.isLAZ() || key.isUAZ();
         current->last_commit_was_digit = key.digitSelection() >= 0;
+        if (current->shift_mode_override && (current->last_commit_was_ascii_word || current->last_commit_was_digit)) {
+            watchCursor(context, CompositionState::CursorHint::Ending::Ascii);
+        }
         return;
     }
 

@@ -56,6 +56,7 @@ modern_ime_target_defaults(modern-ime-fcitx-voice-session-smoke)
 add_executable(modern-ime-fcitx-context-smoke
     tests/integration/fcitx_context_acknowledgements.cpp
     tests/integration/fcitx_context_client.h
+    tests/integration/fcitx_context_cursor.cpp
     tests/integration/fcitx_context_digits.cpp
     tests/integration/fcitx_context_learning.cpp
     tests/integration/fcitx_context_number_spacing.cpp

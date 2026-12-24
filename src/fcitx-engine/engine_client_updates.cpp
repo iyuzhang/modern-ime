@@ -216,6 +216,7 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
 
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
+    current->cursor_hint = {};
     const bool acknowledged = current->pending_text.acknowledge(context);
     if (!acknowledged && !current->pending_text.number_context.empty()) current->pending_text = {};
     if (acknowledged && current->hasComposition()) current->preedit_origin = current->pending_text.origin;

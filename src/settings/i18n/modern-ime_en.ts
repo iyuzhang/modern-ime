@@ -923,8 +923,8 @@
         <translation>Tap Shift</translation>
     </message>
     <message>
-        <source>快速切换中英文输入</source>
-        <translation>Switch between Chinese and English</translation>
+        <source>切换中英文。左 Shift 被占用时用右 Shift</source>
+        <translation>Switch languages. Try right Shift if left Shift is taken.</translation>
     </message>
     <message>
         <source>组合期间切换「单字优先」过滤</source>
@@ -1130,8 +1130,8 @@
         <translation>Tap Shift to switch languages</translation>
     </message>
     <message>
-        <source>松开即切，Shift+字母等组合键不误触</source>
-        <translation>Switch on release. Shift combinations still work.</translation>
+        <source>若左 Shift 被 Fcitx 用来切换输入法，请用右 Shift</source>
+        <translation>If Fcitx uses left Shift to switch input methods, use right Shift here.</translation>
     </message>
     <message>
         <source>英文单词前缀补全</source>
@@ -1174,8 +1174,8 @@
         <translation>Insert spaces automatically</translation>
     </message>
     <message>
-        <source>中英混排时自动保持清晰排版间距</source>
-        <translation>Separate Chinese from English and numbers.</translation>
+        <source>例如「版本 3.14 发布」。部分应用需手动加空格</source>
+        <translation>For example, 版本 3.14 发布. Some apps need manual spacing.</translation>
     </message>
     <message>
         <source>拼音分词预编辑显示</source>

@@ -150,7 +150,7 @@ PageScroll {
             Repeater {
                 id: builtins
                 readonly property var actions: [
-                    { key: qsTr("单按 Shift"), desc: page.config.shift_tap_toggle === false ? page.switchedOff : qsTr("快速切换中英文输入") },
+                    { key: qsTr("单按 Shift"), desc: page.config.shift_tap_toggle === false ? page.switchedOff : qsTr("切换中英文。左 Shift 被占用时用右 Shift") },
                     { key: "Tab", desc: qsTr("组合期间切换「单字优先」过滤") },
                     { key: "[  /  ]", desc: page.config.bracket_select_char === false
                       ? qsTr("上一页 / 下一页候选") : qsTr("以词定字（取高亮多字词首/尾字）") },

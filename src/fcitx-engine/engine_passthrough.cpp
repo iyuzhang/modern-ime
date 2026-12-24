@@ -14,12 +14,7 @@ namespace modernime {
 namespace {
 
 bool canTrackDigits(const fcitx::InputContext *context) {
-    using fcitx::CapabilityFlag;
-    static constexpr fcitx::CapabilityFlags restricted{
-        CapabilityFlag::Terminal, CapabilityFlag::Email, CapabilityFlag::Url, CapabilityFlag::Digit,
-        CapabilityFlag::Number, CapabilityFlag::Dialable, CapabilityFlag::PasswordOrSensitive,
-    };
-    return !context->capabilityFlags().testAny(restricted) && hasCaret(context);
+    return allowsSpacingHint(context) && hasCaret(context);
 }
 
 std::optional<CompositionState::SpacedDigit> spacedDigit(const fcitx::InputContext *context,
@@ -135,8 +130,22 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     // the same surrounding text for several digits in a single input batch.
     const bool digit = key.digitSelection() >= 0;
     const bool spacedNumber = pending && !pending->acknowledged && (!pending->interrupted || current->last_commit_was_digit);
-    const bool directDigit = digit && text.size() == 1 && text.front() >= '0' && text.front() <= '9' &&
-                             current->voice_session_id.empty() && canTrackDigits(context);
+    const bool plainDigit = digit && text.size() == 1 && text.front() >= '0' && text.front() <= '9' &&
+                            current->voice_session_id.empty();
+    const bool directDigit = plainDigit && canTrackDigits(context);
+    if (plainDigit && !directDigit) {
+        using Ending = CompositionState::CursorHint::Ending;
+        const bool afterHan = current->cursor_hint.before == Ending::Han;
+        watchCursor(context, Ending::Digit);
+        if (config_.insert_spacing && afterHan && current->cursor_hint.pending == Ending::Digit) {
+            current->clearChineseContext();
+            current->last_commit_was_ascii_word = false;
+            current->last_commit_was_digit = true;
+            context->commitString(" " + text);
+            event.filterAndAccept();
+            return;
+        }
+    }
     const bool trackNumber = config_.insert_spacing && !spacedNumber &&
                              !current->unconfirmed_number.bytes && current->voice_session_id.empty();
     if (trackNumber && (directDigit || (key.check(FcitxKey_space) && canTrackDigits(context))) &&
