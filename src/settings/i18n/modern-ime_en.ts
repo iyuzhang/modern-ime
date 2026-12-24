@@ -827,14 +827,6 @@
         <translation>Requires a modifier in Smart Mix mode</translation>
     </message>
     <message>
-        <source>切换中英文标点</source>
-        <translation>Switch punctuation</translation>
-    </message>
-    <message>
-        <source>实时在全角中文标点与半角标点间切换</source>
-        <translation>Switch between Chinese and English punctuation</translation>
-    </message>
-    <message>
         <source>切换简体 / 繁体中文</source>
         <translation>Simplified / Traditional</translation>
     </message>
@@ -1010,6 +1002,18 @@
         <source>按可见编号遗忘候选词</source>
         <translation>Forget a numbered candidate</translation>
     </message>
+    <message>
+        <source>切换标点</source>
+        <translation>Switch punctuation</translation>
+    </message>
+    <message>
+        <source>英文标点 → 中文标点 → 智能标点</source>
+        <translation>English → Chinese → Smart punctuation</translation>
+    </message>
+    <message>
+        <source>在中文和英文标点之间切换</source>
+        <translation>Switch between Chinese and English punctuation</translation>
+    </message>
 </context>
 <context>
     <name>InputPage</name>
@@ -1024,10 +1028,6 @@
     <message>
         <source>核心输入方式</source>
         <translation>Typing</translation>
-    </message>
-    <message>
-        <source>智能标点会保留小数点、时间与代码中的半角符号。按 %1 可切换中英文标点。</source>
-        <translation>Smart punctuation keeps decimals, times and code intact. Press %1 to switch punctuation.</translation>
     </message>
     <message>
         <source>输入策略</source>
@@ -1296,6 +1296,14 @@
     <message>
         <source>显示编号时，按数字选词。显示「数字直输」时，数字会接在名称后面。</source>
         <translation>Press a number to select a labeled candidate. When the panel says “Type digits”, the number becomes part of the name.</translation>
+    </message>
+    <message>
+        <source>按 %1 依次切换到英文标点、中文标点，再回到智能标点。</source>
+        <translation>Press %1 to cycle through English and Chinese punctuation and back to Smart.</translation>
+    </message>
+    <message>
+        <source>按 %1 可在中文和英文标点之间切换。</source>
+        <translation>Press %1 to switch between Chinese and English punctuation.</translation>
     </message>
 </context>
 <context>
@@ -2027,10 +2035,6 @@
         <translation>·Char</translation>
     </message>
     <message>
-        <source>·英标</source>
-        <translation>·EN punct</translation>
-    </message>
-    <message>
         <source>数字直输</source>
         <translation>Type digits</translation>
     </message>
@@ -2181,6 +2185,18 @@
     <message>
         <source> · %1 选词</source>
         <translation> · Choose with %1</translation>
+    </message>
+    <message>
+        <source>·英文标点</source>
+        <translation>·EN punct</translation>
+    </message>
+    <message>
+        <source>·中文标点</source>
+        <translation>·CN punct</translation>
+    </message>
+    <message>
+        <source>·自动标点</source>
+        <translation>·Auto punct</translation>
     </message>
 </context>
 <context>

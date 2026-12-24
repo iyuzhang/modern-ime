@@ -281,11 +281,7 @@ void ModernEngine::handleLearningReset() {
 }
 
 std::string ModernEngine::subMode(const fcitx::InputMethodEntry &, fcitx::InputContext &context) {
-    const auto *current = state(&context);
-    const auto mode = effectiveInputMode(current);
-    if (mode == InputMode::English) return "英";
-    if (effectiveTraditional(current)) return mode == InputMode::Chinese ? "繁" : "智·繁";
-    return mode == InputMode::Chinese ? "中" : "智";
+    return modeBadge(state(&context), true);
 }
 
 std::string ModernEngine::subModeIconImpl(const fcitx::InputMethodEntry &, fcitx::InputContext &context) {
@@ -293,8 +289,16 @@ std::string ModernEngine::subModeIconImpl(const fcitx::InputMethodEntry &, fcitx
     return effectiveInputMode(current) == InputMode::English ? "input-keyboard" : "fcitx-pinyin";
 }
 
-std::string ModernEngine::subModeLabelImpl(const fcitx::InputMethodEntry &entry, fcitx::InputContext &context) {
-    return subMode(entry, context);
+std::string ModernEngine::subModeLabelImpl(const fcitx::InputMethodEntry &, fcitx::InputContext &context) {
+    const auto *current = state(&context);
+    const auto mode = effectiveInputMode(current);
+    if (mode == InputMode::English) return "英";
+    std::string label = mode == InputMode::Chinese ? "中" : "智";
+    if (effectiveTraditional(current)) label = mode == InputMode::Chinese ? "繁" : "智·繁";
+    const auto punctuation = effectivePunctuationMode(current);
+    if (punctuation == PunctuationMode::Chinese) label += "。";
+    if (punctuation == PunctuationMode::English) label += ".";
+    return label;
 }
 
 const fcitx::Configuration *ModernEngine::getConfig() const {
@@ -343,7 +347,10 @@ void ModernEngine::reloadConfig() {
         if (previous.input_mode != config_.input_mode || !config_.control_mode_toggle) {
             current->manual_chinese = false;
         }
-        if (previous.input_mode != config_.input_mode || previous.punctuation_mode != config_.punctuation_mode) {
+        const bool resetPunctuation = previous.punctuation_mode != config_.punctuation_mode ||
+                                      previous.punctuation_toggle_hotkey != config_.punctuation_toggle_hotkey;
+        if (resetPunctuation) current->punctuation_override.reset();
+        if (previous.input_mode != config_.input_mode || resetPunctuation) {
             current->punctuation.resetPairs();
             current->interrupted_literal.reset();
         }
@@ -351,8 +358,10 @@ void ModernEngine::reloadConfig() {
             current->cursor_hint = {};
         }
         if (previous.input_mode != config_.input_mode) current->literal = {};
-        if (previous.punctuation_mode != config_.punctuation_mode) current->punctuation_chinese_override.reset();
-        if (previous.traditional_chinese != config_.traditional_chinese) current->traditional_override.reset();
+        if (previous.traditional_chinese != config_.traditional_chinese ||
+            previous.traditional_toggle_hotkey != config_.traditional_toggle_hotkey) {
+            current->traditional_override.reset();
+        }
         applyConfig(current);
         return true;
     });
@@ -392,10 +401,7 @@ InputMode ModernEngine::effectiveInputMode(const CompositionState *current) cons
 }
 
 PunctuationMode ModernEngine::effectivePunctuationMode(const CompositionState *current) const {
-    if (current && current->punctuation_chinese_override) {
-        return *current->punctuation_chinese_override ? PunctuationMode::Chinese : PunctuationMode::English;
-    }
-    return config_.punctuation_mode;
+    return current ? current->punctuation_override.value_or(config_.punctuation_mode) : config_.punctuation_mode;
 }
 
 bool ModernEngine::effectiveTraditional(const CompositionState *current) const {

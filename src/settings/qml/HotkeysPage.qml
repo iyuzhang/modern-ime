@@ -30,7 +30,9 @@ PageScroll {
 
     readonly property var hotkeyItems: [
         { field: "mode_toggle_hotkey", title: qsTr("智能混合 / 临时中文"), hint: config.control_mode_toggle === false ? switchedOff : qsTr("仅智能混合模式生效，需包含修饰键"), fallback: "Control+Alt+space" },
-        { field: "punctuation_toggle_hotkey", title: qsTr("切换中英文标点"), hint: qsTr("实时在全角中文标点与半角标点间切换"), fallback: "Control+period" },
+        { field: "punctuation_toggle_hotkey", title: qsTr("切换标点"), fallback: "Control+period",
+          hint: page.config.punctuation_mode === "smart" ? qsTr("英文标点 → 中文标点 → 智能标点")
+                                                        : qsTr("在中文和英文标点之间切换") },
         { field: "traditional_toggle_hotkey", title: qsTr("切换简体 / 繁体中文"), hint: qsTr("通过本地 OpenCC 即时切换简繁输出"), fallback: "Control+Shift+F" },
         { field: "voice_hotkey", title: qsTr("语音输入"), hint: config.microphone ? qsTr("按住说话或点击切换（在语音页配置）")
                        : qsTr("未选麦克风，此快捷键留给应用使用"), fallback: "F8" },

@@ -87,7 +87,9 @@ PageScroll {
         title: qsTr("核心输入方式")
         subtitle: page.config.punctuation_toggle_hotkey === ""
                   ? qsTr("智能标点会保留小数点、时间与代码中的半角符号。切换快捷键已停用。")
-                  : qsTr("智能标点会保留小数点、时间与代码中的半角符号。按 %1 可切换中英文标点。").arg(settings.formatHotkey(page.config.punctuation_toggle_hotkey || ""))
+                  : page.config.punctuation_mode === "smart"
+                    ? qsTr("按 %1 依次切换到英文标点、中文标点，再回到智能标点。").arg(settings.formatHotkey(page.config.punctuation_toggle_hotkey))
+                    : qsTr("按 %1 可在中文和英文标点之间切换。").arg(settings.formatHotkey(page.config.punctuation_toggle_hotkey))
 
         GridLayout {
             Layout.fillWidth: true

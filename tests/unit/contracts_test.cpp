@@ -459,8 +459,8 @@ TEST_CASE("parseConfigSnapshot_respectsLearningChoiceAndRejectsInvalidVersions")
 TEST_CASE("panelText_localizesOnlyPresentationAndFollowsTheSelectedLanguage") {
     using namespace modernime;
     PanelText text;
-    const PanelMode mode{InputMode::Auto, PinyinScheme::ShuangpinXiaohe, false, false, true, false, true};
-    CHECK(text.modeBadge(mode) == "智能·小鹤·繁·英标");
+    PanelMode mode{InputMode::Auto, PinyinScheme::ShuangpinXiaohe, false, false, true, false, PunctuationMode::English};
+    CHECK(text.modeBadge(mode) == "智能·小鹤·繁·英文标点");
     REQUIRE(text.setEnglish(true));
     CHECK_FALSE(text.setEnglish(true));
     CHECK(text.modeBadge(mode) == "Smart·Xiaohe·Trad·EN punct");
@@ -483,8 +483,14 @@ TEST_CASE("panelText_localizesOnlyPresentationAndFollowsTheSelectedLanguage") {
     CHECK(text.voiceControlHint(VoiceState::Listening, config) == "Release Ctrl+Shift+K to stop  Alt+Esc Cancel");
     config.voice_trigger = VoiceTriggerMode::Toggle;
     CHECK(text.voiceControlHint(VoiceState::Listening, config) == "Press Ctrl+Shift+K again to stop  Alt+Esc Cancel");
+    mode.punctuation = PunctuationMode::Chinese;
+    CHECK(text.modeBadge(mode) == "Smart·Xiaohe·Trad·CN punct");
+    mode.punctuation = PunctuationMode::Smart;
+    CHECK(text.modeBadge(mode) == "Smart·Xiaohe·Trad");
+    CHECK(text.modeBadge(mode, true) == "Smart·Xiaohe·Trad·Auto punct");
+    mode.punctuation = PunctuationMode::English;
     REQUIRE(text.setEnglish(false));
     CHECK(text.annotation(QStringLiteral("开发词")) == QStringLiteral("开发词"));
-    CHECK(text.modeBadge(mode) == "智能·小鹤·繁·英标");
+    CHECK(text.modeBadge(mode) == "智能·小鹤·繁·英文标点");
 }
 #endif

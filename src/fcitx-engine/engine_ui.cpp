@@ -25,15 +25,15 @@
 #include <algorithm>
 
 namespace modernime {
-std::string ModernEngine::modeBadge(const CompositionState *current) const {
+std::string ModernEngine::modeBadge(const CompositionState *current, bool showSmartPunctuation) const {
     return panel_text_.modeBadge({
         effectiveInputMode(current), config_.pinyin_scheme,
         current && current->prediction_active && !current->hasComposition(),
         current && current->manual_chinese,
         effectiveTraditional(current),
         current && current->single_char_only,
-        effectivePunctuationMode(current) == PunctuationMode::English,
-    });
+        effectivePunctuationMode(current),
+    }, showSmartPunctuation);
 }
 
 void ModernEngine::publish(fcitx::InputContext *context, bool visible) {

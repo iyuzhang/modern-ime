@@ -210,7 +210,7 @@ public:
     std::chrono::steady_clock::time_point shift_press_time{};
     bool manual_chinese = false;
     bool shift_mode_override = false;
-    std::optional<bool> punctuation_chinese_override;
+    std::optional<PunctuationMode> punctuation_override;
     std::optional<bool> traditional_override;
     LiteralToken literal;
     std::optional<InterruptedLiteral> interrupted_literal;
@@ -290,6 +290,7 @@ private:
 
     // Handles editing and candidate navigation shortcuts (engine_shortcuts.cpp).
     bool handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEvent &event);
+    void notifyModeChange(fcitx::InputContext *context);
     bool handleModeToggles(fcitx::InputContext *context, fcitx::KeyEvent &event);
     bool handleCompositionEditKeys(fcitx::InputContext *context, fcitx::KeyEvent &event);
     bool handleForgetCandidateKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
@@ -326,7 +327,7 @@ private:
     void sendCandidateSnapshot();
     void ensureCandidateUi();
     std::string digitHint(const CompositionState *current) const;
-    std::string modeBadge(const CompositionState *current) const;
+    std::string modeBadge(const CompositionState *current, bool showSmartPunctuation = false) const;
 
     // Voice session helpers (engine_voice.cpp)
     void watchVoiceService();

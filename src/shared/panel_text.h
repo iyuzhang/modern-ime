@@ -16,7 +16,7 @@ struct PanelMode {
     bool temporary;
     bool traditional;
     bool single_character;
-    bool english_punctuation;
+    PunctuationMode punctuation;
 };
 
 // Keeps the addon's translations private to Modern IME inside the Fcitx process.
@@ -28,7 +28,7 @@ public:
     bool setEnglish(bool english);
     QTranslator *translator() const;
 
-    std::string modeBadge(const PanelMode &mode) const;
+    std::string modeBadge(const PanelMode &mode, bool showSmartPunctuation = false) const;
     std::string digitHint(bool literal, bool canChoose, const ConfigSnapshot &config) const;
     std::string correctionLabel() const;
     QString annotation(const QString &tag) const;

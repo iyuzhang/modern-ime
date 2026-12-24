@@ -136,6 +136,7 @@ private:
     void checkDigitEdits();
     void checkSmartPairs();
     void checkDirectPairEdits();
+    void checkPunctuationToggle();
     void checkMixedCommas();
     void checkFocusAndModeChanges();
     void checkAssignments();

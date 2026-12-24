@@ -24,17 +24,23 @@ QTranslator *PanelText::translator() const {
     return english_ ? translator_.get() : nullptr;
 }
 
-std::string PanelText::modeBadge(const PanelMode &mode) const {
-    if (mode.prediction) return label(QT_TRANSLATE_NOOP("Panel", "联想"));
+std::string PanelText::modeBadge(const PanelMode &mode, bool showSmartPunctuation) const {
     if (mode.mode == InputMode::English) return label(QT_TRANSLATE_NOOP("Panel", "英文"));
-    auto result = mode.mode == InputMode::Auto ? label(QT_TRANSLATE_NOOP("Panel", "智能"))
-                : mode.temporary ? label(QT_TRANSLATE_NOOP("Panel", "临时中文"))
-                                 : label(QT_TRANSLATE_NOOP("Panel", "中文"));
-    const auto scheme = schemeName(mode.scheme);
-    if (!scheme.empty()) result += "·" + scheme;
-    if (mode.traditional) result += label(QT_TRANSLATE_NOOP("Panel", "·繁"));
-    if (mode.single_character) result += label(QT_TRANSLATE_NOOP("Panel", "·单字"));
-    if (mode.english_punctuation) result += label(QT_TRANSLATE_NOOP("Panel", "·英标"));
+    std::string result;
+    if (mode.prediction) {
+        result = label(QT_TRANSLATE_NOOP("Panel", "联想"));
+    } else {
+        result = mode.mode == InputMode::Auto ? label(QT_TRANSLATE_NOOP("Panel", "智能"))
+               : mode.temporary ? label(QT_TRANSLATE_NOOP("Panel", "临时中文"))
+                                : label(QT_TRANSLATE_NOOP("Panel", "中文"));
+        const auto scheme = schemeName(mode.scheme);
+        if (!scheme.empty()) result += "·" + scheme;
+        if (mode.traditional) result += label(QT_TRANSLATE_NOOP("Panel", "·繁"));
+        if (mode.single_character) result += label(QT_TRANSLATE_NOOP("Panel", "·单字"));
+    }
+    if (mode.punctuation == PunctuationMode::English) result += label(QT_TRANSLATE_NOOP("Panel", "·英文标点"));
+    else if (mode.punctuation == PunctuationMode::Chinese) result += label(QT_TRANSLATE_NOOP("Panel", "·中文标点"));
+    else if (showSmartPunctuation) result += label(QT_TRANSLATE_NOOP("Panel", "·自动标点"));
     return result;
 }
 

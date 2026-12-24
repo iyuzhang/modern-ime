@@ -87,9 +87,17 @@ bool ModernEngine::handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEve
     current->interrupted_literal.reset();
     current->manual_chinese = false;
     current->literal = {};
-    context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
-    instance_->showInputMethodInformation(context);
+    notifyModeChange(context);
     return true;
+}
+
+void ModernEngine::notifyModeChange(fcitx::InputContext *context) {
+    context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+    const auto *current = state(context);
+    // Keep Fcitx's transient label from replacing candidate hints or dictation feedback.
+    if (!current->hasVisibleCandidates() && current->voice_session_id.empty() && !isPrivateInput(context)) {
+        instance_->showInputMethodInformation(context);
+    }
 }
 
 bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEvent &event) {
@@ -108,8 +116,7 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
             // Keep pending client acknowledgements across a mode change.
             if (current->hasComposition()) update(context);
             else dismissPredictions(context);
-            context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
-            instance_->showInputMethodInformation(context);
+            notifyModeChange(context);
         }
         event.filterAndAccept();
         return true;
@@ -117,14 +124,22 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
 
     if (effectiveInputMode(current) == InputMode::English) return false;
 
-    // Toggle Chinese / ASCII punctuation (default Ctrl+.).
+    // Return to Smart after both overrides. Fixed punctuation has just two states.
     if (matchesHotkey(event, config_.punctuation_toggle_hotkey)) {
         if (!isRepeatedKey(event)) {
-            const bool currentlyChinese = effectivePunctuationMode(current) != PunctuationMode::English;
-            current->punctuation_chinese_override = !currentlyChinese;
+            auto &punctuation = current->punctuation_override;
+            if (!punctuation) {
+                punctuation = config_.punctuation_mode == PunctuationMode::English
+                                  ? PunctuationMode::Chinese : PunctuationMode::English;
+            } else if (config_.punctuation_mode == PunctuationMode::Smart && *punctuation == PunctuationMode::English) {
+                punctuation = PunctuationMode::Chinese;
+            } else {
+                punctuation.reset();
+            }
             current->punctuation.resetPairs();
-            if (current->hasComposition()) refreshInputPanel(context);
-            context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+            current->interrupted_literal.reset();
+            if (current->hasVisibleCandidates()) refreshInputPanel(context);
+            notifyModeChange(context);
         }
         event.filterAndAccept();
         return true;
@@ -134,8 +149,9 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
     if (matchesHotkey(event, config_.traditional_toggle_hotkey)) {
         if (!isRepeatedKey(event)) {
             current->traditional_override = !effectiveTraditional(current);
-            if (current->hasComposition()) update(context);
-            context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
+            if (current->hasComposition()) update(context, UpdateReason::Refresh);
+            else dismissPredictions(context);
+            notifyModeChange(context);
         }
         event.filterAndAccept();
         return true;

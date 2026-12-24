@@ -139,7 +139,7 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
         modernime::PanelText labels;
         labels.setEnglish(modernime::prefersEnglishInterface());
         snapshot.mode = labels.modeBadge({modernime::InputMode::Auto, modernime::PinyinScheme::ShuangpinXiaohe,
-                                          false, false, true, false, true});
+                                          false, false, true, false, modernime::PunctuationMode::English});
         snapshot.preedit = "sha";
         snapshot.pages = 5;
         snapshot.digit_hint = labels.digitHint(true, true, {});

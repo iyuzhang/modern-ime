@@ -119,6 +119,62 @@ void FcitxContextClient::checkDirectPairEdits() {
     report("");
 }
 
+void FcitxContextClient::checkPunctuationToggle() {
+    const auto saved = config_;
+    config_.candidate_ui_mode = CandidateUiMode::Native;
+    config_.punctuation_mode = PunctuationMode::Smart;
+    configure();
+    const auto toggle = [&] {
+        require(key(FcitxKey_period, KeyState::Ctrl), "The punctuation shortcut was passed through");
+    };
+    const auto badge = [&](const QString &label) {
+        await([&] { return auxUp_.contains(label) && clientPreedit_ == "nihao" && !candidates_.empty(); },
+              qPrintable(QString("Missing %1 while composing").arg(label)));
+    };
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("nihao");
+    badge("[智能]");
+    key(FcitxKey_Right);
+    await([&] { return selected_ == 1; }, "Could not move the selection");
+    toggle();
+    badge("英文标点");
+    toggle();
+    badge("中文标点");
+    toggle();
+    badge("[智能]");
+    require(selected_ == 1, "Changing punctuation moved the candidate selection");
+    key(FcitxKey_Escape);
+    context("SetSurroundingText", {"hello", 5u, 5u});
+    require(!key(FcitxKey_comma), "Smart punctuation did not return after a complete cycle");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("nihao,");
+    expectSingleCommit("你好，");
+
+    context("SetSurroundingText", {"", 0u, 0u});
+    toggle();
+    type("nihao.");
+    expectSingleCommit("你好.");
+    config_.punctuation_toggle_hotkey.clear();
+    configure();
+    type("nihao.");
+    expectSingleCommit("你好。");
+    config_.punctuation_toggle_hotkey = saved.punctuation_toggle_hotkey;
+    for (const auto mode : {PunctuationMode::English, PunctuationMode::Chinese}) {
+        config_.punctuation_mode = mode;
+        configure();
+        const bool english = mode == PunctuationMode::English;
+        toggle();
+        type("nihao");
+        badge(english ? "中文标点" : "英文标点");
+        toggle();
+        badge(english ? "英文标点" : "中文标点");
+        key(FcitxKey_Escape);
+    }
+    config_ = saved;
+    configure();
+}
+
 void FcitxContextClient::checkMixedCommas() {
     const auto start = [&](const QString &text) {
         context("Reset");

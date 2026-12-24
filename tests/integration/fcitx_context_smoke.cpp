@@ -45,6 +45,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkPathsAndUrls();
     checkSmartPairs();
     checkDirectPairEdits();
+    checkPunctuationToggle();
     checkMixedCommas();
     checkTerminalPunctuation();
     checkShuangpin();
@@ -163,6 +164,17 @@ void FcitxContextClient::checkFocusAndModeChanges() {
     config_.punctuation_toggle_hotkey = defaults.punctuation_toggle_hotkey;
     configure();
     require(!key(FcitxKey_F8), "Clearing the microphone did not restore problem navigation");
+    type("zhongguo");
+    key(FcitxKey_F, KeyState::Ctrl_Shift);
+    await([&] { return auxUp_.contains("繁") && !candidates_.empty() && candidates_.first().second == "中國"; },
+          "Traditional Chinese did not update the active composition");
+    config_.traditional_toggle_hotkey.clear();
+    configure();
+    await([&] { return !auxUp_.contains("繁") && !candidates_.empty() && candidates_.first().second == "中国"; },
+          "Disabling the binding left the Traditional Chinese override active");
+    key(FcitxKey_Escape);
+    config_.traditional_toggle_hotkey = defaults.traditional_toggle_hotkey;
+    configure();
     type("nihao");
     await([&] { return clientPreedit_ == "nihao"; }, "Missing raw input before focus change");
     require(focusOutText_.isEmpty(), "Raw input would be committed by the frontend on focus change");
