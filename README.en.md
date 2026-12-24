@@ -1,6 +1,6 @@
 # Modern IME
 
-[简体中文](README.md) · [Compatibility](docs/status.md) · [Build instructions](docs/development.md) · [Privacy](PRIVACY.md#data-and-privacy)
+[简体中文](README.md) · [Compatibility](docs/status.md#english) · [Build instructions](docs/development.md) · [Privacy](PRIVACY.md#data-and-privacy)
 
 **Type Chinese, English and code in the same Linux text field.** Modern IME is a Fcitx 5 input method with full Pinyin, seven Shuangpin layouts, English completion and optional local Mandarin dictation.
 
@@ -60,7 +60,7 @@ These examples use Smart Mix with full Pinyin and a fresh dictionary.
 | 鑫 | Type `ujinjinjin` to look up a character by its three 金 components. |
 | 7 | Type `v(1+2*3)` and press Space. |
 
-For names like `x86` and `foo2`, choose **Input → Number keys → Type digits**. To select a candidate by number, move the highlight with an arrow key first.
+For names like `x86` and `foo2`, choose **Input → Number keys → Type digits**. To select a candidate by number, move the highlight with an arrow key first. For literal `v8` or `v2`, turn off **Date, time and special input** too. This also disables the calculator and component lookup shown above.
 
 When leaving a text field, Modern IME asks the app to cancel unfinished input. Press Space to select a candidate or Enter to keep the literal text before switching. You can change this in **Input**.
 
