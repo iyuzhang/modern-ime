@@ -144,6 +144,7 @@ private:
     void checkBatchedClientEdits();
     void checkSplitAcknowledgements();
     void checkOverlappingDirectKeys();
+    void checkDelayedLiteralCommit();
     void checkSplitCaretUpdates();
     void checkLineBoundaries();
     void checkLongClientText();

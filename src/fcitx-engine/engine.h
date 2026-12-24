@@ -109,9 +109,17 @@ public:
         std::optional<CaretPosition> start;
         // A delayed caret update must reach this offset within the token.
         size_t next_acknowledgement = 0;
+        EditFingerprint before;
         EditFingerprint expected;
         EditFingerprint previous;
+        // Retain a bounded series of prefixes only while the first commit is unconfirmed.
+        std::array<EditFingerprint, 4> pending_prefixes{};
+        std::chrono::steady_clock::time_point pending_until{};
 
+        void suspendReporting();
+        void appendByte(std::string_view text);
+        void removeByte();
+        bool matchesEdit(std::string_view suffix, bool pendingCaret) const;
         void recordProgress(const fcitx::InputContext *context);
         bool isUrl() const { return colon && length >= colon + 2; }
     };

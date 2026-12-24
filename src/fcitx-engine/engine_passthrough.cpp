@@ -104,6 +104,11 @@ void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view t
     token.next_acknowledgement = token.length;
     token.colon = text.ends_with(':') ? token.length : 0;
     if (start) {
+        if (token.length > 1) {
+            const std::string_view document = context->surroundingText().text();
+            token.before = CompositionState::EditFingerprint::trailing(document.substr(0, start->byte_offset));
+            if (spacing) token.before.append(" ");
+        }
         start->cursor += spacing;
         start->byte_offset += spacing;
         token.start = start;
@@ -253,20 +258,15 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
     if (!shortcutModifier && text.size() == 1 && literal::isTokenByte(text.front(), url)) {
         if (hasCaret(context)) token.recordProgress(context);
         else token.next_acknowledgement = token.length + 1;
-        token.previous = token.expected;
-        if (token.expected.bytes) token.expected.append(text);
         // Recognize :// across direct key events without storing the address.
         if (!url && text.front() != '/') token.colon = text.front() == ':' ? token.length + 1 : 0;
-        ++token.length;
+        token.appendByte(text);
         current->last_commit_was_ascii_word = key.isLAZ() || key.isUAZ();
         current->last_commit_was_digit = key.digitSelection() >= 0;
         return true;
     }
     if (!shortcutModifier && key.check(FcitxKey_BackSpace) && token.length > 1) {
-        --token.length;
-        token.expected = std::exchange(token.previous, {});
-        token.next_acknowledgement = token.length + 1;
-        if (token.colon > token.length) token.colon = 0;
+        token.removeByte();
         return true;
     }
 

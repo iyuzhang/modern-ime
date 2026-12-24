@@ -234,9 +234,15 @@ void ModernEngine::handleCapabilityChange(const fcitx::CapabilityChangedEvent &e
     if ((event.oldFlags() & privacy) != (event.newFlags() & privacy)) {
         state(context)->discardPendingCommit();
         resetContext(context);
-    } else if (event.oldFlags().test(fcitx::CapabilityFlag::ClientSideInputPanel) !=
-                   event.newFlags().test(fcitx::CapabilityFlag::ClientSideInputPanel) &&
-               state(context)->hasVisibleCandidates()) {
+        return;
+    }
+    if (event.oldFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
+        !event.newFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
+        state(context)->literal.suspendReporting();
+    }
+    if (event.oldFlags().test(fcitx::CapabilityFlag::ClientSideInputPanel) !=
+            event.newFlags().test(fcitx::CapabilityFlag::ClientSideInputPanel) &&
+        state(context)->hasVisibleCandidates()) {
         renderCandidates(context, true);
     }
 }

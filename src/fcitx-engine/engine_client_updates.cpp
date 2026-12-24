@@ -117,23 +117,15 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     auto suffix = text.substr(start.byte_offset, reported);
     if (!token.length) return length == 1 && literal::isPairEdit(suffix.front());
 
-    // Firefox can be one key behind throughout a burst on a long line.
-    // Require forward progress at the end of the document on each delayed reply.
-    if (length != token.length &&
-        (length < token.next_acknowledgement || token.length != length + 1 || start.following_bytes)) {
+    if (start.byte_offset && token.before.bytes && !token.before.matchesEnd(text.substr(0, start.byte_offset))) {
         return false;
     }
+    if (!token.matchesEdit(suffix, pendingCaret)) return false;
 
     if (token.colon && suffix[std::min(token.colon, length) - 1] != ':') return false;
     if (token.isUrl()) {
         const auto slashes = reported == token.colon + 1 ? "/" : "//";
         if (suffix.substr(token.colon, 2) != slashes) return false;
-    }
-    const auto &expected = reported == token.length ? token.expected : token.previous;
-    if (expected.bytes) {
-        if (expected.bytes != reported || !expected.matchesEnd(suffix)) return false;
-    } else if (reported != token.length) {
-        return false;
     }
     const bool variable = suffix.starts_with('$');
     if (variable) suffix.remove_prefix(1);
@@ -143,6 +135,7 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     // has confirmed the corrected token, track further edits from that reply.
     if (!token.expected.bytes) token.expected.append(text.substr(start.byte_offset, reported));
     token.next_acknowledgement = length + 1;
+    token.pending_prefixes = {};
     return true;
 }
 
@@ -190,11 +183,56 @@ std::optional<Interrupted> splitAcknowledgement(const fcitx::InputContext *conte
 
 } // namespace
 
+void CompositionState::LiteralToken::suspendReporting() {
+    if (!start || start->following_bytes || length < 2 || expected.bytes != length || previous.bytes ||
+        next_acknowledgement != length || pending_prefixes.front().bytes) return;
+    pending_prefixes.front() = expected;
+    pending_until = std::chrono::steady_clock::now() + kContinuationTimeout;
+}
+
+void CompositionState::LiteralToken::appendByte(std::string_view text) {
+    previous = expected;
+    if (expected.bytes) expected.append(text);
+    ++length;
+    const auto first = pending_prefixes.front().bytes;
+    if (!first) return;
+    if (length - first < pending_prefixes.size()) pending_prefixes[length - first] = expected;
+    else if (length - first > pending_prefixes.size()) pending_prefixes = {};
+}
+
+void CompositionState::LiteralToken::removeByte() {
+    --length;
+    pending_prefixes = {};
+    expected = std::exchange(previous, {});
+    next_acknowledgement = length + 1;
+    if (colon > length) colon = 0;
+}
+
+bool CompositionState::LiteralToken::matchesEdit(std::string_view suffix, bool pendingCaret) const {
+    const auto exact = [&](const EditFingerprint &edit) {
+        return edit.bytes == suffix.size() && edit.matchesEnd(suffix);
+    };
+    if (suffix.empty()) return false;
+    const size_t offset = suffix.size() - (pendingCaret ? 1 : 0);
+    if (offset == length) return !pendingCaret && (!expected.bytes || exact(expected));
+    // Require forward progress at the end of the document for a late single key.
+    if (offset > length || !start || start->following_bytes) return false;
+    if (offset + 1 == length && offset >= next_acknowledgement) {
+        return exact(pendingCaret ? expected : previous);
+    }
+    // Accept a longer delay only for the first reply after reporting was suspended.
+    const auto first = pending_prefixes.front().bytes;
+    if (pendingCaret || !first || offset < first || offset - first >= pending_prefixes.size() ||
+        std::chrono::steady_clock::now() >= pending_until) return false;
+    return exact(pending_prefixes[offset - first]);
+}
+
 void CompositionState::LiteralToken::recordProgress(const fcitx::InputContext *context) {
     if (!start || !hasCaret(context)) return;
     const auto cursor = context->surroundingText().cursor();
     if (cursor <= start->cursor) return;
     const auto offset = cursor - start->cursor;
+    if (pending_prefixes.front().bytes && offset >= pending_prefixes.front().bytes) pending_prefixes = {};
     if (length && !expected.bytes && offset == length) matchesContinuation(context, *this);
     next_acknowledgement = std::max(next_acknowledgement, std::min(length, offset) + 1);
     if (offset >= length) start->starts_line = false;
