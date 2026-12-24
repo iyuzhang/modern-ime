@@ -40,6 +40,11 @@ public:
     // Identifies a Chinese clause ending in an acronym, clock time or version label.
     static bool followsMixedTerm(std::string_view before, std::string_view pending = {});
 
+    // Exclude dots and colons that can still extend filenames, versions or addresses.
+    static bool isClauseMark(char ascii) {
+        return ascii == ',' || ascii == ';' || ascii == '?' || ascii == '!';
+    }
+
     static bool isNumberSeparator(char ascii) { return ascii == '.' || ascii == ':' || ascii == ','; }
 
 private:

@@ -193,6 +193,7 @@ void CompositionState::LiteralToken::suspendReporting() {
 void CompositionState::LiteralToken::appendByte(std::string_view text) {
     previous = expected;
     if (expected.bytes) expected.append(text);
+    if (leading_letters == length) leading_letters += literal::leadingLetters(text);
     ++length;
     const auto first = pending_prefixes.front().bytes;
     if (!first) return;
@@ -202,6 +203,7 @@ void CompositionState::LiteralToken::appendByte(std::string_view text) {
 
 void CompositionState::LiteralToken::removeByte() {
     --length;
+    leading_letters = std::min(leading_letters, length);
     pending_prefixes = {};
     expected = std::exchange(previous, {});
     next_acknowledgement = length + 1;

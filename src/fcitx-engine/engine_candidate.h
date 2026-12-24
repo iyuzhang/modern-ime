@@ -81,7 +81,7 @@ inline bool isPrivateInput(const fcitx::InputContext *context) {
 inline constexpr size_t kMaxContextScanBytes = 16 * 1024;
 inline constexpr size_t kMaxLiteralScanBytes = 1024 * 1024;
 
-inline bool allowsSpacingHint(const fcitx::InputContext *context) {
+inline bool allowsProseHints(const fcitx::InputContext *context) {
     using fcitx::CapabilityFlag;
     static constexpr fcitx::CapabilityFlags restricted{
         CapabilityFlag::Terminal, CapabilityFlag::Email, CapabilityFlag::Url, CapabilityFlag::Digit,

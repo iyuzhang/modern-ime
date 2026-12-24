@@ -134,7 +134,7 @@ bool PunctuationEngine::shouldUseChinese(char ascii, const PunctuationContext &c
 
     if (context.mode == PunctuationMode::Smart) {
         if (context.terminal || context.url || context.email || context.code_context) return false;
-        if (ascii == ',' && context.input_mode == InputMode::Auto && context.after_mixed_term) return true;
+        if (isClauseMark(ascii) && context.input_mode == InputMode::Auto && context.after_mixed_term) return true;
     }
 
     // Keep decimal points and time separators ASCII immediately after digits.

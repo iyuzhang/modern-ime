@@ -1,6 +1,7 @@
 #include "fcitx-engine/engine.h"
 
 #include "fcitx-engine/engine_candidate.h"
+#include "fcitx-engine/engine_literal.h"
 #include "language-core/quantity.h"
 
 #include <fcitx/candidatelist.h>
@@ -173,6 +174,9 @@ bool ModernEngine::prepareTokenJoin(fcitx::InputContext *context, const fcitx::K
     auto *current = state(context);
     const auto *choice = list && list->size() ? dynamic_cast<const ModernCandidate *>(
         &list->candidate(std::max(0, list->cursorIndex()))) : nullptr;
+    if (text == "." && effectivePunctuationMode(current) == PunctuationMode::Chinese &&
+        literal::leadingLetters(current->buffer) == current->buffer.size() &&
+        allowsProseHints(context)) return false;
     const bool atEnd = current->selected_text.empty() && current->buffer_cursor == current->buffer.size();
     if (choice && choice->globalIndex() > 0) {
         // Expand an explicitly highlighted completion before appending path punctuation.
@@ -534,7 +538,8 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
     using fcitx::CapabilityFlag;
     static constexpr fcitx::CapabilityFlags numeric{CapabilityFlag::Digit, CapabilityFlag::Number, CapabilityFlag::Dialable};
-    if (separator == ',' && pctx.mode == PunctuationMode::Smart && pctx.input_mode == InputMode::Auto &&
+    if (PunctuationEngine::isClauseMark(separator) && pctx.mode == PunctuationMode::Smart &&
+        pctx.input_mode == InputMode::Auto &&
         !pctx.terminal && !pctx.url && !pctx.email && !pctx.code_context && !current->hasInlineEcho() &&
         !context->capabilityFlags().testAny(numeric)) {
         const auto number = current->pending_text.pendingNumber(context);

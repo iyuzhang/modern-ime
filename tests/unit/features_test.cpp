@@ -77,7 +77,7 @@ TEST_CASE("punctuationEngine_smartModeRespectsAsciiDigitTerminalAndCodeContexts"
     REQUIRE_FALSE(engine.map(',', englishPunc).has_value());
 }
 
-TEST_CASE("Mixed Chinese clauses widen only the trailing comma") {
+TEST_CASE("Bilingual clauses preserve dots and colons in filenames, versions and times") {
     using modernime::PunctuationEngine;
     for (const auto *text : {"请发 PDF", "使用HTTP", "系统是 iOS", "现在是 8:05", "开始：23:59:30", "安装 v2.0.4"}) {
         CAPTURE(text);
@@ -97,10 +97,23 @@ TEST_CASE("Mixed Chinese clauses widen only the trailing comma") {
     modernime::PunctuationContext context;
     context.after_digit = context.after_ascii_word = context.after_mixed_term = true;
     CHECK(engine.map(',', context) == "，");
+    CHECK(engine.map('!', context) == "！");
+    CHECK(engine.map('?', context) == "？");
+    CHECK(engine.map(';', context) == "；");
     CHECK_FALSE(engine.map('.', context));
     CHECK_FALSE(engine.map(':', context));
     context.terminal = true;
     CHECK_FALSE(engine.map(',', context));
+    CHECK_FALSE(engine.map('?', context));
+    context.terminal = false;
+    context.url = true;
+    CHECK_FALSE(engine.map('!', context));
+    context.url = false;
+    context.email = true;
+    CHECK_FALSE(engine.map(';', context));
+    context.email = false;
+    context.code_context = true;
+    CHECK_FALSE(engine.map('?', context));
 }
 
 TEST_CASE("punctuationEngine_pairsSmartDelimitersAcrossLanguageChanges") {

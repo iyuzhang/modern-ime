@@ -7,6 +7,11 @@ namespace modernime::literal {
 inline constexpr std::string_view kCodeSymbols = "._-/@:+#>=\\";
 inline constexpr std::string_view kUrlSymbols = "?&=%~!$'()*,;[]";
 
+inline size_t leadingLetters(std::string_view text) {
+    const auto end = text.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    return end == std::string_view::npos ? text.size() : end;
+}
+
 inline bool isPairEdit(char ch) {
     return (ch >= '0' && ch <= '9') || std::string_view(" .,:").find(ch) != std::string_view::npos;
 }

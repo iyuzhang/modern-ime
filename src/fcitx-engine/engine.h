@@ -105,6 +105,7 @@ public:
     };
     struct LiteralToken {
         size_t length = 0;
+        size_t leading_letters = 0;
         size_t colon = 0;
         std::optional<CaretPosition> start;
         // A delayed caret update must reach this offset within the token.

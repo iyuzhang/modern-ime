@@ -14,7 +14,7 @@ namespace modernime {
 namespace {
 
 bool canTrackDigits(const fcitx::InputContext *context) {
-    return allowsSpacingHint(context) && hasCaret(context);
+    return allowsProseHints(context) && hasCaret(context);
 }
 
 std::optional<CompositionState::SpacedDigit> spacedDigit(const fcitx::InputContext *context,
@@ -100,6 +100,7 @@ void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view t
     token = {};
     const size_t spacing = text.starts_with(' ') ? 1 : 0;
     token.length = text.size() - spacing;
+    token.leading_letters = literal::leadingLetters(text.substr(spacing));
     token.expected.append(text.substr(spacing));
     token.next_acknowledgement = token.length;
     token.colon = text.ends_with(':') ? token.length : 0;
@@ -255,7 +256,13 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
 
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     const bool url = token.isUrl() || context->capabilityFlags().test(fcitx::CapabilityFlag::Url);
-    if (!shortcutModifier && text.size() == 1 && literal::isTokenByte(text.front(), url)) {
+    const bool canMap = !shortcutModifier && !url && text.size() == 1 &&
+                        !context->capabilityFlags().test(fcitx::CapabilityFlag::Email);
+    const auto mode = effectivePunctuationMode(current);
+    // Let a fixed Chinese period end an ASCII word, without splitting numbers, paths or email addresses.
+    const bool wordPeriod = canMap && text == "." && mode == PunctuationMode::Chinese &&
+                            token.leading_letters == token.length && allowsProseHints(context);
+    if (!wordPeriod && !shortcutModifier && text.size() == 1 && literal::isTokenByte(text.front(), url)) {
         if (hasCaret(context)) token.recordProgress(context);
         else token.next_acknowledgement = token.length + 1;
         // Recognize :// across direct key events without storing the address.
@@ -270,15 +277,18 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         return true;
     }
 
-    // Route paired delimiters and commas back through smart punctuation after a literal.
     token = {};
     current->unconfirmed_space = !shortcutModifier && key.check(FcitxKey_space);
-    if (!shortcutModifier && !url && text.size() == 1 &&
-        std::string_view("(),\"").find(text.front()) != std::string_view::npos &&
-        effectivePunctuationMode(current) == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto) {
-        current->last_commit_was_ascii_word = true;
-        current->last_commit_was_digit = false;
-        return false;
+    if (canMap) {
+        const auto ch = text.front();
+        const bool boundary = PunctuationEngine::isClauseMark(ch) ||
+                              std::string_view("()\"").find(ch) != std::string_view::npos;
+        if ((mode == PunctuationMode::Chinese && PunctuationEngine::isMappable(ch)) ||
+            (mode == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto && boundary)) {
+            current->last_commit_was_ascii_word = true;
+            current->last_commit_was_digit = false;
+            return false;
+        }
     }
     current->last_commit_was_ascii_word = false;
     current->last_commit_was_digit = false;

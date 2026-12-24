@@ -175,7 +175,7 @@ void FcitxContextClient::checkPunctuationToggle() {
     configure();
 }
 
-void FcitxContextClient::checkMixedCommas() {
+void FcitxContextClient::checkMixedPunctuation() {
     const auto start = [&](const QString &text) {
         context("Reset");
         const auto cursor = static_cast<uint>(text.size());
@@ -190,6 +190,23 @@ void FcitxContextClient::checkMixedCommas() {
                              "使用 std::ID", "价格 1", "数值 3.14", "地址 10.0.0.1", "时间 25:30"}) {
         start(text);
         require(!key(FcitxKey_comma), "A technical or numeric comma was changed");
+    }
+    start("请看 ");
+    type("P");
+    expectSingleCommit("P");
+    direct("DF");
+    context("SetSurroundingText", {"请看 PDF", 6u, 6u});
+    key(FcitxKey_question);
+    expectSingleCommit("？");
+    start("请看 PDF");
+    key(FcitxKey_exclam);
+    expectSingleCommit("！");
+    start("更新 README");
+    key(FcitxKey_semicolon);
+    expectSingleCommit("；");
+    for (const auto *text : {"PDF", "Next PDF", "查看 src/API", "请看 ID.txt", "使用 std::ID"}) {
+        start(text);
+        direct("?");
     }
     start("版本 ");
     type("v1.2.3,");
@@ -216,6 +233,28 @@ void FcitxContextClient::checkMixedCommas() {
         expectSingleCommit("，");
     }
     capabilities();
+    config_.punctuation_mode = PunctuationMode::Chinese;
+    configure();
+    start("");
+    type("O");
+    expectSingleCommit("O");
+    direct("K");
+    key(FcitxKey_period);
+    expectSingleCommit("。");
+    start("");
+    type("key.");
+    expectSingleCommit("key。");
+    start("");
+    type("Q");
+    expectSingleCommit("Q");
+    direct("t6.5");
+    key(FcitxKey_space);
+    for (const auto *suffix : {"lice@example.org", "/src/main.cpp", "bc://example.org/a?b=1", "pp1.25"}) {
+        start("");
+        type("A");
+        expectSingleCommit("A");
+        direct(suffix);
+    }
     config_.punctuation_mode = PunctuationMode::English;
     configure();
     start("请看 PDF");

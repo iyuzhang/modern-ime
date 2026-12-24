@@ -23,7 +23,7 @@ void ModernEngine::watchCursor(fcitx::InputContext *context, CompositionState::C
     const auto flags = context->capabilityFlags();
     if (!config_.insert_spacing && ending != CompositionState::CursorHint::Ending::Digit) return;
     if (flags.test(CapabilityFlag::SurroundingText) ||
-        !flags.test(CapabilityFlag::Preedit) || !allowsSpacingHint(context) ||
+        !flags.test(CapabilityFlag::Preedit) || !allowsProseHints(context) ||
         context->surroundingText().isValid() || !context->hasFocus()) return;
     const auto &rect = context->cursorRect();
     if (rect.height() <= 0 || rect.width() < 0 || rect.width() > 1) return;
