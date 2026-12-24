@@ -380,7 +380,7 @@ TEST_CASE("digitAction_usesTheRenderedCandidateAndActiveScheme") {
     const auto action = [&](std::string_view input) {
         const auto choices = core.candidates(input, 9, features);
         REQUIRE_FALSE(choices.empty());
-        return core.digitAction(input, features, &choices.front());
+        return core.digitAction(input, features, choices);
     };
     CHECK(action("qt") == DigitAction::AppendLiteral);
     CHECK(action("sha") == DigitAction::AppendLiteral);

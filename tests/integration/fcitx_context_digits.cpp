@@ -223,6 +223,38 @@ void FcitxContextClient::checkUnboundDigits() {
         expectCommit(item.second);
     };
 
+    config_.candidate_count = 7;
+    configure();
+    type("insta");
+    await([&] { return candidates_.size() > 1 && candidates_[1].second == "install"; },
+          "Missing English completion");
+    choose(2);
+    type("insta");
+    await([&] { return candidates_.size() > 1 && candidates_.first().second == "insta"; },
+          "Missing exact literal for unbound shortcut");
+    key(FcitxKey_9);
+    expectSingleCommit("insta9");
+    direct("6 ");
+    config_.enable_english_completion = false;
+    configure();
+    type("git");
+    await([&] { return candidates_.size() == 1 && auxUp_.contains("数字直输"); },
+          "The only literal candidate kept a number shortcut");
+    key(FcitxKey_1);
+    expectSingleCommit("git1");
+    direct(" ");
+    config_.enable_english_completion = true;
+    configure();
+    type("lib");
+    await([&] { return auxUp_.contains("数字直输"); }, "Missing library digit hint");
+    key(FcitxKey_6);
+    expectSingleCommit("lib6");
+    direct("4 ");
+    type("lib");
+    key(FcitxKey_Right);
+    await([&] { return selected_ == 1 && candidates_.size() > 1 && candidates_[1].first.startsWith('2'); },
+          "Navigation did not restore Chinese shortcuts for lib");
+    choose(2);
     start(7);
     key(FcitxKey_8);
     expectSingleCommit("x8");

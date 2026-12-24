@@ -46,9 +46,12 @@ const Candidate *editableIdentifier(const CompositionState &state, const std::sh
 
 bool canExtendIdentifier(const CompositionState &state, const std::shared_ptr<fcitx::CandidateList> &list,
                          const fcitx::Key &key) {
-    if (!editableIdentifier(state, list)) return false;
+    const auto *first = editableIdentifier(state, list);
+    if (!first) return false;
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
-    return text.size() == 1 && InputClassifier::startsNumberedIdentifier(state.buffer, text.front());
+    if (text.size() != 1) return false;
+    if (first->source == CandidateSource::Literal && first->text == state.buffer) return true;
+    return InputClassifier::startsNumberedIdentifier(state.buffer, text.front());
 }
 
 } // namespace
@@ -214,7 +217,7 @@ bool ModernEngine::handleDigitKey(fcitx::InputContext *context, fcitx::KeyEvent 
     if (select && index < list->size()) {
         list->candidate(index).select(context);
     } else if (!select || (effectiveInputMode(current) == InputMode::Auto && canExtendIdentifier(*current, list, key))) {
-        // Use an unbound digit in x86 or x64 without taking a displayed shortcut.
+        // Extend a literal or numbered identifier only after checking the visible shortcuts.
         insertIntoBuffer(context, key);
         update(context, UpdateReason::Typing);
     }

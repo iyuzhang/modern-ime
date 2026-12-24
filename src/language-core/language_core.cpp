@@ -413,11 +413,12 @@ bool LanguageCore::startsAssignment(std::string_view input, const InputContextFe
 }
 
 bool LanguageCore::shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const {
-    return digitAction(input, features, nullptr) != DigitAction::Select;
+    return digitAction(input, features, {}) != DigitAction::Select;
 }
 
 DigitAction LanguageCore::digitAction(std::string_view input, const InputContextFeatures &features,
-                                      const Candidate *recommended) const {
+                                      std::span<const Candidate> candidates) const {
+    const auto *recommended = candidates.empty() ? nullptr : &candidates.front();
     if (recommended && (recommended->source == CandidateSource::UserCurated ||
                         recommended->source == CandidateSource::LearnedPromoted)) return DigitAction::Select;
 
@@ -433,7 +434,7 @@ DigitAction LanguageCore::digitAction(std::string_view input, const InputContext
     }
     if (!enable_quick_expressions_ && input == "v" && !isShuangpin() && features.mode == InputMode::Auto &&
         (recommended ? recommended->literal : !hasPromotedUserLexeme(input))) return DigitAction::AppendLiteral;
-    if (!classifier_.shouldAppendDigit(input, features, isShuangpin())) return DigitAction::Select;
+    if (!classifier_.shouldAppendDigit(input, features, isShuangpin(), candidates)) return DigitAction::Select;
     if (!recommended && hasPromotedUserLexeme(input)) return DigitAction::Select;
     if (!features.terminal && !features.code_context && (!recommended || !recommended->literal) &&
         isCompleteShuangpinSyllable(input)) return DigitAction::Select;

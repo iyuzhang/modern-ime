@@ -68,7 +68,8 @@ public:
     bool hasLearnedChinesePreference(std::string_view input, const InputContextFeatures &features) const;
 
     // Reports whether a digit should be appended to the token instead of selecting a candidate.
-    bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features, bool shuangpin) const;
+    bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features, bool shuangpin,
+                           std::span<const Candidate> candidates) const;
 
     // Recognizes a software version label before a possible v-mode number.
     static bool followsVersionLabel(std::string_view before);

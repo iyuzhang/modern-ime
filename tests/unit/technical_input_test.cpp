@@ -51,7 +51,7 @@ TEST_CASE("digitAction_preservesInitialsAndExpressionShortcutsInText") {
     const auto action = [&](std::string_view input) {
         const auto choices = core.candidates(input, 35, editor);
         REQUIRE_FALSE(choices.empty());
-        return core.digitAction(input, editor, &choices.front());
+        return core.digitAction(input, editor, choices);
     };
     for (const auto token : {"sqlite", "arm", "aarch"}) {
         CAPTURE(token);
@@ -73,6 +73,7 @@ TEST_CASE("digitAction_preservesInitialsAndExpressionShortcutsInText") {
         core.applyConfig(config);
         CHECK(action("md") == DigitAction::Select);
         CHECK(action("arm") == DigitAction::Select);
+        for (const auto raw : {"lib", "libqt", "gtk", "pip"}) CHECK(action(raw) == DigitAction::Select);
         CHECK(action("sqlite") == DigitAction::AppendLiteral);
         const auto initials = core.candidates("x", 9, editor);
         REQUIRE_FALSE(initials.empty());
@@ -220,4 +221,35 @@ TEST_CASE("startsRelativePath_respectsModeAndExplicitChinesePreferences") {
     core.refreshUserLexicon();
     CHECK_FALSE(core.startsRelativePath("src", editor));
     CHECK_FALSE(core.startsRelativePath("bin", editor));
+}
+
+TEST_CASE("digitAction_recognizesVersionsWithoutOverridingPinyinOrUserWords") {
+    using modernime::DigitAction;
+    modernime::LanguageCore core(":memory:");
+    modernime::InputContextFeatures features;
+    const auto action = [&](std::string_view raw) {
+        const auto items = core.candidates(raw, 35, features);
+        REQUIRE_FALSE(items.empty());
+        return core.digitAction(raw, features, items);
+    };
+    for (const auto raw : {"gtk", "glib", "gnome", "gcc", "java", "pip", "riscv", "lib", "libqt", "libgtk", "libpng"}) {
+        CAPTURE(raw);
+        CHECK(action(raw) == DigitAction::AppendLiteral);
+    }
+    for (const auto raw : {"x", "libai", "libing", "libie", "libcx", "libmm", "li'bei", "git", "base", "debian"}) {
+        CAPTURE(raw);
+        CHECK(action(raw) == DigitAction::Select);
+    }
+    modernime::ConfigSnapshot config;
+    config.enable_english_completion = false;
+    core.applyConfig(config);
+    CHECK(action("git") == DigitAction::AppendLiteral);
+    features.mode = modernime::InputMode::Chinese;
+    for (const auto raw : {"gtk", "lib", "libqt", "gcc"}) CHECK(action(raw) == DigitAction::Select);
+    features.mode = modernime::InputMode::Auto;
+    REQUIRE(core.lexicon().recordInputPreference("lib", "", false));
+    REQUIRE(core.lexicon().upsert({.reading = "gtk", .output = "自定义", .pinned = true}));
+    core.refreshUserLexicon();
+    CHECK(action("lib") == DigitAction::Select);
+    CHECK(action("gtk") == DigitAction::Select);
 }

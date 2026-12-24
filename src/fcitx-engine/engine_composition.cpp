@@ -338,8 +338,7 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
         return;
     }
 
-    const auto *recommended = current->candidates.empty() ? nullptr : &current->candidates.front();
-    current->digit_action = language_.digitAction(current->buffer, features, recommended);
+    current->digit_action = language_.digitAction(current->buffer, features, current->candidates);
     const bool editing = current->buffer_cursor < current->buffer.size() || !current->selected_text.empty();
     if (keepSelection || current->single_char_only || (editing && current->digit_action == DigitAction::AppendLiteral)) {
         current->digit_action = DigitAction::Select;

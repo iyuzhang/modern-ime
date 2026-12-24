@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -84,7 +85,7 @@ public:
 
     // Resolves number-key behavior for both the current candidate panel and its keyboard shortcuts.
     DigitAction digitAction(std::string_view input, const InputContextFeatures &features,
-                            const Candidate *recommended) const;
+                            std::span<const Candidate> candidates) const;
 
     // Reports whether input activates v-mode when quick expressions are enabled.
     bool isSpecialInput(std::string_view input) const;
