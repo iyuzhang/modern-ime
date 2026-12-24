@@ -112,7 +112,11 @@ public:
         size_t next_acknowledgement = 0;
         EditFingerprint before;
         EditFingerprint expected;
-        EditFingerprint previous;
+        // Classify the last few keys for punctuation without retaining their text.
+        static constexpr size_t kTailLimit = 3;
+        std::array<EditFingerprint, kTailLimit> prefixes{};
+        std::array<char, kTailLimit> tail_classes{};
+        std::chrono::steady_clock::time_point tail_expires{};
         // Retain a bounded series of prefixes only while the first commit is unconfirmed.
         std::array<EditFingerprint, 4> pending_prefixes{};
         std::chrono::steady_clock::time_point pending_until{};
@@ -120,6 +124,7 @@ public:
         void suspendReporting();
         void appendByte(std::string_view text);
         void removeByte();
+        std::string pendingClasses(const fcitx::InputContext *context) const;
         bool matchesEdit(std::string_view suffix, bool pendingCaret) const;
         void recordProgress(const fcitx::InputContext *context);
         bool isUrl() const { return colon && length >= colon + 2; }
@@ -287,7 +292,7 @@ private:
     void noteSurroundingTextUpdate(fcitx::InputContext *context);
     void applyClientUpdates(fcitx::InputContext *context, CompositionState *current, bool shortcutModifier);
     void handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyEvent &event);
-    bool handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event, bool shortcutModifier);
+    bool handleLiteralPassthrough(fcitx::InputContext *context, fcitx::KeyEvent &event, bool shortcutModifier);
 
     // Handles editing and candidate navigation shortcuts (engine_shortcuts.cpp).
     bool handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEvent &event);
@@ -307,7 +312,7 @@ private:
     std::string commitSuffix(fcitx::InputContext *context, std::optional<char> separator,
                              bool literal, std::string_view word);
     bool handlePunctuationKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
-                              const std::shared_ptr<fcitx::CandidateList> &list);
+                              const std::shared_ptr<fcitx::CandidateList> &list, std::string_view pending = {});
     bool navigateCandidates(const fcitx::KeyEvent &event, fcitx::CandidateList &list);
     PunctuationContext buildPunctuationContext(fcitx::InputContext *context, const CompositionState *current,
                                                char separator, std::string_view pending = {}) const;

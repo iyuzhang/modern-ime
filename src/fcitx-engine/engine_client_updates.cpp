@@ -19,6 +19,14 @@ using Reply = Interrupted::Reply;
 
 constexpr size_t kMaxTokenBytes = 16 * 1024;
 constexpr auto kContinuationTimeout = std::chrono::milliseconds(500);
+
+char literalClass(char ch) {
+    if (ch >= 'a' && ch <= 'z') return 'a';
+    if (ch >= 'A' && ch <= 'Z') return 'A';
+    if (ch >= '0' && ch <= '9') return '0';
+    return ch == '.' ? '.' : '_';
+}
+
 bool confirmsWordBeforeSpace(const fcitx::InputContext *context, const CompositionState &state) {
     const auto &commit = state.inline_commit;
     if (!state.unconfirmed_space || !commit || !commit->han_ending.bytes) return false;
@@ -184,14 +192,18 @@ std::optional<Interrupted> splitAcknowledgement(const fcitx::InputContext *conte
 } // namespace
 
 void CompositionState::LiteralToken::suspendReporting() {
-    if (!start || start->following_bytes || length < 2 || expected.bytes != length || previous.bytes ||
+    if (!start || start->following_bytes || length < 2 || expected.bytes != length || prefixes.back().bytes ||
         next_acknowledgement != length || pending_prefixes.front().bytes) return;
     pending_prefixes.front() = expected;
     pending_until = std::chrono::steady_clock::now() + kContinuationTimeout;
 }
 
 void CompositionState::LiteralToken::appendByte(std::string_view text) {
-    previous = expected;
+    std::shift_left(prefixes.begin(), prefixes.end(), 1);
+    std::shift_left(tail_classes.begin(), tail_classes.end(), 1);
+    prefixes.back() = expected;
+    tail_classes.back() = literalClass(text.front());
+    tail_expires = std::chrono::steady_clock::now() + kContinuationTimeout;
     if (expected.bytes) expected.append(text);
     if (leading_letters == length) leading_letters += literal::leadingLetters(text);
     ++length;
@@ -205,9 +217,26 @@ void CompositionState::LiteralToken::removeByte() {
     --length;
     leading_letters = std::min(leading_letters, length);
     pending_prefixes = {};
-    expected = std::exchange(previous, {});
+    expected = prefixes.back();
+    prefixes = {};
     next_acknowledgement = length + 1;
     if (colon > length) colon = 0;
+}
+
+std::string CompositionState::LiteralToken::pendingClasses(const fcitx::InputContext *context) const {
+    if (!start || length > kMaxTokenBytes || !hasCaret(context) ||
+        std::chrono::steady_clock::now() >= tail_expires) return {};
+    const auto &surrounding = context->surroundingText();
+    if (surrounding.cursor() <= start->cursor) return {};
+    const size_t offset = surrounding.cursor() - start->cursor;
+    if (offset >= length || offset + 1 < next_acknowledgement || length - offset > kTailLimit) return {};
+    const std::string_view document = surrounding.text();
+    if (document.size() != start->byte_offset + offset + start->following_bytes) return {};
+    const size_t index = kTailLimit - (length - offset);
+    const auto &prefix = prefixes[index];
+    if (before.bytes && !before.matchesEnd(document.substr(0, start->byte_offset))) return {};
+    if (prefix.bytes != offset || !prefix.matchesEnd(document.substr(start->byte_offset, offset))) return {};
+    return {tail_classes.data() + index, length - offset};
 }
 
 bool CompositionState::LiteralToken::matchesEdit(std::string_view suffix, bool pendingCaret) const {
@@ -220,7 +249,7 @@ bool CompositionState::LiteralToken::matchesEdit(std::string_view suffix, bool p
     // Require forward progress at the end of the document for a late single key.
     if (offset > length || !start || start->following_bytes) return false;
     if (offset + 1 == length && offset >= next_acknowledgement) {
-        return exact(pendingCaret ? expected : previous);
+        return exact(pendingCaret ? expected : prefixes.back());
     }
     // Accept a longer delay only for the first reply after reporting was suspended.
     const auto first = pending_prefixes.front().bytes;

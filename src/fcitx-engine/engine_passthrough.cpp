@@ -212,7 +212,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     current->last_commit_was_digit = digit;
 }
 
-bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const fcitx::KeyEvent &event,
+bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx::KeyEvent &event,
                                              bool shortcutModifier) {
     auto *current = state(context);
     const auto key = event.key();
@@ -277,21 +277,19 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, const 
         return true;
     }
 
+    const char ch = canMap ? text.front() : '\0';
+    const bool smart = canMap && mode == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto;
+    const bool clause = smart && PunctuationEngine::isClauseMark(ch);
+    const bool pair = smart && std::string_view("()\"").find(ch) != std::string_view::npos;
+    const auto pending = clause ? token.pendingClasses(context) : std::string{};
     token = {};
     current->unconfirmed_space = !shortcutModifier && key.check(FcitxKey_space);
-    if (canMap) {
-        const auto ch = text.front();
-        const bool boundary = PunctuationEngine::isClauseMark(ch) ||
-                              std::string_view("()\"").find(ch) != std::string_view::npos;
-        if ((mode == PunctuationMode::Chinese && PunctuationEngine::isMappable(ch)) ||
-            (mode == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto && boundary)) {
-            current->last_commit_was_ascii_word = true;
-            current->last_commit_was_digit = false;
-            return false;
-        }
+    current->last_commit_was_digit = false;
+    if (clause || pair || (mode == PunctuationMode::Chinese && PunctuationEngine::isMappable(ch))) {
+        current->last_commit_was_ascii_word = true;
+        handlePunctuationKey(context, event, nullptr, pending);
     }
     current->last_commit_was_ascii_word = false;
-    current->last_commit_was_digit = false;
     return true;
 }
 

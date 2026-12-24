@@ -590,7 +590,7 @@ void ModernEngine::commitBeforePunctuation(fcitx::InputContext *context,
 }
 
 bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
-                                        const std::shared_ptr<fcitx::CandidateList> &list) {
+                                        const std::shared_ptr<fcitx::CandidateList> &list, std::string_view pending) {
     auto *current = state(context);
     const auto utf8 = fcitx::Key::keySymToUTF8(event.key().sym());
     if (utf8.size() != 1) return false;
@@ -602,7 +602,7 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
         return true;
     }
 
-    const auto pctx = buildPunctuationContext(context, current, ascii);
+    const auto pctx = buildPunctuationContext(context, current, ascii, pending);
     if (const auto mapped = current->punctuation.map(ascii, pctx)) {
         current->pending_text.append(context, *mapped);
         context->commitString(*mapped);
