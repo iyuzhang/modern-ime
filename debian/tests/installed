@@ -11,7 +11,7 @@ install -d -m 0700 "$XDG_RUNTIME_DIR"
 
 version=$(dpkg-query -W -f='${Version}' modern-ime)
 upstream=${version%-*}
-bash tests/integration/run_command_line_smoke.sh /usr/bin "$(printf '%s' "$upstream" | tr '~' '-')"
+bash tests/integration/run_command_line_smoke.sh /usr/bin "$(printf '%s' "$upstream" | tr '~' '-')" --installed
 desktop-file-validate /usr/share/applications/modern-ime-settings.desktop
 appstreamcli validate --no-net /usr/share/metainfo/io.github.iyuzhang.modernime.metainfo.xml
 for command in settings candidate-ui; do
