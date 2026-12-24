@@ -1265,6 +1265,38 @@
         <source>切换窗口或输入框时取消未完成的输入。想保留拼音，请先按 %1</source>
         <translation>Changing windows or fields cancels unfinished input. To keep the Pinyin, press %1 first.</translation>
     </message>
+    <message>
+        <source>数字键用途</source>
+        <translation>Number keys</translation>
+    </message>
+    <message>
+        <source>智能判断（推荐）</source>
+        <translation>Automatic (default)</translation>
+    </message>
+    <message>
+        <source>优先选词</source>
+        <translation>Select candidates</translation>
+    </message>
+    <message>
+        <source>优先输入数字</source>
+        <translation>Type digits</translation>
+    </message>
+    <message>
+        <source>切换到智能混合后，可设置数字键用途。</source>
+        <translation>Switch to Smart Mix to change how number keys work.</translation>
+    </message>
+    <message>
+        <source>按编号选词。要输入 qt6，先输入 qt，按 %1 提交原文，再按 6。</source>
+        <translation>Use numbers to select candidates. To enter qt6, type qt, press %1 to keep the letters, then type 6.</translation>
+    </message>
+    <message>
+        <source>可以连续输入 foo2、x86 等名称。需要选词时，先移动高亮，再按编号。</source>
+        <translation>Type names such as foo2 and x86 directly. To select by number, move the highlight first.</translation>
+    </message>
+    <message>
+        <source>显示编号时，按数字选词。显示「数字直输」时，数字会接在名称后面。</source>
+        <translation>Press a number to select a labeled candidate. When the panel says “Type digits”, the number becomes part of the name.</translation>
+    </message>
 </context>
 <context>
     <name>InstallStatus</name>
@@ -2317,6 +2349,18 @@
     <message>
         <source>%1 试着说「今天跑了三点五公里」。</source>
         <translation>%1 Try “今天跑了三点五公里” (jīntiān pǎo le sān diǎn wǔ gōnglǐ).</translation>
+    </message>
+    <message>
+        <source>输入 insta，移动高亮到 install，按空格补全单词。</source>
+        <translation>Type insta, highlight install and press Space to complete the word.</translation>
+    </message>
+    <message>
+        <source>字母与数字</source>
+        <translation>Letters and digits</translation>
+    </message>
+    <message>
+        <source>连续输入 foo2，数字会跟在字母后面。</source>
+        <translation>Type foo2 in one go. The number stays with the letters.</translation>
     </message>
 </context>
 <context>

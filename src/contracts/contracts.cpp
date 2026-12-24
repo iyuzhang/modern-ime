@@ -60,6 +60,18 @@ PunctuationMode parsePunctuationMode(const QString &value) {
     if (value == QStringLiteral("english")) return PunctuationMode::English;
     return PunctuationMode::Smart;
 }
+QString digitPolicyName(DigitPolicy value) {
+    switch (value) {
+    case DigitPolicy::Select: return QStringLiteral("select");
+    case DigitPolicy::Literal: return QStringLiteral("literal");
+    default: return QStringLiteral("smart");
+    }
+}
+DigitPolicy parseDigitPolicy(const QString &value) {
+    if (value == QStringLiteral("select")) return DigitPolicy::Select;
+    if (value == QStringLiteral("literal")) return DigitPolicy::Literal;
+    return DigitPolicy::Smart;
+}
 QString candidateUiModeName(CandidateUiMode value) {
     switch (value) {
     case CandidateUiMode::Modern: return QStringLiteral("modern");
@@ -300,6 +312,7 @@ std::string serialize(const ConfigSnapshot &snapshot) {
     object.insert(QStringLiteral("pinyin_scheme"), pinyinSchemeName(snapshot.pinyin_scheme));
     object.insert(QStringLiteral("fuzzy_pinyin"), serializeFuzzyPinyin(snapshot.fuzzy_pinyin));
     object.insert(QStringLiteral("punctuation_mode"), punctuationModeName(snapshot.punctuation_mode));
+    object.insert(QStringLiteral("digit_policy"), digitPolicyName(snapshot.digit_policy));
     object.insert(QStringLiteral("shift_tap_toggle"), snapshot.shift_tap_toggle);
     object.insert(QStringLiteral("traditional_chinese"), snapshot.traditional_chinese);
     object.insert(QStringLiteral("bracket_select_char"), snapshot.bracket_select_char);
@@ -363,6 +376,7 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     if (object.contains(QStringLiteral("fuzzy_pinyin"))) {
         result.fuzzy_pinyin = parseFuzzyPinyin(object.value(QStringLiteral("fuzzy_pinyin")).toObject());
     }
+    result.digit_policy = parseDigitPolicy(object.value(QStringLiteral("digit_policy")).toString());
     if (object.contains(QStringLiteral("punctuation_mode"))) {
         result.punctuation_mode = parsePunctuationMode(object.value(QStringLiteral("punctuation_mode")).toString());
     }

@@ -216,7 +216,8 @@ bool ModernEngine::handleDigitKey(fcitx::InputContext *context, fcitx::KeyEvent 
     if (select && (!list || !list->size())) return false;
     if (select && index < list->size()) {
         list->candidate(index).select(context);
-    } else if (!select || (effectiveInputMode(current) == InputMode::Auto && canExtendIdentifier(*current, list, key))) {
+    } else if (!select || (config_.digit_policy != DigitPolicy::Select && effectiveInputMode(current) == InputMode::Auto &&
+                           canExtendIdentifier(*current, list, key))) {
         // Extend a literal or numbered identifier only after checking the visible shortcuts.
         insertIntoBuffer(context, key);
         update(context, UpdateReason::Typing);

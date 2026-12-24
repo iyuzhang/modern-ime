@@ -253,3 +253,39 @@ TEST_CASE("digitAction_recognizesVersionsWithoutOverridingPinyinOrUserWords") {
     CHECK(action("lib") == DigitAction::Select);
     CHECK(action("gtk") == DigitAction::Select);
 }
+
+TEST_CASE("digitPolicy_respectsExplicitCandidatesAndSpecialModes") {
+    using modernime::DigitAction;
+    using modernime::DigitPolicy;
+    modernime::LanguageCore core(":memory:");
+    modernime::ConfigSnapshot config;
+    modernime::InputContextFeatures features;
+    const auto action = [&](std::string_view input) {
+        const auto choices = core.candidates(input, 9, features);
+        REQUIRE_FALSE(choices.empty());
+        return core.digitAction(input, features, choices);
+    };
+    REQUIRE(core.lexicon().upsert({.reading = "foo", .output = "项目名称", .pinned = true}));
+    core.refreshUserLexicon();
+    for (const auto policy : {DigitPolicy::Select, DigitPolicy::Literal}) {
+        config.digit_policy = policy;
+        core.applyConfig(config);
+        const auto expected = policy == DigitPolicy::Literal ? DigitAction::AppendLiteral : DigitAction::Select;
+        for (const auto raw : {"qt", "sha", "abc", "md", "nihao", "x", "lib", "gtk", "git"}) {
+            CAPTURE(raw);
+            CHECK(action(raw) == expected);
+        }
+        CHECK(action("foo") == DigitAction::Select);
+        CHECK(action("ni'hao") == DigitAction::Select);
+        CHECK(action("ujinjinjin") == DigitAction::Select);
+        CHECK(action("ux4e") == DigitAction::AppendExpression);
+        CHECK(action("v12") == DigitAction::AppendExpression);
+        features.mode = modernime::InputMode::Chinese;
+        CHECK(action("qt") == DigitAction::Select);
+        features.mode = modernime::InputMode::Auto;
+    }
+    config.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(config);
+    CHECK(action("qt") == DigitAction::AppendLiteral);
+    CHECK(action("v") == DigitAction::Select);
+}

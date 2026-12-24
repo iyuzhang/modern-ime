@@ -91,7 +91,7 @@ PageScroll {
 
         GridLayout {
             Layout.fillWidth: true
-            columns: page.narrow ? 1 : 3
+            columns: page.pageWidth < 560 ? 1 : 2
             columnSpacing: 14
             rowSpacing: 6
 
@@ -135,6 +135,41 @@ PageScroll {
                     configuredIndex: page.config.punctuation_mode === "chinese" ? 1 : (page.config.punctuation_mode === "english" ? 2 : 0)
                     onActivated: page.saveField("punctuation_mode", currentIndex === 1 ? "chinese" : (currentIndex === 2 ? "english" : "smart"))
                 }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                spacing: 6
+                FieldLabel { text: qsTr("数字键用途") }
+                DarkComboBox {
+                    id: digitPolicy
+                    Accessible.name: qsTr("数字键用途")
+                    Accessible.description: popup.visible && highlightedIndex >= 0 ? textAt(highlightedIndex) : digitHint.text
+                    Layout.fillWidth: true
+                    enabled: page.config.input_mode === "auto"
+                    model: [qsTr("智能判断（推荐）"), qsTr("优先选词"), qsTr("优先输入数字")]
+                    configuredIndex: page.config.digit_policy === "select" ? 1 : (page.config.digit_policy === "literal" ? 2 : 0)
+                    onActivated: page.saveField("digit_policy", ["smart", "select", "literal"][currentIndex])
+                }
+            }
+        }
+
+        Text {
+            id: digitHint
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            color: "#aebed8"
+            font.pixelSize: 13
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: {
+                if (!digitPolicy.enabled) return qsTr("切换到智能混合后，可设置数字键用途。")
+                if (digitPolicy.currentIndex === 1)
+                    return qsTr("按编号选词。要输入 qt6，先输入 qt，按 %1 提交原文，再按 6。").arg(settings.formatHotkey(page.config.commit_raw_hotkey || "Return"))
+                if (digitPolicy.currentIndex === 2)
+                    return qsTr("可以连续输入 foo2、x86 等名称。需要选词时，先移动高亮，再按编号。")
+                return qsTr("显示编号时，按数字选词。显示「数字直输」时，数字会接在名称后面。")
             }
         }
     }

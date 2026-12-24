@@ -120,6 +120,7 @@ private:
     void checkComposition();
     void checkDigitRouting();
     void checkUnboundDigits();
+    void checkDigitPolicy();
     void checkCandidateRefresh();
     void checkInlinePreedit();
     void checkDigitSpacing();

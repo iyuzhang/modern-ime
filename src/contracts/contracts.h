@@ -47,6 +47,7 @@ enum class PinyinScheme {
     ShuangpinPinyinJiajia,
 };
 enum class PunctuationMode { Smart, Chinese, English };
+enum class DigitPolicy { Smart, Select, Literal };
 enum class CandidateUiMode { Auto, Modern, Native };
 enum class CandidateLayout { Horizontal, Vertical };
 enum class CandidateAction : int32_t { Select = 0, PreviousPage = 1, NextPage = 2, Forget = 3 };
@@ -179,6 +180,7 @@ struct ConfigSnapshot {
     PinyinScheme pinyin_scheme = PinyinScheme::FullPinyin;
     FuzzyPinyinConfig fuzzy_pinyin;
     PunctuationMode punctuation_mode = PunctuationMode::Smart;
+    DigitPolicy digit_policy = DigitPolicy::Smart;
     bool shift_tap_toggle = true;
     bool traditional_chinese = false;
     bool bracket_select_char = true;

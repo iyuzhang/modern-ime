@@ -179,6 +179,7 @@ private:
     bool user_dictionary_checked_ = false;
     bool traditional_chinese_ = false;
     bool enable_emoji_ = true;
+    DigitPolicy digit_policy_ = DigitPolicy::Smart;
     bool enable_quick_expressions_ = true;
     bool enable_english_completion_ = true;
 };

@@ -157,6 +157,7 @@ LanguageCore::~LanguageCore() = default;
 void LanguageCore::applyConfig(const ConfigSnapshot &config) {
     traditional_chinese_ = config.traditional_chinese;
     enable_emoji_ = config.enable_emoji;
+    digit_policy_ = config.digit_policy;
     enable_quick_expressions_ = config.enable_quick_expressions;
     enable_english_completion_ = config.enable_english_completion;
     if (pinyin_) pinyin_->configure(config.pinyin_scheme, config.fuzzy_pinyin);
@@ -431,6 +432,13 @@ DigitAction LanguageCore::digitAction(std::string_view input, const InputContext
             std::all_of(input.begin() + 2, input.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
             return DigitAction::AppendExpression;
         }
+    }
+    // Keep expression keys, explicit word choices and Pinyin separators unambiguous.
+    if (digit_policy_ != DigitPolicy::Smart && features.mode == InputMode::Auto && !input.empty() &&
+        input.find_first_not_of("abcdefghijklmnopqrstuvwxyz") == std::string_view::npos) {
+        if (digit_policy_ == DigitPolicy::Select || (recommended && recommended->source == CandidateSource::Special) ||
+            (!recommended && hasPromotedUserLexeme(input))) return DigitAction::Select;
+        return DigitAction::AppendLiteral;
     }
     if (!enable_quick_expressions_ && input == "v" && !isShuangpin() && features.mode == InputMode::Auto &&
         (recommended ? recommended->literal : !hasPromotedUserLexeme(input))) return DigitAction::AppendLiteral;

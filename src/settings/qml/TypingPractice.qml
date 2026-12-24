@@ -68,7 +68,11 @@ SectionCard {
             result.push({label: qsTr("命令"), hint: english ? qsTr("当前为英文直输。输入 git status，或在「输入」页切换到智能混合。")
                         : qsTr("输入 git，按空格。再输入 status，按 %1 提交原文。").arg(rawKey), target: "git status"})
         if (mixed && config.enable_english_completion)
-            result.push({label: qsTr("英文补全"), hint: qsTr("输入 insta，按 install 旁的数字键补全单词。"), target: "install"})
+            result.push({label: qsTr("英文补全"), hint: config.digit_policy === "literal"
+                        ? qsTr("输入 insta，移动高亮到 install，按空格补全单词。")
+                        : qsTr("输入 insta，按 install 旁的数字键补全单词。"), target: "install"})
+        if (mixed && config.digit_policy === "literal")
+            result.push({label: qsTr("字母与数字"), hint: qsTr("连续输入 foo2，数字会跟在字母后面。"), target: "foo2"})
         if (!english && config.enable_quick_expressions) {
             result.push({label: qsTr("算式"), hint: qsTr("输入 v(1+2*3)，按空格提交计算结果 7。"), target: "7"})
             result.push({label: qsTr("日期"), hint: qsTr("输入 rq，从候选词中选出需要的日期格式。"), date: true})

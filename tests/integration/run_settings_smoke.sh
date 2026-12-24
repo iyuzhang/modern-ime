@@ -225,14 +225,21 @@ wait_for '"entries":[]' service ListLexemes rowb
 [[ $(service ListLexemes rowa) == *'"output":"samplea"'* ]]
 [[ $(service ListLexemes rowc) == *'"output":"samplec"'* ]]
 
+keys alt+2 Tab Tab Tab Tab Down
+wait_for '"digit_policy":"select"' service GetConfig
+keys Down
+wait_for '"digit_policy":"literal"' service GetConfig
+keys Up Up
+wait_for '"digit_policy":"smart"' service GetConfig
+
 # Hold the first write until the editor has received a burst of keys and a change to a second control.
-keys alt+2 Tab Tab Tab Tab
+keys alt+2 Tab Tab Tab Tab Tab
 kill -STOP "$service_pid"
 keys Down Down Down Down Up Tab Tab space
 kill -CONT "$service_pid"
 wait_for '"candidate_count":4' service GetConfig
 wait_for '"shift_tap_toggle":false' service GetConfig
-keys alt+2 Tab Tab Tab Tab Up Up Up Tab Tab space
+keys alt+2 Tab Tab Tab Tab Tab Up Up Up Tab Tab space
 wait_for '"candidate_count":7' service GetConfig
 wait_for '"shift_tap_toggle":true' service GetConfig
 wait_for '"commit_preedit_on_focus_out":false' service GetConfig
@@ -247,7 +254,7 @@ mkdir "$config"
 keys alt+2 Tab Down
 sleep 0.25
 [[ $(service GetConfig) == *'"input_mode":"auto"'* ]]
-keys alt+2 Tab Tab Tab Tab Tab Tab space
+keys alt+2 Tab Tab Tab Tab Tab Tab Tab space
 sleep 0.25
 [[ $(service GetConfig) == *'"shift_tap_toggle":true'* ]]
 rmdir "$config"

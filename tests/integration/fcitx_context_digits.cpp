@@ -117,6 +117,7 @@ void FcitxContextClient::checkDigitRouting() {
     key(FcitxKey_5);
     expectCommit(fifth);
     checkUnboundDigits();
+    checkDigitPolicy();
     checkCandidateRefresh();
 
     config_.next_candidate_hotkey = "Control+2";
@@ -275,6 +276,63 @@ void FcitxContextClient::checkUnboundDigits() {
     start(7);
     require(key(FcitxKey_8), "An unbound digit escaped in Chinese mode");
     choose(2);
+    config_ = saved;
+    configure();
+}
+
+void FcitxContextClient::checkDigitPolicy() {
+    const auto saved = config_;
+    const auto setPolicy = [&](DigitPolicy policy) {
+        config_.digit_policy = policy;
+        configure();
+    };
+    const auto second = [&] {
+        await([&] { return candidates_.size() >= 2 && candidates_[1].first.startsWith('2') &&
+                          !auxUp_.contains("数字直输"); },
+              "Missing numbered choices after a digit policy change");
+        const auto choice = candidates_[1].second;
+        require(key(FcitxKey_2), "The advertised shortcut did not select a candidate");
+        expectSingleCommit(choice);
+    };
+    const auto literal = [&] {
+        await([&] { return auxUp_.contains("数字直输") && candidates_.size() > 1 && candidates_[1].first.isEmpty(); },
+              "Literal digits were labeled as candidate shortcuts");
+    };
+    config_.candidate_count = 7;
+    setPolicy(DigitPolicy::Select);
+    type("qt");
+    second();
+    type("x");
+    require(key(FcitxKey_8), "An unbound digit escaped in selection mode");
+    second();
+    type("qt");
+    setPolicy(DigitPolicy::Literal);
+    literal();
+    key(FcitxKey_6);
+    expectSingleCommit("qt6");
+    direct(" ");
+    type("foo2");
+    expectSingleCommit("foo2");
+    direct("ge ");
+    type("insta");
+    literal();
+    key(FcitxKey_Right);
+    second();
+    type("shi");
+    literal();
+    key(FcitxKey_Tab);
+    second();
+    type("md");
+    literal();
+    setPolicy(DigitPolicy::Smart);
+    second();
+    setPolicy(DigitPolicy::Literal);
+    type("v12 ");
+    expectSingleCommit("十二");
+    config_.input_mode = InputMode::Chinese;
+    configure();
+    type("qt");
+    second();
     config_ = saved;
     configure();
 }

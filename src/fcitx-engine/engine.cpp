@@ -361,6 +361,7 @@ void ModernEngine::reloadConfig() {
                            previous.control_mode_toggle == config_.control_mode_toggle &&
                            previous.shift_tap_toggle == config_.shift_tap_toggle &&
                            previous.enable_quick_expressions == config_.enable_quick_expressions &&
+                           previous.digit_policy == config_.digit_policy &&
                            previous.candidate_count == config_.candidate_count;
     refreshCompositions(sameInput ? UpdateReason::Refresh : UpdateReason::Edit);
 }

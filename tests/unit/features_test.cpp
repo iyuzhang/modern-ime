@@ -409,6 +409,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     input.fuzzy_pinyin.l_n = true;
     input.fuzzy_pinyin.advanced_typo = false;
     input.punctuation_mode = modernime::PunctuationMode::Chinese;
+    input.digit_policy = modernime::DigitPolicy::Literal;
     input.shift_tap_toggle = false;
     input.traditional_chinese = true;
     input.bracket_select_char = false;
@@ -430,6 +431,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     CHECK(parsed->fuzzy_pinyin.l_n);
     CHECK_FALSE(parsed->fuzzy_pinyin.advanced_typo);
     CHECK(parsed->punctuation_mode == modernime::PunctuationMode::Chinese);
+    CHECK(parsed->digit_policy == modernime::DigitPolicy::Literal);
     CHECK_FALSE(parsed->shift_tap_toggle);
     CHECK(parsed->traditional_chinese);
     CHECK_FALSE(parsed->bracket_select_char);
@@ -448,6 +450,10 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     REQUIRE(legacy);
     CHECK(legacy->pinyin_scheme == modernime::PinyinScheme::FullPinyin);
     CHECK(legacy->punctuation_mode == modernime::PunctuationMode::Smart);
+    CHECK(legacy->digit_policy == modernime::DigitPolicy::Smart);
+    const auto unknown = modernime::parseConfigSnapshot(R"({"protocol_version":1,"digit_policy":"unknown"})");
+    REQUIRE(unknown);
+    CHECK(unknown->digit_policy == modernime::DigitPolicy::Smart);
     CHECK(legacy->shift_tap_toggle);
     CHECK_FALSE(legacy->commit_preedit_on_focus_out);
     CHECK(legacy->fuzzy_pinyin.common_typo);
