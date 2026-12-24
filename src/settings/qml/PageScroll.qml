@@ -9,10 +9,13 @@ ScrollView {
     property string pageSubtitle: ""
     default property alias pageContent: contentColumn.data
     property alias pageHeaderRight: headerActionSlot.data
-    readonly property bool narrow: availableWidth < 665
+    // Keep hidden pages at their viewport width while translating long labels.
+    readonly property real pageWidth: visible || !parent ? availableWidth
+                                        : Math.max(0, parent.width - leftPadding - rightPadding)
+    readonly property bool narrow: pageWidth < 665
 
     clip: true
-    contentWidth: availableWidth
+    contentWidth: pageWidth
     activeFocusOnTab: false
     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
     ScrollBar.vertical: ScrollBar {
@@ -53,7 +56,7 @@ ScrollView {
 
     Column {
         id: content
-        width: Math.max(0, scroll.availableWidth - 16)
+        width: Math.max(0, scroll.pageWidth - 16)
         spacing: scroll.height < 510 ? 12 : 18
 
         Item {

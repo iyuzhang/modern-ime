@@ -162,7 +162,7 @@ PageScroll {
 
         GridLayout {
             Layout.fillWidth: true
-            columns: page.availableWidth < 560 ? 1 : 2
+            columns: page.pageWidth < 560 ? 1 : 2
             rowSpacing: 8
             columnSpacing: 8
             enabled: !settings.saving

@@ -85,6 +85,11 @@ cp "$XDG_CONFIG_HOME/modern-ime/config.json" "$root/service-config"
 
 start_settings en_US.UTF-8 "Modern IME Settings"
 [[ ! -e $preference ]]
+# Translate inactive pages before the stacked layout has shown them.
+keys alt+l
+expect_title "Modern IME 设置"
+keys alt+l
+expect_title "Modern IME Settings"
 for size in '930 540' '1330 684'; do
     read -r width height <<< "$size"
     xdotool windowsize "$window" "$width" "$height"
