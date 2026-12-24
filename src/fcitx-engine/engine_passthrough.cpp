@@ -105,11 +105,10 @@ void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view t
     token.next_acknowledgement = token.length;
     token.colon = text.ends_with(':') ? token.length : 0;
     if (start) {
-        if (token.length > 1) {
-            const std::string_view document = context->surroundingText().text();
-            token.before = CompositionState::EditFingerprint::trailing(document.substr(0, start->byte_offset));
-            if (spacing) token.before.append(" ");
-        }
+        const std::string_view document = context->surroundingText().text();
+        token.before = CompositionState::EditFingerprint::trailing(document.substr(0, start->byte_offset));
+        if (spacing) token.before.append(" ");
+        token.noteInitialLetters(text.substr(spacing));
         start->cursor += spacing;
         start->byte_offset += spacing;
         token.start = start;

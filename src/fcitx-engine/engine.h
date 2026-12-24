@@ -121,6 +121,7 @@ public:
         std::array<EditFingerprint, 4> pending_prefixes{};
         std::chrono::steady_clock::time_point pending_until{};
 
+        void noteInitialLetters(std::string_view text);
         void suspendReporting();
         void appendByte(std::string_view text);
         void removeByte();

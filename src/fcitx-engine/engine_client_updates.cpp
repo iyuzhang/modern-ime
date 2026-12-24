@@ -191,6 +191,12 @@ std::optional<Interrupted> splitAcknowledgement(const fcitx::InputContext *conte
 
 } // namespace
 
+void CompositionState::LiteralToken::noteInitialLetters(std::string_view text) {
+    if (!before.bytes || text.empty() || text.size() > kTailLimit || leading_letters != text.size()) return;
+    std::transform(text.begin(), text.end(), tail_classes.end() - text.size(), literalClass);
+    tail_expires = std::chrono::steady_clock::now() + kContinuationTimeout;
+}
+
 void CompositionState::LiteralToken::suspendReporting() {
     if (!start || start->following_bytes || length < 2 || expected.bytes != length || prefixes.back().bytes ||
         next_acknowledgement != length || pending_prefixes.front().bytes) return;
@@ -219,6 +225,7 @@ void CompositionState::LiteralToken::removeByte() {
     pending_prefixes = {};
     expected = prefixes.back();
     prefixes = {};
+    tail_classes = {};
     next_acknowledgement = length + 1;
     if (colon > length) colon = 0;
 }
@@ -227,15 +234,21 @@ std::string CompositionState::LiteralToken::pendingClasses(const fcitx::InputCon
     if (!start || length > kMaxTokenBytes || !hasCaret(context) ||
         std::chrono::steady_clock::now() >= tail_expires) return {};
     const auto &surrounding = context->surroundingText();
-    if (surrounding.cursor() <= start->cursor) return {};
+    if (surrounding.cursor() < start->cursor) return {};
     const size_t offset = surrounding.cursor() - start->cursor;
-    if (offset >= length || offset + 1 < next_acknowledgement || length - offset > kTailLimit) return {};
+    if (offset >= length || length - offset > kTailLimit) return {};
     const std::string_view document = surrounding.text();
     if (document.size() != start->byte_offset + offset + start->following_bytes) return {};
     const size_t index = kTailLimit - (length - offset);
-    const auto &prefix = prefixes[index];
     if (before.bytes && !before.matchesEnd(document.substr(0, start->byte_offset))) return {};
-    if (prefix.bytes != offset || !prefix.matchesEnd(document.substr(start->byte_offset, offset))) return {};
+    if (!offset) {
+        // Use an entirely unreported acronym only at its original, unchanged insertion point.
+        if (!before.bytes || !tail_classes[index]) return {};
+    } else {
+        const auto &prefix = prefixes[index];
+        if (offset + 1 < next_acknowledgement || prefix.bytes != offset ||
+            !prefix.matchesEnd(document.substr(start->byte_offset, offset))) return {};
+    }
     return {tail_classes.data() + index, length - offset};
 }
 
@@ -263,6 +276,8 @@ void CompositionState::LiteralToken::recordProgress(const fcitx::InputContext *c
     const auto cursor = context->surroundingText().cursor();
     if (cursor <= start->cursor) return;
     const auto offset = cursor - start->cursor;
+    // Never reconstruct a word when the caret returns after the client has acknowledged it.
+    if (length && length <= kTailLimit) tail_classes[kTailLimit - length] = 0;
     if (pending_prefixes.front().bytes && offset >= pending_prefixes.front().bytes) pending_prefixes = {};
     if (length && !expected.bytes && offset == length) matchesContinuation(context, *this);
     next_acknowledgement = std::max(next_acknowledgement, std::min(length, offset) + 1);

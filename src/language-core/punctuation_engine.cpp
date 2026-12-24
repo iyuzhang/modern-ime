@@ -67,7 +67,7 @@ bool PunctuationEngine::followsMixedTerm(std::string_view before, std::string_vi
     static const QRegularExpression ending(QStringLiteral(R"(
         (?<![\p{L}\p{N}_@./\\])(?:(?=\p{L})\p{Han})+：?[ ]?
         (?:
-            [A-Z][a-z]*[A-Z][a-zA-Z]* | [a-z][A-Z]{2}
+            [A-Z][a-z]*[A-Z][a-zA-Z]* | [a-z](?:[A-Z][a-z]+)?[A-Z]{2}
           | (?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?
           | [vV][0-9]{1,4}(?:\.[0-9]{1,4}){1,3}
         )\z
