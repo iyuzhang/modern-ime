@@ -104,7 +104,7 @@ PageScroll {
                     Accessible.name: qsTr("输入策略")
                     Layout.fillWidth: true
                     model: [qsTr("智能混合（推荐）"), qsTr("中文优先"), qsTr("英文直输")]
-                    currentIndex: page.config.input_mode === "chinese" ? 1 : (page.config.input_mode === "english" ? 2 : 0)
+                    configuredIndex: page.config.input_mode === "chinese" ? 1 : (page.config.input_mode === "english" ? 2 : 0)
                     onActivated: page.saveField("input_mode", currentIndex === 1 ? "chinese" : (currentIndex === 2 ? "english" : "auto"))
                 }
             }
@@ -118,7 +118,7 @@ PageScroll {
                     Accessible.name: qsTr("拼音方案")
                     Layout.fillWidth: true
                     model: [qsTr("全拼"), qsTr("小鹤双拼"), qsTr("自然码双拼"), qsTr("微软双拼"), qsTr("紫光双拼"), qsTr("智能ABC双拼"), qsTr("中文之星双拼"), qsTr("拼音加加双拼")]
-                    currentIndex: page.schemeIndex()
+                    configuredIndex: page.schemeIndex()
                     onActivated: page.saveField("pinyin_scheme", Schemes.ids[currentIndex])
                 }
             }
@@ -132,7 +132,7 @@ PageScroll {
                     Accessible.name: qsTr("标点符号")
                     Layout.fillWidth: true
                     model: [qsTr("智能中英标点"), qsTr("中文全角标点"), qsTr("英文半角标点")]
-                    currentIndex: page.config.punctuation_mode === "chinese" ? 1 : (page.config.punctuation_mode === "english" ? 2 : 0)
+                    configuredIndex: page.config.punctuation_mode === "chinese" ? 1 : (page.config.punctuation_mode === "english" ? 2 : 0)
                     onActivated: page.saveField("punctuation_mode", currentIndex === 1 ? "chinese" : (currentIndex === 2 ? "english" : "smart"))
                 }
             }
@@ -172,7 +172,7 @@ PageScroll {
                     Accessible.name: qsTr("候选窗渲染方式")
                     Layout.fillWidth: true
                     model: [qsTr("自动（X11 自绘 / Wayland 原生）"), qsTr("X11 强制使用现代悬浮窗"), qsTr("始终使用 Fcitx 原生面板")]
-                    currentIndex: page.config.candidate_ui_mode === "modern" ? 1 : (page.config.candidate_ui_mode === "native" ? 2 : 0)
+                    configuredIndex: page.config.candidate_ui_mode === "modern" ? 1 : (page.config.candidate_ui_mode === "native" ? 2 : 0)
                     onActivated: page.saveField("candidate_ui_mode", currentIndex === 1 ? "modern" : (currentIndex === 2 ? "native" : "auto"))
                 }
             }

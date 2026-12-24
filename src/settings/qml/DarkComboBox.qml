@@ -3,6 +3,10 @@ import QtQuick.Controls 2.15
 
 ComboBox {
     id: control
+    required property int configuredIndex
+
+    // Restore the configured choice when translation replaces the model without changing its size.
+    currentIndex: model && configuredIndex >= 0 && configuredIndex < count ? configuredIndex : -1
     implicitHeight: 36
     hoverEnabled: true
     Accessible.description: popup.visible && highlightedIndex >= 0 ? textAt(highlightedIndex) : displayText

@@ -64,12 +64,13 @@ keys() {
     xdotool key --delay 40 "$@"
 }
 
-expect_learning() {
+expect_setting() {
+    local config="$XDG_CONFIG_HOME/modern-ime/config.json"
     for _ in {1..50}; do
-        if grep -Eq '"learn_from_input"[[:space:]]*:[[:space:]]*'"$1" "$XDG_CONFIG_HOME/modern-ime/config.json"; then return; fi
+        if grep -Eq "\"$1\"[[:space:]]*:[[:space:]]*$2" "$config"; then return; fi
         sleep 0.04
     done
-    printf 'Expected learn_from_input=%s\n' "$1" >&2
+    printf 'Expected %s=%s\n' "$1" "$2" >&2
     return 1
 }
 
@@ -133,10 +134,21 @@ keys alt+l
 expect_title "Modern IME 设置"
 [[ $(cat "$preference") == zh ]]
 cmp "$XDG_CONFIG_HOME/modern-ime/config.json" "$root/service-config"
-expect_learning true
+expect_setting learn_from_input true
 keys alt+l alt+3 ctrl+f Tab Tab Tab space
-expect_learning false
+expect_setting learn_from_input false
 keys alt+1 alt+l alt+3 ctrl+f Tab Tab Tab space
-expect_learning true
+expect_setting learn_from_input true
+# Move one choice from a nondefault value after each translation.
+keys alt+2 Tab Tab Tab Down Down
+expect_setting punctuation_mode '"english"'
+keys alt+1 alt+l
+expect_title "Modern IME Settings"
+keys alt+2 Tab Tab Tab Up
+expect_setting punctuation_mode '"chinese"'
+keys alt+1 alt+l
+expect_title "Modern IME 设置"
+keys alt+2 Tab Tab Tab Up
+expect_setting punctuation_mode '"smart"'
 if grep -q 'qrc:/qml/' "$root/settings.log"; then exit 1; fi
 printf 'Verified locale detection, live language changes, failed writes, preference isolation and keyboard access to learning.\n'

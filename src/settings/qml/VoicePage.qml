@@ -121,7 +121,7 @@ PageScroll {
                 model: settings.microphones
                 textRole: "label"
                 valueRole: "name"
-                currentIndex: page.selectedIndex(settings.microphones, "name", page.config.microphone)
+                configuredIndex: page.selectedIndex(settings.microphones, "name", page.config.microphone)
                 displayText: currentIndex >= 0 ? currentText : (page.config.microphone ? qsTr("所选设备离线") : qsTr("未选择麦克风"))
                 onActivated: page.saveField("microphone", currentValue)
             }
@@ -170,7 +170,7 @@ PageScroll {
             model: page.models
             textRole: "label"
             valueRole: "id"
-            currentIndex: page.choice ? page.selectedIndex(page.models, "id", page.choice.id) : -1
+            configuredIndex: page.choice ? page.selectedIndex(page.models, "id", page.choice.id) : -1
             onActivated: page.previewId = currentValue
         }
 
