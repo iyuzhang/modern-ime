@@ -226,12 +226,13 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
     }
     if (shortcutModifier) current->pending_text = {};
 
+    current->checkPairedEdit(context, key, shortcutModifier);
     applyClientUpdates(context, current, shortcutModifier);
     if (!current->hasComposition() &&
         (shortcutModifier || key.isCursorMove() || key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter) ||
          key.check(FcitxKey_Tab) || key.check(FcitxKey_Escape) || key.check(FcitxKey_Delete) ||
          (!token.length && key.check(FcitxKey_BackSpace)))) {
-        current->punctuation.resetPairs();
+        current->resetPairs();
         current->inline_commit.reset();
         current->unconfirmed_space = false;
         current->unconfirmed_number = {};

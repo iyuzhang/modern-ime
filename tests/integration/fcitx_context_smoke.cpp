@@ -45,6 +45,9 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkPathsAndUrls();
     checkSmartPairs();
     checkDirectPairEdits();
+    checkDelayedArguments();
+    checkInterruptedPairs();
+    checkSplitPairUpdates();
     checkPunctuationToggle();
     checkMixedPunctuation();
     checkTerminalPunctuation();

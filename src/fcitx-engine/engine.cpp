@@ -179,6 +179,7 @@ void ModernEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContext
     current->focus_generation++;
     current->cursor_hint = {};
     current->subcommands = {};
+    current->paired_edit.reset();
     current->interrupted_literal.reset();
     current->unconfirmed_space = false;
     current->spaced_digit.reset();
@@ -197,6 +198,7 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
     // single reset to precede its acknowledgement, never a focus or mode change.
     const bool sameField = event.type() == fcitx::EventType::InputContextReset && context->hasFocus() &&
                            !isPrivateInput(context) && !before->hasComposition();
+    const auto paired = sameField ? before->interruptedPair() : std::nullopt;
     auto digit = sameField ? before->spaced_digit : std::nullopt;
     if (digit && (digit->interrupted || digit->acknowledged)) digit.reset();
     if (digit) digit->interrupted = true;
@@ -221,6 +223,7 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
     }
     resetContext(context);
     state(context)->interrupted_literal = interrupted;
+    state(context)->paired_edit = paired;
     state(context)->spaced_digit = digit;
     state(context)->inline_commit = std::move(echo);
     if (!rawCommit.empty()) context->commitString(rawCommit);
@@ -236,6 +239,7 @@ void ModernEngine::handleCapabilityChange(const fcitx::CapabilityChangedEvent &e
         resetContext(context);
         return;
     }
+    if (!allowsProseHints(event.newFlags())) state(context)->resetPairs();
     if (event.oldFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
         !event.newFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
         state(context)->literal.suspendReporting();
@@ -257,7 +261,7 @@ void ModernEngine::resetContext(fcitx::InputContext *context) {
     current->manual_chinese = false;
     current->pending_voice_release.reset();
     current->pending_voice_commit.reset();
-    current->punctuation.resetPairs();
+    current->resetPairs();
     current->clearChineseContext();
     cancelVoice(context);
     clear(context, true);
@@ -351,7 +355,7 @@ void ModernEngine::reloadConfig() {
                                       previous.punctuation_toggle_hotkey != config_.punctuation_toggle_hotkey;
         if (resetPunctuation) current->punctuation_override.reset();
         if (previous.input_mode != config_.input_mode || resetPunctuation) {
-            current->punctuation.resetPairs();
+            current->resetPairs();
             current->interrupted_literal.reset();
         }
         if (previous.input_mode != config_.input_mode || previous.insert_spacing != config_.insert_spacing) {

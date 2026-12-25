@@ -61,6 +61,7 @@ add_executable(modern-ime-fcitx-context-smoke
     tests/integration/fcitx_context_digits.cpp
     tests/integration/fcitx_context_learning.cpp
     tests/integration/fcitx_context_number_spacing.cpp
+    tests/integration/fcitx_context_pairs.cpp
     tests/integration/fcitx_context_passthrough.cpp
     tests/integration/fcitx_context_punctuation.cpp
     tests/integration/fcitx_context_smoke.cpp

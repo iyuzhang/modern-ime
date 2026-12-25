@@ -136,6 +136,10 @@ private:
     void checkDigitEdits();
     void checkSmartPairs();
     void checkDirectPairEdits();
+    void checkDelayedArguments();
+    void checkInterruptedPairs();
+    void checkSplitPairUpdates();
+    void reportEnd(const QString &text);
     void checkPunctuationToggle();
     void checkMixedPunctuation();
     void checkFocusAndModeChanges();

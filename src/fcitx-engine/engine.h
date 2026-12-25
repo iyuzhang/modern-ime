@@ -132,6 +132,24 @@ public:
         void recordProgress(const fcitx::InputContext *context);
         bool isUrl() const { return colon && length >= colon + 2; }
     };
+    // Tracks a pending edit inside a smart pair across one client reset.
+    struct PairedEdit {
+        enum class Reply { Waiting, Deferred, PendingCaret, Confirmed };
+        Reply reply = Reply::Waiting;
+        CaretPosition origin{};
+        size_t end_cursor = 0;
+        EditFingerprint before;
+        EditFingerprint inserted;
+        std::chrono::steady_clock::time_point expires{};
+        std::optional<PunctuationEngine> interrupted;
+        bool accepts_digits = false;
+        bool before_closer = false;
+        unsigned digits = 0;
+
+        bool matchesText(const fcitx::InputContext *context) const;
+        bool complete(const fcitx::InputContext *context) const;
+        bool atOrigin(const fcitx::InputContext *context) const;
+    };
     struct InterruptedLiteral {
         LiteralToken token;
         std::chrono::steady_clock::time_point expires;
@@ -139,6 +157,16 @@ public:
         enum class Reply { Waiting, Received, Prefix, PendingCaret };
         Reply reply = Reply::Waiting;
     };
+
+    void resetPairs() {
+        punctuation.resetPairs();
+        paired_edit.reset();
+    }
+    void trackPairedEdit(const fcitx::InputContext *context, std::optional<CaretPosition> point,
+                         std::string_view text);
+    void observePairedEdit(const fcitx::InputContext *context);
+    std::optional<PairedEdit> interruptedPair() const;
+    void checkPairedEdit(const fcitx::InputContext *context, const fcitx::Key &key, bool shortcut);
 
     bool hasComposition() const { return !buffer.empty() || !selected_text.empty(); }
     bool hasInlineEcho() const { return inline_commit && inline_commit->echo == InlineCommit::Echo::Complete; }
@@ -155,6 +183,7 @@ public:
     std::string buffer;
     std::optional<PreeditOrigin> preedit_origin;
     PendingText pending_text;
+    std::optional<PairedEdit> paired_edit;
     CursorHint cursor_hint;
     EditFingerprint unconfirmed_number;
     bool unconfirmed_space = false;

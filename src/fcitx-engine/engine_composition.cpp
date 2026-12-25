@@ -136,6 +136,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->spaced_digit.reset();
     current->inline_commit.reset();
     current->pending_text = {};
+    current->paired_edit.reset();
     current->cursor_hint = {};
     current->unconfirmed_number = {};
     current->pinyin_session.reset();
@@ -446,8 +447,11 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     auto *current = state(context);
     // A Unicode lookup for ux20 explicitly requests a space.
     if (text != " ") text = language_.normalizeForCommit(text);
+    const bool paired = current->punctuation.hasOpenPair();
+    const bool closingWord = !paired && !isChinese && (suffix == "”" || suffix == "）");
+    const auto point = (config_.insert_spacing || paired || closingWord) ? insertionPoint(context, *current)
+                                                                        : std::nullopt;
     if (config_.insert_spacing) {
-        const auto point = insertionPoint(context, *current);
         const bool afterNumber = !point && current->last_commit_was_digit &&
                                  !current->pending_text.pendingNumber(context).empty();
         text = withContextSpacing(characterBeforeCursor(context, point), std::move(text),
@@ -491,7 +495,10 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     current->last_commit_was_digit = suffix.empty() && endedDigit;
     // Send a single commit to Wayland clients that retain only the final string per transaction.
     // Keep the suffix out of normalization, spacing and language history.
+    // Recognize a client echo of the word before its closing delimiter.
+    if (closingWord) current->trackPairedEdit(context, point, text);
     text.append(suffix);
+    if (paired) current->trackPairedEdit(context, point, text);
     context->commitString(text);
 }
 
@@ -530,7 +537,10 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.url = features.url;
     pctx.email = features.email;
     pctx.code_context = features.code_context;
-    const auto prevChar = current->hasInlineEcho() ? fcitx::utf8::INVALID_CHAR : characterBeforeCursor(context);
+    const auto &edit = current->paired_edit;
+    const bool closingEcho = edit && edit->before_closer && edit->complete(context);
+    const auto prevChar = current->hasInlineEcho() || closingEcho ? fcitx::utf8::INVALID_CHAR
+                                                                 : characterBeforeCursor(context);
     pctx.after_ascii_word = current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
     pctx.after_chinese_word = isHanChar(prevChar) ||
                               (current->hasInlineEcho() && current->inline_commit->han_ending.bytes) ||
@@ -605,6 +615,7 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
     const auto pctx = buildPunctuationContext(context, current, ascii, pending);
     if (const auto mapped = current->punctuation.map(ascii, pctx)) {
         current->pending_text.append(context, *mapped);
+        if (current->punctuation.hasOpenPair()) current->trackPairedEdit(context, caretPosition(context), *mapped);
         context->commitString(*mapped);
         current->last_commit_was_ascii_word = false;
         current->last_commit_was_digit = false;

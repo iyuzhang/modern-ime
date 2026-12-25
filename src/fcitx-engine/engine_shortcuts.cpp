@@ -83,7 +83,7 @@ bool ModernEngine::handleShiftTapKey(fcitx::InputContext *context, fcitx::KeyEve
         dismissPredictions(context);
     }
     current->shift_mode_override = !current->shift_mode_override;
-    current->punctuation.resetPairs();
+    current->resetPairs();
     current->interrupted_literal.reset();
     current->manual_chinese = false;
     current->literal = {};
@@ -110,7 +110,7 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
         if (!isRepeatedKey(event)) {
             current->shift_mode_override = false;
             current->manual_chinese = !current->manual_chinese;
-            current->punctuation.resetPairs();
+            current->resetPairs();
             current->literal = {};
             if (!current->voice_session_id.empty()) cancelVoice(context);
             // Keep pending client acknowledgements across a mode change.
@@ -136,7 +136,7 @@ bool ModernEngine::handleModeToggles(fcitx::InputContext *context, fcitx::KeyEve
             } else {
                 punctuation.reset();
             }
-            current->punctuation.resetPairs();
+            current->resetPairs();
             current->interrupted_literal.reset();
             if (current->hasVisibleCandidates()) refreshInputPanel(context);
             notifyModeChange(context);
