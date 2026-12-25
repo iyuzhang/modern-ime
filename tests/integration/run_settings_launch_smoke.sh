@@ -152,6 +152,7 @@ SH
 echo "${0##*/} $*" >> "$HOME/actions.log"
 if [ "$XDG_CURRENT_DESKTOP" = ubuntu:GNOME ] && [ "$XDG_SESSION_TYPE" = wayland ]; then
     echo "${QT_IM_MODULE:-unset}" > "$HOME/child-module"
+    echo "${QT_IM_MODULES:-unset}" > "$HOME/child-modules"
 fi
 SH
     chmod 0700 "$root/bin/fcitx5" "$root/bin/desktop-tool"
@@ -204,6 +205,13 @@ check_desktop_actions() {
     export QT_IM_MODULE=ibus
     open_settings "$1"
     grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
+    kill "$settings_pid"
+    wait "$settings_pid" || true
+    settings_pid=
+
+    export QT_IM_MODULES='wayland;ibus'
+    open_settings "$1"
+    grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
     [[ ! -e $layout ]]
     keys alt+1 Tab Tab space
     keys Escape
@@ -215,6 +223,7 @@ check_desktop_actions() {
     keys Tab space
     grep -Fxq 'Allow Overriding System XKB Settings=False' "$layout"
     grep -Fxq ibus "$root/child-module"
+    grep -Fxq 'wayland;ibus' "$root/child-modules"
     [[ ! -e $root/fcitx.pid ]]
     kill "$settings_pid"
     wait "$settings_pid" || true

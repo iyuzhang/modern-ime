@@ -19,12 +19,14 @@
 
 namespace {
 
-bool needsFcitxInputModule(const QByteArray &configured) {
-    if (qEnvironmentVariableIsSet("QT_IM_MODULES")) return false;
-    // Use Fcitx for practice on GNOME, where the native Wayland input context
-    // can be unavailable and the IBus bridge may keep a stale cursor position.
-    if ((configured.isNull() || configured == "ibus") && modernime::gnomeWaylandSession()) return true;
-    if (!configured.isNull() || qgetenv("XDG_SESSION_TYPE") != "x11" ||
+bool needsFcitxInputModule(const QByteArray &configured, const QByteArray &modules) {
+    // GNOME can expose only gnome-shell as the active input context. The
+    // practice switch requires a context belonging to this settings window.
+    if (modernime::gnomeWaylandSession()) {
+        return (configured.isNull() || configured == "ibus") &&
+               (modules.isNull() || modules == "wayland;ibus");
+    }
+    if (!modules.isNull() || !configured.isNull() || qgetenv("XDG_SESSION_TYPE") != "x11" ||
         !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) return false;
     const auto platform = qgetenv("QT_QPA_PLATFORM");
     return platform.isEmpty() || platform == "xcb" || platform.startsWith("xcb:");
@@ -63,9 +65,15 @@ int main(int argc, char **argv) {
     // Scope the module choice to this application. Child processes must
     // still see the original session configuration.
     const auto previousModule = qgetenv("QT_IM_MODULE");
-    const bool useFcitx = needsFcitxInputModule(previousModule) && qputenv("QT_IM_MODULE", "fcitx");
+    const auto previousModules = qgetenv("QT_IM_MODULES");
+    const bool useFcitx = needsFcitxInputModule(previousModule, previousModules);
+    if (useFcitx) {
+        qputenv("QT_IM_MODULE", "fcitx");
+        if (!previousModules.isNull()) qputenv("QT_IM_MODULES", "fcitx;" + previousModules);
+    }
     QGuiApplication app(argc, argv);
     if (useFcitx) {
+        if (!previousModules.isNull()) qputenv("QT_IM_MODULES", previousModules);
         if (previousModule.isNull()) qunsetenv("QT_IM_MODULE");
         else qputenv("QT_IM_MODULE", previousModule);
     }
