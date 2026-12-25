@@ -125,8 +125,10 @@ jobs:
             ./dist/modern-ime_*_${{ matrix.arch }}.deb
           test -z "$(dpkg --verify modern-ime)"
           dpkg-query -W -f='${db:Status-Status} ${Provides}\n' | grep -E '^installed (.*, )?dbus-session-bus(, |$)'
-          test ! -e /etc/systemd/user/default.target.wants/modern-ime-service.service
-          test ! -e /etc/systemd/user/graphical-session.target.wants/modern-ime-ui.service
+          for unit_link in /etc/systemd/user/{default,graphical-session}.target.wants/modern-ime-{service,ui}.service; do
+            test ! -e "$unit_link"
+            test ! -L "$unit_link"
+          done
           test "$(dpkg-query -W -f='${Architecture}' modern-ime)" = "${{ matrix.arch }}"
           version=$(dpkg-deb -f dist/modern-ime_*_${{ matrix.arch }}.deb Version)
           upstream=${version%-*}
@@ -177,6 +179,7 @@ jobs:
       - name: Validate scripts and desktop integration
         run: |
           shellcheck -x tools/*.sh tests/integration/*.sh debian/tests/installed
+          bash tests/integration/check_deb_versions.sh
           desktop-file-validate data/modern-ime-settings.desktop
           appstreamcli validate --no-net --pedantic data/*.metainfo.xml
       - name: Check a build without downloaders, native Wayland and sanitized C++ tests

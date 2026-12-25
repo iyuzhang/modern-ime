@@ -32,7 +32,7 @@ if [[ ! "$suite" =~ ^[a-z][a-z0-9]+$ ]]; then
   printf 'Cannot identify build distribution.\n' >&2
   exit 2
 fi
-version="$base_version~${suite}r1"
+version=$(modern_ime_deb_version "$base_version" "$suite")
 source_dir="modern-ime-$upstream"
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(dpkg-parsechangelog -STimestamp)}
 jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(nproc)}

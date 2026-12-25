@@ -10,6 +10,8 @@ fi
 packages=$(realpath "$1")
 destination=$(realpath "$2")
 project_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=tools/source-common.sh
+source "$project_root/tools/source-common.sh"
 cd "$project_root"
 version=$(dpkg-parsechangelog -SVersion)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(~rc[0-9]+)?-[0-9]+$ ]]
@@ -32,7 +34,8 @@ assemble() {
 }
 
 collect_suite() {
-  local suite=$1 revision="$version~${2}r1"
+  local suite=$1 revision
+  revision=$(modern_ime_deb_version "$version" "$2")
   local prefix="modern-ime_$revision" arch
   for arch in amd64 arm64; do
     (cd "$packages/modern-ime-$suite-$arch" && collect_package "$suite" "$arch" "$revision" "$prefix")

@@ -70,6 +70,8 @@ ctest --test-dir build-release --output-on-failure --no-tests=error -R fcitx-way
 )
 ```
 
+GitHub Actions 的预览包在发行版修订号后加 `~ci.<运行编号>.g<短提交号>`。同一系统上的后续预览会升级已有预览，标签包和本地构建的版本高于同版预览。PR 取实际测试的合并提交号。用 `dpkg-query -W modern-ime` 核对已安装的完整版本，应用的 `--version` 只显示上游版本。
+
 在刚才输出的目录里，用 `sudo apt install ./modern-ime_*_"$(dpkg --print-architecture)".deb` 安装。安装不会替账号改写 Fcitx 分组，也不会全局启用用户服务。打开「Modern 输入法」后，按[首次启用步骤](usage.md)操作。包内提供 D-Bus 按需启动文件和可选的 systemd 用户单元。更新运行中的插件后，保存工作并重新登录桌面。
 
 在专用测试环境中安装后，可以按 `debian/tests/control` 补充依赖，从项目根目录执行下面的检查。前两个测试也可交给 autopkgtest。
