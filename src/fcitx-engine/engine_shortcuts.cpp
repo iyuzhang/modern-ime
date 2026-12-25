@@ -243,9 +243,9 @@ bool ModernEngine::handleDigitKey(fcitx::InputContext *context, fcitx::KeyEvent 
     return true;
 }
 
-bool ModernEngine::handleBracketCharSelection(fcitx::InputContext *context, fcitx::KeyEvent &event,
-                                              const std::shared_ptr<fcitx::CandidateList> &list) {
-    if (!config_.bracket_select_char || hasShortcutModifier(event)) return false;
+bool ModernEngine::handleBracketKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                                    const std::shared_ptr<fcitx::CandidateList> &list) {
+    if (hasShortcutModifier(event)) return false;
     auto *current = state(context);
     if (current->buffer.empty() || !list || list->size() == 0) return false;
 
@@ -261,7 +261,21 @@ bool ModernEngine::handleBracketCharSelection(fcitx::InputContext *context, fcit
 
     const int selected = std::max(0, list->cursorIndex());
     const auto *choice = candidateDataAt(list, selected);
-    if (!choice || choice->literal || fcitx::utf8::length(choice->text) < 2) return false;
+    if (!choice) return false;
+    if (choice->literal || fcitx::utf8::length(choice->text) < 2) {
+        // A subscript may start only when there is no character to extract.
+        if (!selectFirst || isPrivateInput(context) || effectivePunctuationMode(current) != PunctuationMode::Smart ||
+            (!choice->literal && current->buffer.size() != 1)) return false;
+        const auto *first = editableIdentifier(*current, list);
+        if (!first || !language_.startsCodeIdentifier(current->buffer, inputFeatures(context, current), *first, true)) {
+            return false;
+        }
+        insertIntoBuffer(context, key);
+        update(context, UpdateReason::Typing);
+        event.filterAndAccept();
+        return true;
+    }
+    if (!config_.bracket_select_char) return false;
 
     const auto extract = selectFirst ? firstUtf8Char : lastUtf8Char;
     Candidate singleChar;
@@ -285,8 +299,8 @@ bool ModernEngine::handleMinusEqualKey(fcitx::InputContext *context, fcitx::KeyE
     if (!list || !list->size() || current->buffer.empty() || language_.isSpecialInput(current->buffer)) return false;
 
     const auto *first = isNext && !isPrivateInput(context) ? editableIdentifier(*current, list) : nullptr;
-    if (first && language_.startsAssignment(current->buffer, inputFeatures(context, current),
-                                             *first, config_.minus_equal_page)) {
+    if (first && language_.startsCodeIdentifier(current->buffer, inputFeatures(context, current),
+                                                *first, config_.minus_equal_page)) {
         insertIntoBuffer(context, key);
         update(context, UpdateReason::Typing);
         event.filterAndAccept();

@@ -99,8 +99,8 @@ bool CompositionState::EditFingerprint::matchesEnd(std::string_view text) const 
     return value == qHashRange(suffix.begin(), suffix.end());
 }
 
-bool CompositionState::PendingText::awaitingReply(const fcitx::InputContext *context) const {
-    if (!count || std::chrono::steady_clock::now() >= expires || !hasCaret(context)) return false;
+bool CompositionState::PendingText::atOrigin(const fcitx::InputContext *context) const {
+    if (std::chrono::steady_clock::now() >= expires || !hasCaret(context)) return false;
     const auto &surrounding = context->surroundingText();
     return surrounding.cursor() == origin.cursor && surrounding.text().size() == origin.document_bytes;
 }

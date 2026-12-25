@@ -234,7 +234,7 @@ bool InputClassifier::hasDeveloperStructure(std::string_view value) {
     return std::any_of(value.begin(), value.end(), [](unsigned char character) {
         return std::isupper(character) || std::isdigit(character) || character == '.' || character == '_' ||
                character == '-' || character == '/' || character == '@' || character == ':' || character == '+' ||
-               character == '#' || character == '>' || character == '=';
+               character == '#' || character == '>' || character == '=' || character == '[';
     });
 }
 
@@ -242,7 +242,7 @@ bool InputClassifier::looksLikeLatinOrNumber(std::string_view value) {
     return !value.empty() && std::all_of(value.begin(), value.end(), [](unsigned char character) {
         return std::isalnum(character) || character == '.' || character == '_' || character == '-' ||
                character == '/' || character == '@' || character == ':' || character == '+' || character == '#' ||
-               character == '>' || character == '=';
+               character == '>' || character == '=' || character == '[';
     });
 }
 

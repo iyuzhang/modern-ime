@@ -220,6 +220,11 @@ void FcitxContextClient::checkMixedPunctuation() {
     expectSingleCommit("\"");
     type("nihao\"");
     expectSingleCommit("你好\"");
+    start("请看 git commit -m ");
+    key(FcitxKey_quotedbl);
+    expectSingleCommit("\"");
+    type("nihao\"");
+    expectSingleCommit("你好\"");
     start("版本说明 ");
     key(FcitxKey_quotedbl);
     expectSingleCommit("“");

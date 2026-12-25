@@ -7,12 +7,48 @@
 #include <fcitx/inputcontext.h>
 #include <fcitx-utils/utf8.h>
 
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <utility>
 
 namespace modernime {
 namespace {
+
+using Syntax = CompositionState::LiteralToken::Syntax;
+using Prefix = CompositionState::LiteralToken::Prefix;
+
+bool startsInlineCode(const fcitx::InputContext *context, const std::optional<CaretPosition> &point,
+                      uint32_t previous) {
+    if (previous < 128 && std::string_view(" \t\n:([{").find(static_cast<char>(previous)) == std::string_view::npos) {
+        return false;
+    }
+    if (!point) return true;
+    // After pasting or moving the caret, a typed backtick can be the closing one.
+    constexpr size_t kLookback = 512;
+    const std::string_view document = context->surroundingText().text();
+    auto line = document.substr(0, point->byte_offset);
+    if (line.size() > kLookback) line.remove_prefix(line.size() - kLookback);
+    const auto newline = line.find_last_of("\r\n");
+    if (newline != std::string_view::npos) line.remove_prefix(newline + 1);
+    return std::ranges::count(line, '`') % 2 == 0;
+}
+
+// D-Bus clients can replay an unhandled key after the next CommitString.
+// Keep literal text in the same stream as nearby IM-generated punctuation.
+bool orderedText(const fcitx::InputContext *context) {
+    const auto flags = context->capabilityFlags();
+    return flags.test(fcitx::CapabilityFlag::KeyEventOrderFix) &&
+           flags.test(fcitx::CapabilityFlag::SurroundingText) && context->frontendName() == "dbus";
+}
+
+void commitOrderedByte(fcitx::InputContext *context, fcitx::KeyEvent &event, const std::string &text) {
+    if (event.accepted() || event.forward() || text.size() != 1 || text.front() < ' ' || text.front() > '~' ||
+        !orderedText(context) || !allowsProseHints(context) || hasShortcutModifier(event) ||
+        event.origKey().sym() != event.key().sym()) return;
+    context->commitString(text);
+    event.filterAndAccept();
+}
 
 bool canTrackDigits(const fcitx::InputContext *context) {
     return allowsProseHints(context) && hasCaret(context);
@@ -39,15 +75,18 @@ bool handleQueuedNumberKey(fcitx::InputContext *context, CompositionState &state
                            const std::string &text) {
     using Ending = CompositionState::PendingText::Ending;
     auto &sent = state.pending_text;
-    if (text.size() != 1 || !sent.count || sent.count == sent.edits.size()) return false;
+    if (text.size() != 1 || sent.count == sent.edits.size()) return false;
     const bool digit = text.front() >= '0' && text.front() <= '9';
     const bool space = text == " ";
     // Qt may advertise surrounding text but send its first report only after our
     // first commit. Preserve an explicit space without guessing the caret for digits.
-    const bool firstReport = space && !context->surroundingText().isValid() &&
+    const bool firstReport = space && sent.count && !context->surroundingText().isValid() &&
                              context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
                              std::chrono::steady_clock::now() < sent.expires;
-    if (!firstReport && !sent.awaitingReply(context)) return false;
+    // Even if the word has arrived, a directly replayed space can still lag behind the next letter.
+    const bool justCommitted = space && sent.ending == Ending::Han && orderedText(context);
+    if (!firstReport && !(sent.count || justCommitted)) return false;
+    if (!firstReport && !sent.atOrigin(context)) return false;
     const bool first = sent.ending == Ending::Han || (firstReport && sent.ending == Ending::Other);
     if (first) {
         if (!digit && !space) return false;
@@ -107,16 +146,12 @@ void ModernEngine::beginLiteral(fcitx::InputContext *context, std::string_view t
     token.length = text.size() - spacing;
     token.leading_letters = literal::leadingLetters(text.substr(spacing));
     token.expected.append(text.substr(spacing));
+    token.noteSyntax(text.substr(spacing));
     token.next_acknowledgement = token.length;
     token.colon = text.ends_with(':') ? token.length : 0;
     if (start) {
-        const std::string_view document = context->surroundingText().text();
-        token.before = CompositionState::EditFingerprint::trailing(document.substr(0, start->byte_offset));
-        if (spacing) token.before.append(" ");
+        token.noteOrigin(context, *start, spacing != 0);
         token.noteInitialLetters(text.substr(spacing));
-        start->cursor += spacing;
-        start->byte_offset += spacing;
-        token.start = start;
     }
 }
 
@@ -160,7 +195,11 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
                              !current->unconfirmed_number.bytes && current->voice_session_id.empty();
     if (trackNumber && (directDigit || (key.check(FcitxKey_space) && allowsProseHints(context))) &&
         handleQueuedNumberKey(context, *current, event, text)) return;
-    if (trackNumber && directDigit && !afterSpace && !current->last_commit_was_digit) {
+    // While an opening delimiter is in flight the old caret can still be right after a Han character.
+    const bool pendingPair = current->punctuation.hasOpenPair() &&
+                             current->pending_text.ending == CompositionState::PendingText::Ending::Other &&
+                             current->pending_text.awaitingReply(context);
+    if (trackNumber && directDigit && !pendingPair && !afterSpace && !current->last_commit_was_digit) {
         current->spaced_digit = spacedDigit(context, *current, text.front());
         if (current->spaced_digit) {
             current->last_commit_was_ascii_word = false;
@@ -178,25 +217,42 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     if (punctuation) {
         const char ch = text.front();
         const bool automatic = effectiveInputMode(current) == InputMode::Auto;
+        const bool smart = automatic && effectivePunctuationMode(current) == PunctuationMode::Smart;
         const auto previous = afterSpace ? ' ' : characterBeforeCursor(context, position);
+        const bool inlineCode = ch == '`' && smart && allowsProseHints(context) && current->voice_session_id.empty() &&
+                                startsInlineCode(context, position, previous);
         const bool pendingHan = !afterSpace && current->inline_commit && current->inline_commit->han_ending.bytes;
         const bool prefix = automatic && !isHanChar(previous) && !pendingHan &&
                             std::string_view("/-@$").find(ch) != std::string_view::npos;
         // Allow ./ and ~/ at a word boundary without changing punctuation after Chinese.
-        const bool pathStart = automatic && (ch == '.' || ch == '~') &&
-                               effectivePunctuationMode(current) == PunctuationMode::Smart &&
-                               !current->last_commit_was_digit && !isPrivateInput(context) &&
+        const bool pathStart = smart && (ch == '.' || ch == '~') && !current->last_commit_was_digit &&
+                               !isPrivateInput(context) &&
                                (previous == ' ' || previous == '\n' || previous == '\t' ||
                                 (previous == fcitx::utf8::INVALID_CHAR && current->recent_chinese_words.empty()));
-        if (!prefix && !pathStart && handlePunctuationKey(context, event, nullptr)) return;
+        const bool subscript = smart && ch == '[' && current->last_commit_was_ascii_word && !isPrivateInput(context);
+        const bool direct = inlineCode || prefix || pathStart || subscript;
+        if (!direct && handlePunctuationKey(context, event, nullptr)) return;
         if (trackNumber && current->last_commit_was_digit && PunctuationEngine::isNumberSeparator(ch) &&
             canTrackDigits(context) && handleQueuedNumberKey(context, *current, event, text)) return;
-        if (prefix || pathStart || (automatic && current->last_commit_was_ascii_word &&
-                       literal::kCodeSymbols.find(ch) != std::string_view::npos)) {
+        const bool attached = automatic && current->last_commit_was_ascii_word &&
+                              literal::kCodeSymbols.find(ch) != std::string_view::npos;
+        if (direct || attached) {
             beginLiteral(context, text, position ? position : caretPosition(context, kMaxLiteralScanBytes));
+            if (inlineCode) {
+                current->literal.inline_code = true;
+                // A previous word or space can still be in flight. Anchor only at its actual echo.
+                if (afterSpace || current->pending_text.count || !current->literal.start) current->literal.awaitAnchor();
+            }
+        } else if (smart && ch == '*' && allowsProseHints(context) &&
+                   (previous == ' ' || previous == '\t' || previous == '\n' || previous == fcitx::utf8::INVALID_CHAR)) {
+            current->literal.syntax = Syntax::AfterStar;
         }
     }
-    current->pending_text = {};
+    if (current->voice_session_id.empty() && (current->literal.inline_code || current->punctuation.hasOpenPair())) {
+        commitOrderedByte(context, event, text);
+    }
+    if (pendingPair && pairEdit && event.accepted()) current->pending_text.append(context, text);
+    else current->pending_text = {};
     // Some clients reset on every direct digit or space. Keep just the caret
     // for this edit, with no literal bytes, so that "3个" still accepts pinyin.
     if (pairEdit && !current->literal.length) current->literal.start = position;
@@ -246,17 +302,25 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
     }
     if (!token.length) {
         token.start.reset();
+        // Resume only on the very next key of a typed glob or subscript.
+        // Never infer code from a closing bracket or star in pasted prose.
+        const auto previous = std::exchange(token.syntax, Syntax::Plain);
+        if (previous == Syntax::Plain || shortcutModifier || !allowsProseHints(context) ||
+            effectiveInputMode(current) != InputMode::Auto || effectivePunctuationMode(current) != PunctuationMode::Smart) {
+            return false;
+        }
+        const bool index = previous == Syntax::AfterBracket;
+        if ((key.sym() == FcitxKey_period && (index || previous == Syntax::AfterStar)) ||
+            (key.sym() == FcitxKey_bracketleft && index)) {
+            beginLiteral(context, fcitx::Key::keySymToUTF8(key.sym()), caretPosition(context));
+            return true;
+        }
         return false;
     }
 
     if (!token.start) {
-        if (auto caret = caretPosition(context); caret && caret->cursor >= token.length) {
-            caret->cursor -= token.length;
-            caret->byte_offset -= token.length;
-            caret->starts_line = false;
-            token.start = caret;
-            token.next_acknowledgement = token.length + 1;
-        }
+        token.anchorAtCaret(context);
+        if (!token.length) return false;
     }
 
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
@@ -267,12 +331,23 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
     // Let a fixed Chinese period end an ASCII word, without splitting numbers, paths or email addresses.
     const bool wordPeriod = canMap && text == "." && mode == PunctuationMode::Chinese &&
                             token.leading_letters == token.length && allowsProseHints(context);
-    if (!wordPeriod && !shortcutModifier && text.size() == 1 && literal::isTokenByte(text.front(), url)) {
+    const bool smartToken = mode == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto;
+    if (token.inline_code && (!smartToken || !allowsProseHints(context))) {
+        token = {};
+        return false;
+    }
+    const bool continues = text.size() == 1 && (token.inline_code
+        ? literal::isInlineCodeByte(text.front()) : literal::isTokenByte(text.front(), url, smartToken));
+    if (!shortcutModifier && !wordPeriod && continues) {
         if (hasCaret(context)) token.recordProgress(context);
         else token.next_acknowledgement = token.length + 1;
         // Recognize :// across direct key events without storing the address.
-        if (!url && text.front() != '/') token.colon = text.front() == ':' ? token.length + 1 : 0;
+        if (!token.inline_code && !url && text.front() != '/') token.colon = text.front() == ':' ? token.length + 1 : 0;
         token.appendByte(text);
+        const bool mixedWord = smartToken && !url && token.prefix == Prefix::Han && token.leading_letters == token.length;
+        if (current->voice_session_id.empty() && (token.inline_code || mixedWord || current->punctuation.hasOpenPair())) {
+            commitOrderedByte(context, event, text);
+        }
         current->last_commit_was_ascii_word = key.isLAZ() || key.isUAZ();
         current->last_commit_was_digit = key.digitSelection() >= 0;
         return true;
@@ -283,16 +358,26 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
     }
 
     const char ch = canMap ? text.front() : '\0';
-    const bool smart = canMap && mode == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto;
+    const bool smart = canMap && smartToken;
     const bool clause = smart && PunctuationEngine::isClauseMark(ch);
     const bool pair = smart && std::string_view("()\"'").find(ch) != std::string_view::npos;
     const auto pending = clause ? token.pendingClasses(context) : std::string{};
+    const bool closedIndex = smart && ch == ']' && token.syntax == Syntax::Subscript;
+    // The slash in *TCP/IP* belongs to emphasis, while the slash in **/*.js starts a new path segment.
+    const bool emphasis = token.prefix == Prefix::Star && token.leading_letters;
+    const bool glob = smart && ch == '*' && token.syntax == Syntax::Path && !emphasis;
+    const bool closeCode = token.inline_code && ch == '`';
     token = {};
+    if (closedIndex) token.syntax = Syntax::AfterBracket;
+    if (glob) token.syntax = Syntax::AfterStar;
     current->unconfirmed_space = !shortcutModifier && key.check(FcitxKey_space);
     current->last_commit_was_digit = false;
     if (clause || pair || (mode == PunctuationMode::Chinese && PunctuationEngine::isMappable(ch))) {
         current->last_commit_was_ascii_word = true;
         handlePunctuationKey(context, event, nullptr, pending);
+    }
+    if (current->voice_session_id.empty() && (closeCode || current->punctuation.hasOpenPair())) {
+        commitOrderedByte(context, event, text);
     }
     current->last_commit_was_ascii_word = false;
     return true;

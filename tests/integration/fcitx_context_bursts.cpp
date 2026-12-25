@@ -137,4 +137,68 @@ void FcitxContextClient::checkDelayedLiteralCommit() {
     report("");
 }
 
+void FcitxContextClient::checkOrderedLiterals() {
+    const auto start = [&](const QString &text) {
+        context("Reset");
+        const auto end = static_cast<uint>(text.size());
+        context("SetSurroundingText", {text, end, end});
+    };
+    // GTK and Qt can replay an unhandled key only after the next commit.
+    // Withhold their document updates until the entire burst has arrived.
+    capabilities(CapabilityFlag::KeyEventOrderFix);
+    start("");
+    type("nihao ");
+    expectSingleCommit("你好");
+    context("SetSurroundingText", {"你好", 2u, 2u});
+    require(key(FcitxKey_space), "A confirmed word left an explicit space behind the next commit");
+    expectSingleCommit(" ");
+    type("G");
+    expectSingleCommit("G");
+    // The space and initial letter can arrive together, after the token has started.
+    context("SetSurroundingText", {"你好 G", 4u, 4u});
+    type("PU?");
+    expectCommit("PU？");
+
+    start("");
+    type("xiufu  `");
+    expectCommit("修复 `");
+    context("SetSurroundingText", {"修复", 2u, 2u});
+    type("b");
+    context("SetSurroundingText", {"修复 ", 3u, 3u});
+    type("ug`!");
+    expectCommit("bug`！");
+    start("你好");
+    type("(OK)");
+    expectCommit("（OK）");
+    start("你好");
+    type("(12.5)");
+    expectCommit("（12.5）");
+    start("你好");
+    type("\"API\"");
+    expectCommit("“API”");
+    start("请看");
+    type("P");
+    expectSingleCommit(" P");
+    context("SetSurroundingText", {"请看 P", 4u, 4u});
+    type("DF?");
+    expectCommit("DF？");
+
+    // The same client must still receive ordinary editing keys and shortcuts.
+    start("hello ");
+    type("A");
+    expectSingleCommit("A");
+    direct("rray[1][i]");
+    start("");
+    type("`x");
+    expectCommit("`x");
+    require(!key(FcitxKey_c, KeyState::Ctrl), "Inline code intercepted a shortcut");
+    type("nihao ");
+    expectSingleCommit("你好");
+    start("");
+    capabilities(CapabilityFlag::KeyEventOrderFix, false);
+    direct("`v12`");
+    capabilities();
+    start("");
+}
+
 } // namespace modernime::test

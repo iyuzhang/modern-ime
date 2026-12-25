@@ -86,8 +86,15 @@ bool PunctuationEngine::followsAsciiSyntax(char key, std::string_view before) {
     if (before.size() > kMaxLineBytes) before.remove_prefix(before.size() - kMaxLineBytes);
     const auto lineStart = before.find_last_of("\r\n");
     if (lineStart != std::string_view::npos) before.remove_prefix(lineStart + 1);
-    if (before.empty() || before.size() == kMaxLineBytes ||
-        std::ranges::any_of(before, [](unsigned char ch) { return ch >= 0x80; })) return false;
+    if (before.empty() || before.size() == kMaxLineBytes) return false;
+    // A Chinese sentence can introduce a command. Only the contiguous ASCII
+    // portion can supply its name, and a semicolon still belongs to the sentence.
+    const auto boundary = std::find_if(before.rbegin(), before.rend(), [](unsigned char ch) { return ch >= 0x80; });
+    if (boundary != before.rend()) {
+        if (key == ';') return false;
+        before.remove_prefix(boundary.base() - before.begin());
+        if (before.empty() || (before.front() != ' ' && before.front() != '\t')) return false;
+    }
     const auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
     if (!std::ranges::any_of(before, letter)) return false;
     if (key == ';') return true;

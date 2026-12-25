@@ -16,9 +16,14 @@ inline bool isPairEdit(char ch) {
     return (ch >= '0' && ch <= '9') || std::string_view(" .,:").find(ch) != std::string_view::npos;
 }
 
-inline bool isTokenByte(char ch, bool url) {
+inline bool isInlineCodeByte(char ch) {
+    return ch >= ' ' && ch <= '~' && ch != '`';
+}
+
+inline bool isTokenByte(char ch, bool url, bool smart = true) {
     return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
            kCodeSymbols.find(ch) != std::string_view::npos ||
+           (smart && ch == '[') ||
            (url && kUrlSymbols.find(ch) != std::string_view::npos);
 }
 

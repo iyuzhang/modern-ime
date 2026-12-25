@@ -79,20 +79,23 @@ TEST_CASE("punctuationEngine_smartModeRespectsAsciiDigitTerminalAndCodeContexts"
 
 TEST_CASE("Straight quotes and semicolons depend on the current line and explicit syntax") {
     using modernime::PunctuationEngine;
-    for (const auto *line : {"git commit -m ", "git commit --message ", "cmd --flag=", "env NAME = ",
+    for (const auto *line : {"git commit -m ", "git commit --message ", "请看 git commit -m ",
+                             "例如 ssh -i ", "cmd --flag=", "env NAME = ",
                              "中文\n  NAME=", "  command\t-q\t"}) {
         CAPTURE(line);
         CHECK(PunctuationEngine::followsAsciiSyntax('"', line));
         CHECK(PunctuationEngine::followsAsciiSyntax('\'', line));
         CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(',', line));
     }
-    for (const auto *line : {"git commit -m", "中文 -m ", "label ", "word - ", "123 = ", "A -- ", "\t", ""}) {
+    for (const auto *line : {"git commit -m", "中文 -m ", "git 后面加 -m ", "label ",
+                             "word - ", "123 = ", "A -- ", "\t", ""}) {
         CAPTURE(line);
         CHECK_FALSE(PunctuationEngine::followsAsciiSyntax('"', line));
     }
     CHECK(PunctuationEngine::followsAsciiSyntax(';', "上一行\nSELECT 1"));
     CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', "SELECT 1\n123"));
     CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', "本次共 10"));
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', "请看 PDF"));
     CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', std::string(1024, 'x')));
 }
 

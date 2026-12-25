@@ -213,6 +213,163 @@ void FcitxContextClient::checkClientReset() {
     context("SetSurroundingText", {"", 0u, 0u});
 }
 
+void FcitxContextClient::checkInlineCode() {
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    for (const auto sample : {"`v12`", "`./src/*.cpp`", "`arr[0] = {ok: true}`", "`git commit -m 'Fix API'`"}) {
+        direct(sample);
+        type("nihao ");
+        expectCommit("你好");
+        context("Reset");
+    }
+
+    context("SetSurroundingText", {"命令：", 3u, 3u});
+    direct("`v12`");
+    context("Reset");
+    // A closing delimiter after pasted content must not start a new span.
+    context("SetSurroundingText", {"`变量名", 4u, 4u});
+    direct("`");
+    context("SetSurroundingText", {"`变量名`", 5u, 5u});
+    type("nihao ");
+    expectCommit("你好");
+
+    // A delayed space can hide the opening position. The first reply may
+    // already show the completed edit with the mouse at the start of the line.
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct(" `abc");
+    context("SetSurroundingText", {" `abc", 0u, 0u});
+    type("nihao ");
+    expectCommit("你好");
+
+    // Cursor moves and selections may arrive without an input context reset.
+    for (const auto anchor : {0u, 4u}) {
+        context("Reset");
+        context("SetSurroundingText", {"", 0u, 0u});
+        direct("`abc");
+        context("SetSurroundingText", {"`abc", 4u, 4u});
+        context("SetSurroundingText", {"`abc", 0u, anchor});
+        type("nihao ");
+        expectCommit("你好");
+    }
+
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct("`");
+    context("Reset");
+    context("SetSurroundingText", {"``", 1u, 1u});
+    direct("v12`");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    // A reset during a direct edit must be confirmed at the same caret.
+    direct("`npm ");
+    context("Reset");
+    context("SetSurroundingText", {"`npm ", 5u, 5u});
+    direct("run build`");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct("`demo");
+    context("Reset");
+    context("SetSurroundingText", {"other", 5u, 5u});
+    type("nihao ");
+    expectCommit(" 你好");
+
+    for (const auto move : {FcitxKey_Left, FcitxKey_Return, FcitxKey_Escape, FcitxKey_Tab, FcitxKey_BackSpace}) {
+        context("Reset");
+        context("SetSurroundingText", {"", 0u, 0u});
+        direct("`");
+        require(!key(move), "A navigation key was intercepted inside inline code");
+        type("nihao ");
+        expectCommit("你好");
+    }
+    context("Reset");
+    direct("`ab");
+    key(FcitxKey_BackSpace);
+    direct("bc`");
+    type("v12 ");
+    expectCommit("十二");
+    context("Reset");
+    direct("`demo ");
+    context("FocusOut");
+    context("FocusIn");
+    type("nihao ");
+    expectCommit("你好");
+}
+
+void FcitxContextClient::checkGlobsAndSubscripts() {
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct("~/src/**/*.cpp ");
+    direct("./file*.log ");
+    context("Reset");
+    context("SetSurroundingText", {"src/**", 6u, 6u});
+    direct("/*.js ");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("A");
+    expectSingleCommit("A");
+    direct("rray[0]");
+    context("SetSurroundingText", {"Array[0]", 8u, 8u});
+    direct("[i] ");
+    context("Reset");
+    context("SetSurroundingText", {"请看 ", 3u, 3u});
+    direct("*.hpp ");
+    capabilities(CapabilityFlag::NoFlag, false);
+    context("Reset");
+    type("A");
+    expectSingleCommit("A");
+    direct("rray[1][i].name ");
+    direct("*.cpp ");
+    capabilities();
+    for (const auto &text : {QStringLiteral("参见[附录]"), QStringLiteral("支持 *TCP/IP*")}) {
+        context("Reset");
+        const auto end = static_cast<uint>(text.size());
+        context("SetSurroundingText", {text, end, end});
+        type(".nihao ");
+        expectCommit("。你好");
+    }
+    context("Reset");
+    context("SetSurroundingText", {"*", 1u, 1u});
+    type("T");
+    expectSingleCommit("T");
+    direct("CP/IP*");
+    context("SetSurroundingText", {"*TCP/IP*", 8u, 8u});
+    type(".nihao ");
+    expectCommit("。你好");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct("*");
+    type("P");
+    expectSingleCommit("P");
+    direct("DF*");
+    context("SetSurroundingText", {"*PDF*", 5u, 5u});
+    type("nihao ");
+    expectCommit("你好");
+    for (const auto name : {"x", "a", "key"}) {
+        context("Reset");
+        context("SetSurroundingText", {"", 0u, 0u});
+        type(name);
+        key(FcitxKey_bracketleft);
+        expectSingleCommit(QString::fromLatin1(name) + "[");
+        direct("i]");
+        const auto prefix = QString::fromLatin1(name) + "[i]";
+        const auto end = static_cast<uint>(prefix.size());
+        context("SetSurroundingText", {prefix, end, end});
+        direct("[0] ");
+    }
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("arr");
+    key(FcitxKey_Return);
+    expectSingleCommit("arr");
+    context("SetSurroundingText", {"arr", 3u, 3u});
+    direct("[0] ");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("nihao[");
+    expectSingleCommit("你");
+    type("nihao]");
+    expectSingleCommit("好");
+}
+
 void FcitxContextClient::checkPathsAndUrls() {
     context("Reset");
     direct("./build/app ");

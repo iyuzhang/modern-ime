@@ -405,14 +405,14 @@ bool LanguageCore::startsRelativePath(std::string_view input, const InputContext
            !classifier_.hasLearnedChinesePreference(input, features);
 }
 
-bool LanguageCore::startsAssignment(std::string_view input, const InputContextFeatures &features,
-                                    const Candidate &first, bool pageKeys) const {
+bool LanguageCore::startsCodeIdentifier(std::string_view input, const InputContextFeatures &features,
+                                        const Candidate &first, bool preserveShortcuts) const {
     if (features.mode != InputMode::Auto || input.empty()) return false;
     if (first.literal) return first.text == input;
     if ((first.source != CandidateSource::Pinyin && first.source != CandidateSource::Continuation) ||
         hasPromotedUserLexeme(input) ||
         input.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != std::string_view::npos) return false;
-    if (!pageKeys || features.terminal) return true;
+    if (!preserveShortcuts || features.terminal) return true;
     return !isShuangpin() && InputClassifier::isAssignmentName(input) &&
            !classifier_.hasLearnedChinesePreference(input, features);
 }

@@ -121,7 +121,12 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     // Check both offsets before inspecting only the token, even in a large document.
     const std::string_view text = surrounding.text();
     const size_t reported = length + (pendingCaret ? 1 : 0);
-    if (text.size() != start.byte_offset + reported + start.following_bytes) return false;
+    const auto end = start.byte_offset + reported;
+    // Some editors add a matching backtick while keeping the caret inside.
+    if (token.inline_code && reported == 1 && text.size() == end + 1 + start.following_bytes && text[end] == '`') {
+        ++start.following_bytes;
+    }
+    if (text.size() != end + start.following_bytes) return false;
     auto suffix = text.substr(start.byte_offset, reported);
     if (!token.length) return length == 1 && literal::isPairEdit(suffix.front());
 
@@ -135,16 +140,42 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
         const auto slashes = reported == token.colon + 1 ? "/" : "//";
         if (suffix.substr(token.colon, 2) != slashes) return false;
     }
-    const bool variable = suffix.starts_with('$');
-    if (variable) suffix.remove_prefix(1);
-    if (!variable && !InputClassifier::hasDeveloperStructure(suffix)) return false;
-    if (!std::ranges::all_of(suffix, [&](char ch) { return literal::isTokenByte(ch, token.isUrl()); })) return false;
+    if (token.inline_code) {
+        if (!suffix.starts_with('`') || !std::ranges::all_of(suffix.substr(1), literal::isInlineCodeByte)) return false;
+    } else {
+        const bool variable = suffix.starts_with('$');
+        if (variable) suffix.remove_prefix(1);
+        if (!variable && !InputClassifier::hasDeveloperStructure(suffix)) return false;
+        const auto valid = [&](char ch) { return literal::isTokenByte(ch, token.isUrl()); };
+        if (!std::ranges::all_of(suffix, valid)) return false;
+    }
     // Consecutive backspaces can remove both known endings. Once the client
     // has confirmed the corrected token, track further edits from that reply.
     if (!token.expected.bytes) token.expected.append(text.substr(start.byte_offset, reported));
     token.next_acknowledgement = length + 1;
     token.pending_prefixes = {};
     return true;
+}
+
+bool leftInlineCode(const fcitx::InputContext *context, const CompositionState::LiteralToken &token) {
+    if (!token.inline_code) return false;
+    const auto &surrounding = context->surroundingText();
+    if (!surrounding.isValid()) return false;
+    if (surrounding.cursor() != surrounding.anchor()) return true;
+    if (!token.start) return false;
+
+    // Clients may acknowledge a burst one key at a time. Stay within the
+    // unconfirmed range and require the original delimiter at the same offset.
+    const auto cursor = surrounding.cursor();
+    const auto &start = *token.start;
+    if (cursor < start.cursor || cursor > start.cursor + token.length) return true;
+    const auto progress = cursor - start.cursor;
+    if (progress + 1 < token.next_acknowledgement) return true;
+    if (!progress) return false;
+    const std::string_view text = surrounding.text();
+    if (text.size() < start.byte_offset + progress || text[start.byte_offset] != '`') return true;
+    return progress == token.length && token.expected.bytes && token.length <= kMaxTokenBytes &&
+           !token.expected.matchesEnd(text.substr(0, start.byte_offset + progress));
 }
 
 bool oneKeyBehind(const fcitx::InputContext *context, const CompositionState::LiteralToken &token) {
@@ -198,6 +229,12 @@ std::optional<Interrupted> splitAcknowledgement(const fcitx::InputContext *conte
 
 } // namespace
 
+void CompositionState::LiteralToken::noteSyntax(std::string_view text) {
+    if (inline_code || text.empty()) return;
+    if (text.ends_with('[')) syntax = Syntax::Subscript;
+    else if (syntax == Syntax::Plain && text.find_first_of("./\\") != std::string_view::npos) syntax = Syntax::Path;
+}
+
 void CompositionState::LiteralToken::noteInitialLetters(std::string_view text) {
     if (!before.bytes || text.empty() || text.size() > kTailLimit || leading_letters != text.size()) return;
     std::transform(text.begin(), text.end(), tail_classes.end() - text.size(), literalClass);
@@ -212,6 +249,7 @@ void CompositionState::LiteralToken::suspendReporting() {
 }
 
 void CompositionState::LiteralToken::appendByte(std::string_view text) {
+    noteSyntax(text);
     std::shift_left(prefixes.begin(), prefixes.end(), 1);
     std::shift_left(tail_classes.begin(), tail_classes.end(), 1);
     prefixes.back() = expected;
@@ -278,7 +316,56 @@ bool CompositionState::LiteralToken::matchesEdit(std::string_view suffix, bool p
     return exact(pending_prefixes[offset - first]);
 }
 
+void CompositionState::LiteralToken::noteOrigin(const fcitx::InputContext *context, CaretPosition point, bool spacing) {
+    const std::string_view document = context->surroundingText().text();
+    before = EditFingerprint::trailing(document.substr(0, point.byte_offset));
+    start = point;
+    if (spacing) {
+        before.append(" ");
+        ++start->cursor;
+        ++start->byte_offset;
+    }
+
+    // Classify the prefix identically for immediate and delayed client replies.
+    auto previous = characterBeforeCursor(context, point);
+    if (previous == ' ') {
+        --point.byte_offset;
+        previous = characterBeforeCursor(context, point);
+    }
+    if (isHanChar(previous)) prefix = Prefix::Han;
+    else if (previous == '*') prefix = Prefix::Star;
+    else prefix = Prefix::Other;
+}
+
+void CompositionState::LiteralToken::awaitAnchor() {
+    start.reset();
+    pending_until = std::chrono::steady_clock::now() + kContinuationTimeout;
+}
+
+void CompositionState::LiteralToken::anchorAtCaret(const fcitx::InputContext *context) {
+    auto caret = caretPosition(context);
+    if (!caret || !length) return;
+    const std::string_view document = context->surroundingText().text();
+    const bool matches = caret->cursor >= length && caret->byte_offset >= length &&
+                         length <= kMaxTokenBytes && expected.matchesEnd(document.substr(0, caret->byte_offset));
+    if (!matches) {
+        // A coalesced reply can already show the whole span with the caret elsewhere.
+        // Allow partial echoes briefly, without keeping the user in verbatim mode.
+        if (inline_code && (std::chrono::steady_clock::now() >= pending_until ||
+            (caret->following_bytes && length <= kMaxTokenBytes && expected.matchesEnd(document)))) {
+            *this = {};
+        }
+        return;
+    }
+    caret->cursor -= length;
+    caret->byte_offset -= length;
+    caret->starts_line = false;
+    noteOrigin(context, *caret, false);
+    next_acknowledgement = length + 1;
+}
+
 void CompositionState::LiteralToken::recordProgress(const fcitx::InputContext *context) {
+    if (!start && inline_code) anchorAtCaret(context);
     if (!start || !hasCaret(context)) return;
     const auto cursor = context->surroundingText().cursor();
     if (cursor <= start->cursor) return;
@@ -330,7 +417,8 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
         }
     }
     confirmSpacedDigit(context, *current);
-    current->literal.recordProgress(context);
+    if (leftInlineCode(context, current->literal)) current->literal = {};
+    else current->literal.recordProgress(context);
     auto &hint = current->interrupted_literal;
     if (hint && !acceptReply(context, *hint)) hint.reset();
 }

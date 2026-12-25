@@ -64,7 +64,8 @@ public:
         std::chrono::steady_clock::time_point expires{};
         std::chrono::steady_clock::time_point han_spacing_until{};
 
-        bool awaitingReply(const fcitx::InputContext *context) const;
+        bool atOrigin(const fcitx::InputContext *context) const;
+        bool awaitingReply(const fcitx::InputContext *context) const { return count && atOrigin(context); }
         bool pendingHan(const fcitx::InputContext *context) const;
         std::string_view pendingNumber(const fcitx::InputContext *context) const;
         void append(const fcitx::InputContext *context, std::string_view text, Ending tail = Ending::Other);
@@ -111,6 +112,11 @@ public:
         size_t length = 0;
         size_t leading_letters = 0;
         size_t colon = 0;
+        enum class Syntax { Plain, Path, Subscript, AfterStar, AfterBracket };
+        enum class Prefix { Other, Han, Star };
+        Syntax syntax = Syntax::Plain;
+        Prefix prefix = Prefix::Other;
+        bool inline_code = false;
         std::optional<CaretPosition> start;
         // A delayed caret update must reach this offset within the token.
         size_t next_acknowledgement = 0;
@@ -125,12 +131,16 @@ public:
         std::array<EditFingerprint, 4> pending_prefixes{};
         std::chrono::steady_clock::time_point pending_until{};
 
+        void noteSyntax(std::string_view text);
         void noteInitialLetters(std::string_view text);
         void suspendReporting();
         void appendByte(std::string_view text);
         void removeByte();
         std::string pendingClasses(const fcitx::InputContext *context) const;
         bool matchesEdit(std::string_view suffix, bool pendingCaret) const;
+        void noteOrigin(const fcitx::InputContext *context, CaretPosition point, bool spacing);
+        void awaitAnchor();
+        void anchorAtCaret(const fcitx::InputContext *context);
         void recordProgress(const fcitx::InputContext *context);
         bool isUrl() const { return colon && length >= colon + 2; }
     };
@@ -341,8 +351,8 @@ private:
                                   const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleDigitKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                         const std::shared_ptr<fcitx::CandidateList> &list);
-    bool handleBracketCharSelection(fcitx::InputContext *context, fcitx::KeyEvent &event,
-                                    const std::shared_ptr<fcitx::CandidateList> &list);
+    bool handleBracketKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                          const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleMinusEqualKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                              const std::shared_ptr<fcitx::CandidateList> &list);
     void commitBeforePunctuation(fcitx::InputContext *context, const std::shared_ptr<fcitx::CandidateList> &list,

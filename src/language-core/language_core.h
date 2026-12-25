@@ -76,9 +76,9 @@ public:
     // Resolves a slash following an unconfirmed directory name.
     bool startsRelativePath(std::string_view input, const InputContextFeatures &features) const;
 
-    // Resolves an equals sign on the first candidate before optional paging.
-    bool startsAssignment(std::string_view input, const InputContextFeatures &features,
-                          const Candidate &first, bool pageKeys) const;
+    // Resolve a possible identifier before assignment or indexing on the first candidate.
+    bool startsCodeIdentifier(std::string_view input, const InputContextFeatures &features,
+                              const Candidate &first, bool preserveShortcuts) const;
 
     // Reports whether a digit should be appended to input instead of selecting a candidate.
     bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features = {}) const;

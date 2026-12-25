@@ -715,8 +715,8 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     // Resolve assignments and optional paging before committing punctuation.
     if (handleMinusEqualKey(context, event, candidateList)) return;
 
-    // Handle "[" / "]" character selection from highlighted multi-character candidate.
-    if (handleBracketCharSelection(context, event, candidateList)) return;
+    // Resolve character selection before treating a bracket as code or punctuation.
+    if (handleBracketKey(context, event, candidateList)) return;
 
     if (current->buffer.empty() && !key.isLAZ() && !key.isUAZ()) {
         handleStandaloneKey(context, event);

@@ -161,6 +161,9 @@ private:
     void checkSplitCaretUpdates();
     void checkLineBoundaries();
     void checkLongClientText();
+    void checkOrderedLiterals();
+    void checkInlineCode();
+    void checkGlobsAndSubscripts();
     void checkPathsAndUrls();
     void checkTerminalPunctuation();
     void checkShuangpin();

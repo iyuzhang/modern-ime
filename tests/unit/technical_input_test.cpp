@@ -78,7 +78,7 @@ TEST_CASE("digitAction_preservesInitialsAndExpressionShortcutsInText") {
         const auto initials = core.candidates("x", 9, editor);
         REQUIRE_FALSE(initials.empty());
         CHECK_FALSE(initials.front().literal);
-        CHECK_FALSE(core.startsAssignment("x", editor, initials.front(), true));
+        CHECK_FALSE(core.startsCodeIdentifier("x", editor, initials.front(), true));
     }
     config.pinyin_scheme = PinyinScheme::FullPinyin;
     config.enable_quick_expressions = false;
@@ -124,7 +124,7 @@ TEST_CASE("Equals respects explicit Chinese choices and paging in mixed input") 
     const auto starts = [&](std::string_view input, bool pageKeys = true) {
         const auto candidates = core.candidates(input, 9, editor);
         REQUIRE_FALSE(candidates.empty());
-        return core.startsAssignment(input, editor, candidates.front(), pageKeys);
+        return core.startsCodeIdentifier(input, editor, candidates.front(), pageKeys);
     };
     for (const auto *name : {"x", "k", "name", "mode", "time", "user", "key"}) {
         CAPTURE(name);
@@ -150,6 +150,8 @@ TEST_CASE("Equals respects explicit Chinese choices and paging in mixed input") 
     CHECK_FALSE(starts("k", false));
     CHECK(modernime::InputClassifier::hasDeveloperStructure("x="));
     CHECK(modernime::InputClassifier::looksLikeLatinOrNumber("x="));
+    CHECK(modernime::InputClassifier::hasDeveloperStructure("x["));
+    CHECK(modernime::InputClassifier::looksLikeLatinOrNumber("x["));
 }
 
 TEST_CASE("query_distinguishesVExpressionsFromVersionedIdentifiers") {
