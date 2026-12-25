@@ -594,16 +594,19 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.after_digit = current->last_commit_was_digit || isDigitChar(prevChar);
     using fcitx::CapabilityFlag;
     static constexpr fcitx::CapabilityFlags numeric{CapabilityFlag::Digit, CapabilityFlag::Number, CapabilityFlag::Dialable};
-    if (PunctuationEngine::isClauseMark(separator) && pctx.mode == PunctuationMode::Smart &&
-        pctx.input_mode == InputMode::Auto &&
+    const bool clause = PunctuationEngine::isClauseMark(separator);
+    const bool syntax = separator == ';' || separator == '"' || separator == '\'';
+    if ((clause || syntax) && pctx.mode == PunctuationMode::Smart && pctx.input_mode == InputMode::Auto &&
         !pctx.terminal && !pctx.url && !pctx.email && !pctx.code_context && !current->hasInlineEcho() &&
         !context->capabilityFlags().testAny(numeric)) {
         const auto number = current->pending_text.pendingNumber(context);
-        if (pending.empty() && !number.empty()) {
+        if (clause && pending.empty() && !number.empty()) {
             pctx.after_mixed_term = PunctuationEngine::followsMixedTerm(number);
         } else if (const auto point = insertionPoint(context, *current)) {
             const std::string_view text = context->surroundingText().text();
-            pctx.after_mixed_term = PunctuationEngine::followsMixedTerm(text.substr(0, point->byte_offset), pending);
+            const auto before = text.substr(0, point->byte_offset);
+            if (clause) pctx.after_mixed_term = PunctuationEngine::followsMixedTerm(before, pending);
+            if (syntax && pending.empty()) pctx.ascii_syntax = PunctuationEngine::followsAsciiSyntax(separator, before);
         }
     }
     return pctx;

@@ -12,6 +12,15 @@ void FcitxContextClient::checkSmartPairs() {
     expectCommit("你好（“hello”）");
     type("main()");
     expectCommit("main()");
+    type("print('hello')");
+    expectCommit("print('hello')");
+    type("main('");
+    expectCommit("main('");
+    type("nihao ')");
+    expectCommit("你好')");
+    type("xi'an");
+    key(FcitxKey_Return);
+    expectCommit("xi'an");
     type("printf(\"hello\")");
     expectCommit("printf(\"hello\")");
     type("hello(nihao,shijie)");
@@ -191,6 +200,32 @@ void FcitxContextClient::checkMixedPunctuation() {
         start(text);
         require(!key(FcitxKey_comma), "A technical or numeric comma was changed");
     }
+    for (const auto *text : {"你用的是 python", "我提了个 pr"}) {
+        start(text);
+        require(key(FcitxKey_question), "A Chinese question lost its question mark");
+        expectSingleCommit("？");
+    }
+    start("你用的是 ");
+    type("python?");
+    expectSingleCommit("python？");
+
+    start("select id, name from users limit 10");
+    require(!key(FcitxKey_semicolon), "SQL terminator was converted");
+    start("今天总计 10");
+    key(FcitxKey_semicolon);
+    expectSingleCommit("；");
+
+    start("git commit -m ");
+    key(FcitxKey_quotedbl);
+    expectSingleCommit("\"");
+    type("nihao\"");
+    expectSingleCommit("你好\"");
+    start("版本说明 ");
+    key(FcitxKey_quotedbl);
+    expectSingleCommit("“");
+    key(FcitxKey_quotedbl);
+    expectSingleCommit("”");
+
     start("请看 ");
     type("P");
     expectSingleCommit("P");

@@ -741,6 +741,15 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if (handleDigitKey(context, event, candidateList)) return;
 
     if (key.check(FcitxKey_apostrophe)) {
+        // Close print('hello') like a double-quoted string. Keep xi'an editable in a Pinyin candidate.
+        if (current->punctuation.inSingleQuotedArgument() && current->buffer_cursor == current->buffer.size() &&
+            candidateList && candidateList->size()) {
+            const auto &selected = candidateList->candidate(std::max(0, candidateList->cursorIndex()));
+            if (const auto *choice = dynamic_cast<const ModernCandidate *>(&selected); choice && choice->candidate().literal) {
+                handlePunctuationKey(context, event, candidateList);
+                return;
+            }
+        }
         insertIntoBuffer(context, key);
         update(context, UpdateReason::Typing);
         event.filterAndAccept();

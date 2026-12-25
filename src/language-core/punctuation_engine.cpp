@@ -3,13 +3,15 @@
 #include <QRegularExpression>
 #include <QString>
 
+#include <algorithm>
+
 namespace modernime {
 
 std::optional<std::string> PunctuationEngine::map(char ascii, const PunctuationContext &context) {
     const bool chinese = shouldUseChinese(ascii, context);
     if (context.mode == PunctuationMode::Smart && context.input_mode == InputMode::Auto &&
         !context.terminal && !context.url && !context.email && !context.code_context) {
-        if (auto pair = mapSmartPair(ascii, chinese, context.after_chinese_word)) return pair;
+        if (auto pair = mapSmartPair(ascii, chinese, context)) return pair;
     } else {
         depth_ = 0;
     }
@@ -65,14 +67,42 @@ bool PunctuationEngine::followsMixedTerm(std::string_view before, std::string_vi
 
     // Require a nearby Han letter. Exclude bare numbers, identifiers, paths and network addresses.
     static const QRegularExpression ending(QStringLiteral(R"(
-        (?<![\p{L}\p{N}_@./\\])(?:(?=\p{L})\p{Han})+：?[ ]?
+        (?<![\p{L}\p{N}_@./\\])
         (?:
-            [A-Z][a-z]*[A-Z][a-zA-Z]* | [a-z](?:[A-Z][a-z]+)?[A-Z]{2}
-          | (?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?
-          | [vV][0-9]{1,4}(?:\.[0-9]{1,4}){1,3}
+            (?:(?=\p{L})\p{Han}){3,}[ ][a-z]{2,24}
+          | (?:(?=\p{L})\p{Han}){2,}[ ][A-Z][a-z]{1,23}
+          | (?:(?=\p{L})\p{Han})+：?[ ]?(?:
+                [A-Z][a-z]*[A-Z][a-zA-Z]* | [a-z](?:[A-Z][a-z]+)?[A-Z]{2}
+              | (?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?
+              | [vV][0-9]{1,4}(?:\.[0-9]{1,4}){1,3}
+            )
         )\z
     )"), QRegularExpression::ExtendedPatternSyntaxOption);
     return ending.match(text).hasMatch();
+}
+
+bool PunctuationEngine::followsAsciiSyntax(char key, std::string_view before) {
+    constexpr size_t kMaxLineBytes = 192;
+    if (before.size() > kMaxLineBytes) before.remove_prefix(before.size() - kMaxLineBytes);
+    const auto lineStart = before.find_last_of("\r\n");
+    if (lineStart != std::string_view::npos) before.remove_prefix(lineStart + 1);
+    if (before.empty() || before.size() == kMaxLineBytes ||
+        std::ranges::any_of(before, [](unsigned char ch) { return ch >= 0x80; })) return false;
+    const auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+    if (!std::ranges::any_of(before, letter)) return false;
+    if (key == ';') return true;
+    if (key != '"' && key != '\'') return false;
+
+    // Reserve straight quotes for assignments and command options such as -m and --message=.
+    const auto last = before.find_last_not_of(" \t");
+    const auto trimmed = before.substr(0, last + 1);
+    if (trimmed.ends_with('=')) return true;
+    const auto space = trimmed.find_last_of(" \t");
+    if (space == std::string_view::npos || trimmed.size() == before.size()) return false;
+    auto option = trimmed.substr(space + 1);
+    if (!option.starts_with('-')) return false;
+    option.remove_prefix(option.starts_with("--") ? 2 : 1);
+    return !option.empty() && letter(option.front()) && std::ranges::any_of(trimmed.substr(0, space), letter);
 }
 
 bool PunctuationEngine::isMappable(char ascii) {
@@ -102,7 +132,7 @@ bool PunctuationEngine::isMappable(char ascii) {
     }
 }
 
-std::optional<std::string> PunctuationEngine::mapSmartPair(char ascii, bool chinese, bool afterChinese) {
+std::optional<std::string> PunctuationEngine::mapSmartPair(char ascii, bool chinese, const PunctuationContext &context) {
     const auto open = depth_ ? openings_[depth_ - 1] : Opening::None;
     if (ascii == ')' && (open == Opening::AsciiParen || open == Opening::ChineseParen)) {
         --depth_;
@@ -112,12 +142,21 @@ std::optional<std::string> PunctuationEngine::mapSmartPair(char ascii, bool chin
         --depth_;
         return open == Opening::ChineseQuote ? "”" : "\"";
     }
-    const bool asciiArgument = open == Opening::AsciiParen && !afterChinese;
+    if (ascii == '\'' && open == Opening::AsciiSingleQuote) {
+        --depth_;
+        return "'";
+    }
+    const bool asciiArgument = open == Opening::AsciiParen && !context.after_chinese_word;
     if (asciiArgument && ascii == ',') return ",";
-    if (ascii != '"' && ascii != '(') return std::nullopt;
+    const bool argumentQuote = ascii == '\'' && (asciiArgument || context.ascii_syntax);
+    if (ascii != '"' && ascii != '(' && !argumentQuote) return std::nullopt;
     if (depth_ == openings_.size()) {
         resetPairs();
         return std::nullopt;
+    }
+    if (argumentQuote) {
+        openings_[depth_++] = Opening::AsciiSingleQuote;
+        return "'";
     }
     const bool wide = chinese && !asciiArgument;
     if (ascii == '(') {
@@ -133,7 +172,7 @@ bool PunctuationEngine::shouldUseChinese(char ascii, const PunctuationContext &c
     if (context.mode == PunctuationMode::English || context.input_mode == InputMode::English) return false;
 
     if (context.mode == PunctuationMode::Smart) {
-        if (context.terminal || context.url || context.email || context.code_context) return false;
+        if (context.terminal || context.url || context.email || context.code_context || context.ascii_syntax) return false;
         if (isClauseMark(ascii) && context.input_mode == InputMode::Auto && context.after_mixed_term) return true;
     }
 

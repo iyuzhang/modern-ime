@@ -121,7 +121,8 @@ void CompositionState::checkPairedEdit(const fcitx::InputContext *context, const
             ++edit.end_cursor;
             edit.reply = Reply::Waiting;
             return;
-        } else if (key.check(FcitxKey_quotedbl) || key.check(FcitxKey_comma) || key.check(FcitxKey_parenleft)) {
+        } else if (key.check(FcitxKey_quotedbl) || key.check(FcitxKey_apostrophe) ||
+                   key.check(FcitxKey_comma) || key.check(FcitxKey_parenleft)) {
             return;
         }
     }

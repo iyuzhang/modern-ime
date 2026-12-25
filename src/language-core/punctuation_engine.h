@@ -20,6 +20,7 @@ struct PunctuationContext {
     bool after_chinese_word = false;
     bool after_digit = false;
     bool after_mixed_term = false;
+    bool ascii_syntax = false;
 };
 
 // Maps punctuation according to input mode, context and opening delimiters.
@@ -34,11 +35,17 @@ public:
     // Reports whether a smart quote or parenthesis is waiting for its closing key.
     bool hasOpenPair() const { return depth_ != 0; }
 
+    // Only a quoted ASCII argument can close with the same key used for xi'an.
+    bool inSingleQuotedArgument() const { return depth_ && openings_[depth_ - 1] == Opening::AsciiSingleQuote; }
+
     // Reports whether the given character has a Chinese punctuation mapping.
     static bool isMappable(char ascii);
 
-    // Identifies a Chinese clause ending in an acronym, clock time or version label.
+    // Identifies a Chinese clause ending in a Latin word, clock time or version label.
     static bool followsMixedTerm(std::string_view before, std::string_view pending = {});
+
+    // Recognizes a statement terminator or quoted argument on an ASCII line.
+    static bool followsAsciiSyntax(char key, std::string_view before);
 
     // Exclude dots and colons that can still extend filenames, versions or addresses.
     static bool isClauseMark(char ascii) {
@@ -48,8 +55,8 @@ public:
     static bool isNumberSeparator(char ascii) { return ascii == '.' || ascii == ':' || ascii == ','; }
 
 private:
-    enum class Opening : unsigned char { None, AsciiParen, ChineseParen, AsciiQuote, ChineseQuote };
-    std::optional<std::string> mapSmartPair(char ascii, bool chinese, bool afterChinese);
+    enum class Opening : unsigned char { None, AsciiParen, ChineseParen, AsciiQuote, ChineseQuote, AsciiSingleQuote };
+    std::optional<std::string> mapSmartPair(char ascii, bool chinese, const PunctuationContext &context);
     bool shouldUseChinese(char ascii, const PunctuationContext &context) const;
 
     std::array<Opening, 8> openings_{};

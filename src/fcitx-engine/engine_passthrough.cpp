@@ -285,7 +285,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
     const char ch = canMap ? text.front() : '\0';
     const bool smart = canMap && mode == PunctuationMode::Smart && effectiveInputMode(current) == InputMode::Auto;
     const bool clause = smart && PunctuationEngine::isClauseMark(ch);
-    const bool pair = smart && std::string_view("()\"").find(ch) != std::string_view::npos;
+    const bool pair = smart && std::string_view("()\"'").find(ch) != std::string_view::npos;
     const auto pending = clause ? token.pendingClasses(context) : std::string{};
     token = {};
     current->unconfirmed_space = !shortcutModifier && key.check(FcitxKey_space);

@@ -77,17 +77,38 @@ TEST_CASE("punctuationEngine_smartModeRespectsAsciiDigitTerminalAndCodeContexts"
     REQUIRE_FALSE(engine.map(',', englishPunc).has_value());
 }
 
+TEST_CASE("Straight quotes and semicolons depend on the current line and explicit syntax") {
+    using modernime::PunctuationEngine;
+    for (const auto *line : {"git commit -m ", "git commit --message ", "cmd --flag=", "env NAME = ",
+                             "中文\n  NAME=", "  command\t-q\t"}) {
+        CAPTURE(line);
+        CHECK(PunctuationEngine::followsAsciiSyntax('"', line));
+        CHECK(PunctuationEngine::followsAsciiSyntax('\'', line));
+        CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(',', line));
+    }
+    for (const auto *line : {"git commit -m", "中文 -m ", "label ", "word - ", "123 = ", "A -- ", "\t", ""}) {
+        CAPTURE(line);
+        CHECK_FALSE(PunctuationEngine::followsAsciiSyntax('"', line));
+    }
+    CHECK(PunctuationEngine::followsAsciiSyntax(';', "上一行\nSELECT 1"));
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', "SELECT 1\n123"));
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', "本次共 10"));
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', std::string(1024, 'x')));
+}
+
 TEST_CASE("Bilingual clauses preserve dots and colons in filenames, versions and times") {
     using modernime::PunctuationEngine;
-    for (const auto *text : {"请发 PDF", "使用HTTP", "系统是 iOS", "兼容 iPadOS",
-                             "现在是 8:05", "开始：23:59:30", "安装 v2.0.4"}) {
+    for (const auto *text : {"请发 PDF", "使用HTTP", "系统是 iOS", "兼容 iPadOS", "你用的是 Python", "使用 Git", "支持 Linux",
+                             "推荐用 python", "我提了个 pr", "现在是 8:05", "开始：23:59:30", "安装 v2.0.4"}) {
         CAPTURE(text);
         CHECK(PunctuationEngine::followsMixedTerm(text));
     }
     for (const auto *text : {"PDF", "Look at PDF", "文档 PDF ", "请发 pdf", "符号 X", "格式 key_ID", "表格 A1",
                              "参数 parseURL", "内容 kABC", "函数 getID", "路径 ./中文PDF", "链接 https://example.org/下载PDF",
                              "地址 10.0.0.1", "请看 a.pdf", "使用 std::ID", "路径 /PDF", "金额 100", "时间 25:01",
-                             "现在 08:61", "今天 8:45:00.1", "列名：id", "版本 v2.", "链接 https://example.org/API"}) {
+                             "现在 08:61", "今天 8:45:00.1", "列名：id", "版本 v2.", "链接 https://example.org/API",
+                             "你使用的是 foo_bar", "切换分支 git log", "工具路径：bin", "输入参数 parseUrl",
+                             "完整路径 ./task", "请设置 foo2", "使用命令 x", "你使用的是 https://api"}) {
         CAPTURE(text);
         CHECK_FALSE(PunctuationEngine::followsMixedTerm(text));
     }
