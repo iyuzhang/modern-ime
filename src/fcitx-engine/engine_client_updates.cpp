@@ -314,7 +314,8 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     if (acknowledged && current->hasComposition()) current->preedit_origin = current->pending_text.origin;
     if (!current->hasComposition()) {
         // An earlier Chinese commit can arrive before a space already passed to the client.
-        current->unconfirmed_space = confirmsWordBeforeSpace(context, *current);
+        const bool partial = acknowledged && current->pending_text.count > 0;
+        current->unconfirmed_space = (partial && current->unconfirmed_space) || confirmsWordBeforeSpace(context, *current);
         current->unconfirmed_number = {};
         const auto &surrounding = context->surroundingText();
         if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) current->clearChineseContext();

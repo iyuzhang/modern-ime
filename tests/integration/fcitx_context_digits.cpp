@@ -116,6 +116,7 @@ void FcitxContextClient::checkDigitRouting() {
     const auto fifth = candidates_[4].second;
     key(FcitxKey_5);
     expectCommit(fifth);
+    context("Reset");
     checkUnboundDigits();
     checkDigitPolicy();
     checkCandidateRefresh();
@@ -211,6 +212,7 @@ void FcitxContextClient::checkDigitRouting() {
 void FcitxContextClient::checkUnboundDigits() {
     const auto saved = config_;
     const auto start = [&](int size) {
+        context("Reset");
         config_.candidate_count = size;
         configure();
         type("x");
@@ -293,6 +295,7 @@ void FcitxContextClient::checkDigitPolicy() {
         const auto choice = candidates_[1].second;
         require(key(FcitxKey_2), "The advertised shortcut did not select a candidate");
         expectSingleCommit(choice);
+        context("Reset");
     };
     const auto literal = [&] {
         await([&] { return auxUp_.contains("数字直输") && candidates_.size() > 1 && candidates_[1].first.isEmpty(); },
@@ -339,6 +342,7 @@ void FcitxContextClient::checkDigitPolicy() {
 
 void FcitxContextClient::checkCandidateRefresh() {
     const auto highlight = [&] {
+        context("Reset");
         type("sha");
         key(FcitxKey_Page_Down);
         key(FcitxKey_Right);
@@ -373,6 +377,7 @@ void FcitxContextClient::checkCandidateRefresh() {
     }, "New ranking retained a stale page or highlight");
     key(FcitxKey_space);
     expectCommit("测试置顶");
+    context("Reset");
     type("sha");
     await([&] { return !candidates_.empty() && candidates_.first().second == "测试置顶"; },
           "Pinned candidate was not available");

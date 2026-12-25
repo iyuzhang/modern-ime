@@ -86,9 +86,18 @@ std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const 
 
 using CursorEnding = CompositionState::CursorHint::Ending;
 
-std::string withContextSpacing(uint32_t previous, std::string text, CursorEnding fallback) {
+std::string withContextSpacing(const fcitx::InputContext *context, const CompositionState &current,
+                               const std::optional<CaretPosition> &point, std::string text) {
     if (text.empty()) return text;
+    const auto previous = characterBeforeCursor(context, point);
     const auto first = fcitx::utf8::getChar(text);
+    auto fallback = current.cursor_hint.before;
+    if (!point && first < 128 && std::isalpha(static_cast<unsigned char>(first)) &&
+        current.pending_text.pendingHan(context)) {
+        fallback = CursorEnding::Han;
+    } else if (!point && current.last_commit_was_digit && !current.pending_text.pendingNumber(context).empty()) {
+        fallback = CursorEnding::Digit;
+    }
     const bool previousAsciiWord = fallback == CursorEnding::Ascii || fallback == CursorEnding::Digit ||
                                    (previous < 128 && std::isalnum(static_cast<unsigned char>(previous)));
     const bool previousHan = fallback == CursorEnding::Han || isHanChar(previous);
@@ -338,8 +347,7 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
         const auto start = insertionPoint(context, *current, kMaxLiteralScanBytes);
         auto text = language_.normalizeForCommit(current->buffer);
         if (config_.insert_spacing) {
-            text = withContextSpacing(characterBeforeCursor(context, start), std::move(text),
-                                      current->cursor_hint.before);
+            text = withContextSpacing(context, *current, start, std::move(text));
         }
         clear(context);
         beginLiteral(context, text, start);
@@ -459,10 +467,7 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     const auto point = (config_.insert_spacing || paired || closingWord) ? insertionPoint(context, *current)
                                                                         : std::nullopt;
     if (config_.insert_spacing) {
-        const bool afterNumber = !point && current->last_commit_was_digit &&
-                                 !current->pending_text.pendingNumber(context).empty();
-        text = withContextSpacing(characterBeforeCursor(context, point), std::move(text),
-                                  afterNumber ? CursorEnding::Ascii : current->cursor_hint.before);
+        text = withContextSpacing(context, *current, point, std::move(text));
     }
 
     if (isChinese && !text.empty() && !isPrivateInput(context)) {
@@ -486,16 +491,18 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     const bool trackChinese = suffix.empty() && !current->recent_chinese_words.empty();
     auto pending = trackChinese ? pendingInlineCommit(context, *current, text) : std::nullopt;
     auto sent = current->pending_text;
+    const bool trackSeparator = suffix == " " && sent.awaitingReply(context);
     if (trackChinese) {
         using Ending = CompositionState::PendingText::Ending;
         sent.append(context, text, pending && pending->han_ending.bytes ? Ending::Han : Ending::Other);
+    } else if (trackSeparator) {
+        // The editor may acknowledge the previous Chinese word before this trailing space.
+        sent.append(context, text + " ");
     }
     // Clear the client preedit before a GTK commit handler can move focus and submit it again.
     clear(context);
-    if (trackChinese) {
-        current->pending_text = sent;
-        if (isAllHan(current->recent_chinese_words.back())) watchCursor(context, CursorEnding::Han);
-    }
+    if (trackChinese || trackSeparator) current->pending_text = std::move(sent);
+    if (trackChinese && isAllHan(current->recent_chinese_words.back())) watchCursor(context, CursorEnding::Han);
     current->inline_commit = std::move(pending);
     current->unconfirmed_space = suffix == " ";
     current->last_commit_was_ascii_word = suffix.empty() && endedAsciiWord;

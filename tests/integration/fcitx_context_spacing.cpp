@@ -2,6 +2,64 @@
 
 namespace modernime::test {
 
+void FcitxContextClient::checkQueuedSpacing() {
+    const auto start = [&] {
+        context("Reset");
+        capabilities();
+        context("SetSurroundingText", {"", 0u, 0u});
+        type("nihao ");
+        expectSingleCommit("你好");
+    };
+    start();
+    type("gitlab ");
+    expectSingleCommit(" gitlab ");
+    context("SetSurroundingText", {"你好", 2u, 2u});
+    type("agent ");
+    expectSingleCommit("agent ");
+    start();
+    type("gitlab ");
+    expectSingleCommit(" gitlab ");
+    context("SetSurroundingText", {"你好 gitlab ", 10u, 10u});
+    type("agent ");
+    expectSingleCommit("agent ");
+    start();
+    type("std:");
+    expectSingleCommit(" std:");
+    start();
+    type("abc");
+    key(FcitxKey_Return);
+    expectSingleCommit(" abc");
+    start();
+    direct(" ");
+    type("git ");
+    expectSingleCommit("git ");
+    start();
+    key(FcitxKey_Left);
+    type("git ");
+    expectSingleCommit("git ");
+    start();
+    type("g");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("it ");
+    expectSingleCommit("git ");
+    for (const auto flag : {CapabilityFlag::Terminal, CapabilityFlag::Email,
+                            CapabilityFlag::Url, CapabilityFlag::Sensitive}) {
+        start();
+        capabilities(flag);
+        if (flag == CapabilityFlag::Url || flag == CapabilityFlag::Email) {
+            type("g");
+            expectSingleCommit("g");
+            direct("it ");
+        } else {
+            type("git ");
+            expectSingleCommit("git ");
+        }
+    }
+    context("Reset");
+    capabilities();
+    context("SetSurroundingText", {"", 0u, 0u});
+}
+
 void FcitxContextClient::checkConsecutiveCommits() {
     const auto start = [&] {
         context("Reset");

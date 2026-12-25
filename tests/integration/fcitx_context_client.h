@@ -129,6 +129,7 @@ private:
     void checkDigitSpacing();
     void checkCursorSpacing();
     void checkDelayedCommit();
+    void checkQueuedSpacing();
     void checkDelayedNumber();
     void checkPendingQuantity();
     void checkDelayedSeparators();

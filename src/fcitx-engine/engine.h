@@ -62,8 +62,10 @@ public:
         Ending ending = Ending::Other;
         std::string number_context;
         std::chrono::steady_clock::time_point expires{};
+        std::chrono::steady_clock::time_point han_spacing_until{};
 
         bool awaitingReply(const fcitx::InputContext *context) const;
+        bool pendingHan(const fcitx::InputContext *context) const;
         std::string_view pendingNumber(const fcitx::InputContext *context) const;
         void append(const fcitx::InputContext *context, std::string_view text, Ending tail = Ending::Other);
         bool acknowledge(const fcitx::InputContext *context);

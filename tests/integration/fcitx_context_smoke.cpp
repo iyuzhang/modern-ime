@@ -25,6 +25,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkInlinePreedit();
     checkDigitSpacing();
     checkCursorSpacing();
+    checkQueuedSpacing();
     checkDelayedCommit();
     checkDelayedNumber();
     checkPendingQuantity();
@@ -397,6 +398,7 @@ void FcitxContextClient::checkDelayedCommit() {
         expectCommit("你好");
         type("g");
         if (!text.isNull()) context("SetSurroundingText", {text, cursor, anchor});
+        else QThread::msleep(150);
         type("it ");
         expectCommit("git ");
     };

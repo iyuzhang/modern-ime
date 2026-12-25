@@ -233,6 +233,7 @@ void ModernEngine::handleCapabilityChange(const fcitx::CapabilityChangedEvent &e
     auto *context = event.inputContext();
     if (!context->hasFocus() || instance_->inputMethod(context) != "modernime") return;
     state(context)->cursor_hint = {};
+    state(context)->pending_text.han_spacing_until = {};
     const auto privacy = fcitx::CapabilityFlag::PasswordOrSensitive;
     if ((event.oldFlags() & privacy) != (event.newFlags() & privacy)) {
         state(context)->discardPendingCommit();

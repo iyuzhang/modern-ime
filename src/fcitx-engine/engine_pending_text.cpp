@@ -105,6 +105,10 @@ bool CompositionState::PendingText::awaitingReply(const fcitx::InputContext *con
     return surrounding.cursor() == origin.cursor && surrounding.text().size() == origin.document_bytes;
 }
 
+bool CompositionState::PendingText::pendingHan(const fcitx::InputContext *context) const {
+    return std::chrono::steady_clock::now() < han_spacing_until && allowsProseHints(context) && awaitingReply(context);
+}
+
 std::string_view CompositionState::PendingText::pendingNumber(const fcitx::InputContext *context) const {
     if (number_context.empty() || !awaitingReply(context)) return {};
     return number_context;
@@ -113,7 +117,11 @@ std::string_view CompositionState::PendingText::pendingNumber(const fcitx::Input
 void CompositionState::PendingText::append(const fcitx::InputContext *context, std::string_view text, Ending tail) {
     if (tail != Ending::Number && tail != Ending::ForwardedNumber) number_context.clear();
     ending = tail;
-    expires = std::chrono::steady_clock::now() + kReplyTimeout;
+    const auto now = std::chrono::steady_clock::now();
+    expires = now + kReplyTimeout;
+    // A second word can already be queued when the client receives the first commit.
+    han_spacing_until = tail == Ending::Han && allowsProseHints(context)
+                            ? now + kInlineReplacement : std::chrono::steady_clock::time_point{};
     if (text.empty() || text.size() > kMaxContextScanBytes || isPrivateInput(context)) {
         count = 0;
         return;
@@ -137,6 +145,8 @@ void CompositionState::PendingText::append(const fcitx::InputContext *context, s
 }
 
 bool CompositionState::PendingText::acknowledge(const fcitx::InputContext *context) {
+    // Any client response ends the short interval for inferring a space.
+    han_spacing_until = {};
     if (!count || !hasCaret(context)) return false;
     const auto &surrounding = context->surroundingText();
     const std::string_view document = surrounding.text();
