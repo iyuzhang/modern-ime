@@ -17,6 +17,7 @@ void FcitxContextClient::run(const QString &candidateUi) {
     checkLearningReset();
     checkPinyinCorrections();
     checkStructuredInput();
+    checkCharacterLearning();
     checkComposition();
     checkDigitRouting();
     checkFocusAndModeChanges();

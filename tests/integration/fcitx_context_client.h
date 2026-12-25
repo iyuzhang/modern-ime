@@ -117,6 +117,7 @@ private:
     void checkLearningReset();
     void checkPinyinCorrections();
     void checkStructuredInput();
+    void checkCharacterLearning();
     void checkComposition();
     void checkDigitRouting();
     void checkUnboundDigits();

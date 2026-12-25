@@ -411,6 +411,7 @@ bool ModernEngine::applyCandidate(fcitx::InputContext *context, const Candidate 
             advance->selected_reading.size(),
             candidateSegments.size(),
             candidate.full_pinyin,
+            candidate.source,
         });
         current->selected_text = advance->composed_text;
         current->selected_canonical_text += canonicalCandidate;

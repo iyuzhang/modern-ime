@@ -203,6 +203,7 @@ public:
         size_t reading_size = 0;
         size_t word_count = 0;
         std::string full_pinyin;
+        CandidateSource source = CandidateSource::Pinyin;
     };
     struct PendingCommit {
         std::string reading;

@@ -5,6 +5,7 @@
 #include <QFile>
 #include <sqlite3.h>
 
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -212,6 +213,45 @@ void FcitxContextClient::checkStructuredInput() {
     key(FcitxKey_Escape);
     await([] { return preferenceCount() == 3; }, "Short editable English choices stopped learning");
     require(service("ClearLearned").toBool(), "Could not clear the English preference fixture");
+}
+
+void FcitxContextClient::checkCharacterLearning() {
+    const auto highlightPrefix = [&] {
+        const auto prefix = [&] { return std::ranges::find(candidates_, QStringLiteral("你好"), &StringPair::second); };
+        await([&] { return prefix() != candidates_.end(); }, "Missing the two-character prefix");
+        const auto index = prefix() - candidates_.begin();
+        for (qsizetype i = 0; i < index; ++i) {
+            require(key(FcitxKey_Right), "Could not highlight the prefix");
+        }
+    };
+    const auto takeCharacter = [&](uint symbol) {
+        type("nihaoshijie");
+        highlightPrefix();
+        require(key(symbol), "Character selection was ignored");
+    };
+    require(preferenceCount() == 0, "Character selection needs a clean profile");
+    for (const auto symbol : {FcitxKey_bracketleft, FcitxKey_bracketright}) {
+        takeCharacter(symbol);
+        key(FcitxKey_space);
+        expectSingleCommit(symbol == FcitxKey_bracketleft ? "你世界" : "好世界");
+        key(FcitxKey_Escape);
+    }
+    context("Reset");
+    const auto saved = service("ListLexemes", {"nihaoshijie"}).toString();
+    require(!saved.contains("你世界") && !saved.contains("好世界"), "An extracted character created a phrase");
+    require(preferenceCount() == 0, "An extracted character taught the reading of the original phrase");
+    takeCharacter(FcitxKey_bracketleft);
+    key(FcitxKey_Home);
+    key(FcitxKey_BackSpace);
+    key(FcitxKey_End);
+    await([&] { return clientPreedit_ == "nihaoshijie"; }, "Undo did not restore the complete reading");
+    highlightPrefix();
+    key(FcitxKey_space);
+    key(FcitxKey_space);
+    expectSingleCommit("你好世界");
+    key(FcitxKey_Escape);
+    await([] { return preferenceCount() == 1; }, "Undo did not restore normal learning");
+    require(service("ClearLearned").toBool(), "Could not reset the character selection fixture");
 }
 
 void FcitxContextClient::checkForgetShortcut() {

@@ -8,12 +8,18 @@
 #include <fcitx-utils/keysym.h>
 #include <fcitx-utils/utf8.h>
 
+#include <algorithm>
 #include <cctype>
 
 namespace modernime {
 namespace {
 
 constexpr uint64_t kPendingCommitFlushDelayUs = 1'500'000;
+
+bool excludesLearning(CandidateSource source) {
+    return source == CandidateSource::Special || source == CandidateSource::Quantity ||
+           source == CandidateSource::Correction;
+}
 
 bool isNonLearnableAnnotation(std::string_view annotation) {
     if (annotation.empty()) return false;
@@ -54,15 +60,15 @@ std::optional<CompositionState::PendingCommit> ModernEngine::literalLearning(
 std::optional<CompositionState::PendingCommit> ModernEngine::candidateLearning(
     fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex,
     const CompositionAdvance &advance, const std::vector<std::string> &segments) {
-    // Keep context-dependent units from changing the same reading in ordinary prose.
-    if (candidate.source == CandidateSource::Special || candidate.source == CandidateSource::Quantity ||
-        candidate.source == CandidateSource::Correction) {
+    // Exclude the entire reading if any part used a correction, a unit or a character shortcut.
+    const auto *current = state(context);
+    if (excludesLearning(candidate.source) ||
+        std::ranges::any_of(current->selected_segments, excludesLearning, &CompositionState::SelectedSegment::source)) {
         return std::nullopt;
     }
     // Record a completed word instead of its unfinished English prefix.
     if (candidate.literal) return literalLearning(context, candidate.text);
     if (!canLearn(context) || isNonLearnableAnnotation(candidate.annotation)) return std::nullopt;
-    auto *current = state(context);
     CompositionState::PendingCommit pending;
     pending.scope = inputFeatures(context, current).scope;
     pending.reading = current->selected_reading + advance.selected_reading;

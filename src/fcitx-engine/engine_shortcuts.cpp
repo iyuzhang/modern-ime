@@ -263,10 +263,11 @@ bool ModernEngine::handleBracketCharSelection(fcitx::InputContext *context, fcit
     const auto *choice = candidateDataAt(list, selected);
     if (!choice || choice->literal || fcitx::utf8::length(choice->text) < 2) return false;
 
-    Candidate singleChar = *choice;
-    singleChar.text = selectFirst ? firstUtf8Char(choice->text) : lastUtf8Char(choice->text);
-    singleChar.canonical_text = singleChar.text;
-    singleChar.full_pinyin.clear();
+    const auto extract = selectFirst ? firstUtf8Char : lastUtf8Char;
+    Candidate singleChar;
+    singleChar.text = extract(choice->text);
+    singleChar.canonical_text = extract(canonicalTextOf(*choice));
+    singleChar.consumed_input = choice->consumed_input;
     singleChar.annotation = "定字";
     singleChar.source = CandidateSource::Special;
     selectCandidate(context, std::move(singleChar), static_cast<size_t>(selected));
