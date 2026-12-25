@@ -47,6 +47,45 @@ TEST_CASE("query_usesThePreviousWordOnlyForMatchingReadings") {
     CHECK(query("安排", "uijm").top_sentence == "时间");
 }
 
+TEST_CASE("query_distinguishesStandaloneHistoryFromWordsLearnedTogether") {
+    LanguageCore core(":memory:");
+    const auto accept = [&](const std::string &raw, const std::string &word) {
+        const auto options = core.candidates(raw, 1);
+        REQUIRE_FALSE(options.empty());
+        const auto &first = options.front();
+        REQUIRE(first.text == word);
+        core.learnInMemory(raw, first.full_pinyin, word, "editor", false, first.word_segments, false, false);
+    };
+    accept("fasong", "发送");
+    accept("youjian", "邮件");
+    accept("shubiao", "鼠标");
+    InputContextFeatures features;
+    features.previous_chinese_word = "鼠标";
+    const auto ranked = core.query("youjian", 7, features);
+    REQUIRE_FALSE(ranked.candidates.empty());
+    CHECK(ranked.candidates.front().text == "右键");
+    CHECK(ranked.top_sentence == "右键");
+    CHECK(core.query("youjian", 7).top_sentence == "邮件");
+
+    LanguageCore personal(":memory:");
+    features.previous_chinese_word = "反复";
+    REQUIRE(personal.query("lianxi", 7, features).top_sentence == "练习");
+    personal.learnHistory("lian'xi", "联系", {"联系"});
+    CHECK(personal.query("lianxi", 7, features).top_sentence == "练习");
+    personal.learnHistory("fan'fu'lian'xi", "反复联系", {"反复", "联系"});
+    CHECK(personal.query("lianxi", 7, features).top_sentence == "联系");
+}
+
+TEST_CASE("query_keepsALearnedSingleCharacterAfterAPrefix") {
+    LanguageCore core(":memory:");
+    core.learnHistory("chuan", "穿", {"穿"});
+    core.learnHistory("ji'de'duo", "记得多", {"记得", "多"});
+    InputContextFeatures features;
+    features.previous_chinese_word = "多";
+    REQUIRE(core.query("chuan", 5).top_sentence == "穿");
+    CHECK(core.query("chuan", 5, features).top_sentence == "穿");
+}
+
 TEST_CASE("query_keepsThePreviousWordWhileALearnedChoiceIsOnProbation") {
     LanguageCore core(":memory:");
     InputContextFeatures features;

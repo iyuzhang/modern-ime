@@ -2,8 +2,11 @@
 
 #include "language-core/han.h"
 
+#include <libime/core/historybigram.h>
 #include <libime/core/lattice.h>
 #include <libime/core/languagemodel.h>
+#include <libime/core/userlanguagemodel.h>
+#include <libime/pinyin/pinyinime.h>
 
 #include <algorithm>
 
@@ -63,6 +66,33 @@ float contextGain(const Model &model, const libime::WordNode &previous, const Se
     return score - base;
 }
 
+struct ContinuationScore {
+    float decoded;
+    float gain;
+
+    float leadOver(const ContinuationScore &initial) const {
+        const auto advantage = gain - initial.gain;
+        // Require evidence from the prefix, even if removing history changes the order.
+        if (advantage <= kMinimumLead) return 0.0F;
+        return decoded - initial.decoded + std::min(kMaxGain, advantage);
+    }
+};
+
+// Replaces the history boost for a word at the start of a sentence with the
+// score after the actual prefix. Keep spelling costs and learned pairs like 反复 + 联系.
+ContinuationScore wordScore(const Model &model, const libime::UserLanguageModel &personal,
+                            const libime::WordNode &previous, const libime::WordNode &word, ContinuationScore score) {
+    if (personal.history().isUnknown(word.word())) return score;
+    auto state = model.nullState();
+    const auto neutral = advance(model, state, word);
+    state = personal.nullState();
+    score.decoded -= advance(personal, state, word) - neutral;
+    state = personal.beginState();
+    advance(personal, state, previous);
+    score.gain = std::max(score.gain, advance(personal, state, word) - neutral);
+    return score;
+}
+
 } // namespace
 
 void PinyinEngine::rankContinuation(std::string_view raw, std::string_view previousWord,
@@ -79,20 +109,28 @@ void PinyinEngine::rankContinuation(std::string_view raw, std::string_view previ
     const auto index = model.index(previousWord);
     if (index == model.unknown()) return;
     const libime::WordNode previous(previousWord, index);
-    const auto initialGain = contextGain(model, previous, sources.front()->sentence());
-    const auto initialScore = sources.front()->score();
-    float best = initialScore + kMinimumLead;
+    const auto &personal = *ime_->model();
+    const auto &head = sources.front()->sentence();
+    const ContinuationScore initial{sources.front()->score(), contextGain(model, previous, head)};
+    // Compare whole words only. Single-character picks cannot promote a personal
+    // lexeme, and rescoring a phrase would also discount the pairs inside it.
+    const bool wholeWord = head.size() == 1 && fcitx::utf8::length(first.text) >= kMinLearnedHanChars;
+    const auto initialWord = wholeWord ? wordScore(model, personal, previous, *head.front(), initial) : initial;
+    float best = kMinimumLead;
     size_t selected = 0;
     for (size_t i = 1; i < count; ++i) {
         const auto &choice = candidates[i];
         if (!sources[i] || sources[i]->sentence().empty() || choice.full_pinyin != first.full_pinyin ||
             choice.consumed_input != raw.size() || !isAllHan(choice.text) ||
             fcitx::utf8::getChar(choice.text) == fcitx::utf8::getChar(first.text) ||
-            sources[i]->score() + kMaxGain <= best) continue;
-        const auto gain = contextGain(model, previous, sources[i]->sentence());
-        const auto score = sources[i]->score() + std::min(kMaxGain, gain - initialGain);
-        if (score > best) {
-            best = score;
+            sources[i]->score() + kMaxGain <= initialWord.decoded + best) continue;
+        const auto &words = sources[i]->sentence();
+        const ContinuationScore next{sources[i]->score(), contextGain(model, previous, words)};
+        const auto lead = wholeWord && words.size() == 1
+            ? wordScore(model, personal, previous, *words.front(), next).leadOver(initialWord)
+            : next.leadOver(initial);
+        if (lead > best) {
+            best = lead;
             selected = i;
         }
     }
