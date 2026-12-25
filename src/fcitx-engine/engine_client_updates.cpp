@@ -420,24 +420,31 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
     current->cursor_hint = {};
     current->observePairedEdit(context);
-    const bool acknowledged = current->pending_text.acknowledge(context);
-    if (!acknowledged && !current->pending_text.number_context.empty()) current->pending_text = {};
-    if (acknowledged && current->hasComposition()) current->preedit_origin = current->pending_text.origin;
+    auto &sent = current->pending_text;
+    const bool command = current->subcommands.active() || sent.interrupted_command.active();
+    // Firefox may send the commit while surrounding text is temporarily disabled.
+    sent.deferred_command_reply = command && !current->hasComposition() && !isPrivateInput(context) &&
+                                  !context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText);
+    if (sent.deferred_command_reply) return;
+    const bool acknowledged = sent.acknowledge(context) || (command && sent.repeatsCommit(context));
+    if (!acknowledged && !sent.number_context.empty()) sent = {};
+    if (acknowledged && current->hasComposition()) current->preedit_origin = sent.origin;
     if (!current->hasComposition()) {
+        if (!acknowledged) current->subcommands = {};
         // An earlier Chinese commit can arrive before a space already passed to the client.
-        const bool partial = acknowledged && current->pending_text.count > 0;
+        const bool partial = acknowledged && sent.count > 0;
         current->unconfirmed_space = (partial && current->unconfirmed_space) || confirmsWordBeforeSpace(context, *current);
         current->unconfirmed_number = {};
         const auto &surrounding = context->surroundingText();
         if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) current->clearChineseContext();
         if (auto &commit = current->inline_commit; !commit || !updateInlineCommit(context, *commit)) {
             commit.reset();
-            if (!acknowledged) current->pending_text = {};
-        } else if (current->pending_text.count == 1) {
+            if (!acknowledged) sent = {};
+        } else if (sent.count == 1) {
             // Firefox may switch from whole-document to line-local offsets.
-            current->pending_text.origin = commit->origin;
-            if (!commit->origin.cursor) current->pending_text.before = {};
-            current->pending_text.after = {};
+            sent.origin = commit->origin;
+            if (!commit->origin.cursor) sent.before = {};
+            sent.after = {};
         }
     }
     confirmSpacedDigit(context, *current);

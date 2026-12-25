@@ -144,6 +144,14 @@ void CompositionState::PendingText::append(const fcitx::InputContext *context, s
     edit.append(text);
 }
 
+bool CompositionState::PendingText::repeatsCommit(const fcitx::InputContext *context) const {
+    if (count || !before.bytes) return false;
+    const auto point = caretPosition(context);
+    if (!point || point->cursor != origin.cursor) return false;
+    const std::string_view document = context->surroundingText().text();
+    return document.size() == origin.document_bytes && before.matchesEnd(document.substr(0, point->byte_offset));
+}
+
 bool CompositionState::PendingText::acknowledge(const fcitx::InputContext *context) {
     // Any client response ends the short interval for inferring a space.
     han_spacing_until = {};

@@ -409,17 +409,8 @@ void ModernEngine::selectWithSpace(fcitx::InputContext *context, const fcitx::Ca
     }
 
     const auto generation = current->focus_generation;
-    const auto next = current->selected_text.empty() && !isPrivateInput(context)
-        ? SubcommandHints(choice->candidate().text) : SubcommandHints{};
     if (!applyCandidate(context, choice->candidate(), choice->globalIndex(), ' ')) return;
-    if (current->focus_generation != generation) return;
-    if (current->hasComposition()) {
-        update(context);
-        return;
-    }
-    current->subcommands = next;
-    // Keep an immediate command argument such as the dot in "git add ." ASCII.
-    current->last_commit_was_ascii_word = true;
+    if (current->focus_generation == generation && current->hasComposition()) update(context);
 }
 
 bool ModernEngine::applyCandidate(fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex,
@@ -489,6 +480,8 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
                                      const std::vector<std::string> &wordSegments,
                                      std::string lastFullPinyin, std::string_view suffix) {
     auto *current = state(context);
+    const auto next = suffix == " " && !isChinese && current->selected_text.empty() && !isPrivateInput(context)
+        ? SubcommandHints(text) : SubcommandHints{};
     // A Unicode lookup for ux20 explicitly requests a space.
     if (text != " ") text = language_.normalizeForCommit(text);
     const bool paired = current->punctuation.hasOpenPair();
@@ -523,7 +516,8 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
         ? CompositionState::EditFingerprint::trailing(text) : CompositionState::EditFingerprint{};
     auto pending = trackChinese ? pendingInlineCommit(context, *current, text) : std::nullopt;
     auto sent = current->pending_text;
-    const bool trackSeparator = suffix == " " && sent.awaitingReply(context);
+    const bool previousPending = suffix == " " && sent.awaitingReply(context);
+    const bool trackSeparator = previousPending || next.active();
     if (trackChinese) {
         using Ending = CompositionState::PendingText::Ending;
         // Qt may first report the document when it acknowledges this word.
@@ -533,7 +527,8 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
         const bool han = current->recent_chinese_ending.bytes && (pending || firstReport);
         sent.append(context, text, han ? Ending::Han : Ending::Other);
     } else if (trackSeparator) {
-        // The editor may acknowledge the previous Chinese word before this trailing space.
+        // A client may reset before echoing this command, or acknowledge a previous word first.
+        if (!previousPending) sent = {};
         sent.append(context, text + " ");
     }
     // Clear the client preedit before a GTK commit handler can move focus and submit it again.
@@ -542,7 +537,9 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     if (trackChinese && isAllHan(current->recent_chinese_words.back())) watchCursor(context, CursorEnding::Han);
     current->inline_commit = std::move(pending);
     current->unconfirmed_space = suffix == " ";
-    current->last_commit_was_ascii_word = suffix.empty() && endedAsciiWord;
+    current->subcommands = next;
+    // Keep an immediate command argument such as the dot in "git add ." ASCII.
+    current->last_commit_was_ascii_word = (suffix.empty() && endedAsciiWord) || suffix == " ";
     current->last_commit_was_digit = suffix.empty() && endedDigit;
     // Send a single commit to Wayland clients that retain only the final string per transaction.
     // Keep the suffix out of normalization, spacing and language history.

@@ -61,6 +61,8 @@ public:
         size_t count = 0;
         Ending ending = Ending::Other;
         std::string number_context;
+        SubcommandHints interrupted_command;
+        bool deferred_command_reply = false;
         std::chrono::steady_clock::time_point expires{};
         std::chrono::steady_clock::time_point han_spacing_until{};
 
@@ -70,6 +72,7 @@ public:
         std::string_view pendingNumber(const fcitx::InputContext *context) const;
         void append(const fcitx::InputContext *context, std::string_view text, Ending tail = Ending::Other);
         bool acknowledge(const fcitx::InputContext *context);
+        bool repeatsCommit(const fcitx::InputContext *context) const;
     };
     // Track a commit using caret motion only when the client supplies no surrounding text.
     struct CursorHint {

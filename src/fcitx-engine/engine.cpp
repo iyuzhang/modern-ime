@@ -199,6 +199,11 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
     const bool sameField = event.type() == fcitx::EventType::InputContextReset && context->hasFocus() &&
                            !isPrivateInput(context) && !before->hasComposition();
     const auto paired = sameField ? before->interruptedPair() : std::nullopt;
+    std::optional<CompositionState::PendingText> command;
+    if (sameField && before->unconfirmed_space && before->subcommands.active() && before->pending_text.count == 1) {
+        command.emplace(std::move(before->pending_text));
+        command->interrupted_command = before->subcommands;
+    }
     auto digit = sameField ? before->spaced_digit : std::nullopt;
     if (digit && (digit->interrupted || digit->acknowledged)) digit.reset();
     if (digit) digit->interrupted = true;
@@ -223,6 +228,7 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
     }
     resetContext(context);
     state(context)->interrupted_literal = interrupted;
+    if (command) state(context)->pending_text = std::move(*command);
     state(context)->paired_edit = paired;
     state(context)->spaced_digit = digit;
     state(context)->inline_commit = std::move(echo);
@@ -241,6 +247,10 @@ void ModernEngine::handleCapabilityChange(const fcitx::CapabilityChangedEvent &e
         return;
     }
     if (!allowsProseHints(event.newFlags())) state(context)->resetPairs();
+    if (state(context)->pending_text.deferred_command_reply &&
+        event.newFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
+        noteSurroundingTextUpdate(context);
+    }
     if (event.oldFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
         !event.newFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
         state(context)->literal.suspendReporting();
@@ -510,8 +520,14 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     if (!event.isRelease() && current->interrupted_literal && hasShortcutModifier(event)) {
         current->interrupted_literal.reset();
     }
-    if (!event.isRelease() && !current->hasComposition() && (!key.isLAZ() || hasShortcutModifier(event))) {
-        current->subcommands = {};
+    if (!event.isRelease() && !current->hasComposition()) {
+        const bool nextWord = key.isLAZ() && !hasShortcutModifier(event);
+        if (!nextWord) current->subcommands = {};
+        if (auto &sent = current->pending_text; sent.interrupted_command.active()) {
+            // Resume once, only after the editor confirmed the exact insertion and caret.
+            if (nextWord && !sent.count && sent.atOrigin(context)) current->subcommands = sent.interrupted_command;
+            sent = {};
+        }
     }
 
     // Absorb synthetic release/repeat edges from the key that just committed raw text.
