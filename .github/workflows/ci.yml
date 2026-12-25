@@ -182,6 +182,7 @@ jobs:
         run: |
           shellcheck -x tools/*.sh tests/integration/*.sh debian/tests/installed
           bash tests/integration/check_deb_versions.sh
+          runuser -u builder -- python3 -B tests/integration/test_evaluate_fleurs.py
           desktop-file-validate data/modern-ime-settings.desktop
           appstreamcli validate --no-net --pedantic data/*.metainfo.xml
       - name: Check a build without downloaders, native Wayland and sanitized C++ tests

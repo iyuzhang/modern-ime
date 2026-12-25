@@ -31,13 +31,13 @@ def main():
         parser.error(str(error))
 
 
-def prepare(path, output, samples):
-    """Convert only the requested files from the verified archive into a new directory."""
+def prepare(path, output, samples, *, archive_sha256=ARCHIVE_SHA256):
+    """Converts only the requested files from the verified archive into a new directory."""
     with path.open("rb") as source:
         digest = hashlib.sha256()
         for block in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(block)
-        if digest.hexdigest() != ARCHIVE_SHA256:
+        if digest.hexdigest() != archive_sha256:
             raise ValueError("Unexpected FLEURS archive. See docs/voice.md for the pinned source.")
         source.seek(0)
         output.mkdir(mode=0o700)

@@ -125,36 +125,49 @@ ctest --test-dir build-release --output-on-failure -R 'modern-ime-(fcitx-voice-s
 
 单条样音的 CER 和重复会话的通过数只能用于回归检查。不同口音、真实噪声、麦克风权限和蓝牙切换仍需在获得授权后单独验证。
 
-### 用 945 段录音复测字错率
+### 用公开普通话录音复测字错率
 
-只想验证安装时，可直接使用上面的三段样音。要评估模型，在同一个版本上使用完整的 [FLEURS 普通话测试集](https://huggingface.co/datasets/google/fleurs)（Conneau 等，2022，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。评测工具不联网，不使用个人热词，也不访问麦克风。下面的命令单独下载固定版本的音频和参考稿。请先在测试账号中安装所测模型并完成[开发构建](development.md)。
+只想验证安装时，可直接使用上面的三段样音。要评估模型，在同一个版本上使用 [FLEURS 普通话语料](https://huggingface.co/datasets/google/fleurs)（Conneau 等，2022，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。评测工具不联网，不使用个人热词，也不访问麦克风。下面的命令单独下载固定版本的音频和参考稿。请先在测试账号中安装所测模型并完成[开发构建](development.md)。
 
 ```bash
 (
   set -eu
+  split=test
   lab=$(mktemp -d "$PWD/build-release/fleurs.XXXXXXXX")
   data="${XDG_DATA_HOME:-$HOME/.local/share}/modern-ime"
   source_url='https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/cmn_hans_cn'
-  curl -q -fL --proto '=https' --proto-redir '=https' -o "$lab/test.tar.gz" "$source_url/audio/test.tar.gz"
-  curl -q -fL --proto '=https' --proto-redir '=https' -o "$lab/test.tsv" "$source_url/test.tsv"
-  TMPDIR="$lab" python3 -B tests/integration/evaluate_fleurs.py "$lab/test.tar.gz" "$lab/test.tsv" \
+  curl -q -fL --proto '=https' --proto-redir '=https' -o "$lab/$split.tar.gz" "$source_url/audio/$split.tar.gz"
+  curl -q -fL --proto '=https' --proto-redir '=https' -o "$lab/$split.tsv" "$source_url/$split.tsv"
+  TMPDIR="$lab" python3 -B tests/integration/evaluate_fleurs.py "$lab/$split.tar.gz" "$lab/$split.tsv" \
+    --split "$split" --paired \
     --binary ./build-release/modern-ime-asr-smoke \
     --model-dir "$data/models/wenetspeech-zipformer-small" \
     --model-dir "$data/models/wenetspeech-zipformer-large"
 )
 ```
 
-只测一种时，保留对应的 `--model-dir` 参数。测试数据需预留约 1 GB 空间。工具先校验两份文件的 SHA-256，在临时目录将录音转成单声道 16 kHz PCM16，结束后删除转换出的音频。下载的两份文件留在 `build-release/fleurs.*`。每个模型只加载一次，每段录音使用独立识别流。底层工具的 `--json` 配合多个 `--wav` 会按输入顺序逐行输出识别正文，评测脚本只打印进度和统计结果。
+默认 `split=test` 运行 945 段录音，预留约 1 GB。改为 `split=train` 可复测另外 3,246 段，预留约 4 GB。这里的 `train` 是数据集的分组名，脚本只做识别和评分。只测一种模型时，去掉 `--paired`，保留对应的 `--model-dir` 参数。工具先校验两份文件的 SHA-256，在临时目录将录音转成单声道 16 kHz PCM16，结束后删除转换出的音频。下载的两份文件留在 `build-release/fleurs.*`。每个模型只加载一次，每段录音使用独立识别流。底层工具的 `--json` 配合多个 `--wav` 会按输入顺序逐行输出识别正文，评测脚本只打印进度和统计结果。
 
-每个模型输出一行 JSON，按全体、参考稿仅含常用汉字区间（U+4E00 至 U+9FFF）和其余录音分组。参考稿使用 `test.tsv` 第三列。双方均做 Unicode NFKC 规范化和大小写折叠，去掉空白、标点和符号。先分别累计每段录音的替换、插入和删除次数，再除以参考字符总数。空识别按整段删除计入。`raw_cer_percent` 使用原始识别，`formatted_cer_percent` 使用标点处理和数字整理后的文本。中文数词和阿拉伯数字仍按实际字符比较。
+每个模型输出一行 JSON，按全体、参考稿仅含常用汉字区间（U+4E00 至 U+9FFF）和其余录音分组。参考稿来自所选 TSV 文件的第三列。双方均做 Unicode NFKC 规范化和大小写折叠，去掉空白、标点和符号。先分别累计每段录音的替换、插入和删除次数，再除以参考字符总数。空识别按整段删除计入。`raw_cer_percent` 使用原始识别，`formatted_cer_percent` 使用标点处理和数字整理后的文本。中文数词和阿拉伯数字仍按实际字符比较。
 
-以 0.5.0 候选版在 Linux x86_64 上的一次本地复测为例。总计 945 段录音和 35,655 个归一化参考字符。下表为字错率，越低越好。
+同一句话可能有多人朗读。`--paired` 额外输出一行 JSON，按 TSV 第一列的句子编号配对，将同一句的全部录音一起重采样 10,000 次。报告的 95% 区间取重采样结果的第 2.5 和第 97.5 百分位。`formatted_improvement_pp` 是第一个模型的整理后字错率减去第二个模型的整理后字错率，单位为百分点。
 
-| 模型 | 全部录音，原始识别 | 全部录音，整理后 | 仅汉字，原始识别（654 段） | 其余录音，原始识别（291 段） |
+以下是 0.5.0 候选版在 Linux x86_64 上的实测。字错率越低越好。两组录音中，Large 的整体字错率都较低。下表最后一列比较两款模型整理后的结果，括号内为配对重采样的 95% 区间，单位为百分点。
+
+| 分组 | 句子 / 录音 / 参考字符 | Small 原始 → 整理后 | Large 原始 → 整理后 | Large 降低的百分点 |
 | --- | ---: | ---: | ---: | ---: |
-| WenetSpeech Large | 12.54% | 11.68% | 5.07% | 24.89% |
-| WenetSpeech Small | 14.31% | 13.48% | 6.84% | 26.66% |
+| `test` | 349 / 945 / 35,655 | 14.31% → 13.48% | 12.54% → 11.68% | 1.80（1.45 至 2.15） |
+| `train` | 1,500 / 3,246 / 120,712 | 16.30% → 15.20% | 13.99% → 12.84% | 2.37（2.17 至 2.56） |
 
-其余录音的参考稿中常见阿拉伯数字、外文和专名。按实际字符比较时，「三」和 `3` 也会计为一次替换。日常使用中遇到版本号、金额或姓名，可使用「按键切换」并关闭「焦点未变化时自动提交」，按确认键前先核对。
+参考稿里的数字、外文和专名会影响结果。例如「三」和 `3` 会计为一次替换。下面把仅含汉字的参考稿单独列出，可以看到数字整理对不同录音的影响。
 
-这批录音含重复朗读的句子，也用于排查和调整数字整理规则。结果适合回归比较，无法代表所有口音、日常对话或真实设备的识别效果。
+| 参考稿 | 录音数 | Small 原始 → 整理后 | Large 原始 → 整理后 |
+| --- | ---: | ---: | ---: |
+| `test` 仅汉字 | 654 | 6.84% → 6.84% | 5.07% → 5.07% |
+| `test` 其余 | 291 | 26.66% → 24.45% | 24.89% → 22.60% |
+| `train` 仅汉字 | 2,150 | 7.67% → 7.73% | 5.27% → 5.32% |
+| `train` 其余 | 1,096 | 29.27% → 26.44% | 27.10% → 24.13% |
+
+整理后的整体字错率下降，`train` 仅汉字组的字错率略有上升。日常使用中遇到版本号、金额或姓名，可使用「按键切换」并关闭「焦点未变化时自动提交」，按确认键前先核对。
+
+`test` 组还用于排查和调整数字整理规则。`train` 组用于额外复测。两组结果都只描述这批公开朗读录音，无法确认上游模型训练时是否见过这些内容，也无法推断其他口音、日常对话或真实麦克风的识别效果。
