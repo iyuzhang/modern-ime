@@ -427,6 +427,9 @@ InputContextFeatures ModernEngine::inputFeatures(fcitx::InputContext *context, c
     result.email = flags.test(fcitx::CapabilityFlag::Email);
     result.code_context = current && current->literal.length;
     if (current && current->selected_text.empty()) result.subcommands = current->subcommands;
+    if (current && !current->selected_words.empty() && allowsProseHints(context)) {
+        result.previous_chinese_word = current->selected_words.back();
+    }
     return result;
 }
 

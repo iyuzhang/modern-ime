@@ -117,7 +117,9 @@ private:
     void checkLearningReset();
     void checkPinyinCorrections();
     void checkStructuredInput();
+    void highlightPrefix(const QString &text);
     void checkCharacterLearning();
+    void checkContinuation();
     void checkComposition();
     void checkDigitRouting();
     void checkUnboundDigits();

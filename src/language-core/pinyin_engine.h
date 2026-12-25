@@ -4,14 +4,17 @@
 
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace libime {
+class LanguageModel;
 class PinyinContext;
 class PinyinIME;
 class PinyinPrediction;
+class SentenceResult;
 } // namespace libime
 
 namespace modernime {
@@ -63,7 +66,8 @@ public:
     void configure(PinyinScheme scheme, const FuzzyPinyinConfig &fuzzy);
 
     // Decodes an ASCII pinyin or Shuangpin buffer into sentences, prefixes, and segmented preedit.
-    PinyinDecodeResult decode(std::string_view input, PinyinSession *session = nullptr) const;
+    PinyinDecodeResult decode(std::string_view input, PinyinSession *session = nullptr,
+                              std::string_view previousWord = {}) const;
 
     // Suggests full sentences when a typo leaves a trailing run of raw input.
     void recoverIncompleteSentence(std::string_view raw, PinyinDecodeResult &decoded,
@@ -123,12 +127,16 @@ public:
     std::string inferFullPinyin(std::string_view reading, std::string_view output) const;
 
 private:
+    void rankContinuation(std::string_view raw, std::string_view previousWord,
+                          std::span<const libime::SentenceResult *const> sources, PinyinDecodeResult &result) const;
+
     bool isKnownWord(std::string_view fullPinyin, std::string_view output) const;
     void loadExtraDictionaries(const std::vector<std::filesystem::path> &extraDictDirs);
     bool loadUserModel();
 
     std::unique_ptr<libime::PinyinIME> ime_;
     std::unique_ptr<libime::PinyinPrediction> prediction_;
+    std::unique_ptr<libime::LanguageModel> continuation_model_;
     std::filesystem::path persistence_dir_;
     std::vector<std::filesystem::path> extra_dict_dirs_;
     size_t extra_dict_start_index_ = 0;

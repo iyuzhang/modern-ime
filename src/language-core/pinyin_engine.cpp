@@ -19,6 +19,7 @@
 #include <QSaveFile>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <fstream>
 #include <optional>
@@ -247,6 +248,9 @@ PinyinEngine::PinyinEngine(std::filesystem::path systemDictionary,
     // Limit the influence of a single segmented selection on longer, unrelated
     // phrases. Repeated exact selections are ranked separately by LanguageCore.
     model->setHistoryWeight(kHistoryWeight);
+    // Share the static model file. Counting the word just committed as new history would
+    // suppress the gain from joining it to the next word.
+    continuation_model_ = std::make_unique<libime::LanguageModel>(model->languageModelFile());
     ime_ = std::make_unique<libime::PinyinIME>(std::move(dictionary), std::move(model));
     ime_->setNBest(kDefaultNBest);
     ime_->setBeamSize(kDefaultBeamSize);
@@ -296,7 +300,8 @@ void PinyinEngine::configure(PinyinScheme scheme, const FuzzyPinyinConfig &fuzzy
     ime_->setFuzzyFlags(buildFuzzyFlags(fuzzy_, shuangpin.has_value()));
 }
 
-PinyinDecodeResult PinyinEngine::decode(std::string_view raw, PinyinSession *session) const {
+PinyinDecodeResult PinyinEngine::decode(std::string_view raw, PinyinSession *session,
+                                        std::string_view previousWord) const {
     PinyinDecodeResult result;
     if (!ime_ || raw.empty()) return result;
 
@@ -347,6 +352,7 @@ PinyinDecodeResult PinyinEngine::decode(std::string_view raw, PinyinSession *ses
         boundaries.push_back(input.size());
     }
 
+    std::array<const libime::SentenceResult *, kDefaultNBest> sources{};
     const bool carryLastWord = input.size() < raw.size() && !isShuangpin();
     for (const auto &decoded : context.candidates()) {
         const bool whole = decoded.sentence().empty() || decoded.sentence().back()->to()->index() == input.size();
@@ -377,9 +383,15 @@ PinyinDecodeResult PinyinEngine::decode(std::string_view raw, PinyinSession *ses
             }
         }
         if (prefix && result.sentences.empty()) result.top_sentence = output;
+        if (whole && !previousWord.empty() && result.sentences.size() < sources.size()) {
+            sources[result.sentences.size()] = &decoded;
+        }
         auto &bucket = whole ? result.sentences : result.prefixes;
         bucket.push_back({output, "拼音", false, false, consumed, std::move(fullPinyin),
                           std::move(wordSegments), output, CandidateSource::Pinyin});
+    }
+    if (!previousWord.empty() && input.size() == raw.size()) {
+        rankContinuation(raw, previousWord, sources, result);
     }
     return result;
 }

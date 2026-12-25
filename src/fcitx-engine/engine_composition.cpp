@@ -191,7 +191,8 @@ bool ModernEngine::prepareTokenJoin(fcitx::InputContext *context, const fcitx::K
     if (std::string_view("_@+#>").find(text.front()) != std::string_view::npos) return true;
     if (choice && choice->candidate().literal) return true;
     if (!atEnd || current->single_char_only || isPrivateInput(context)) return false;
-    if (choice && choice->candidate().source != CandidateSource::Pinyin) return false;
+    if (choice && choice->candidate().source != CandidateSource::Pinyin &&
+        choice->candidate().source != CandidateSource::Continuation) return false;
     if (effectiveInputMode(current) == InputMode::Auto && InputClassifier::startsAddress(current->buffer, text.front())) {
         return true;
     }
@@ -308,6 +309,11 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
             const std::string_view text = context->surroundingText().text();
             const auto before = text.substr(0, point->byte_offset);
             features.quantity = QuantityHints(before, text.substr(text.size() - point->following_bytes));
+            // Require an acknowledged, adjacent word from this input context. Never copy client text.
+            if (allowsProseHints(context) && !current->pending_text.count && !current->recent_chinese_words.empty() &&
+                before.ends_with(current->recent_chinese_words.back())) {
+                features.previous_chinese_word = current->recent_chinese_words.back();
+            }
             features.after_version_label = current->buffer.starts_with('v') && InputClassifier::followsVersionLabel(before);
         } else if (const auto number = current->pending_text.pendingNumber(context); !number.empty()) {
             features.quantity = QuantityHints(number);

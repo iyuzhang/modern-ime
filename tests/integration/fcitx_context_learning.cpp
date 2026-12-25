@@ -215,18 +215,19 @@ void FcitxContextClient::checkStructuredInput() {
     require(service("ClearLearned").toBool(), "Could not clear the English preference fixture");
 }
 
+void FcitxContextClient::highlightPrefix(const QString &text) {
+    const auto prefix = [&] { return std::ranges::find(candidates_, text, &StringPair::second); };
+    await([&] { return prefix() != candidates_.end(); }, "Missing the expected prefix");
+    const auto index = prefix() - candidates_.begin();
+    for (qsizetype i = 0; i < index; ++i) {
+        require(key(FcitxKey_Right), "Could not highlight the prefix");
+    }
+}
+
 void FcitxContextClient::checkCharacterLearning() {
-    const auto highlightPrefix = [&] {
-        const auto prefix = [&] { return std::ranges::find(candidates_, QStringLiteral("你好"), &StringPair::second); };
-        await([&] { return prefix() != candidates_.end(); }, "Missing the two-character prefix");
-        const auto index = prefix() - candidates_.begin();
-        for (qsizetype i = 0; i < index; ++i) {
-            require(key(FcitxKey_Right), "Could not highlight the prefix");
-        }
-    };
     const auto takeCharacter = [&](uint symbol) {
         type("nihaoshijie");
-        highlightPrefix();
+        highlightPrefix("你好");
         require(key(symbol), "Character selection was ignored");
     };
     require(preferenceCount() == 0, "Character selection needs a clean profile");
@@ -245,13 +246,80 @@ void FcitxContextClient::checkCharacterLearning() {
     key(FcitxKey_BackSpace);
     key(FcitxKey_End);
     await([&] { return clientPreedit_ == "nihaoshijie"; }, "Undo did not restore the complete reading");
-    highlightPrefix();
+    highlightPrefix("你好");
     key(FcitxKey_space);
     key(FcitxKey_space);
     expectSingleCommit("你好世界");
     key(FcitxKey_Escape);
     await([] { return preferenceCount() == 1; }, "Undo did not restore normal learning");
     require(service("ClearLearned").toBool(), "Could not reset the character selection fixture");
+}
+
+void FcitxContextClient::checkContinuation() {
+    const auto start = [&] {
+        context("Reset");
+        capabilities();
+        context("SetSurroundingText", {"", 0u, 0u});
+    };
+    const auto writePrefix = [&] {
+        start();
+        type("tufa ");
+        expectSingleCommit("突发");
+    };
+    const auto expectFirst = [&](const QString &word) {
+        await([&] { return clientPreedit_.endsWith("shijian") && !candidates_.empty() &&
+                           candidates_.first().second == word; }, "Unexpected continuation");
+    };
+    writePrefix();
+    context("SetSurroundingText", {"突发", 2u, 2u});
+    type("shijian");
+    expectFirst("事件");
+    key(FcitxKey_comma);
+    expectSingleCommit("事件，");
+    context("Reset");
+    await([] { return preferenceCount() > 0; }, "The initial word was not learned");
+    require(preferenceCount() == 1, "A continuation became an unrelated preference");
+    require(service("ClearLearned").toBool(), "Could not reset continuation learning");
+
+    config_.learn_from_input = false;
+    configure();
+    start();
+    type("tufashijian");
+    highlightPrefix("突发");
+    key(FcitxKey_space);
+    expectFirst("事件");
+    key(FcitxKey_space);
+    expectSingleCommit("突发事件");
+    start();
+    type("tufashijian");
+    highlightPrefix("突发");
+    key(FcitxKey_period);
+    expectSingleCommit("突发事件。");
+
+    for (const auto &text : {QStringLiteral(""), QStringLiteral("突发。"), QStringLiteral("安排"),
+                             QStringLiteral("突发 ")}) {
+        writePrefix();
+        const auto end = static_cast<uint>(text.size());
+        context("SetSurroundingText", {text, end, end});
+        type("shijian");
+        expectFirst("时间");
+    }
+    writePrefix();
+    context("SetSurroundingText", {"突发", 2u, 0u});
+    type("shijian");
+    expectFirst("时间");
+    start();
+    context("SetSurroundingText", {"突发", 2u, 2u});
+    type("shijian");
+    expectFirst("时间");
+    writePrefix();
+    context("SetSurroundingText", {"突发", 2u, 2u});
+    capabilities(CapabilityFlag::Sensitive);
+    type("shijian");
+    expectFirst("时间");
+    start();
+    config_.learn_from_input = true;
+    configure();
 }
 
 void FcitxContextClient::checkForgetShortcut() {

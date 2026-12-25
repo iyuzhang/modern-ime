@@ -38,6 +38,7 @@ struct InputContextFeatures {
     std::optional<bool> traditional_chinese;
     SubcommandHints subcommands{};
     QuantityHints quantity{};
+    std::string_view previous_chinese_word{};
 
     // Limits unit symbols to automatic input in ordinary text.
     std::string_view suggestedUnit(std::string_view input) const {

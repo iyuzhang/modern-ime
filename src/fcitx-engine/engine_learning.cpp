@@ -60,9 +60,11 @@ std::optional<CompositionState::PendingCommit> ModernEngine::literalLearning(
 std::optional<CompositionState::PendingCommit> ModernEngine::candidateLearning(
     fcitx::InputContext *context, const Candidate &candidate, size_t globalIndex,
     const CompositionAdvance &advance, const std::vector<std::string> &segments) {
-    // Exclude the entire reading if any part used a correction, a unit or a character shortcut.
+    // Do not teach a continuation as an isolated word. A selected prefix belongs to the
+    // same reading and can still be learned unless a correction, unit or shortcut was used.
     const auto *current = state(context);
-    if (excludesLearning(candidate.source) ||
+    if ((candidate.source == CandidateSource::Continuation && current->selected_text.empty()) ||
+        excludesLearning(candidate.source) ||
         std::ranges::any_of(current->selected_segments, excludesLearning, &CompositionState::SelectedSegment::source)) {
         return std::nullopt;
     }

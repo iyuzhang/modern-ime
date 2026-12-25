@@ -406,7 +406,8 @@ bool LanguageCore::startsAssignment(std::string_view input, const InputContextFe
                                     const Candidate &first, bool pageKeys) const {
     if (features.mode != InputMode::Auto || input.empty()) return false;
     if (first.literal) return first.text == input;
-    if (first.source != CandidateSource::Pinyin || hasPromotedUserLexeme(input) ||
+    if ((first.source != CandidateSource::Pinyin && first.source != CandidateSource::Continuation) ||
+        hasPromotedUserLexeme(input) ||
         input.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != std::string_view::npos) return false;
     if (!pageKeys || features.terminal) return true;
     return !isShuangpin() && InputClassifier::isAssignmentName(input) &&
@@ -527,10 +528,12 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     PinyinDecodeResult decoded;
     std::unordered_map<std::string, const Candidate *> decodedByText;
     if (pinyinEligible) {
-        decoded = pinyin_->decode(raw, session);
-        if (!singleCharOnly && !preferLiteral && features.mode != InputMode::English &&
-            !features.terminal && !features.email && !features.url && !features.code_context &&
-            !user_lexicon_index_.contains(normRaw)) {
+        const bool ordinaryProse = !preferLiteral && features.mode != InputMode::English && !features.terminal &&
+                                   !features.email && !features.url && !features.code_context &&
+                                   !user_lexicon_index_.contains(normRaw);
+        const bool canContinue = ordinaryProse && !singleCharOnly && !features.quantity.active() && !technicalMatch;
+        decoded = pinyin_->decode(raw, session, canContinue ? features.previous_chinese_word : std::string_view{});
+        if (ordinaryProse && !singleCharOnly) {
             pinyin_->recoverIncompleteSentence(raw, decoded, kLeadingSentenceCandidates);
         }
         pinyinMatchedSentence = !decoded.sentences.empty();
@@ -538,9 +541,7 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
             !classifier_.hasLearnedChinesePreference(raw, features)) {
             retainTechnicalAlternatives(decoded, raw, *pinyin_);
         }
-        if (features.quantity.active() && !preferLiteral && features.mode != InputMode::English &&
-            !features.terminal && !features.email && !features.url && !features.code_context &&
-            !user_lexicon_index_.contains(normRaw)) {
+        if (features.quantity.active() && ordinaryProse) {
             features.quantity.rank(decoded, *pinyin_, raw);
         }
         response.syllable_boundaries = std::move(decoded.syllable_boundaries);

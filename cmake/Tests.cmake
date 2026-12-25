@@ -10,6 +10,7 @@ add_executable(modern-ime-tests
     tests/unit/lexicon_backup_test.cpp
     tests/unit/lexicon_store_test.cpp
     tests/unit/persistence_test.cpp
+    tests/unit/pinyin_continuation_test.cpp
     tests/unit/pinyin_correction_test.cpp
     tests/unit/pinyin_window_test.cpp
     tests/unit/quantity_test.cpp
