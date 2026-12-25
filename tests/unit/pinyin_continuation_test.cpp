@@ -30,6 +30,7 @@ TEST_CASE("query_usesThePreviousWordOnlyForMatchingReadings") {
     CHECK(std::ranges::count(ranked.candidates, top.text, &Candidate::text) == 1);
     CHECK(std::ranges::count(ranked.candidates, "时间", &Candidate::text) == 1);
     CHECK(query("安排", "shijian").top_sentence == "时间");
+    CHECK(query("我", "xiangbazheduan").top_sentence == "想把这段");
     CHECK(query("", "shijian").top_sentence == "时间");
     CHECK(query("突发", "shi'jian").top_sentence == "事件");
     CHECK(query("突发", "shi'jie").top_sentence == "世界");
@@ -44,6 +45,32 @@ TEST_CASE("query_usesThePreviousWordOnlyForMatchingReadings") {
     core.applyConfig(config);
     CHECK(query("突发", "uijm").top_sentence == "事件");
     CHECK(query("安排", "uijm").top_sentence == "时间");
+}
+
+TEST_CASE("query_keepsThePreviousWordWhileALearnedChoiceIsOnProbation") {
+    LanguageCore core(":memory:");
+    InputContextFeatures features;
+    features.previous_chinese_word = "突发";
+    const auto pick = [&] {
+        REQUIRE(core.lexicon().recordSelection("shijian", "时间"));
+        core.refreshUserLexicon();
+        return core.candidates("shijian", 5, features);
+    };
+    const auto first = pick();
+    REQUIRE(first.size() > 1);
+    CHECK(first[0].text == "事件");
+    CHECK(first[1].text == "时间");
+    const auto second = pick();
+    REQUIRE_FALSE(second.empty());
+    CHECK(second.front().text == "时间");
+    CHECK(second.front().source == CandidateSource::LearnedPromoted);
+
+    core.penalizeInMemory("shijian", "时间");
+    const auto rejected = core.query("shijian", 5, features);
+    REQUIRE_FALSE(rejected.candidates.empty());
+    CHECK(rejected.candidates.front().source != CandidateSource::Continuation);
+    CHECK(rejected.candidates.front().text != "时间");
+    CHECK(rejected.top_sentence == rejected.candidates.front().text);
 }
 
 TEST_CASE("query_preservesExplicitPreferencesAndRestrictsContinuationToProse") {

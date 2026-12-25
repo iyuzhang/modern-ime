@@ -80,6 +80,7 @@ bool changesInsertionPoint(const fcitx::Key &key) {
 }
 
 void forgetLastCharacter(CompositionState &current) {
+    current.recent_chinese_ending = {};
     if (current.recent_chinese_words.empty()) return;
     auto &word = current.recent_chinese_words.back();
     const auto length = fcitx::utf8::length(word);

@@ -40,18 +40,25 @@ float contextGain(const Model &model, const libime::WordNode &previous, const Se
     const auto base = scoreWords(model, model.beginState(), sentence);
     auto score = scoreWords(model, state, sentence);
 
-    // A selection can split a dictionary word, as in 突发 + 事件. Compare both segmentations.
-    const auto &first = sentence.front()->word();
-    if (previous.word().size() + first.size() <= kMaxCompoundBytes) {
-        const auto compound = previous.word() + first;
+    // A selection can split a word. Try 突发 + 事件 as 突发事件, but also 我 + 想把 as 我想 + 把.
+    const std::string_view first = sentence.front()->word();
+    for (size_t end = 0; end < first.size();) {
+        end += fcitx::utf8::ncharByteLength(first.begin() + end, 1);
+        if (previous.word().size() + end > kMaxCompoundBytes) break;
+        auto compound = previous.word();
+        compound.append(first.substr(0, end));
         const auto index = model.index(compound);
-        if (index != model.unknown()) {
-            const libime::WordNode joined(compound, index);
-            state = model.beginState();
-            const auto combined = advance(model, state, joined);
-            const auto rest = std::span(sentence).subspan(1);
-            score = std::max(score, combined - prior + scoreWords(model, state, rest));
-        }
+        if (index == model.unknown()) continue;
+        const auto tail = first.substr(end);
+        const auto tailIndex = tail.empty() ? model.unknown() : model.index(tail);
+        if (!tail.empty() && tailIndex == model.unknown()) continue;
+
+        const libime::WordNode joined(compound, index);
+        const libime::WordNode remainder(tail, tailIndex);
+        state = model.beginState();
+        auto combined = advance(model, state, joined) - prior;
+        if (!tail.empty()) combined += advance(model, state, remainder);
+        score = std::max(score, combined + scoreWords(model, state, std::span(sentence).subspan(1)));
     }
     return score - base;
 }

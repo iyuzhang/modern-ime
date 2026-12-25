@@ -50,6 +50,11 @@ bool isCuratedLexeme(const Lexeme &entry) {
     return entry.pinned || entry.kind == "manual" || entry.kind == "replacement";
 }
 
+bool isPreferredLexeme(const Lexeme &entry, int64_t now) {
+    return !entry.blocked && (isCuratedLexeme(entry) ||
+        (isEligibleLearnedOutput(entry.output) && isLearnedLexemePromoted(entry, now)));
+}
+
 std::string pairKey(std::string_view reading, std::string_view output) {
     std::string key;
     key.reserve(reading.size() + 1 + output.size());
@@ -329,9 +334,7 @@ bool LanguageCore::hasPromotedUserLexeme(std::string_view reading) const {
     if (found == user_lexicon_index_.end()) return false;
     const int64_t now = nowSeconds();
     return std::any_of(found->second.begin(), found->second.end(), [now](const Lexeme &item) {
-        if (item.blocked) return false;
-        if (isCuratedLexeme(item)) return true;
-        return isEligibleLearnedOutput(item.output) && isLearnedLexemePromoted(item, now);
+        return isPreferredLexeme(item, now);
     });
 }
 
@@ -524,24 +527,31 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
                                 !isShuangpin() && ((preferLiteral && InputClassifier::isDeveloperWord(raw)) ||
                                                    (enable_english_completion_ && english_.hasBuiltinMatch(raw))) &&
                                 !InputClassifier::hasCompletePinyinReading(raw);
+    const int64_t now = nowSeconds();
     bool pinyinMatchedSentence = false;
     PinyinDecodeResult decoded;
     std::unordered_map<std::string, const Candidate *> decodedByText;
     if (pinyinEligible) {
+        const auto entries = user_lexicon_index_.find(normRaw);
+        const bool unlearned = entries == user_lexicon_index_.end();
         const bool ordinaryProse = !preferLiteral && features.mode != InputMode::English && !features.terminal &&
-                                   !features.email && !features.url && !features.code_context &&
-                                   !user_lexicon_index_.contains(normRaw);
-        const bool canContinue = ordinaryProse && !singleCharOnly && !features.quantity.active() && !technicalMatch;
+                                   !features.email && !features.url && !features.code_context;
+        // A single past selection still belongs at #2. Respect stronger preferences and rejections.
+        const bool canContinue = !features.previous_chinese_word.empty() && ordinaryProse && !singleCharOnly &&
+            !features.quantity.active() && !technicalMatch &&
+            (unlearned || std::ranges::none_of(entries->second, [now](const Lexeme &item) {
+                return item.negative_count > 0 || isPreferredLexeme(item, now);
+            }));
         decoded = pinyin_->decode(raw, session, canContinue ? features.previous_chinese_word : std::string_view{});
-        if (ordinaryProse && !singleCharOnly) {
+        if (ordinaryProse && unlearned && !singleCharOnly) {
             pinyin_->recoverIncompleteSentence(raw, decoded, kLeadingSentenceCandidates);
         }
         pinyinMatchedSentence = !decoded.sentences.empty();
-        if (technicalMatch && !user_lexicon_index_.contains(normRaw) &&
+        if (technicalMatch && unlearned &&
             !classifier_.hasLearnedChinesePreference(raw, features)) {
             retainTechnicalAlternatives(decoded, raw, *pinyin_);
         }
-        if (features.quantity.active() && ordinaryProse) {
+        if (features.quantity.active() && ordinaryProse && unlearned) {
             features.quantity.rank(decoded, *pinyin_, raw);
         }
         response.syllable_boundaries = std::move(decoded.syllable_boundaries);
@@ -558,7 +568,6 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
         }
     }
 
-    const int64_t now = nowSeconds();
     auto matchedUser = collectUserLexemes(raw, singleCharOnly, decodedByText, now);
     if (!matchedUser.demoted_outputs.empty() && !decoded.sentences.empty()) {
         // Sink reading-specific penalized candidates below normal decoded sentences
@@ -567,6 +576,7 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
             const std::string &canonical = item.canonical_text.empty() ? item.text : item.canonical_text;
             return !matchedUser.demoted_outputs.contains(canonical);
         });
+        response.top_sentence.clear();
     }
 
     const auto append = [&](Candidate candidate) {

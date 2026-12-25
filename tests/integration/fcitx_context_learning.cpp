@@ -318,6 +318,22 @@ void FcitxContextClient::checkContinuation() {
     type("shijian");
     expectFirst("时间");
     start();
+    config_.traditional_chinese = true;
+    configure();
+    type("tufa ");
+    expectSingleCommit("突發");
+    context("SetSurroundingText", {"突發", 2u, 2u});
+    type("shijian");
+    expectFirst("事件");
+    start();
+    type("tufa ");
+    expectSingleCommit("突發");
+    context("SetSurroundingText", {"突发", 2u, 2u});
+    type("shijian");
+    expectFirst("時間");
+
+    start();
+    config_.traditional_chinese = false;
     config_.learn_from_input = true;
     configure();
 }

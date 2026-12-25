@@ -175,6 +175,7 @@ public:
     bool hasVisibleCandidates() const { return hasComposition() || prediction_active; }
     void clearChineseContext() {
         recent_chinese_words.clear();
+        recent_chinese_ending = {};
         last_chinese_full_pinyin.clear();
     }
     void discardPendingCommit() {
@@ -236,6 +237,7 @@ public:
     bool single_char_only = false;
     DigitAction digit_action = DigitAction::Select;
     std::vector<std::string> recent_chinese_words;
+    EditFingerprint recent_chinese_ending;
     std::string last_chinese_full_pinyin;
     std::optional<RawCommitKey> raw_commit_key;
     uint64_t focus_generation = 0;

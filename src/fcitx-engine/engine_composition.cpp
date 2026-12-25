@@ -45,10 +45,8 @@ std::optional<CompositionState::InlineCommit> pendingInlineCommit(
     const auto start = caretPosition(context);
     if (!start) return std::nullopt;
     const CompositionState::PreeditOrigin origin{start->cursor, context->surroundingText().text().size()};
-    const auto ending = isAllHan(current.recent_chinese_words.back())
-                            ? CompositionState::EditFingerprint::trailing(text) : CompositionState::EditFingerprint{};
     return CompositionState::InlineCommit{origin, start->byte_offset, start->cursor + fcitx::utf8::length(text),
-                                           std::move(preedit), ending};
+                                           std::move(preedit), current.recent_chinese_ending};
 }
 
 std::optional<CaretPosition> insertionPoint(fcitx::InputContext *context, const CompositionState &current,
@@ -320,7 +318,7 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
             features.quantity = QuantityHints(before, text.substr(text.size() - point->following_bytes));
             // Require an acknowledged, adjacent word from this input context. Never copy client text.
             if (allowsProseHints(context) && !current->pending_text.count && !current->recent_chinese_words.empty() &&
-                before.ends_with(current->recent_chinese_words.back())) {
+                current->recent_chinese_ending.matchesEnd(before)) {
                 features.previous_chinese_word = current->recent_chinese_words.back();
             }
             features.after_version_label = current->buffer.starts_with('v') && InputClassifier::followsVersionLabel(before);
@@ -489,6 +487,9 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     const bool endedAsciiWord = !isChinese && !text.empty() && std::isalpha(static_cast<unsigned char>(text.back()));
     const bool endedDigit = !isChinese && !text.empty() && std::isdigit(static_cast<unsigned char>(text.back()));
     const bool trackChinese = suffix.empty() && !current->recent_chinese_words.empty();
+    // The client sees the converted text. The language model still needs the canonical word.
+    current->recent_chinese_ending = trackChinese && isAllHan(current->recent_chinese_words.back())
+        ? CompositionState::EditFingerprint::trailing(text) : CompositionState::EditFingerprint{};
     auto pending = trackChinese ? pendingInlineCommit(context, *current, text) : std::nullopt;
     auto sent = current->pending_text;
     const bool trackSeparator = suffix == " " && sent.awaitingReply(context);
