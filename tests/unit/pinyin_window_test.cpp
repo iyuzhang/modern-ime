@@ -1,5 +1,7 @@
 #include "language-core/pinyin_window.h"
 
+#include "language-core/pinyin_engine.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <libime/core/segmentgraph.h>
@@ -60,4 +62,18 @@ TEST_CASE("pinyinWindow_preservesShuangpinPairsAndSeparators") {
     CHECK(pinyinWindow(text + "nihc", exact, &profile) == text);
     const std::string marked = "xi'an'xi'an'xi'an'xi'an'xi'an";
     CHECK(pinyinWindow(marked, exact) == marked);
+}
+
+TEST_CASE("decode_preservesShuangpinEditingStopsBeyondTheCandidateWindow") {
+    modernime::PinyinEngine engine("/usr/share/libime/sc.dict");
+    engine.configure(modernime::PinyinScheme::ShuangpinXiaohe, {});
+    std::string input;
+    for (int i = 0; i < 9; ++i) input += "nihc";
+    const auto result = engine.decode(input + "ni'hcn");
+    REQUIRE_FALSE(result.sentences.empty());
+    CHECK(result.sentences.front().consumed_input == input.size());
+    REQUIRE(result.syllable_boundaries.size() == 21);
+    CHECK(result.syllable_boundaries[18] == input.size());
+    CHECK(result.syllable_boundaries[19] == input.size() + 3);
+    CHECK(result.syllable_boundaries[20] == input.size() + 5);
 }

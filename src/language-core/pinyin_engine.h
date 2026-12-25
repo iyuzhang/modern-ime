@@ -127,6 +127,7 @@ public:
     std::string inferFullPinyin(std::string_view reading, std::string_view output) const;
 
 private:
+    void appendShuangpinBoundaries(std::string_view raw, std::vector<size_t> &boundaries) const;
     void rankContinuation(std::string_view raw, std::string_view previousWord,
                           std::span<const libime::SentenceResult *const> sources, PinyinDecodeResult &result) const;
 

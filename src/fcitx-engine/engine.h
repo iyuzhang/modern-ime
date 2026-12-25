@@ -351,6 +351,8 @@ private:
                                   const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleDigitKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                         const std::shared_ptr<fcitx::CandidateList> &list);
+    bool handleShuangpinFinalKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                                 const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleBracketKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                           const std::shared_ptr<fcitx::CandidateList> &list);
     bool handleMinusEqualKey(fcitx::InputContext *context, fcitx::KeyEvent &event,

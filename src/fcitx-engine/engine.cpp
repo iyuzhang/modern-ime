@@ -694,14 +694,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         }
     }
 
-    if (key.check(FcitxKey_semicolon) &&
-        language_.acceptsShuangpinFinal(std::string_view(current->buffer).substr(0, current->buffer_cursor), ';') &&
-        !current->candidates.empty() && !current->candidates.front().literal) {
-        insertIntoBuffer(context, key);
-        update(context);
-        event.filterAndAccept();
-        return;
-    }
+    if (handleShuangpinFinalKey(context, event, candidateList)) return;
 
     // Handle v-mode arithmetic/date punctuation (e.g. "v1+2*3", "v2026.12.8").
     if ((current->buffer == "v" && key.check(FcitxKey_parenleft) && language_.isSpecialInput("v(")) ||

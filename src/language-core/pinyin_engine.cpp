@@ -351,6 +351,7 @@ PinyinDecodeResult PinyinEngine::decode(std::string_view raw, PinyinSession *ses
             }
         }
         boundaries.push_back(input.size());
+        if (isShuangpin() && input.size() < raw.size()) appendShuangpinBoundaries(raw, boundaries);
     }
 
     std::array<const libime::SentenceResult *, kDefaultNBest> sources{};
@@ -625,6 +626,20 @@ std::string PinyinEngine::inferFullPinyin(std::string_view reading, std::string_
         }
     }
     return {};
+}
+
+// Extends editing stops past the decoded window without requesting more candidates.
+void PinyinEngine::appendShuangpinBoundaries(std::string_view raw, std::vector<size_t> &boundaries) const {
+    while (boundaries.back() < raw.size()) {
+        const auto start = boundaries.back();
+        if (raw[start] == '\'') {
+            ++boundaries.back();
+        } else if (start + 1 < raw.size() && acceptsShuangpinFinal(raw[start], raw[start + 1])) {
+            boundaries.push_back(start + 2);
+        } else {
+            break;
+        }
+    }
 }
 
 bool PinyinEngine::isKnownWord(std::string_view fullPinyin, std::string_view output) const {

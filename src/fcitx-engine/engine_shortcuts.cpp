@@ -243,6 +243,35 @@ bool ModernEngine::handleDigitKey(fcitx::InputContext *context, fcitx::KeyEvent 
     return true;
 }
 
+bool ModernEngine::handleShuangpinFinalKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
+                                           const std::shared_ptr<fcitx::CandidateList> &list) {
+    if (!event.key().check(FcitxKey_semicolon)) return false;
+    const auto *current = state(context);
+    const auto prefix = std::string_view(current->buffer).substr(0, current->buffer_cursor);
+    if (current->candidates.empty() || !language_.acceptsShuangpinFinal(prefix, ';')) return false;
+
+    if (current->candidates.front().literal) {
+        // Keep commands and explicit selections intact. In prose, a technical
+        // prefix such as vim can still become a complete word like 知名.
+        const auto *first = list ? editableIdentifier(*current, list) : nullptr;
+        if (!first || first->source != CandidateSource::Literal || !allowsProseHints(context) ||
+            current->literal.length || inputFeatures(context, current).terminal) return false;
+        const auto reading = current->buffer + ';';
+        const auto matches = [&](const Candidate &item) {
+            const auto &text = canonicalTextOf(item);
+            return item.word_segments.size() == 1 && item.consumed_input == prefix.size() &&
+                   fcitx::utf8::length(text) * 2 == reading.size() &&
+                   language_.isCleanPinyinMatch(reading, text, item.full_pinyin);
+        };
+        if (std::ranges::none_of(current->candidates, matches)) return false;
+    }
+
+    insertIntoBuffer(context, event.key());
+    update(context);
+    event.filterAndAccept();
+    return true;
+}
+
 bool ModernEngine::handleBracketKey(fcitx::InputContext *context, fcitx::KeyEvent &event,
                                     const std::shared_ptr<fcitx::CandidateList> &list) {
     if (hasShortcutModifier(event)) return false;
