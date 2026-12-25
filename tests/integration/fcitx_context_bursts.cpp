@@ -21,6 +21,32 @@ void FcitxContextClient::checkDelayedLiteralCommit() {
         require(key(FcitxKey_n), "An unrelated update reused delayed keystrokes");
         key(FcitxKey_Escape);
     };
+    const auto combined = [&](const QString &echo, uint cursor = 8u, uint anchor = 8u) {
+        start();
+        resume("中 hello");
+        direct("o");
+        context("Reset");
+        context("SetSurroundingText", {echo, cursor, anchor});
+    };
+    combined("中 helloWo");
+    direct("r");
+    context("Reset");
+    context("SetSurroundingTextPosition", {9u, 9u});
+    direct("ld ");
+    combined("中 helloWo");
+    context("SetSurroundingTextPosition", {9u, 9u});
+    direct("rld ");
+    for (const auto &changed : {"中 helloWn", "中 helloWo ", "中 hellowo", "中 helloXo", "尾 helloWo"}) {
+        combined(changed);
+        expectFresh();
+    }
+    combined("中 helloWo", 8u, 9u);
+    expectFresh();
+    combined("中 helloWo", 7u, 7u);
+    expectFresh();
+    combined("中 helloWo");
+    key(FcitxKey_Left);
+    expectFresh();
     start();
     resume("中 hell");
     direct("or");

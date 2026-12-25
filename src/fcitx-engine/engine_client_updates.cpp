@@ -161,7 +161,14 @@ bool acceptReply(const fcitx::InputContext *context, Interrupted &hint) {
         // the next key, when the capability has been restored.
         hint.reply = Reply::Received;
         auto prefix = token;
-        if (oneKeyBehind(context, token) && matchesContinuation(context, prefix)) hint.reply = Reply::Prefix;
+        if (oneKeyBehind(context, token)) {
+            // Accept a combined first reply only after reporting was suspended.
+            // Require the exact final byte and a caret one position behind it.
+            const bool suspended = token.pending_prefixes.front().bytes &&
+                                   std::chrono::steady_clock::now() < token.pending_until;
+            if (matchesContinuation(context, prefix)) hint.reply = Reply::Prefix;
+            else if (suspended && matchesContinuation(context, prefix, true)) hint.reply = Reply::PendingCaret;
+        }
         return true;
     }
 
