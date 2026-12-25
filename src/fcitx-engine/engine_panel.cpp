@@ -6,6 +6,7 @@
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputcontextmanager.h>
 #include <fcitx/inputpanel.h>
+#include <fcitx-utils/utf8.h>
 
 #include <cstdlib>
 #include <functional>
@@ -16,6 +17,7 @@ namespace {
 
 class ModernCandidateList final : public fcitx::CommonCandidateList {
 public:
+    fcitx::CandidateLayoutHint layoutHint() const override;
     void setPage(int page) override;
     std::function<void(ModernCandidateList &)> onPageChanged;
 };
@@ -165,6 +167,27 @@ void ModernEngine::handleCandidateUiOwner(const std::string &owner) {
 }
 
 namespace {
+
+fcitx::CandidateLayoutHint ModernCandidateList::layoutHint() const {
+    const auto preferred = CommonCandidateList::layoutHint();
+    if (preferred != fcitx::CandidateLayoutHint::Horizontal || size() < 2) return preferred;
+
+    // Budget 960 px at a 16 px Han font, leaving room for paging arrows.
+    // Classic UI does not wrap. The engine cannot measure its font or screen.
+    constexpr int maxColumns = 120;
+    constexpr int labelColumns = 4;
+    int columns = size() * labelColumns;
+    for (int i = 0; i < size(); ++i) {
+        const auto &text = candidate(i).text();
+        for (size_t part = 0; part < text.size(); ++part) {
+            for (const auto ch : fcitx::utf8::MakeUTF8CharRange(text.stringAt(part))) {
+                columns += ch < 128 ? 1 : 2;
+                if (columns > maxColumns) return fcitx::CandidateLayoutHint::Vertical;
+            }
+        }
+    }
+    return preferred;
+}
 
 void ModernCandidateList::setPage(int page) {
     const auto previous = currentPage();

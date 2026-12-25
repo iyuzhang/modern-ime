@@ -108,12 +108,14 @@ private slots:
         auxUp_ = plainText(args.at(2));
         candidates_ = qdbus_cast<QList<StringPair>>(args.at(4));
         selected_ = args.at(5).toInt();
+        layoutHint_ = args.at(6).toInt();
         pageHasPrevious_ = args.at(7).toBool();
     }
 
 private:
     void checkColdStart();
     void checkNativePanel();
+    void checkNativeLayout(int horizontal);
     void checkRecovery(const QString &candidateUi);
     void checkPrivateInput();
     void checkLearningReset();
@@ -270,6 +272,7 @@ private:
     QString auxUp_;
     QList<StringPair> candidates_;
     int selected_ = -1;
+    int layoutHint_ = 0;
     bool pageHasPrevious_ = false;
     uint time_ = 1;
 };

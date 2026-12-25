@@ -69,7 +69,9 @@ Keyboard conversion works offline. **Dictionary** lets you add names, phrases an
 
 **Dictation** is optional. Download or import a [local model](docs/voice.md) and select a microphone. Hold `F8`, wait for the listening prompt and speak. Release to commit, or press `Esc` first to cancel. Without a selected microphone, `F8` remains available to your applications.
 
-**Appearance** offers 16 themes. X11 uses the custom panel by default. Wayland uses the native Fcitx panel. You can preview a Classic UI color scheme before applying it. A confirmed change affects every input method using that panel and can be undone.
+**Appearance** offers 16 themes. X11 uses the custom panel by default. Wayland uses the native Fcitx panel. **Prefer horizontal** requests a vertical list for very long rows to keep the first candidate in view. The desktop may choose its own layout.
+
+You can preview a Classic UI color scheme before applying it. A confirmed change affects every input method using that panel and can be undone.
 
 ![Previewing Mint Cat with horizontal candidates in the Appearance tab on GNOME Wayland](docs/images/appearance-en.png)
 

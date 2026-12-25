@@ -51,7 +51,7 @@ Item {
                 Accessible.name: text
             }
             SegmentedControl {
-                model: page.nativePanel ? [qsTr("横向候选"), qsTr("纵向候选")] : [qsTr("候选窗主题"), qsTr("布局与动效")]
+                model: page.nativePanel ? [qsTr("横排优先"), qsTr("纵向候选")] : [qsTr("候选窗主题"), qsTr("布局与动效")]
                 currentIndex: page.nativePanel ? (page.config.layout === "vertical" ? 1 : 0) : page.panel
                 onActivated: function(index) {
                     if (page.nativePanel) page.saveField("layout", index === 1 ? "vertical" : "horizontal")

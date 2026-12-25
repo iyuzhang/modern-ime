@@ -20,6 +20,10 @@
         <translation>Orientation</translation>
     </message>
     <message>
+        <source>横排优先</source>
+        <translation>Prefer horizontal</translation>
+    </message>
+    <message>
         <source>横向候选</source>
         <translation>Horizontal</translation>
     </message>

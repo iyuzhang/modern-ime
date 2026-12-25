@@ -69,6 +69,7 @@ void FcitxContextClient::checkNativePanel() {
     configure();
     type("zhongguo");
     await([&] { return !candidates_.empty() && candidates_.first().second == "中国"; }, "No native candidates");
+    const int horizontal = layoutHint_;
     require(selected_ == 0 && candidates_.first().first.startsWith('1'), "Native candidate lacks a selection label");
     key(FcitxKey_Right);
     await([&] { return selected_ == 1; }, "Native cursor did not move");
@@ -78,6 +79,8 @@ void FcitxContextClient::checkNativePanel() {
     await([&] { return !pageHasPrevious_; }, "Native panel did not return");
     key(FcitxKey_Escape);
     await([&] { return candidates_.empty(); }, "Native panel stayed visible");
+
+    checkNativeLayout(horizontal);
 
     const auto voiceKey = [&](KeyState state, bool release) {
         return context("ProcessKeyEvent", {uint(FcitxKey_F8), 74u, static_cast<uint>(state), release, ++time_}).toBool();
@@ -98,6 +101,33 @@ void FcitxContextClient::checkNativePanel() {
     await([&] { return !candidates_.empty() && !auxUp_.contains("麦克风"); }, "Voice feedback hid a new composition");
     key(FcitxKey_space);
     expectSingleCommit("你好");
+}
+
+void FcitxContextClient::checkNativeLayout(int horizontal) {
+    config_.layout = CandidateLayout::Vertical;
+    configure();
+    type("zhongguo");
+    await([&] { return !candidates_.empty() && candidates_.first().second == "中国"; }, "No vertical candidates");
+    const int vertical = layoutHint_;
+    require(vertical != horizontal, "Native orientation preference ignored");
+    key(FcitxKey_Escape);
+    config_.layout = CandidateLayout::Horizontal;
+    configure();
+
+    const auto sentence = "womenjintianyiqiqugongyuansanburanhouhuijiachifan";
+    type(sentence);
+    await([&] { return !candidates_.empty() && clientPreedit_ == sentence; }, "Long composition did not reach the panel");
+    require(layoutHint_ == vertical, "Long candidates can push the first choice off screen");
+    const auto first = candidates_.first().second;
+    key(FcitxKey_Escape);
+    config_.candidate_count = 3;
+    configure();
+    type(sentence);
+    await([&] { return candidates_.size() == 3 && clientPreedit_ == sentence; }, "Missing short page");
+    require(layoutHint_ == horizontal && candidates_.first().second == first, "Short page lost its layout or first choice");
+    key(FcitxKey_Escape);
+    config_.candidate_count = 7;
+    configure();
 }
 
 void FcitxContextClient::checkRecovery(const QString &candidateUi) {
