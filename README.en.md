@@ -20,7 +20,8 @@ This page shows `0.5.0-rc1`, currently in testing. The [published 0.4.0 release]
 | Fedora | [Build an RPM locally](packaging/fedora/README.md). The default recipe omits the downloaders. |
 | Other Linux systems | [Build and install from source](docs/development.md) |
 
-Sign in to GitHub and follow the CI link in the [preview notes for #2](https://github.com/iyuzhang/modern-ime/pull/2). Under **Artifacts**, download and extract `release-assets`. If it has expired, choose a successful build from a trusted revision of [this repository](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) or [build from source](docs/development.md).
+- **Public download.** If `v0.5.0-rc1` is listed under [Releases](https://github.com/iyuzhang/modern-ime/releases), you can download it without signing in. Use `dpkg --print-architecture` to check your CPU architecture. Save the matching `.deb` and `SHA256SUMS` from that release in an empty folder without renaming either file.
+- **Development preview.** If this version is not listed yet, sign in to GitHub and use the CI link in the [preview notes for #2](https://github.com/iyuzhang/modern-ime/pull/2). Download `release-assets` and extract it into an empty folder. It includes all six packages and the checksum file. If the preview has expired, you can [build from source](docs/development.md).
 
 Run this from the directory containing `SHA256SUMS`. It selects the package for the current OS release and CPU and stops if the matching checksum is missing, ambiguous or incorrect. Check the build source too. The first installation may need a network connection to fetch system packages.
 

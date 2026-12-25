@@ -15,7 +15,7 @@
 
 ## 有哪些已知差异
 
-- **Firefox Snap**　在 Ubuntu 24.04 GNOME Wayland 虚拟机内，将登录输入法切到 Fcitx 5 后，Firefox Snap 没有连上 GTK 输入法模块。先保存网页内容，按 `Ctrl+Q` 完全退出，再用 `env GTK_IM_MODULE=wayland firefox` 重新启动可恢复。此命令只影响该次启动。
+- **Firefox Snap**　在 Ubuntu 24.04 GNOME Wayland 虚拟机内，将登录输入法切到 Fcitx 5 后，Firefox Snap 没有连上 GTK 输入法模块。先保存网页内容，按 `Ctrl+Q` 并确认完全退出，再用 `Alt+F2` 运行 `env GTK_IM_MODULE=wayland firefox`，本次启动可恢复输入。需要恢复登录设置时，回到「语言支持」选回原框架并重新登录。[上游记录](https://github.com/ubuntu/gnome-sdk/issues/390)
 - **自动空格**　原生 Wayland 下的部分编辑器和终端没有提供足够的光标或文字信息。在 Sway 中用 VS Code 写 `可以使用 std::vector`，可以在 `shiyong` 后连按两次空格，分别用于选词和插入空格。Chromium 中用左 Shift 切到系统英文键盘再切回时，也可能要自己补空格。
 - **离开输入框**　请先选好词，或按 `Enter` 保留原文。默认请求应用取消未完成的拼音。部分客户端会自行提交预编辑文字，建议用自己的编辑器验证后再开启失焦提交。
 - **候选顺序**　全拼、双拼、个人词库和系统词典都会影响排序。例如同音词「回复」和「恢复」需要结合实际语境选取。数字与候选编号冲突时，可以调整[数字键用途](usage.md#数字等号和标点)。
@@ -27,12 +27,13 @@
 
 | 范围 | 环境与结果 |
 | --- | --- |
-| 构建和安装 | [66c0f95 的 CI](https://github.com/iyuzhang/modern-ime/actions/runs/51824717627) 通过 Ubuntu 24.04、Ubuntu 26.04、Debian 13 的 amd64 和 arm64 构建及装卸检查。另有无下载器构建、UBSan、原生 Wayland 和发布文件校验。 |
-| 本地重建 | 在上述三个系统的 amd64 环境中，从同一提交的各套 `.dsc` 换目录和时区重建，`.deb`、`.dsc` 和两份源码归档与各自第一次本地构建逐字节一致。另在 Debian sid 的隔离环境中通过 `autopkgtest` 安装和 GTK 检查。 |
+| 构建和安装 | [20bd547 的 CI](https://github.com/iyuzhang/modern-ime/actions/runs/51831202559) 通过 Ubuntu 24.04、Ubuntu 26.04、Debian 13 的 amd64 和 arm64 构建及装卸检查。另有无下载器构建、UBSan、原生 Wayland 和发布文件校验。 |
+| 本地重建 | 在上述三个系统的 amd64 环境中，从同一提交的各套 `.dsc` 换目录和时区重建，`.deb`、`.dsc` 和两份源码归档与各自第一次本地构建逐字节一致。在 Debian sid 中用 `sbuild` 构建，`piuparts` 验证安装和清除，`autopkgtest` 验证已安装的 GTK 前端。 |
 | 编辑器和办公软件 | 同一提交在 CI 构建的 Debian 13 amd64 包在 65 个独立会话中通过 535 项检查，覆盖 gedit、Mousepad、FeatherPad、Firefox ESR、LibreOffice Writer 和 Calc、终端及设置页。含同一操作的多次重复。 |
 | 命令与参数 | 用同一个包在 gedit、Mousepad、FeatherPad 和 Firefox ESR 中实测。240 次命令与参数输入和 20 次移动光标后的输入均符合预期。其中 Firefox ESR 分别用了两种键入速度。 |
-| 另外测试的浏览器与 IDE | Chromium 沙箱中 74 项通过 73 项。VS Code 1.151.1 的 16 项常见输入在 X11 通过 16 项，在 Sway 原生 Wayland 通过 14 项。未通过的项目都涉及上文的自动空格。VS Code 常规测试键间隔为 85 毫秒。另用 16 毫秒间隔重复输入 7 组内容各 3 次，X11 通过 21 项，Sway 通过 15 项。 |
-| 桌面与缩放 | 在 Ubuntu 24.04 GNOME Wayland 虚拟机中安装上述 CI 包，验证首次预览、保留现有 GNOME 输入源、启用和试打，并在文本编辑器中保存和读回 `可以用 apt install git`。嵌套 KWin 6.3.6 验证 GTK 与 Qt 输入和 150%、200% 缩放。实体多显示器切换仍需验证。 |
+| 另外测试的浏览器与 IDE | Chromium 沙箱中 74 项通过 73 项。用本地构建的 Debian 13 包在 VS Code 1.151.1 中测试 16 项常见输入，X11 通过 16 项，Sway 原生 Wayland 通过 14 项。未通过的项目都涉及上文的自动空格。VS Code 常规测试键间隔为 85 毫秒。另用 16 毫秒间隔重复输入 7 组内容各 3 次，X11 通过 21 项，Sway 通过 15 项。 |
+| GNOME Wayland | 在 Ubuntu 24.04、26.04 和 Debian 13 的中文虚拟桌面安装各自的 CI 包。验证首次启用、文本编辑器保存和读回、保留两个输入源，以及重启后使用 Fcitx 5 和恢复 IBus。Ubuntu 26.04 用诊断页添加和移除登录启动项。Debian 13 另测了只有美式键盘的首次启用。 |
+| 桌面与缩放 | 同一提交在 Debian 13 本地构建，嵌套 KWin 6.3.6 验证 GTK 与 Qt 输入和 150%、200% 缩放。实体多显示器切换仍需验证。 |
 | 其他打包方式 | Fedora 45 x86_64 在隔离环境中完成 RPM 构建、离线安装、GTK 和 Sway 输入检查。仓库提供[打包示例](../packaging/fedora/README.md)，未向发行版提交。 |
 
 这些结果只反映列出的操作和环境。桌面实测主要使用 x86_64。arm64 有原生 CI，语音样例另在模拟环境中运行。测试项目的通过比例无法用来估算其他应用的兼容率。
@@ -43,12 +44,12 @@
 
 ## English
 
-These notes cover the **0.5.0 release candidate**. Check `modern-ime-settings --version` first. The [CI run for 66c0f95](https://github.com/iyuzhang/modern-ime/actions/runs/51824717627) covers amd64 and arm64 builds and installation tests on Ubuntu 24.04, Ubuntu 26.04 and Debian 13. Local amd64 rebuilds from the three source packages produced byte-identical binary packages after changing the build directory and time zone. Interactive desktop tests primarily used x86_64. The [Fedora RPM](../packaging/fedora/README.md) is a local packaging example.
+These notes cover the **0.5.0 release candidate**. Check `modern-ime-settings --version` first. The [CI run for 20bd547](https://github.com/iyuzhang/modern-ime/actions/runs/51831202559) covers amd64 and arm64 builds and installation tests on Ubuntu 24.04, Ubuntu 26.04 and Debian 13. Local amd64 rebuilds from the three source packages produced byte-identical binary packages after changing the build directory and time zone. On Chinese GNOME Wayland desktops in x86_64 VMs, the CI packages for all three systems passed activation, text editing, login with Fcitx 5 and a return to IBus while retaining both GNOME input sources. Interactive desktop tests primarily used x86_64. The [Fedora RPM](../packaging/fedora/README.md) is a local packaging example.
 
 - On GNOME Wayland, open **Modern IME** before starting Fcitx 5. The option to keep GNOME input sources can be used on its own. It disables Fcitx’s XKB override for this account across Wayland desktops. To undo it, save your work, exit Fcitx 5 and back up `~/.config/fcitx5/conf/wayland.conf`. Restore the previous top-level value of `Allow Overriding System XKB Settings`, or remove only that line if it was previously absent. Restarting Fcitx 5 may then replace your GNOME input sources. On Plasma Wayland, select Fcitx 5 as the system virtual keyboard.
 - If you start Fcitx 5 manually after every GNOME Wayland login, look for **Add startup entry** in **Diagnostics**. On Ubuntu 26.04, [im-config no longer starts input methods on Wayland](https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1052005). The optional entry starts Fcitx 5 for this account and may take over input from IBus. It pauses if input source protection is off. Use **Remove startup entry** to undo it. This leaves your current session and source protection unchanged. On Ubuntu 24.04, use **Open Language Support** if offered.
-- If Firefox Snap stops accepting Chinese after you switch to Fcitx 5 at login on Ubuntu 24.04 GNOME Wayland, save your work, quit Firefox completely and start it with `env GTK_IM_MODULE=wayland firefox` for that session.
-- When an app withholds surrounding text or caret movement, use an explicit space. In VS Code on Sway, type `keyi`, Space, `shiyong`, Space twice, then `std::vector`. The first Space after `shiyong` selects 使用. The second inserts the space. Chromium may also need a space after a global switch to the US keyboard. In VS Code 1.151.1, 16 of 16 checks matched on X11 and 14 of 16 on Sway at 85 ms between keys. In a separate set of seven sequences repeated three times at 16 ms, 21 matched on X11 and 15 on Sway.
+- If Firefox Snap stops accepting Chinese after you switch to Fcitx 5 at login on Ubuntu 24.04 GNOME Wayland, save your work, quit Firefox completely and start it with `env GTK_IM_MODULE=wayland firefox` for that session. To undo a login change, select the previous framework in Language Support, sign out and sign in again.
+- When an app withholds surrounding text or caret movement, use an explicit space. In VS Code on Sway, type `keyi`, Space, `shiyong`, Space twice, then `std::vector`. The first Space after `shiyong` selects 使用. The second inserts the space. Chromium may also need a space after a global switch to the US keyboard. With a local Debian 13 build in VS Code 1.151.1, 16 of 16 checks matched on X11 and 14 of 16 on Sway at 85 ms between keys. In a separate set of seven sequences repeated three times at 16 ms, 21 matched on X11 and 15 on Sway.
 - Before switching focus, select a candidate or press Enter to keep the literal input. The default asks clients to cancel unfinished input. Some applications handle composition on their own.
 - Optional dictation targets Mandarin. Check names, English and numbers before sending. Physical headsets, noise and multi-monitor changes need separate testing.
 

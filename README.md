@@ -12,7 +12,7 @@
 
 ## 试用 0.5.0 候选版
 
-这里展示的是 `0.5.0-rc1` 的功能，尚未正式发布。[公开发行版](https://github.com/iyuzhang/modern-ime/releases)中的 0.4.0 只提供 Ubuntu 24.04 amd64 包，界面和功能有所不同。
+本页介绍正在测试的 `0.5.0-rc1`。请核对版本号。[0.4.0](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) 只提供 Ubuntu 24.04 amd64 包，界面和功能有所不同。
 
 | 系统 | 候选版构建 |
 | --- | --- |
@@ -20,9 +20,10 @@
 | Fedora | [本地 RPM 构建说明](packaging/fedora/README.md)，默认不带下载器 |
 | 其他 Linux 发行版 | [源码构建和个人目录安装](docs/development.md) |
 
-登录 GitHub，打开 [候选版试用说明 #2](https://github.com/iyuzhang/modern-ime/pull/2)，跟随其中的 CI 链接，在页面底部的 **Artifacts** 下载并解压 `release-assets`。如果文件已过期，可从[项目 CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) 选择本仓库受信任的成功构建，或[从源码构建](docs/development.md)。
+- **公开下载**　如果 [Releases](https://github.com/iyuzhang/modern-ime/releases) 已列出 `v0.5.0-rc1`，可免登录下载。按该版的安装表选择一份 `.deb`，与同一版的 `SHA256SUMS` 一起放进空目录，保留原文件名。用 `dpkg --print-architecture` 确认架构。
+- **开发预览**　若还没有该版本，登录 GitHub，打开[候选版试用说明 #2](https://github.com/iyuzhang/modern-ime/pull/2)，从指定的 CI 下载 `release-assets` 并解压到空目录。包内已有安装文件和校验清单。链接过期时可[从源码构建](docs/development.md)。
 
-在解压后的 `SHA256SUMS` 所在目录执行以下命令，按本机系统和架构选择安装包。校验和用于检查文件是否完整，请同时确认来源。首次安装可能需要联网获取系统依赖。
+在 `SHA256SUMS` 所在目录执行以下命令，按本机系统和架构选择安装包。校验和用于检查文件是否完整，请同时确认来源。首次安装可能需要联网获取系统依赖。
 
 ```bash
 (

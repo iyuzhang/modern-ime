@@ -127,7 +127,7 @@ test ! -e "$stage/usr/share/modern-ime/install-dictionary.sh"
 
 1. 核对 `CMakeLists.txt`、`CITATION.cff`、`data/fcitx5/modernime.conf`、`debian/changelog`、Fedora spec、更新记录和应用元数据。候选版本的上游名如 `0.5.0-rc1`，Debian 中写作 `0.5.0~rc1-1`。
 2. 在[持续集成](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml)检查三组发行版和两种架构的构建、安装和移除。Debian 13 amd64 会在不同路径和时区从 `.dsc` 重建并逐字节比较。另一路检查未定义行为、桌面文件、翻译和无下载器构建。
-3. 下载同一次运行的 `release-assets`，解压后执行 `sha256sum --strict --check SHA256SUMS`。核对六个安装包、上游源码归档和 Debian 源文件合集。用干净桌面验证首次启动、输入和退出，再核对用户指南。预览构建没有正式发布签名。
-4. 只有推送形如 `v0.5.0-rc1` 的版本标签才会触发自动发布。标签须与包版本一致。工作流通过校验后生成 GitHub 构建证明并创建 Release，带连字符的版本标记为预发布。发布前先确认版本、更新说明、许可证和维护者身份。完成后核对公开下载名、校验值、构建证明和文档链接。
+3. 下载同一次运行的 `release-assets`，解压后执行 `sha256sum --strict --check SHA256SUMS`。核对六个安装包、上游源码归档和 Debian 源文件合集。打开 `INSTALL.md`，核对双语说明、包名和安装命令。中英文 README 的第一个 Bash 代码块须保持一致，组装脚本会将它写入安装指南。用干净桌面验证首次启动、输入和退出，再核对用户指南。预览构建没有正式发布签名。
+4. 只有推送形如 `v0.5.0-rc1` 的版本标签才会触发自动发布。标签须与包版本一致。工作流通过校验后生成 GitHub 构建证明并创建 Release，带连字符的版本标记为预发布。发布说明开头使用 `INSTALL.md`，其中的包链接指向该标签下的资产。CI 预览包使用同目录文件链接。发布前先确认版本、更新说明、许可证和维护者身份。完成后核对公开下载名、校验值、构建证明和文档链接。
 
 `tools/build-source.sh` 在 Git 检出目录中生成不含 `debian/` 的上游源码归档。它也可用于 RPM 构建。要重建 Debian 包，请使用仓库或解开 `*-debian-sources.tar` 后进入其中的目录，用 `dpkg-source -x` 指定目标发行版的 `.dsc`。源码合集的原始文件名和校验关系须保持不变。

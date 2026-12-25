@@ -251,5 +251,5 @@ jobs:
           cd release
           flags=(--verify-tag --generate-notes)
           if [[ $GITHUB_REF_NAME == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" modern-ime-* SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --title "Modern IME $GITHUB_REF_NAME" "${flags[@]}"
+          gh release create "$GITHUB_REF_NAME" modern-ime-* INSTALL.md SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --title "Modern IME $GITHUB_REF_NAME" --notes "$(cat INSTALL.md)" "${flags[@]}"

@@ -28,8 +28,9 @@ assemble() {
   collect_suite ubuntu-24.04 u2404
   collect_suite ubuntu-26.04 u2604
   collect_suite debian-13 debian13
+  write_install_guide
   bundle_sources
-  (cd "$release" && sha256sum modern-ime-* > SHA256SUMS)
+  (cd "$release" && sha256sum INSTALL.md modern-ime-* > SHA256SUMS)
   mv -T "$release" "$destination"
 }
 
@@ -64,6 +65,41 @@ collect_package() {
   done
   cp "$info" "$sources/"
   cp "$deb" "$release/$base-$suite-$arch.deb"
+}
+
+# Reuses the tested installation command in both the archive and the release notes.
+write_install_guide() {
+  local repo=${GITHUB_REPOSITORY:-iyuzhang/modern-ime} tag="v${base#modern-ime-}"
+  [[ $repo =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+$ ]]
+  local project=https://github.com/$repo downloads=. ref=$tag
+  if [[ -n ${MODERN_IME_PREVIEW:-} ]]; then
+    ref=${MODERN_IME_PREVIEW#*.g}
+  else
+    downloads=$project/releases/download/$tag
+  fi
+
+  local guide="$release/INSTALL.md" file
+  install_command "$project_root/README.md" > "$work/command"
+  install_command "$project_root/README.en.md" > "$work/command.en"
+  cmp "$work/command" "$work/command.en"
+  grep -Fq "file=\"$base-" "$work/command" || {
+    printf 'Expected the README install command for %s.\n' "$base" >&2
+    return 1
+  }
+
+  sed -e "s|@VERSION@|${tag#v}|g" -e "s|@FILES_URL@|$downloads|g" -e "s|@DOCS@|$project/blob/$ref|g" \
+      -e "/^@COMMAND@\$/r $work/command" -e '/^@COMMAND@$/d' "$project_root/tools/install-guide.md.in" > "$guide"
+  install_command "$guide" | cmp "$work/command" -
+  for file in "$release"/*.deb "$release/SHA256SUMS"; do
+    grep -Fq "($downloads/${file##*/})" "$guide" || {
+      printf 'Missing download link for %s in INSTALL.md.\n' "${file##*/}" >&2
+      return 1
+    }
+  done
+}
+
+install_command() {
+  awk '/^```bash$/ { printing = 1 } printing { print } printing && /^```$/ { exit }' "$1"
 }
 
 bundle_sources() {

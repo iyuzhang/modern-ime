@@ -32,6 +32,8 @@
 | 提供 im-config 的其他桌面 | 如果页面显示 `im-config -n fcitx5`，可以普通用户身份在终端运行，再注销并重新登录。 |
 | 其他系统 | 按发行版的 [Fcitx 5 设置指南](https://fcitx-im.org/wiki/Setup_Fcitx_5)配置。原生 Wayland 应用还取决于桌面支持的[输入协议](https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland)。 |
 
+**Ubuntu 24.04 与 Firefox Snap**　在「语言支持」切换前记下原来的选项。重新登录后，分别在文本编辑器和浏览器里试打。如果只有 Firefox Snap 仍写出 `nihao`，请先保存网页内容，按 `Ctrl+Q` 并确认完全退出，再按 `Alt+F2` 运行 `env GTK_IM_MODULE=wayland firefox`。这只影响本次启动。如需恢复登录前的设置，在「语言支持」中选回原来的框架，再注销并重新登录。[上游问题记录](https://github.com/ubuntu/gnome-sdk/issues/390)
+
 **为什么有两种入口？**　在 Ubuntu 24.04 的 GNOME Wayland 会话中，「语言支持」可以切换登录框架。在 Ubuntu 26.04 上，[新版 im-config 已停止为 Wayland 启动输入法](https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1052005)。即使「语言支持」保存了选择，新登录的会话仍可能使用 IBus。
 
 「添加启动项」只在当前账号的 GNOME Wayland 登录时启动 Fcitx 5。它可能接管 IBus 的输入。此操作不会改写 `.xinputrc` 或设置应用的输入法环境变量。如果关闭了输入源保护，此启动项会暂停。重新登录后请在常用编辑器中试打。需要撤销时，在「诊断」选择「移除启动项…」。这会保留当前运行的 Fcitx 5 和输入源保护设置。
@@ -138,7 +140,7 @@
 | --- | --- |
 | Fcitx 已在运行，设置说还没加载 Modern IME | 保存工作，注销并重新登录，打开概览刷新状态。 |
 | 试打成功，其他应用仍不能输入中文 | 先在该窗口的 Fcitx 菜单选中 Modern 输入法。如果切换键选中了其他输入法，在概览里检查首选。若菜单也无效，检查所需的 GTK 或 Qt 前端，再完全退出并重开应用。 |
-| Ubuntu GNOME Wayland 切换登录框架后，只有 Firefox Snap 无法输入 | 保存浏览器工作，按 `Ctrl+Q` 完全退出 Firefox。在 `Alt+F2` 中执行 `env GTK_IM_MODULE=wayland firefox`，仅为这次启动选择原生后端。此方法在 Ubuntu 24.04 的测试会话中有效。不要全局覆盖桌面的 GTK 设置。 |
+| Ubuntu 24.04 GNOME Wayland 切换登录框架后，只有 Firefox Snap 无法输入 | [为本次 Firefox 启动指定 Wayland 输入模块，或恢复原先的登录设置](#登录时使用-fcitx-5)。 |
 | 本地服务未连接 | 打开「诊断」，检查配置、词库和服务状态，回到概览按「重新连接」。 |
 | 需要反馈 | 按 `Alt+7`，点「复制诊断摘要」。补充版本、桌面、应用、按键顺序和实际结果。[请勿上传个人数据](../PRIVACY.md)。 |
 
