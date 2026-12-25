@@ -14,7 +14,7 @@ Modern IME 在本机生成候选和识别语音。键盘输入无需账号或网
 | 听写 | 选择麦克风后，识别模型可以预先载入。听写时才打开音频流，结束时释放。音频在内存里处理，Modern IME 不保存录音或听写记录。确认上屏的文字交给目标应用。符合条件的个人词条会生成本地热词文件。 |
 | 诊断 | 「诊断 → 复制诊断摘要」把版本、显示平台和状态标志放进剪贴板，排除路径、设备名和输入内容。服务日志记录启动、状态和错误代码，也会输出到标准错误。 |
 
-密码框和敏感字段依赖应用及输入框架正确标记。收到密码或敏感标记时，插件跳过常规转换和学习，禁止听写。标记为邮箱或网址的字段也会跳过自动学习。普通文本框里的密钥和私人信息可能没有任何标记。处理这类文字时，可以关闭自动学习或切换到系统键盘。
+输入框类型依赖应用及输入框架正确标记。密码框直接透传按键。仅标记为敏感的输入框仍可用本机拼音转换，候选由 Fcitx 原生面板显示。两者都会停用学习、外部自绘候选窗和听写。标记为邮箱或网址的字段也会跳过自动学习。普通文本框里的密钥和私人信息可能没有任何标记。处理这类文字时，可以关闭自动学习或切换到系统键盘。
 
 Fcitx、设置、候选窗、服务和听写进程在当前登录会话中协作，部分内容会经过[会话 D-Bus](https://dbus.freedesktop.org/doc/dbus-specification.html)。请只在可信的账号和桌面环境中使用。其他同账号程序、剪贴板历史、目标应用、磁盘备份和系统日志有各自的保留方式。
 
@@ -43,7 +43,7 @@ Fcitx、设置、候选窗、服务和听写进程在当前登录会话中协作
 Modern IME runs keyboard conversion and speech recognition locally. It has no account, analytics, cloud recognizer or automatic sync. **Learning is on by default.** Switch off **Dictionary → Learn as I type** to stop new automatic learning. Existing entries remain available.
 
 - The Fcitx plugin handles keystrokes. When an application supplies surrounding text, the plugin uses it to place spaces and punctuation, track edits and check whether the last word it committed still precedes the caret before ranking homophones. Learned data can include readings, text, counts, timestamps and Chinese or English preferences associated with application identifiers. The practice field follows the same learning settings. The dictionary preview reads the system dictionary.
-- Password and sensitive flags disable ordinary conversion, learning and dictation. Email and URL flags also prevent automatic learning. Applications may omit flags, especially for private text in ordinary fields. For sensitive work, turn off learning or switch to a system keyboard.
+- Password fields pass keys through. Fields marked only as sensitive can still use local Pinyin conversion with the native Fcitx panel. Both flags disable learning, the separate Modern IME popup and dictation. Email and URL flags also prevent automatic learning. Applications may omit flags, especially for private text in ordinary fields. For sensitive work, turn off learning or switch to a system keyboard.
 - The recognizer may preload a model. It opens the audio stream for dictation and releases it afterwards. Modern IME processes audio in memory and keeps no archive of recordings or transcripts. Committed text goes to the target application. Eligible dictionary entries can become speech hotwords.
 - Components exchange data on the local desktop, including the session bus. Use a trusted account and desktop. Clipboard managers, applications, other processes running as your user and system backups can retain data independently. **Diagnostics → Copy summary** copies versions, display platform and status flags. Review any additional material before sharing it.
 
