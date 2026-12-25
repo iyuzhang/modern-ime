@@ -51,6 +51,7 @@ bool SettingsController::protectInputSources() {
         return false;
     }
     emit statusChanged();
+    emit notification(tr("设置已保存。下次启动 Fcitx 5 时将保留 GNOME 输入源。"), false);
     return true;
 }
 

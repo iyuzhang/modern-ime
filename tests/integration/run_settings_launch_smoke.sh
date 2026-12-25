@@ -187,14 +187,23 @@ check_desktop_actions() {
     unset QT_IM_MODULE QT_IM_MODULES
     open_settings "$1"
     grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
+    layout="$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
+    # Reach the standalone option past the preview field and its example toggle.
+    keys ctrl+f Tab Tab space
+    keys Escape
+    [[ ! -e $layout && ! -e $root/child-module && ! -e $root/fcitx.pid ]]
+    keys ctrl+f Tab Tab space
+    keys Tab space
+    grep -Fxq 'Allow Overriding System XKB Settings=False' "$layout"
+    [[ ! -e $root/child-module && ! -e $root/fcitx.pid && ! -e $root/.xinputrc ]]
     kill "$settings_pid"
     wait "$settings_pid" || true
     settings_pid=
 
+    rm "$layout"
     export QT_IM_MODULE=ibus
     open_settings "$1"
     grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
-    layout="$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
     [[ ! -e $layout ]]
     keys alt+1 Tab Tab space
     keys Escape

@@ -429,10 +429,6 @@
         <translation>Keep sources and open</translation>
     </message>
     <message>
-        <source>保留 GNOME 输入源</source>
-        <translation>Keep GNOME input sources</translation>
-    </message>
-    <message>
         <source>保留 GNOME 输入源？</source>
         <translation>Keep GNOME input sources?</translation>
     </message>
@@ -441,8 +437,16 @@
         <translation>Keep sources</translation>
     </message>
     <message>
-        <source>请先在这里保留 GNOME 输入源。直接从应用菜单启动 Fcitx 5 或更改登录设置可能覆盖现有输入源。</source>
-        <translation>Keep your GNOME input sources here first. Starting Fcitx 5 from the app menu or changing your sign-in settings can overwrite them.</translation>
+        <source>可先保留 GNOME 的键盘布局和输入法。要更改登录设置，请打开「语言支持」。</source>
+        <translation>Keep your GNOME keyboard layouts and input methods. Open Language Support to change what starts at login.</translation>
+    </message>
+    <message>
+        <source>更改登录设置前，请先保留 GNOME 的键盘布局和输入法。</source>
+        <translation>Keep your GNOME keyboard layouts and input methods before changing your login settings.</translation>
+    </message>
+    <message>
+        <source>保留 GNOME 输入源…</source>
+        <translation>Keep GNOME input sources…</translation>
     </message>
 </context>
 <context>
@@ -1598,10 +1602,6 @@
         <translation>Apply colors</translation>
     </message>
     <message>
-        <source>Fcitx 经典界面正在使用「%1」。</source>
-        <translation>Fcitx Classic UI is using “%1”.</translation>
-    </message>
-    <message>
         <source>启动 Fcitx 5 后可应用配色。现在也可以仅导出。</source>
         <translation>Start Fcitx 5 to apply colors. You can export them now.</translation>
     </message>
@@ -1648,6 +1648,14 @@
     <message>
         <source>选中主题查看效果，应用后才会更改 Fcitx 配色。</source>
         <translation>Choose a theme to preview it. Apply to change Fcitx colors.</translation>
+    </message>
+    <message>
+        <source>Fcitx 经典界面已选用「%1」。若仍显示旧配色，请保存工作后重新打开对应应用。</source>
+        <translation>Fcitx Classic UI is set to “%1”. If the old colors persist, save your work and reopen the affected app.</translation>
+    </message>
+    <message>
+        <source>正在读取 Fcitx 经典界面配色…</source>
+        <translation>Checking Fcitx Classic UI colors…</translation>
     </message>
 </context>
 <context>
@@ -1931,16 +1939,8 @@
         <translation>Still waiting for Fcitx 5. Refresh the status or follow the steps below to set it up at login.</translation>
     </message>
     <message>
-        <source>Fcitx 5 可能暂时接替 IBus 等输入法。请先完成其他窗口中的输入。下次登录时的默认输入法框架不会改变。</source>
-        <translation>Fcitx 5 may take over from IBus. Finish typing in other windows first. Your default input framework at sign-in stays the same.</translation>
-    </message>
-    <message>
         <source>请先在「诊断」中保留 GNOME 输入源，再注销并重新登录以加载插件。</source>
         <translation>Keep your GNOME input sources in Diagnostics first. Then sign out and back in to load the plugin.</translation>
-    </message>
-    <message>
-        <source>按 Alt+T 切换到 Modern IME。若仍未切换，请在 Fcitx 5 菜单中选择「Modern 输入法」。</source>
-        <translation>Press Alt+T to switch. If nothing changes, choose Modern IME in the Fcitx 5 menu.</translation>
     </message>
     <message>
         <source>Fcitx 5 尚未运行</source>
@@ -2007,16 +2007,24 @@
         <translation>Keep sources and make default</translation>
     </message>
     <message>
-        <source>试打不会改动首选输入法。在其他应用中，Fcitx 5 切换键会启用「%1」。</source>
-        <translation>Trying Modern IME here keeps your default. In other apps, the Fcitx 5 shortcut selects “%1”.</translation>
-    </message>
-    <message>
         <source>还原首选…</source>
         <translation>Restore default…</translation>
     </message>
     <message>
         <source>设为首选…</source>
         <translation>Make default…</translation>
+    </message>
+    <message>
+        <source>请先完成其他窗口中的输入。启动后，Fcitx 5 可能接管本次会话的输入。下次登录仍使用原来的输入法框架。</source>
+        <translation>Finish typing in other windows first. Fcitx 5 may take over input for this session. Your default input framework at login will stay the same.</translation>
+    </message>
+    <message>
+        <source>按 Alt+T 在这里切换。若仍无法输入，请在 Fcitx 5 菜单中选择「Modern 输入法」。</source>
+        <translation>Press Alt+T to switch here. If typing still fails, select Modern IME in the Fcitx 5 menu.</translation>
+    </message>
+    <message>
+        <source>当前组的首选仍是「%1」。试打不会更改首选，其他窗口可通过 Fcitx 5 菜单切换。</source>
+        <translation>“%1” is still preferred in this group. Practicing keeps that choice. Use the Fcitx 5 menu to switch in other windows.</translation>
     </message>
 </context>
 <context>
@@ -2252,12 +2260,12 @@
 <context>
     <name>SourceProtectionDialog</name>
     <message>
-        <source>为保留输入源，将关闭 Fcitx 5 的「允许覆盖系统 XKB 设置」。此更改对当前账号的所有 Wayland 桌面持续生效。</source>
-        <translation>To keep your sources, Modern IME will turn off “Allow Overriding System XKB Settings” in Fcitx 5 for your account. This applies to all future Wayland sessions.</translation>
+        <source>保留现有键盘布局和输入法，避免 Fcitx 5 将 GNOME 输入源替换为单一布局。</source>
+        <translation>Keep your keyboard layouts and input methods so Fcitx 5 won’t replace the GNOME input source list with a single layout.</translation>
     </message>
     <message>
-        <source>Fcitx 5 可能将 GNOME 输入源改为单一布局，重新登录也不会恢复。</source>
-        <translation>Fcitx 5 can replace all GNOME input sources with one keyboard layout. Signing back in will not restore them.</translation>
+        <source>这会关闭 Fcitx 5 的「允许覆盖系统 XKB 设置」，对当前账号的所有 Wayland 桌面持续生效。可在 wayland.conf 中恢复。</source>
+        <translation>This turns off “Allow Overriding System XKB Settings” in Fcitx 5 for this account across Wayland sessions. You can restore the setting in wayland.conf.</translation>
     </message>
 </context>
 <context>
@@ -3111,6 +3119,10 @@
     <message>
         <source>未能确认更改。请检查 Fcitx 5 当前分组和首选输入法。</source>
         <translation>Could not verify the change. Check the current Fcitx 5 group and default input method.</translation>
+    </message>
+    <message>
+        <source>设置已保存。下次启动 Fcitx 5 时将保留 GNOME 输入源。</source>
+        <translation>Saved. Fcitx 5 will keep your GNOME input sources the next time it starts.</translation>
     </message>
 </context>
 <context>

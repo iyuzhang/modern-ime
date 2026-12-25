@@ -93,7 +93,7 @@ PageScroll {
     SourceProtectionDialog { id: confirmation }
 
     function requestStart() {
-        const impact = qsTr("Fcitx 5 可能暂时接替 IBus 等输入法。请先完成其他窗口中的输入。下次登录时的默认输入法框架不会改变。")
+        const impact = qsTr("请先完成其他窗口中的输入。启动后，Fcitx 5 可能接管本次会话的输入。下次登录仍使用原来的输入法框架。")
         confirmation.request(qsTr("启动 Fcitx 5？"), impact, qsTr("启动"), qsTr("保留输入源并启动"), function() {
             if (!page.running && settings.startFcitx()) {
                 page.startFailed = false
@@ -146,11 +146,12 @@ PageScroll {
         if (!registered) return qsTr("初次安装或升级后，请注销并重新登录，让 Fcitx5 加载新插件。")
         if (!canEnable) return qsTr("请在 Fcitx5 配置中确认当前输入法组，然后刷新状态。")
         if (!added) return qsTr("保留已有输入法和排列顺序。试打时会切换到 Modern IME。")
+        if (practice.needsSwitch)
+            return qsTr("按 Alt+T 在这里切换。若仍无法输入，请在 Fcitx 5 菜单中选择「Modern 输入法」。")
         if (canChoose && !preference.restore)
-            return qsTr("试打不会改动首选输入法。在其他应用中，Fcitx 5 切换键会启用「%1」。").arg(preference.label)
+            return qsTr("当前组的首选仍是「%1」。试打不会更改首选，其他窗口可通过 Fcitx 5 菜单切换。").arg(preference.label)
         if (!practice.editorFocused) return qsTr("按 Alt+T 开始试打。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。")
-        if (active) return qsTr("试试下方示例。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。")
-        return qsTr("按 Alt+T 切换到 Modern IME。若仍未切换，请在 Fcitx 5 菜单中选择「Modern 输入法」。")
+        return qsTr("试试下方示例。其他窗口可用 Fcitx 5 切换键，通常为 Ctrl+Space。")
     }
 
     Rectangle {
