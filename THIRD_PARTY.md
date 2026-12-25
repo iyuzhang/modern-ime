@@ -23,4 +23,5 @@ The optional [speech tests](docs/voice.md#开发者验收) use recordings and
 transcripts from [FLEURS](https://huggingface.co/datasets/google/fleurs)
 (Conneau et al., 2022, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 The test helper converts three Mandarin recordings to mono PCM16, including
-one downsampled to 8 kHz. No recordings are included in the source or packages.
+one downsampled to 8 kHz. The source and packages contain neither the recordings
+nor the reference transcripts.

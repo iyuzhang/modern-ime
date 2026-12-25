@@ -95,7 +95,7 @@
 ctest --test-dir build-release --output-on-failure -R 'modern-ime-(fcitx-voice-session|service-voice)-smoke'
 ```
 
-第二组使用公开许可的 [Google FLEURS 普通话测试集](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/cmn_hans_cn)（Conneau 等，2022，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。先阅读各组件的使用条款。下载的测试集约 526 MB，脚本核对整个归档的 SHA-256，只转换三条录音到单声道 PCM16，其中一条降采样到 8 kHz。应用和安装器均不下载样音。
+第二组使用公开许可的 [Google FLEURS 普通话测试集](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/cmn_hans_cn)（Conneau 等，2022，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。先阅读各组件的使用条款。下载的测试集约 526 MB，核对原始转写文件和录音归档的 SHA-256 后，按录音编号读取参考文字，只转换三条录音到单声道 PCM16，其中一条降采样到 8 kHz。应用和安装器均不下载样音。
 
 ```bash
 (
@@ -105,14 +105,18 @@ ctest --test-dir build-release --output-on-failure -R 'modern-ime-(fcitx-voice-s
   data="$XDG_DATA_HOME/modern-ime"
   ./tools/install-voice-model.sh large
   ./tools/install-voice-model.sh small
-  curl -q -fL --proto '=https' --proto-redir '=https' -o "$lab/test.tar.gz" \
-    'https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/cmn_hans_cn/audio/test.tar.gz'
+  source_url='https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/cmn_hans_cn'
+  curl -q -fL --proto '=https' --proto-redir '=https' -o "$lab/test.tsv" "$source_url/test.tsv"
+  printf '%s  %s\n' 5734461648f816181d7dab5fc79204b18c4b9bc2cd5138225b25c72d18385d21 "$lab/test.tsv" | sha256sum -c -
+  expected=$(awk -F '\t' '$2 == "5479411876618006152.wav" {print $3}' "$lab/test.tsv")
+  test -n "$expected"
+  curl -q -fL --proto '=https' --proto-redir '=https' -o "$lab/test.tar.gz" "$source_url/audio/test.tar.gz"
   python3 tests/integration/prepare_voice_samples.py "$lab/test.tar.gz" "$lab/samples"
   ./tests/integration/run_voice_installer_smoke.sh "$data"
   for model in large small; do
     ./build-release/modern-ime-asr-smoke --model-dir "$data/models/wenetspeech-zipformer-$model" \
       --wav "$lab/samples/internet.wav" --json --max-cer 0 \
-      --expected '互联网结合了大众传播和人际传播的要素。'
+      --expected "$expected"
     ./tests/integration/run_voice_worker_smoke.sh ./build-release/modern-ime-voice-worker \
       "$data" "$lab/samples" 3 "$model"
   done
