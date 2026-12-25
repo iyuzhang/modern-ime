@@ -158,9 +158,9 @@ PageScroll {
                       ? qsTr("上一页 / 下一页候选") : qsTr("以词定字（取高亮多字词首/尾字）") },
                     { key: "-  /  =", desc: page.config.minus_equal_page === false
                       ? page.switchedOff : qsTr("中文候选翻页，智能混合保留常用赋值") },
-                    { key: "Ctrl + ← / →", desc: qsTr("在预编辑区按拼音音节跳转光标") },
+                    { key: "Ctrl + ← / →", desc: qsTr("按音节移动，选到光标处") },
                     { key: "Ctrl + BackSpace", desc: qsTr("按拼音音节向后删除") },
-                    { key: "Home / End", desc: qsTr("预编辑光标跳至首尾") },
+                    { key: "Home / End", desc: qsTr("跳至首尾，恢复整串候选") },
                     { key: "Ctrl + Delete", desc: qsTr("遗忘/屏蔽当前高亮候选词") },
                     { key: "Ctrl + Shift + 1–9", desc: qsTr("按可见编号遗忘候选词") },
                     { key: qsTr("鼠标滚轮"), desc: qsTr("悬停候选窗上下翻页") },

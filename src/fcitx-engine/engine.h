@@ -235,6 +235,7 @@ public:
     std::unique_ptr<fcitx::EventSourceTime> pending_commit_timer;
     bool prediction_active = false;
     bool single_char_only = false;
+    bool selecting_prefix = false;
     DigitAction digit_action = DigitAction::Select;
     std::vector<std::string> recent_chinese_words;
     EditFingerprint recent_chinese_ending;
@@ -291,7 +292,7 @@ public:
 
 private:
     // Composition and editing helpers (engine_composition.cpp)
-    enum class UpdateReason { Edit, Typing, Refresh };
+    enum class UpdateReason { Edit, Typing, Refresh, SelectPrefix };
     void update(fcitx::InputContext *context, UpdateReason reason = UpdateReason::Edit);
     void clear(fcitx::InputContext *context, bool resetContextMemory = false);
     void eraseComposition(fcitx::InputContext *context, bool wholeSyllable = false);

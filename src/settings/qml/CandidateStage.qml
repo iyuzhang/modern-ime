@@ -48,6 +48,7 @@ Rectangle {
         readonly property string mode: qsTr("智能")
         readonly property string digitHint: ""
         readonly property string displayPreedit: stage.spelling
+        readonly property bool editingPreedit: false
         readonly property string preedit: displayPreedit
         readonly property string pageIndicator: ""
         readonly property bool previousPageAvailable: false

@@ -17,6 +17,7 @@ struct PanelMode {
     bool traditional;
     bool single_character;
     PunctuationMode punctuation;
+    bool selecting_prefix = false;
 };
 
 // Keeps the addon's translations private to Modern IME inside the Fcitx process.

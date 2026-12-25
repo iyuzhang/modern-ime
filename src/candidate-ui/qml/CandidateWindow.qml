@@ -345,7 +345,8 @@ Item {
 
                         // Subtle live caret indicator when composing.
                         Rectangle {
-                            visible: preeditText.visible && controller.displayPreedit.length > 0 && !controller.voiceActive
+                            visible: preeditText.visible && controller.displayPreedit.length > 0 &&
+                                     !controller.editingPreedit && !controller.voiceActive
                             width: 2
                             height: Math.max(12, controller.fontSize - 2)
                             radius: 1

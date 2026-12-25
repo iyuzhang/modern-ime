@@ -225,6 +225,14 @@ click_candidate_popup() {
   fi
 }
 
+xdotool type --window "$window_id" --delay 10 nihaoshijie
+xdotool key --window "$window_id" ctrl+Left ctrl+Left
+assert_candidate_status '"display_preedit":"nihao▏shijie"'
+select_candidate_word 你好
+assert_candidate_status '"preedit":"你好shijie"'
+xdotool key --window "$window_id" Escape
+assert_candidate_status '"visible":false'
+
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 assert_candidate_status '"preedit":"miaokongchumoban"'
 click_candidate_popup -26 25

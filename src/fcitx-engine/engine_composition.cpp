@@ -30,6 +30,30 @@ std::string joinFullPinyin(const std::vector<CompositionState::SelectedSegment> 
     return result;
 }
 
+bool selectPrefix(const LanguageCore &language, const CompositionState &current,
+                  const InputContextFeatures &features, size_t limit, CompositionQuery &query) {
+    const auto end = current.buffer_cursor;
+    if (!end || end >= current.buffer.size() || current.single_char_only || features.terminal ||
+        features.code_context || features.mode == InputMode::English || query.special_mode ||
+        query.candidates.empty() || query.candidates.front().literal ||
+        !std::ranges::binary_search(query.syllable_boundaries, end)) return false;
+
+    // Keep the complete reading and its boundaries in the active decoder. The
+    // apostrophe in xi'an belongs to undo, but is not part of the lookup for xi.
+    auto reading = std::string_view(current.buffer).substr(0, end);
+    while (reading.ends_with('\'')) reading.remove_suffix(1);
+    if (reading.empty()) return false;
+    auto prefix = language.query(reading, limit, features);
+    if (prefix.special_mode) return false;
+    std::erase_if(prefix.candidates, [&](const Candidate &item) {
+        return item.consumed_input != reading.size() || item.literal || !isAllHan(item.text) ||
+               item.source == CandidateSource::Correction || item.source == CandidateSource::Special;
+    });
+    if (prefix.candidates.empty()) return false;
+    query.candidates = std::move(prefix.candidates);
+    return true;
+}
+
 std::optional<CompositionState::InlineCommit> pendingInlineCommit(
     fcitx::InputContext *context, const CompositionState &current, std::string_view text) {
     // Remember only a short, non-private preedit until the next edit. Some clients
@@ -159,6 +183,7 @@ void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) 
     current->candidates.clear();
     current->prediction_active = false;
     current->single_char_only = false;
+    current->selecting_prefix = false;
     current->digit_action = DigitAction::Select;
     current->subcommands = {};
     current->literal = {};
@@ -301,7 +326,7 @@ bool ModernEngine::movePreeditCursor(fcitx::InputContext *context, int delta, bo
     }
     if (target == current->buffer_cursor) return true;
     current->buffer_cursor = target;
-    update(context);
+    update(context, bySyllable ? UpdateReason::SelectPrefix : UpdateReason::Edit);
     return true;
 }
 
@@ -332,6 +357,10 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
     const size_t limit = static_cast<size_t>(current->candidate_page_size) * kCandidatePageCount;
     auto queried = language_.query(current->buffer, limit, features, current->single_char_only,
                                     &current->pinyin_session);
+    const bool requestPrefix = reason == UpdateReason::SelectPrefix ||
+                               (reason == UpdateReason::Refresh && current->selecting_prefix);
+    current->selecting_prefix = requestPrefix && allowsProseHints(context) &&
+                                selectPrefix(language_, *current, features, limit, queried);
     // Preserve navigation across unrelated refreshes, including a deliberate
     // return to the first candidate. A changed ranking needs fresh shortcuts.
     const bool keepSelection = reason == UpdateReason::Refresh && current->digit_action == DigitAction::Select &&
@@ -357,7 +386,8 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
 
     current->digit_action = language_.digitAction(current->buffer, features, current->candidates);
     const bool editing = current->buffer_cursor < current->buffer.size() || !current->selected_text.empty();
-    if (keepSelection || current->single_char_only || (editing && current->digit_action == DigitAction::AppendLiteral)) {
+    if (keepSelection || current->single_char_only || current->selecting_prefix ||
+        (editing && current->digit_action == DigitAction::AppendLiteral)) {
         current->digit_action = DigitAction::Select;
     }
     renderCandidates(context, keepSelection);
@@ -413,6 +443,7 @@ bool ModernEngine::applyCandidate(fcitx::InputContext *context, const Candidate 
         candidate.word_segments.empty() ? std::vector<std::string>{canonicalCandidate} : candidate.word_segments;
 
     current->single_char_only = false;
+    current->selecting_prefix = false;
 
     if (!advance->complete) {
         // Defer all persistence until the full composition completes so Escape or

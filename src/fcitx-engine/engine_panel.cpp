@@ -40,7 +40,17 @@ void setPreedit(fcitx::InputPanel &panel, const CompositionState &current, const
     const bool editing = current.buffer_cursor < current.buffer.size();
     const auto &buffer = config.show_segmented_preedit && !editing ? current.segmented_preedit : current.buffer;
     const int cursor = static_cast<int>(current.selected_text.size() + (editing ? current.buffer_cursor : buffer.size()));
-    fcitx::Text preedit(current.selected_text + buffer);
+    const auto append = [&](fcitx::Text &text, const std::string &reading, fcitx::TextFormatFlags format) {
+        if (!current.selected_text.empty()) text.append(current.selected_text, format);
+        if (current.selecting_prefix) {
+            text.append(reading.substr(0, current.buffer_cursor), format | fcitx::TextFormatFlag::HighLight);
+            text.append(reading.substr(current.buffer_cursor), format);
+        } else if (!reading.empty()) {
+            text.append(reading, format);
+        }
+    };
+    fcitx::Text preedit;
+    append(preedit, buffer, fcitx::TextFormatFlags{});
     preedit.setCursor(cursor);
     panel.setPreedit(preedit);
 
@@ -49,8 +59,7 @@ void setPreedit(fcitx::InputPanel &panel, const CompositionState &current, const
     fcitx::TextFormatFlags format{fcitx::TextFormatFlag::Underline};
     if (!config.commit_preedit_on_focus_out) format |= fcitx::TextFormatFlag::DontCommit;
     fcitx::Text client;
-    if (!current.selected_text.empty()) client.append(current.selected_text, format);
-    if (!current.buffer.empty()) client.append(current.buffer, format);
+    append(client, current.buffer, format);
     client.setCursor(static_cast<int>(current.selected_text.size() + current.buffer_cursor));
     panel.setClientPreedit(client);
 }

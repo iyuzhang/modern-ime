@@ -33,6 +33,7 @@ std::string ModernEngine::modeBadge(const CompositionState *current, bool showSm
         effectiveTraditional(current),
         current && current->single_char_only,
         effectivePunctuationMode(current),
+        current && current->selecting_prefix,
     }, showSmartPunctuation);
 }
 

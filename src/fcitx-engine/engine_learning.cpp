@@ -207,10 +207,11 @@ bool ModernEngine::forgetCandidateAt(fcitx::InputContext *context,
         candidate->source == CandidateSource::Correction) return false;
 
     const std::string canonical = canonicalTextOf(*candidate);
-    language_.forgetInMemory(current->buffer, candidate->full_pinyin, canonical);
-    recordForgetToService(current->buffer, canonical);
+    const auto reading = current->buffer.substr(0, candidate->consumed_input);
+    language_.forgetInMemory(reading, candidate->full_pinyin, canonical);
+    recordForgetToService(reading, canonical);
     scheduleUserModelSave();
-    update(context);
+    update(context, current->selecting_prefix ? UpdateReason::SelectPrefix : UpdateReason::Edit);
     return true;
 }
 

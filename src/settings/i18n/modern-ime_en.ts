@@ -927,16 +927,16 @@
         <translation>Take the first or last character of a word</translation>
     </message>
     <message>
-        <source>在预编辑区按拼音音节跳转光标</source>
-        <translation>Move by Pinyin syllable</translation>
+        <source>按音节移动，选到光标处</source>
+        <translation>Move by syllable and select up to the cursor</translation>
     </message>
     <message>
         <source>按拼音音节向后删除</source>
         <translation>Delete the preceding syllable</translation>
     </message>
     <message>
-        <source>预编辑光标跳至首尾</source>
-        <translation>Go to the start or end of a composition</translation>
+        <source>跳至首尾，恢复整串候选</source>
+        <translation>Go to either end and show all syllables</translation>
     </message>
     <message>
         <source>遗忘/屏蔽当前高亮候选词</source>
@@ -2048,6 +2048,10 @@
     <message>
         <source>·单字</source>
         <translation>·Char</translation>
+    </message>
+    <message>
+        <source>·选段</source>
+        <translation>·Prefix</translation>
     </message>
     <message>
         <source>数字直输</source>

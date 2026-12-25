@@ -37,6 +37,7 @@ std::string PanelText::modeBadge(const PanelMode &mode, bool showSmartPunctuatio
         if (!scheme.empty()) result += "·" + scheme;
         if (mode.traditional) result += label(QT_TRANSLATE_NOOP("Panel", "·繁"));
         if (mode.single_character) result += label(QT_TRANSLATE_NOOP("Panel", "·单字"));
+        if (mode.selecting_prefix) result += label(QT_TRANSLATE_NOOP("Panel", "·选段"));
     }
     if (mode.punctuation == PunctuationMode::English) result += label(QT_TRANSLATE_NOOP("Panel", "·英文标点"));
     else if (mode.punctuation == PunctuationMode::Chinese) result += label(QT_TRANSLATE_NOOP("Panel", "·中文标点"));

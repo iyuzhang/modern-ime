@@ -582,7 +582,8 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
     const auto append = [&](Candidate candidate) {
         if (response.candidates.size() >= convertedLimit) return false;
         const std::string canonical = candidate.canonical_text.empty() ? candidate.text : candidate.canonical_text;
-        if (!candidate.literal && isBlocked(normRaw, canonical)) return false;
+        if (!candidate.literal && !blocked_pairs_.empty() &&
+            isBlocked(std::string_view(normRaw).substr(0, candidate.consumed_input), canonical)) return false;
         if (!seen.insert(canonical).second) return false;
         candidate.canonical_text = canonical;
         if (!candidate.literal && traditional) {

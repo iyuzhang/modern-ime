@@ -95,8 +95,10 @@ private slots:
     void preeditUpdated(const QDBusMessage &message) {
         const auto text = message.arguments().at(0);
         clientPreedit_ = plainText(text);
+        highlighted_.clear();
         focusOutText_.clear();
         for (const auto &part : qdbus_cast<TextList>(text)) {
+            if (part.second & static_cast<int>(fcitx::TextFormatFlag::HighLight)) highlighted_ += part.first;
             if (!(part.second & static_cast<int>(fcitx::TextFormatFlag::DontCommit))) focusOutText_ += part.first;
         }
     }
@@ -120,6 +122,7 @@ private:
     void highlightPrefix(const QString &text);
     void checkCharacterLearning();
     void checkContinuation();
+    void checkPrefixSelection();
     void checkComposition();
     void checkDigitRouting();
     void checkUnboundDigits();
@@ -257,6 +260,7 @@ private:
     QString committed_;
     QString lastCommit_;
     QString clientPreedit_;
+    QString highlighted_;
     QString focusOutText_;
     bool committedWithPreedit_ = false;
     QString preedit_;

@@ -16,6 +16,7 @@ class CandidateController final : public QObject, protected QDBusContext {
     Q_PROPERTY(bool visible READ visible NOTIFY changed)
     Q_PROPERTY(QString preedit READ preedit NOTIFY changed)
     Q_PROPERTY(QString displayPreedit READ displayPreedit NOTIFY changed)
+    Q_PROPERTY(bool editingPreedit READ editingPreedit NOTIFY changed)
     Q_PROPERTY(QString mode READ mode NOTIFY changed)
     Q_PROPERTY(QString digitHint READ digitHint NOTIFY changed)
     Q_PROPERTY(QVariantList candidates READ candidates NOTIFY candidatesChanged)
@@ -44,6 +45,7 @@ public:
     bool visible() const;
     QString preedit() const;
     QString displayPreedit() const;
+    bool editingPreedit() const;
     QString mode() const;
     QString digitHint() const;
     QVariantList candidates() const;

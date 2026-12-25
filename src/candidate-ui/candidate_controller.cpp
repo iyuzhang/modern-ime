@@ -62,16 +62,25 @@ CandidateController::CandidateController(QObject *parent) : QObject(parent) {
 }
 bool CandidateController::visible() const { return visible_; }
 QString CandidateController::preedit() const { return voice_.state == VoiceState::Idle ? QString::fromUtf8(snapshot_.preedit) : QString{}; }
+bool CandidateController::editingPreedit() const {
+    return voice_.state == VoiceState::Idle && snapshot_.preedit_cursor >= 0 &&
+           static_cast<size_t>(snapshot_.preedit_cursor) < snapshot_.preedit.size();
+}
+
 QString CandidateController::displayPreedit() const {
     if (voice_.state != VoiceState::Idle) return {};
-    const auto &source = snapshot_.display_preedit.empty() ? snapshot_.preedit : snapshot_.display_preedit;
-    if (snapshot_.preedit_cursor >= 0 && static_cast<size_t>(snapshot_.preedit_cursor) < snapshot_.preedit.size()) {
-        std::string withCursor = snapshot_.preedit;
-        withCursor.insert(static_cast<size_t>(snapshot_.preedit_cursor), "▏");
-        return QString::fromUtf8(withCursor);
+    if (editingPreedit()) {
+        // The panel elides from the left. Keep the caret and the next few keys in view.
+        constexpr qsizetype kVisibleTail = 7;
+        const auto cursor = snapshot_.preedit_cursor;
+        const auto before = QString::fromUtf8(snapshot_.preedit.data(), cursor);
+        const auto after = QString::fromUtf8(snapshot_.preedit.data() + cursor);
+        return before + QStringLiteral("▏") +
+               (after.size() > kVisibleTail ? after.left(kVisibleTail) + QStringLiteral("…") : after);
     }
-    return QString::fromUtf8(source);
+    return QString::fromUtf8(snapshot_.display_preedit.empty() ? snapshot_.preedit : snapshot_.display_preedit);
 }
+
 QString CandidateController::mode() const {
     const auto status = panel_text_.voiceStatus(voice_.state);
     return QString::fromStdString(status.empty() ? snapshot_.mode : status);
@@ -333,6 +342,7 @@ QString CandidateController::Status() const {
     value.insert(QStringLiteral("visible"), visible_);
     if (qEnvironmentVariableIntValue("MODERN_IME_TEST_UI_STATUS") == 1) {
         value.insert(QStringLiteral("preedit"), preedit());
+        value.insert(QStringLiteral("display_preedit"), displayPreedit());
         value.insert(QStringLiteral("mode"), mode());
         value.insert(QStringLiteral("tech_label"), QCoreApplication::translate("CandidateLabels", "开发词"));
         value.insert(QStringLiteral("digit_hint"), digitHint());
