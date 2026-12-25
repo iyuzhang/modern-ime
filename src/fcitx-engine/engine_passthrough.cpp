@@ -219,8 +219,8 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
         const bool automatic = effectiveInputMode(current) == InputMode::Auto;
         const bool smart = automatic && effectivePunctuationMode(current) == PunctuationMode::Smart;
         const auto previous = afterSpace ? ' ' : characterBeforeCursor(context, position);
-        const bool inlineCode = ch == '`' && smart && allowsProseHints(context) && current->voice_session_id.empty() &&
-                                startsInlineCode(context, position, previous);
+        const bool backtick = ch == '`' && smart && allowsProseHints(context) && current->voice_session_id.empty();
+        const bool inlineCode = backtick && startsInlineCode(context, position, previous);
         const bool pendingHan = !afterSpace && current->inline_commit && current->inline_commit->han_ending.bytes;
         const bool prefix = automatic && !isHanChar(previous) && !pendingHan &&
                             std::string_view("/-@$").find(ch) != std::string_view::npos;
@@ -247,6 +247,8 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
                    (previous == ' ' || previous == '\t' || previous == '\n' || previous == fcitx::utf8::INVALID_CHAR)) {
             current->literal.syntax = Syntax::AfterStar;
         }
+        // GTK may still be showing the previous line until this keystroke arrives.
+        if (backtick && position) current->literal.syntax = Syntax::AfterBacktick;
     }
     if (current->voice_session_id.empty() && (current->literal.inline_code || current->punctuation.hasOpenPair())) {
         commitOrderedByte(context, event, text);

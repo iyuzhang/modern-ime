@@ -112,7 +112,7 @@ public:
         size_t length = 0;
         size_t leading_letters = 0;
         size_t colon = 0;
-        enum class Syntax { Plain, Path, Subscript, AfterStar, AfterBracket };
+        enum class Syntax { Plain, Path, Subscript, AfterStar, AfterBracket, AfterBacktick };
         enum class Prefix { Other, Han, Star };
         Syntax syntax = Syntax::Plain;
         Prefix prefix = Prefix::Other;
@@ -140,7 +140,7 @@ public:
         bool matchesEdit(std::string_view suffix, bool pendingCaret) const;
         void noteOrigin(const fcitx::InputContext *context, CaretPosition point, bool spacing);
         void awaitAnchor();
-        void anchorAtCaret(const fcitx::InputContext *context);
+        bool anchorAtCaret(const fcitx::InputContext *context);
         void recordProgress(const fcitx::InputContext *context);
         bool isUrl() const { return colon && length >= colon + 2; }
     };

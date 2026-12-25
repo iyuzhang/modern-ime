@@ -157,17 +157,39 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     return true;
 }
 
-bool leftInlineCode(const fcitx::InputContext *context, const CompositionState::LiteralToken &token) {
+std::optional<CaretPosition> openingOnNewLine(const fcitx::InputContext *context,
+                                               const CompositionState::LiteralToken &token) {
+    if (token.length > 1 || !allowsProseHints(context)) return std::nullopt;
+    auto point = caretPosition(context);
+    if (!point || !point->byte_offset) return std::nullopt;
+    const std::string_view text = context->surroundingText().text();
+    auto line = text.substr(0, point->byte_offset);
+    if (!line.ends_with('`')) return std::nullopt;
+    line.remove_suffix(1);
+    constexpr size_t kMaxIndent = 512;
+    const auto tail = line.substr(line.size() - std::min(kMaxIndent, line.size()));
+    const auto before = tail.find_last_not_of(" \t");
+    if (before == std::string_view::npos ? tail.size() != line.size() : tail[before] != '\n') return std::nullopt;
+    --point->cursor;
+    --point->byte_offset;
+    point->starts_line = line.ends_with('\n');
+    return point;
+}
+
+bool leftInlineCode(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
     if (!token.inline_code) return false;
     const auto &surrounding = context->surroundingText();
     if (!surrounding.isValid()) return false;
     if (surrounding.cursor() != surrounding.anchor()) return true;
     if (!token.start) return false;
 
-    // Clients may acknowledge a burst one key at a time. Stay within the
-    // unconfirmed range and require the original delimiter at the same offset.
     const auto cursor = surrounding.cursor();
     const auto &start = *token.start;
+    // GTK shortens its window across line breaks. Only move the origin for a
+    // pending edit whose entire code span is confirmed at the new end.
+    if (token.next_acknowledgement <= token.length && cursor >= token.length &&
+        cursor < start.cursor + token.length && !start.following_bytes && token.anchorAtCaret(context)) return false;
+    // For partial replies, require the delimiter at its original offset.
     if (cursor < start.cursor || cursor > start.cursor + token.length) return true;
     const auto progress = cursor - start.cursor;
     if (progress + 1 < token.next_acknowledgement) return true;
@@ -342,26 +364,28 @@ void CompositionState::LiteralToken::awaitAnchor() {
     pending_until = std::chrono::steady_clock::now() + kContinuationTimeout;
 }
 
-void CompositionState::LiteralToken::anchorAtCaret(const fcitx::InputContext *context) {
+bool CompositionState::LiteralToken::anchorAtCaret(const fcitx::InputContext *context) {
     auto caret = caretPosition(context);
-    if (!caret || !length) return;
+    if (!caret || !length || (start && caret->following_bytes)) return false;
     const std::string_view document = context->surroundingText().text();
     const bool matches = caret->cursor >= length && caret->byte_offset >= length &&
-                         length <= kMaxTokenBytes && expected.matchesEnd(document.substr(0, caret->byte_offset));
+                         expected.bytes == length && length <= kMaxTokenBytes &&
+                         expected.matchesEnd(document.substr(0, caret->byte_offset));
     if (!matches) {
         // A coalesced reply can already show the whole span with the caret elsewhere.
         // Allow partial echoes briefly, without keeping the user in verbatim mode.
-        if (inline_code && (std::chrono::steady_clock::now() >= pending_until ||
+        if (!start && inline_code && (std::chrono::steady_clock::now() >= pending_until ||
             (caret->following_bytes && length <= kMaxTokenBytes && expected.matchesEnd(document)))) {
             *this = {};
         }
-        return;
+        return false;
     }
     caret->cursor -= length;
     caret->byte_offset -= length;
     caret->starts_line = false;
     noteOrigin(context, *caret, false);
     next_acknowledgement = length + 1;
+    return true;
 }
 
 void CompositionState::LiteralToken::recordProgress(const fcitx::InputContext *context) {
@@ -417,8 +441,18 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
         }
     }
     confirmSpacedDigit(context, *current);
-    if (leftInlineCode(context, current->literal)) current->literal = {};
-    else current->literal.recordProgress(context);
+    auto &token = current->literal;
+    if (token.syntax == CompositionState::LiteralToken::Syntax::AfterBacktick) {
+        token.syntax = CompositionState::LiteralToken::Syntax::Plain;
+        // Require the opening delimiter at the start of the reported line.
+        // A Return key alone might simply have been consumed by a web form.
+        if (const auto point = openingOnNewLine(context, token)) {
+            beginLiteral(context, "`", point);
+            token.inline_code = true;
+        }
+    }
+    if (leftInlineCode(context, token)) token = {};
+    else token.recordProgress(context);
     auto &hint = current->interrupted_literal;
     if (hint && !acceptReply(context, *hint)) hint.reset();
 }

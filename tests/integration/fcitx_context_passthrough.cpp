@@ -233,6 +233,64 @@ void FcitxContextClient::checkInlineCode() {
     type("nihao ");
     expectCommit("你好");
 
+    // GNOME Text Editor reports Return together with the opening delimiter.
+    // As more text arrives, GTK shortens the previous line in the same edit.
+    context("Reset");
+    context("SetSurroundingText", {"`v12`", 5u, 5u});
+    require(!key(FcitxKey_Return), "Return before a code span was intercepted");
+    direct("`");
+    context("SetSurroundingText", {"v12`\n`", 6u, 6u});
+    direct("a");
+    context("SetSurroundingText", {"2`\n`a", 5u, 5u});
+    direct("rr[0]`");
+    context("SetSurroundingText", {"`arr[0]`", 8u, 8u});
+    type("nihao ");
+    expectCommit("你好");
+
+    context("Reset");
+    context("SetSurroundingText", {"你好", 2u, 2u});
+    require(!key(FcitxKey_Return), "Return following Chinese text was intercepted");
+    direct("`");
+    context("SetSurroundingText", {"你好\n`", 4u, 4u});
+    direct("v12`");
+
+    // A caret jump to another delimiter is not the pending edit. A report
+    // before the next key also overrides any inference from Return.
+    context("Reset");
+    context("SetSurroundingText", {"上一行\n ", 5u, 5u});
+    direct("`");
+    context("SetSurroundingText", {"上一行\n `", 6u, 6u});
+    direct("a");
+    context("SetSurroundingText", {"`b", 2u, 2u});
+    type("nihao ");
+    expectCommit(" 你好");
+    context("Reset");
+    context("SetSurroundingText", {"上一行", 3u, 3u});
+    require(!key(FcitxKey_Return), "Return before moving to another span was intercepted");
+    context("SetSurroundingText", {"`代码", 3u, 3u});
+    direct("`");
+    context("SetSurroundingText", {"`代码`", 4u, 4u});
+    type("nihao ");
+    expectCommit("你好");
+
+    // A single-line field can consume Return without inserting anything.
+    // The user is closing a pasted span, not starting another one.
+    context("Reset");
+    context("SetSurroundingText", {"`abc", 4u, 4u});
+    require(!key(FcitxKey_Return), "Single-line Return was intercepted");
+    direct("`");
+    context("SetSurroundingText", {"`abc`", 5u, 5u});
+    require(key(FcitxKey_n), "Return without a newline reopened a closed code span");
+    type("ihao ");
+    expectCommit("你好");
+
+    context("Reset");
+    context("SetSurroundingText", {"test", 4u, 4u});
+    require(!key(FcitxKey_Return), "Auto-indented Return was intercepted");
+    direct("`");
+    context("SetSurroundingText", {"test\n    `", 10u, 10u});
+    direct("arr[0]`");
+
     // A delayed space can hide the opening position. The first reply may
     // already show the completed edit with the mouse at the start of the line.
     context("Reset");
