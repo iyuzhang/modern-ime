@@ -20,6 +20,7 @@ class SettingsController final : public QObject {
     Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
     Q_PROPERTY(bool wayland READ wayland CONSTANT)
     Q_PROPERTY(bool sourceProtectionNeeded READ sourceProtectionNeeded NOTIFY statusChanged)
+    Q_PROPERTY(QString loginState READ loginState NOTIFY statusChanged)
     Q_PROPERTY(QString desktopSetup READ desktopSetup CONSTANT)
     Q_PROPERTY(bool refreshing READ refreshing NOTIFY statusChanged)
     Q_PROPERTY(bool saving READ saving NOTIFY savingChanged)
@@ -50,6 +51,7 @@ public:
     bool wayland() const;
     bool sourceProtectionNeeded() const;
     QString desktopSetup() const;
+    QString loginState() const;
     void retranslate();
     bool downloadsEnabled() const;
     bool voiceDownloadsEnabled() const;
@@ -75,6 +77,7 @@ public slots:
     void adjustConfig(const QVariantMap &updates);
     bool protectInputSources();
     bool startFcitx();
+    void setLoginEnabled(bool enabled);
     void openDesktopSetup();
     void repairFcitx();
     void applyFcitxChoice(const QVariantMap &choice);

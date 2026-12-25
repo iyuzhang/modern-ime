@@ -105,7 +105,7 @@ PageScroll {
     }
 
     DesktopSetup {
-        visible: settings.connected
+        visible: settings.connected || gnomeLogin
     }
 
     SectionCard {

@@ -137,6 +137,7 @@ target_link_libraries(modern-ime-candidate-ui PRIVATE modern-ime-contracts Qt6::
 modern_ime_target_defaults(modern-ime-candidate-ui)
 
 add_library(modern-ime-settings-controller STATIC
+    src/settings/gnome_login.cpp
     src/settings/settings_controller.cpp
     src/settings/settings_controller_fcitx.cpp
     src/settings/settings_controller_lexicon.cpp

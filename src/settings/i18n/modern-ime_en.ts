@@ -393,6 +393,62 @@
 <context>
     <name>DesktopSetup</name>
     <message>
+        <source>移除登录启动项？</source>
+        <translation>Remove the startup entry?</translation>
+    </message>
+    <message>
+        <source>只移除 Modern IME 创建的启动项。不会退出正在运行的 Fcitx 5，也不会更改输入源保护。</source>
+        <translation>Only the entry created by Modern IME will be removed. Fcitx 5 will keep running and your input source protection setting will stay the same.</translation>
+    </message>
+    <message>
+        <source>移除启动项</source>
+        <translation>Remove entry</translation>
+    </message>
+    <message>
+        <source>仅为当前账号添加启动项。登录 GNOME Wayland 后，Fcitx 5 可能接管其他输入法的输入。可以在「诊断」中撤销。</source>
+        <translation>Add a startup entry for this account only. When you sign in to GNOME on Wayland, Fcitx 5 may take over input from other frameworks. You can undo this in Diagnostics.</translation>
+    </message>
+    <message>
+        <source>登录时启动 Fcitx 5？</source>
+        <translation>Start Fcitx 5 at login?</translation>
+    </message>
+    <message>
+        <source>添加启动项</source>
+        <translation>Add entry</translation>
+    </message>
+    <message>
+        <source>保留输入源并添加</source>
+        <translation>Keep sources and add</translation>
+    </message>
+    <message>
+        <source>已暂停登录启动。保留 GNOME 输入源后，下次登录时恢复。</source>
+        <translation>Startup is paused. Keep GNOME input sources to resume at your next login.</translation>
+    </message>
+    <message>
+        <source>已设置在登录 GNOME Wayland 时启动 Fcitx 5。仅对当前账号生效。</source>
+        <translation>Fcitx 5 is set to start when you sign in to GNOME on Wayland. This applies to your account only.</translation>
+    </message>
+    <message>
+        <source>已发现其他 Fcitx 5 启动项。请用创建它的工具管理，避免重复启动。</source>
+        <translation>Another Fcitx 5 startup entry exists. Manage it with the tool that created it to avoid starting Fcitx twice.</translation>
+    </message>
+    <message>
+        <source>启动项内容已变更或无法读取。请检查自启动目录中的 modern-ime-fcitx5.desktop。</source>
+        <translation>The startup entry has changed or cannot be read. Check modern-ime-fcitx5.desktop in your autostart directory.</translation>
+    </message>
+    <message>
+        <source>如果每次登录 GNOME Wayland 后都需要手动启动 Fcitx 5，可以在这里添加启动项。</source>
+        <translation>If you need to start Fcitx 5 manually each time you sign in to GNOME on Wayland, you can add a startup entry here.</translation>
+    </message>
+    <message>
+        <source>移除启动项…</source>
+        <translation>Remove startup entry…</translation>
+    </message>
+    <message>
+        <source>添加启动项…</source>
+        <translation>Add startup entry…</translation>
+    </message>
+    <message>
         <source>登录时使用 Fcitx 5</source>
         <translation>Use Fcitx 5 at sign-in</translation>
     </message>
@@ -2019,8 +2075,8 @@
         <translation>Make default…</translation>
     </message>
     <message>
-        <source>请先完成其他窗口中的输入。启动后，Fcitx 5 可能接管本次会话的输入。下次登录仍使用原来的输入法框架。</source>
-        <translation>Finish typing in other windows first. Fcitx 5 may take over input for this session. Your default input framework at login will stay the same.</translation>
+        <source>请先完成其他窗口中的输入。启动后，Fcitx 5 可能接管本次会话的输入。此操作不会更改登录启动设置。</source>
+        <translation>Finish typing in other windows first. Fcitx 5 may take over input for this session. This will not change your login settings.</translation>
     </message>
     <message>
         <source>按 Alt+T 在这里切换。若仍无法输入，请在 Fcitx 5 菜单中选择「Modern 输入法」。</source>
@@ -2776,6 +2832,18 @@
 </context>
 <context>
     <name>modernime::SettingsController</name>
+    <message>
+        <source>无法更改登录启动项。请检查当前账号的自启动目录和输入源保护设置。</source>
+        <translation>Could not change the startup entry. Check your autostart directory and input source protection settings.</translation>
+    </message>
+    <message>
+        <source>已设置在下次登录 GNOME Wayland 时启动 Fcitx 5。</source>
+        <translation>Fcitx 5 will start the next time you sign in to GNOME on Wayland.</translation>
+    </message>
+    <message>
+        <source>已移除启动项。当前会话和输入源保护设置保持不变。</source>
+        <translation>Startup entry removed. Your current session and input source protection setting are unchanged.</translation>
+    </message>
     <message>
         <source>部分设置未能保存，正在刷新。请检查快捷键冲突和文件写入权限。</source>
         <translation>Some changes could not be saved. Refreshing settings. Check for shortcut conflicts and file permissions.</translation>

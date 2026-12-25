@@ -27,6 +27,7 @@ Fcitx、设置、候选窗、服务和听写进程在当前登录会话中协作
 | `~/.config/modern-ime/` | `config.json` 包含快捷键、选用的模型、麦克风标识等设置。界面语言保存在 `interface-language`。 |
 | `~/.local/share/modern-ime/` | `user.db`、SQLite 辅助文件、`libime/`、`voice-hotwords.txt` 和手动导出的 `lexicon-backup.json`。同一目录下的 `dicts/`、`models/` 和 `runtime/` 存放额外资源。 |
 | `~/.local/state/modern-ime/` | `classic-colors.json` 用于还原配色。`modern-ime.jsonl` 达到约 1 MiB 后轮换，保留上一份 `.1`。 |
+| `~/.config/autostart/modern-ime-fcitx5.desktop` | 仅在你确认添加登录启动项后创建。可在「诊断」移除本工具创建且内容未变的启动项。[登录设置与撤销](docs/usage.md#登录时使用-fcitx-5) |
 | `~/.local/share/fcitx5/themes/modern-ime-*/` | 你主动导出或应用的主题。Fcitx 自己管理输入法分组、经典界面和 Wayland 配置。 |
 
 - 「词库 → 自动学习」控制后续学习。关闭后，已有词条仍可参与候选。
@@ -48,6 +49,8 @@ Modern IME runs keyboard conversion and speech recognition locally. It has no ac
 - Components exchange data on the local desktop, including the session bus. Use a trusted account and desktop. Clipboard managers, applications, other processes running as your user and system backups can retain data independently. **Diagnostics → Copy summary** copies versions, display platform and status flags. Review any additional material before sharing it.
 
 Settings, microphone selection and language live under `~/.config/modern-ime/`. Personal data, downloads and the plain-text `lexicon-backup.json` live under `~/.local/share/modern-ime/`. Status logs and the Classic UI undo record live under `~/.local/state/modern-ime/`. These paths follow the XDG environment. Exported themes live under the Fcitx data directory.
+
+The optional GNOME Wayland login entry is stored in `~/.config/autostart/modern-ime-fcitx5.desktop`. Use **Diagnostics → Remove startup entry** before uninstalling. If you leave the file in place, reinstalling at the same path can enable it again.
 
 **Dictionary → Clear learning** removes unpinned, unblocked learned entries, selection statistics, user model history and language preferences. Manual entries, pins, phrases, blocked items and backups remain. Check them separately. Uninstalling a system package leaves user data in place.
 

@@ -1,5 +1,6 @@
 #include "contracts/fcitx_layout.h"
 #include "settings/classic_colors.h"
+#include "settings/gnome_login.h"
 #include "settings/settings_controller.h"
 #include "settings/settings_language.h"
 #include "settings/word_lookup.h"
@@ -57,6 +58,11 @@ void applyPalette(QGuiApplication &app) {
 } // namespace
 
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--gnome-autostart") {
+        QCoreApplication app(argc, argv);
+        return modernime::gnomelogin::startAtLogin();
+    }
+
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("Set up Modern IME in Fcitx 5 and try typing Chinese."));
     parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render the settings window, then exit")});

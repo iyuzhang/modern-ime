@@ -93,7 +93,7 @@ PageScroll {
     SourceProtectionDialog { id: confirmation }
 
     function requestStart() {
-        const impact = qsTr("请先完成其他窗口中的输入。启动后，Fcitx 5 可能接管本次会话的输入。下次登录仍使用原来的输入法框架。")
+        const impact = qsTr("请先完成其他窗口中的输入。启动后，Fcitx 5 可能接管本次会话的输入。此操作不会更改登录启动设置。")
         confirmation.request(qsTr("启动 Fcitx 5？"), impact, qsTr("启动"), qsTr("保留输入源并启动"), function() {
             if (!page.running && settings.startFcitx()) {
                 page.startFailed = false

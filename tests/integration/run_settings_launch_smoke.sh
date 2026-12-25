@@ -165,6 +165,58 @@ SH
     gdbus wait --session --timeout 4 org.modernime.Service1
 }
 
+check_gnome_login() {
+    local entry="$XDG_CONFIG_HOME/autostart/modern-ime-fcitx5.desktop"
+    local layout="$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
+    local mock="$root/login"
+    install -d -m 700 "$mock"
+    cat > "$mock/fcitx5" <<'SH'
+#!/bin/sh
+echo "$#" >> "$HOME/starts"
+SH
+    chmod 0700 "$mock/fcitx5"
+    open_settings "$1"
+    keys alt+1 alt+d
+    keys Escape
+    [[ ! -e $entry && ! -e $layout && ! -e $root/.xinputrc ]]
+    keys alt+d
+    keys Tab space
+    grep -Fxq 'Allow Overriding System XKB Settings=False' "$layout"
+    grep -Fxq 'OnlyShowIn=GNOME;' "$entry"
+    grep -Fxq "Exec=\"$1\" --gnome-autostart" "$entry"
+    [[ ! -e $root/fcitx.pid && ! -e $root/.xinputrc ]]
+    (
+        export PATH="$mock:$PATH"
+        unset DISPLAY QT_QPA_PLATFORM
+        XDG_SESSION_TYPE=x11 WAYLAND_DISPLAY=wayland-1 "$1" --gnome-autostart
+        XDG_CURRENT_DESKTOP=KDE "$1" --gnome-autostart
+        mv "$layout" "$layout.saved"
+        "$1" --gnome-autostart
+        mv "$layout.saved" "$layout"
+        cp "$entry" "$entry.saved"
+        echo 'Hidden=true' >> "$entry"
+        "$1" --gnome-autostart
+        mv "$entry" "$entry.changed"
+        ln -s "$entry.saved" "$entry"
+        "$1" --gnome-autostart
+        rm "$entry"
+        mv "$entry.saved" "$entry"
+        [[ ! -e $root/starts ]]
+        "$1" --gnome-autostart
+        [[ $(cat "$root/starts") == 0 ]]
+    )
+    keys alt+d
+    keys Escape
+    [[ -f $entry ]]
+    keys alt+d
+    keys Tab space
+    [[ ! -e $entry && -e $layout && ! -e $root/.xinputrc ]]
+    kill "$settings_pid"
+    wait "$settings_pid" || true
+    settings_pid=
+    rm "$layout"
+}
+
 check_desktop_actions() {
     export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE
     open_settings "$1"
@@ -186,6 +238,13 @@ check_desktop_actions() {
 
     export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME
     unset QT_IM_MODULE QT_IM_MODULES
+    export XDG_CONFIG_DIRS="$root/desktop"
+    local launcher="$XDG_CONFIG_DIRS/autostart/im-launch.desktop"
+    install -d -m 700 "$(dirname "$launcher")"
+    printf '[Desktop Entry]\nExec=fcitx5\nHidden=true\n' > "$XDG_CONFIG_DIRS/autostart/org.fcitx.Fcitx5.desktop"
+    printf '[Desktop Entry]\nExec=/usr/bin/true\n' > "$launcher"
+    check_gnome_login "$1"
+    printf "[Desktop Entry]\nExec=sh -c 'IM_CONFIG_CHECK_ENV=1 im-launch true'\n" > "$launcher"
     open_settings "$1"
     grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
     layout="$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
@@ -229,7 +288,7 @@ check_desktop_actions() {
     wait "$settings_pid" || true
     settings_pid=
 
-    export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=ubuntu:GNOME
+    export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_CONFIG_DIRS=/etc/xdg
     unset QT_IM_MODULE QT_IM_MODULES XMODIFIERS
     ln -s /bin/true "$root/bin/modern-ime-candidate-ui"
     open_settings "$1"

@@ -5,6 +5,7 @@
 #include "contracts/fcitx_setup.h"
 #include "contracts/xdg.h"
 #include "settings/classic_theme.h"
+#include "settings/gnome_login.h"
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -32,12 +33,33 @@ QString SettingsController::desktopSetup() const {
     if (wayland() && desktops.contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
         return QStringLiteral("plasma-wayland");
     }
+    if (gnomelogin::available()) return QStringLiteral("gnome-login");
     if (desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive) &&
         !QStandardPaths::findExecutable(QStringLiteral("gnome-language-selector")).isEmpty()) {
         return QStringLiteral("language-support");
     }
     return QStandardPaths::findExecutable(QStringLiteral("im-config")).isEmpty()
         ? QStringLiteral("manual") : QStringLiteral("im-config");
+}
+
+QString SettingsController::loginState() const {
+    switch (gnomelogin::state()) {
+    case gnomelogin::State::Enabled: return QStringLiteral("enabled");
+    case gnomelogin::State::External: return QStringLiteral("external");
+    case gnomelogin::State::Conflict: return QStringLiteral("conflict");
+    case gnomelogin::State::Off: return QStringLiteral("off");
+    }
+    return {};
+}
+
+void SettingsController::setLoginEnabled(bool enabled) {
+    if (!gnomelogin::setEnabled(enabled)) {
+        emit notification(tr("无法更改登录启动项。请检查当前账号的自启动目录和输入源保护设置。"), true);
+    } else {
+        emit notification(enabled ? tr("已设置在下次登录 GNOME Wayland 时启动 Fcitx 5。")
+                                  : tr("已移除启动项。当前会话和输入源保护设置保持不变。"));
+    }
+    emit statusChanged();
 }
 
 bool SettingsController::sourceProtectionNeeded() const {
