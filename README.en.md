@@ -20,9 +20,9 @@ This page shows `0.5.0-rc1`, currently in testing. The [published 0.4.0 release]
 | Fedora | [Build an RPM locally](packaging/fedora/README.md). The default recipe omits the downloaders. |
 | Other Linux systems | [Build and install from source](docs/development.md) |
 
-Sign in to GitHub, choose a successful build from a trusted revision of [this repository](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) and extract the `release-assets` artifact. See [#2](https://github.com/iyuzhang/modern-ime/pull/2) for the candidate changes. Check the origin of the build. The checksum below checks file integrity.
+Sign in to GitHub and follow the CI link in the [preview notes for #2](https://github.com/iyuzhang/modern-ime/pull/2). Under **Artifacts**, download and extract `release-assets`. If it has expired, choose a successful build from a trusted revision of [this repository](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) or [build from source](docs/development.md).
 
-Run this from the directory containing `SHA256SUMS`. It selects the package for the current OS release and CPU and stops if the matching checksum is missing, ambiguous or incorrect.
+Run this from the directory containing `SHA256SUMS`. It selects the package for the current OS release and CPU and stops if the matching checksum is missing, ambiguous or incorrect. Check the build source too. The first installation may need a network connection to fetch system packages.
 
 ```bash
 (
@@ -41,7 +41,7 @@ Run this from the directory containing `SHA256SUMS`. It selects the package for 
 
 ### Start typing
 
-1. Open **Modern IME** from the applications menu, or run `modern-ime-settings`. Before setup, choose **Add i** to see the suggestions change. Use `Ctrl+F` to look up your own Pinyin. The preview leaves your personal dictionary untouched.
+1. Open **Modern IME** from the applications menu, or run `modern-ime-settings`. Before setup, choose **Add i** to see the suggestions change. Use `Ctrl+F` to look up your own Pinyin. The preview leaves your personal dictionary untouched. The practice area learns by default. To opt out before typing, switch off **Dictionary → Learn as I type**.
 2. Follow **Overview** to start Fcitx 5. On GNOME Wayland with multiple input sources, review the prompt to preserve them. On Plasma Wayland, select Fcitx 5 in **System Settings → Virtual Keyboard**.
 3. Choose **Enable and try**. Type `nihao` and press Space to get 你好. If already enabled, press `Alt+T` to focus the practice area.
 4. Open an editor and choose Modern IME from the Fcitx menu. If the Fcitx shortcut (often `Ctrl+Space`) activates a different input method, choose **Make default** in **Overview**.
@@ -58,13 +58,14 @@ These examples use Smart Mix with full Pinyin and a fresh dictionary.
 | `install` | Type `insta` and press the number shown next to `install`. |
 | `fcitx5`, `qt6` | Type the name including the digit. The panel shows when digits belong to the text. |
 | 鑫 | Type `ujinjinjin` to look up a character by its three 金 components. |
+| `` `v12` `` | Type both backticks to keep `v12` literal in Markdown. |
 | 7 | Type `v(1+2*3)` and press Space. |
 
 For names like `x86` and `foo2`, choose **Input → Number keys → Type digits**. To select a candidate by number, move the highlight with an arrow key first. For literal `v8` or `v2`, turn off **Date, time and special input** too. This also disables the calculator and component lookup shown above.
 
 When leaving a text field, Modern IME asks the app to cancel unfinished input. Press Space to select a candidate or Enter to keep the literal text before switching. You can change this in **Input**.
 
-Keyboard conversion works offline. **Dictionary** lets you add names, phrases and English words. Automatic learning is on by default and affects candidate order. You can turn it off or clear its history. [See what is kept](PRIVACY.md#data-and-privacy).
+Keyboard conversion works offline. **Dictionary** lets you add names, phrases and English words. You can clear learned entries at any time. [See what is kept](PRIVACY.md#data-and-privacy).
 
 **Dictation** is optional. Download or import a [local model](docs/voice.md) and select a microphone. Hold `F8`, wait for the listening prompt and speak. Release to commit, or press `Esc` first to cancel. Without a selected microphone, `F8` remains available to your applications.
 

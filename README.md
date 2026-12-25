@@ -20,7 +20,9 @@
 | Fedora | [本地 RPM 构建说明](packaging/fedora/README.md)，默认不带下载器 |
 | 其他 Linux 发行版 | [源码构建和个人目录安装](docs/development.md) |
 
-登录 GitHub，在[项目 CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) 中选择本仓库受信任的成功构建，下载并解压 `release-assets`。本次改动见 [#2](https://github.com/iyuzhang/modern-ime/pull/2)。在解压后的 `SHA256SUMS` 所在目录执行以下命令，按本机系统和架构选择安装包。校验和用于检查文件是否完整，请同时确认来源。
+登录 GitHub，打开 [候选版试用说明 #2](https://github.com/iyuzhang/modern-ime/pull/2)，跟随其中的 CI 链接，在页面底部的 **Artifacts** 下载并解压 `release-assets`。如果文件已过期，可从[项目 CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) 选择本仓库受信任的成功构建，或[从源码构建](docs/development.md)。
+
+在解压后的 `SHA256SUMS` 所在目录执行以下命令，按本机系统和架构选择安装包。校验和用于检查文件是否完整，请同时确认来源。首次安装可能需要联网获取系统依赖。
 
 ```bash
 (
@@ -43,7 +45,7 @@
 
 如果 GNOME 有多个输入源或使用 KDE Plasma Wayland，请先看[桌面设置](docs/usage.md#登录时使用-fcitx-5)。
 
-1. 从应用菜单打开 **Modern 输入法**（英文名 **Modern IME**）。还没启用时，先点「加上 i」看候选变化，或按 `Ctrl+F` 查自己的词。这个预览不写入个人词库。
+1. 从应用菜单打开 **Modern 输入法**（英文名 **Modern IME**）。还没启用时，先点「加上 i」看候选变化，或按 `Ctrl+F` 查自己的词。预览不写入个人词库。实际试打默认开启学习，试打前可在「词库 → 自动学习」关闭。
 2. 按概览提示启动 Fcitx 5，选「启用并试打」。输入 `nihao`，按空格，得到「你好」。已启用时按 `Alt+T` 可直接试打。
 3. 切回编辑器，在 Fcitx 菜单选中 Modern 输入法。如果切换键（通常是 `Ctrl+Space`）仍会启用另一个输入法，可以回到概览点「设为首选」。
 
@@ -54,12 +56,13 @@
 | `git status` | `git` → 空格 → `status` → 回车。回车原样提交，不补尾空格。 |
 | `install` | 输入 `insta`，按 `install` 旁的编号。 |
 | `fcitx5`、`qt6` | 直接输入。面板提示「数字直输」时，数字会跟着词走。 |
+| `` `v12` `` | 两侧反引号也一起输入，代码里的 `v12` 保持原样。 |
 | 鑫 | 输入 `ujinjinjin`，三个「金」组成「鑫」。 |
 | 7 | 输入 `v(1+2*3)`，按空格。 |
 
 常写 `x86`、`foo2` 这类名称，可以在「输入 → 数字键用途」选择「优先输入数字」。要按编号选词，先用方向键移动高亮。还想直接输入 `v8`、`v2`，可关闭「日期 / 时间与 v / u 特殊模式」，上面的算式和拆字快捷输入也会随之关闭。
 
-候选会随词库和学习记录调整。常用人名、短语和英文可以在「词库」中添加。键盘输入离线可用，自动学习默认开启，可关闭或清除。[查看保留内容](PRIVACY.md)。
+候选会随词库和学习记录调整。常用人名、短语和英文可以在「词库」中添加。键盘输入离线可用。可以随时清除学习记录。[查看保留内容](PRIVACY.md)。
 
 **听写**　按需安装或导入[本地模型](docs/voice.md)，选好麦克风。按住 `F8`，看到「聆听中」后说话，松开提交，提交前按 `Esc` 取消。不使用听写时无需模型或麦克风。
 
