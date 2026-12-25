@@ -121,7 +121,8 @@ void FcitxContextClient::checkPendingQuantity() {
     context("SetSurroundingText", {"", 0u, 0u});
     type("yigong ");
     expectSingleCommit("一共");
-    direct(" 52");
+    type(" 52");
+    expectCommit(" 52");
     type("y");
     context("SetSurroundingText", {"一共 52", 5u, 5u});
     type("uan.");
@@ -131,7 +132,8 @@ void FcitxContextClient::checkPendingQuantity() {
     QThread::msleep(550);
     direct("2");
     start();
-    direct(" 23");
+    type(" 23");
+    expectCommit(" 23");
     start();
     context("SetSurroundingText", {"2026 年 12。", 5u, 5u});
     direct("2");

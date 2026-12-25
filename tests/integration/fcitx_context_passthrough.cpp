@@ -266,7 +266,12 @@ void FcitxContextClient::checkPathsAndUrls() {
             context("SetSurroundingText", {"", 0u, 0u});
             type("nihao ");
             expectCommit("你好");
-            require(!key(separator), "A word boundary was not passed through");
+            if (surrounding && separator == FcitxKey_space) {
+                require(key(separator), "A queued separator used a different channel from the word");
+                expectSingleCommit(" ");
+            } else {
+                require(!key(separator), "A word boundary was not passed through");
+            }
             direct("./src/main.cpp ");
             type("nihao ");
             expectCommit("你好");

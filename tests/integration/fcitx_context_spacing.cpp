@@ -30,6 +30,12 @@ void FcitxContextClient::checkQueuedSpacing() {
     key(FcitxKey_Return);
     expectSingleCommit(" abc");
     start();
+    require(key(FcitxKey_space), "A manual space could be overtaken by a queued word");
+    expectSingleCommit(" ");
+    type("git ");
+    expectSingleCommit("git ");
+    start();
+    context("SetSurroundingText", {"你好", 2u, 2u});
     direct(" ");
     type("git ");
     expectSingleCommit("git ");

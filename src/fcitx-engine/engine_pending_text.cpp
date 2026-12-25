@@ -115,7 +115,7 @@ std::string_view CompositionState::PendingText::pendingNumber(const fcitx::Input
 }
 
 void CompositionState::PendingText::append(const fcitx::InputContext *context, std::string_view text, Ending tail) {
-    if (tail != Ending::Number && tail != Ending::ForwardedNumber) number_context.clear();
+    if (tail != Ending::Number) number_context.clear();
     ending = tail;
     const auto now = std::chrono::steady_clock::now();
     expires = now + kReplyTimeout;

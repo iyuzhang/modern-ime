@@ -53,7 +53,7 @@ public:
     };
     // Tracks a short burst of commits until the editor reports their exact text and caret.
     struct PendingText {
-        enum class Ending { Other, Han, Number, ForwardedNumber };
+        enum class Ending { Other, Han, Number };
         PreeditOrigin origin{};
         EditFingerprint before;
         EditFingerprint after;

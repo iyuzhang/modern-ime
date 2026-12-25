@@ -52,19 +52,16 @@ bool handleQueuedNumberKey(fcitx::InputContext *context, CompositionState &state
         return false;
     }
 
-    // Keep the number on one channel. Mixing forwarded keys and D-Bus commits
-    // can reorder digits when the editor is still processing the previous word.
-    const bool forward = space || sent.ending == Ending::ForwardedNumber;
+    // While a Han commit is in flight, the client may process a forwarded space
+    // or digit after the following word. Keep the queued edits on one channel.
     const auto value = first && digit ? " " + text : text;
     sent.number_context += value;
-    sent.append(context, value, forward ? Ending::ForwardedNumber : Ending::Number);
+    sent.append(context, value, Ending::Number);
     state.clearChineseContext();
     state.last_commit_was_ascii_word = false;
     state.last_commit_was_digit = digit;
-    if (!forward) {
-        context->commitString(value);
-        event.filterAndAccept();
-    }
+    context->commitString(value);
+    event.filterAndAccept();
     return true;
 }
 

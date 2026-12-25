@@ -445,9 +445,13 @@ void FcitxContextClient::checkDelayedSeparators() {
     context("SetSurroundingText", {"", 0u, 0u});
     type("keyi ");
     expectSingleCommit("可以");
-    direct(" ");
+    type(" ");
+    expectSingleCommit(" ");
     context("SetSurroundingText", {"可以", 2u, 2u});
-    direct("3.14");
+    type("3.14");
+    expectCommit("3.14");
+    context("SetSurroundingText", {"可以 3.14", 7u, 7u});
+    direct("5");
 
     context("Reset");
     context("SetSurroundingText", {" ", 1u, 1u});
