@@ -1,5 +1,6 @@
 #include "language-core/dictionary_files.h"
 #include "language-core/language_core.h"
+#include "language-core/lexicon_store.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <libime/pinyin/pinyindictionary.h>
@@ -89,4 +90,35 @@ TEST_CASE("reloadExtraDictionaries_prefersOneWorkingCopyOfEachSharedPack") {
     core.reloadExtraDictionaries();
     CHECK(loaded("zhwiki.dict") == 1);
     CHECK(fs::exists(shared / "zhwiki.dict"));
+}
+
+TEST_CASE("Supplemental terms participate in normal Pinyin decoding and survive pack reloads") {
+    modernime::LanguageCore core(":memory:");
+    const auto first = [&](std::string_view raw) {
+        CAPTURE(raw);
+        const auto result = core.candidates(raw, 9);
+        REQUIRE_FALSE(result.empty());
+        REQUIRE(result.front().consumed_input == raw.size());
+        return result.front().text;
+    };
+
+    CHECK(first("banxiaoshi") == "半小时");
+    CHECK(first("san'dian'ban") == "三点半");
+    CHECK(first("kuaidigui") == "快递柜");
+    CHECK(first("yuyihuabanben") == "语义化版本");
+    CHECK(first("duizhanyichu") == "堆栈溢出");
+    // An exact dictionary match must not take over an unrelated longer sentence.
+    CHECK(first("yidianbanfa") == "一点办法");
+    CHECK(first("anzhuangbaojingqi") == "安装报警器");
+    CHECK(first("xianshifuwuqi") == "显示服务器");
+    core.reloadExtraDictionaries();
+    CHECK(first("banxiaoshihoutixingwo") == "半小时后提醒我");
+    CHECK(first("sandianbankaihui") == "三点半开会");
+
+    REQUIRE(core.lexicon().upsert({.reading = "sandianban", .output = "三点版", .pinned = true}));
+    REQUIRE(core.lexicon().blockEntry("kuaidigui", "快递柜"));
+    core.refreshUserLexicon();
+    CHECK(first("sandianban") == "三点版");
+    const auto candidates = core.candidates("kuaidigui", 30);
+    CHECK(std::ranges::none_of(candidates, [](const auto &item) { return item.text == "快递柜"; }));
 }

@@ -82,6 +82,7 @@ add_library(modern-ime-language-core STATIC
     src/language-core/pinyin_continuation.cpp
     src/language-core/pinyin_correction.cpp
     src/language-core/pinyin_engine.cpp
+    src/language-core/pinyin_vocabulary.cpp
     src/language-core/pinyin_window.cpp
     src/language-core/punctuation_engine.cpp
     src/language-core/quantity.cpp

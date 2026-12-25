@@ -268,6 +268,7 @@ PinyinEngine::PinyinEngine(std::filesystem::path systemDictionary,
         }
     }
 
+    loadSupplementalVocabulary();
     extra_dict_start_index_ = ime_->dict()->dictSize();
     base_dictionaries_count_ = loaded_dictionaries_.size();
     loadExtraDictionaries(extra_dict_dirs_);

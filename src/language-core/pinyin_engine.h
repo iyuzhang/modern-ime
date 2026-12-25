@@ -131,6 +131,7 @@ private:
                           std::span<const libime::SentenceResult *const> sources, PinyinDecodeResult &result) const;
 
     bool isKnownWord(std::string_view fullPinyin, std::string_view output) const;
+    void loadSupplementalVocabulary();
     void loadExtraDictionaries(const std::vector<std::filesystem::path> &extraDictDirs);
     bool loadUserModel();
 
