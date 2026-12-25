@@ -487,6 +487,10 @@ void FcitxContextClient::checkShuangpin() {
     key(FcitxKey_Right);
     key(FcitxKey_semicolon);
     expectSingleCommit("pipe;");
+    type("sudo vim;");
+    expectCommit("sudo vim;");
+    type("npm vim;du ");
+    expectCommit("npm 知名度");
     for (const auto *literal : {"git;", "cat;", "linux;"}) {
         type(literal);
         expectSingleCommit(literal);
@@ -507,6 +511,14 @@ void FcitxContextClient::checkShuangpin() {
     expectCommit("一万零一");
     config_.pinyin_scheme = PinyinScheme::ShuangpinXiaohe;
     configure();
+    type("apt install git ");
+    expectCommit("apt install git ");
+    type("docker compose up ");
+    expectCommit("docker compose up ");
+    type("git add ");
+    expectCommit("git add ");
+    require(!key(FcitxKey_period), "Shuangpin converted a path argument to a full stop");
+    key(FcitxKey_space);
     type("v");
     await([&] { return preedit_ == "zh" && candidates_.size() > 1; }, "Missing Shuangpin zh initial");
     const auto first = candidates_.first().second;

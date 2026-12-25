@@ -226,6 +226,43 @@ TEST_CASE("query_offersTechnicalCompletionsWithoutOverridingShuangpin") {
     }
 }
 
+TEST_CASE("query_keepsCommandArgumentsEditableInShuangpin") {
+    using modernime::PinyinScheme;
+    modernime::LanguageCore core(":memory:");
+    modernime::ConfigSnapshot config;
+    for (const auto scheme : {PinyinScheme::ShuangpinXiaohe, PinyinScheme::ShuangpinZiranma,
+                              PinyinScheme::ShuangpinMS, PinyinScheme::ShuangpinZiguang,
+                              PinyinScheme::ShuangpinABC, PinyinScheme::ShuangpinZhongwenzhixing,
+                              PinyinScheme::ShuangpinPinyinJiajia}) {
+        CAPTURE(scheme);
+        config.pinyin_scheme = scheme;
+        core.applyConfig(config);
+        const auto check = [&](const char *command, const char *argument) {
+            CAPTURE(command, argument);
+            modernime::InputContextFeatures features;
+            features.subcommands = modernime::SubcommandHints(command);
+            const auto words = core.candidates(argument, 9, features);
+            REQUIRE_FALSE(words.empty());
+            CHECK(words.front().literal);
+            CHECK(words.front().text == argument);
+            CHECK_FALSE(core.shouldAutoCommitLiteral(argument, features, words));
+            features.mode = modernime::InputMode::Chinese;
+            CHECK_FALSE(core.candidates(argument, 9, features).front().literal);
+        };
+        check("git", "add");
+        check("git", "checkout");
+        check("git", "log");
+        check("npm", "install");
+        check("pip", "install");
+        check("apt", "update");
+        check("docker", "compose");
+        check("compose", "up");
+        modernime::InputContextFeatures features;
+        features.subcommands = modernime::SubcommandHints("git");
+        CHECK_FALSE(core.candidates("install", 9, features).front().literal);
+    }
+}
+
 TEST_CASE("query_respectsCommandContextAndPersonalPreferencesInShuangpin") {
     modernime::LanguageCore core(":memory:");
     modernime::ConfigSnapshot config;
@@ -247,8 +284,11 @@ TEST_CASE("query_respectsCommandContextAndPersonalPreferencesInShuangpin") {
     features = {};
     features.scope = "editor";
     REQUIRE(core.lexicon().recordInputPreference("ls", features.scope, true));
+    REQUIRE(core.lexicon().recordInputPreference("up", features.scope, false));
     core.refreshUserLexicon();
     CHECK(core.candidates("ls", 9, features).front().literal);
+    features.subcommands = modernime::SubcommandHints("compose");
+    CHECK_FALSE(core.candidates("up", 9, features).front().literal);
 }
 
 TEST_CASE("advanceComposition_rejectsIncompleteLiteralCandidates") {

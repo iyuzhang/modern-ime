@@ -18,6 +18,7 @@ public:
     SubcommandHints() = default;
     explicit SubcommandHints(std::string_view command);
 
+    bool active() const { return !words_.empty() || directory_; }
     bool contains(std::string_view token) const;
 
     // Reports whether this reading also has a command-specific meaning.
@@ -25,6 +26,7 @@ public:
 
 private:
     std::span<const std::string_view> words_;
+    bool directory_ = false;
 };
 
 struct InputContextFeatures {
@@ -84,7 +86,7 @@ public:
     // Recognizes a variable or parameter at the equals key.
     static bool isAssignmentName(std::string_view input);
 
-    // Recognizes a common relative directory only when the user adds a slash.
+    // Recognizes a common directory after cd or before a slash.
     static bool isDirectoryName(std::string_view input);
 
     // Reports whether input is a recognized developer word or shell command.

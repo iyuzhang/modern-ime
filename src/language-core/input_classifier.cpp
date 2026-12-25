@@ -15,8 +15,14 @@ constexpr size_t kMaxPinyinSyllableLength = 6;
 
 // Limit hints to exact arguments that collide with ordinary Chinese readings.
 constexpr std::string_view kRun[]{"run"};
-constexpr std::string_view kNpm[]{"ci", "run"};
-constexpr std::string_view kGit[]{"gui"};
+constexpr std::string_view kNpm[]{"ci", "install", "run", "uninstall"};
+constexpr std::string_view kGit[]{"add", "checkout", "gui", "init", "log", "restore", "stash", "switch"};
+constexpr std::string_view kPackages[]{"install", "remove", "search", "update", "upgrade"};
+constexpr std::string_view kFlatpak[]{"install", "run", "uninstall", "update"};
+constexpr std::string_view kPip[]{"freeze", "install", "show", "uninstall"};
+constexpr std::string_view kContainer[]{"compose", "run"};
+constexpr std::string_view kCompose[]{"down", "up"};
+constexpr std::string_view kSudo[]{"apt", "dnf", "pip", "vim"};
 constexpr std::string_view kKubectl[]{"get", "run"};
 constexpr std::string_view kScripts[]{"dev"};
 constexpr std::string_view kGo[]{"mod", "run"};
@@ -26,9 +32,10 @@ struct Command {
     std::span<const std::string_view> arguments;
 };
 constexpr Command kCommands[]{
-    {"bun", kRun}, {"cargo", kRun}, {"docker", kRun}, {"dotnet", kRun}, {"flatpak", kRun}, {"git", kGit},
-    {"go", kGo}, {"kubectl", kKubectl}, {"mod", kModule}, {"npm", kNpm}, {"pnpm", kRun}, {"podman", kRun},
-    {"run", kScripts}, {"uv", kRun}, {"yarn", kRun},
+    {"apt", kPackages}, {"brew", kPackages}, {"bun", kRun}, {"cargo", kRun}, {"compose", kCompose},
+    {"dnf", kPackages}, {"docker", kContainer}, {"dotnet", kRun}, {"flatpak", kFlatpak}, {"git", kGit},
+    {"go", kGo}, {"kubectl", kKubectl}, {"mod", kModule}, {"npm", kNpm}, {"pip", kPip}, {"pnpm", kNpm},
+    {"podman", kContainer}, {"run", kScripts}, {"sudo", kSudo}, {"uv", kRun}, {"yarn", kRun},
 };
 
 std::string preferenceKey(std::string_view token, std::string_view scope) {
@@ -90,7 +97,7 @@ int64_t nowSeconds() {
 
 } // namespace
 
-SubcommandHints::SubcommandHints(std::string_view command) {
+SubcommandHints::SubcommandHints(std::string_view command) : directory_(command == "cd") {
     const auto found = std::ranges::find(kCommands, command, &Command::name);
     if (found != std::end(kCommands)) words_ = found->arguments;
 }
@@ -102,6 +109,7 @@ bool SubcommandHints::isArgument(std::string_view token) {
 }
 
 bool SubcommandHints::contains(std::string_view token) const {
+    if (directory_) return InputClassifier::isDirectoryName(token);
     return std::ranges::find(words_, token) != words_.end();
 }
 

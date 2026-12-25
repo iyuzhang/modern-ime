@@ -102,6 +102,10 @@ TEST_CASE("digitAction_preservesInitialsAndExpressionShortcutsInText") {
 TEST_CASE("Command hints apply only to known arguments and address delimiters") {
     using modernime::InputClassifier;
     using modernime::SubcommandHints;
+    CHECK(SubcommandHints("cd").contains("src"));
+    CHECK_FALSE(SubcommandHints("git").contains("src"));
+    CHECK_FALSE(SubcommandHints("cd").contains("shijie"));
+    CHECK_FALSE(SubcommandHints("npm").contains("insta"));
     CHECK(SubcommandHints("go").contains("mod"));
     CHECK(SubcommandHints("flatpak").contains("run"));
     CHECK(SubcommandHints("uv").contains("run"));

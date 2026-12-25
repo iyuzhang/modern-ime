@@ -255,7 +255,10 @@ bool ModernEngine::handleShuangpinFinalKey(fcitx::InputContext *context, fcitx::
         // prefix such as vim can still become a complete word like 知名.
         const auto *first = list ? editableIdentifier(*current, list) : nullptr;
         if (!first || first->source != CandidateSource::Literal || !allowsProseHints(context) ||
-            current->literal.length || inputFeatures(context, current).terminal) return false;
+            current->subcommands.contains(current->buffer) || current->literal.length ||
+            inputFeatures(context, current).terminal) {
+            return false;
+        }
         const auto reading = current->buffer + ';';
         const auto matches = [&](const Candidate &item) {
             const auto &text = canonicalTextOf(item);
