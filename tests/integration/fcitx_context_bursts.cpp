@@ -145,7 +145,17 @@ void FcitxContextClient::checkOrderedLiterals() {
     };
     // GTK and Qt can replay an unhandled key only after the next commit.
     // Withhold their document updates until the entire burst has arrived.
+    context("DestroyIC");
+    connectToFcitx();
     capabilities(CapabilityFlag::KeyEventOrderFix);
+    // Qt can omit the initial empty-field report, then acknowledge only the first word.
+    type("yong ");
+    expectSingleCommit("用");
+    context("SetSurroundingText", {"用", 1u, 1u});
+    require(key(FcitxKey_space), "A late first document report lost the queued space");
+    type("G");
+    expectCommit(" G");
+
     start("");
     type("nihao ");
     expectSingleCommit("你好");

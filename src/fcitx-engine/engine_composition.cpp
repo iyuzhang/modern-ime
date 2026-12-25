@@ -526,7 +526,12 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     const bool trackSeparator = suffix == " " && sent.awaitingReply(context);
     if (trackChinese) {
         using Ending = CompositionState::PendingText::Ending;
-        sent.append(context, text, pending && pending->han_ending.bytes ? Ending::Han : Ending::Other);
+        // Qt may first report the document when it acknowledges this word.
+        // Keep its type so the next letter cannot overtake a manually typed space.
+        const bool firstReport = !context->surroundingText().isValid() &&
+                                 context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText);
+        const bool han = current->recent_chinese_ending.bytes && (pending || firstReport);
+        sent.append(context, text, han ? Ending::Han : Ending::Other);
     } else if (trackSeparator) {
         // The editor may acknowledge the previous Chinese word before this trailing space.
         sent.append(context, text + " ");
