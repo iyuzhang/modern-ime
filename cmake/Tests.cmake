@@ -49,6 +49,9 @@ add_test(NAME modern-ime-fcitx-theme-smoke
 add_executable(modern-ime-fcitx-client-smoke tests/integration/fcitx_client_smoke.cpp)
 target_link_libraries(modern-ime-fcitx-client-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 modern_ime_target_defaults(modern-ime-fcitx-client-smoke)
+# The composition check starts the voice worker through the service to test unavailable audio.
+add_dependencies(modern-ime-fcitx-client-smoke modern-ime-engine-addon modern-ime-candidate-ui
+                 modern-ime-service modern-ime-voice-worker)
 
 add_executable(modern-ime-fcitx-voice-session-smoke tests/integration/fcitx_voice_session_smoke.cpp)
 target_link_libraries(modern-ime-fcitx-voice-session-smoke PRIVATE modern-ime-contracts Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick)
