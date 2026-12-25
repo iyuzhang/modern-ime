@@ -10,22 +10,13 @@ modern_ime_require_packaging() {
 
 # Keeps suite upgrades ordered and official packages ahead of their previews.
 modern_ime_deb_version() {
-  local version="$1~${2}r1" head
-  if [[ ${GITHUB_ACTIONS:-} == true && ${GITHUB_REF_TYPE:-} != tag ]]; then
-    if [[ ! ${GITHUB_RUN_NUMBER:-} =~ ^[1-9][0-9]*$ ]]; then
-      printf '%s\n' 'GITHUB_RUN_NUMBER must be a positive integer.' >&2
+  local version="$1~${2}r1"
+  if [[ -n ${MODERN_IME_PREVIEW:-} ]]; then
+    if [[ ! $MODERN_IME_PREVIEW =~ ^([1-9][0-9]*)[.]g([0-9a-f]{40})$ ]]; then
+      printf '%s\n' 'Expected a preview run number and full commit SHA.' >&2
       return 2
     fi
-    if [[ ! ${GITHUB_SHA:-} =~ ^[0-9a-f]{40}$ ]]; then
-      printf '%s\n' 'GITHUB_SHA must be a full commit SHA.' >&2
-      return 2
-    fi
-    # Use the checked-out merge commit for pull_request runs.
-    if ! head=$(git -c safe.directory="$PWD" rev-parse --verify HEAD) || [[ $head != "$GITHUB_SHA" ]]; then
-      printf '%s\n' 'Checked-out HEAD must match GITHUB_SHA.' >&2
-      return 2
-    fi
-    version+="~ci.${GITHUB_RUN_NUMBER}.g${head:0:12}"
+    version+="~ci.${BASH_REMATCH[1]}.g${BASH_REMATCH[2]:0:12}"
   fi
   printf '%s\n' "$version"
 }

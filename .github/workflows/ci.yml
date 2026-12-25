@@ -21,6 +21,7 @@ defaults:
 env:
   DEBIAN_FRONTEND: noninteractive
   LC_ALL: C.UTF-8
+  MODERN_IME_PREVIEW: ${{ github.ref_type != 'tag' && format('{0}.g{1}', github.run_number, github.sha) || '' }}
 
 jobs:
   build:
@@ -56,7 +57,8 @@ jobs:
       - name: Build and test as an ordinary user
         run: |
           test "$(dpkg --print-architecture)" = "${{ matrix.arch }}"
-          runuser -u builder -- env CMAKE_BUILD_PARALLEL_LEVEL=3 MODERN_IME_ENFORCE_LATENCY=1 \
+          test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = "$GITHUB_SHA"
+          runuser -u builder -- env MODERN_IME_PREVIEW="$MODERN_IME_PREVIEW" CMAKE_BUILD_PARALLEL_LEVEL=3 MODERN_IME_ENFORCE_LATENCY=1 \
             "$PWD/tools/build-deb.sh" /build/package "$PWD/dist"
           cd dist
           sha256sum --strict --check SHA256SUMS
