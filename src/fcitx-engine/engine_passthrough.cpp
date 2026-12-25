@@ -8,6 +8,7 @@
 #include <fcitx-utils/utf8.h>
 
 #include <cctype>
+#include <chrono>
 #include <utility>
 
 namespace modernime {
@@ -38,10 +39,16 @@ bool handleQueuedNumberKey(fcitx::InputContext *context, CompositionState &state
                            const std::string &text) {
     using Ending = CompositionState::PendingText::Ending;
     auto &sent = state.pending_text;
-    if (text.size() != 1 || !sent.awaitingReply(context) || sent.count == sent.edits.size()) return false;
+    if (text.size() != 1 || !sent.count || sent.count == sent.edits.size()) return false;
     const bool digit = text.front() >= '0' && text.front() <= '9';
-    const bool first = sent.ending == Ending::Han;
     const bool space = text == " ";
+    // Qt may advertise surrounding text but send its first report only after our
+    // first commit. Preserve an explicit space without guessing the caret for digits.
+    const bool firstReport = space && !context->surroundingText().isValid() &&
+                             context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
+                             std::chrono::steady_clock::now() < sent.expires;
+    if (!firstReport && !sent.awaitingReply(context)) return false;
+    const bool first = sent.ending == Ending::Han || (firstReport && sent.ending == Ending::Other);
     if (first) {
         if (!digit && !space) return false;
         // Use only our own committed label and numeric keys, never a copy of the editor's text.
@@ -151,7 +158,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
     }
     const bool trackNumber = config_.insert_spacing && !spacedNumber &&
                              !current->unconfirmed_number.bytes && current->voice_session_id.empty();
-    if (trackNumber && (directDigit || (key.check(FcitxKey_space) && canTrackDigits(context))) &&
+    if (trackNumber && (directDigit || (key.check(FcitxKey_space) && allowsProseHints(context))) &&
         handleQueuedNumberKey(context, *current, event, text)) return;
     if (trackNumber && directDigit && !afterSpace && !current->last_commit_was_digit) {
         current->spaced_digit = spacedDigit(context, *current, text.front());

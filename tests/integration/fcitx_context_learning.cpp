@@ -48,7 +48,12 @@ void FcitxContextClient::checkColdStart() {
     }
     key(FcitxKey_space);
     expectCommit("你好");
-    key(FcitxKey_space);
+    require(key(FcitxKey_space), "The first space could overtake the initial commit");
+    expectSingleCommit(" ");
+    context("SetSurroundingText", {"你好", 2u, 2u});
+    type("git ");
+    expectSingleCommit("git ");
+    context("SetSurroundingText", {"你好 git ", 7u, 7u});
     await([] { return registered(kService); }, "First selection did not activate Service1");
     await([] { return preferenceCount() == 1; }, "First selection was lost");
     const auto manual = service("UpsertLexeme", {R"({"reading":"smokeword","output":"冷启动","pinned":true})"});
