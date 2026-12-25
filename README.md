@@ -43,7 +43,7 @@
 
 ### 打出第一行字
 
-如果 GNOME 有多个输入源或使用 KDE Plasma Wayland，请先看[桌面设置](docs/usage.md#登录时使用-fcitx-5)。
+GNOME Wayland 有多个输入源时，请先了解[保留输入源的影响](docs/usage.md#登录时使用-fcitx-5)。看到启动提示后，可选「保留输入源并启动」。KDE Plasma Wayland 则在系统设置的「虚拟键盘」中选择 Fcitx 5。
 
 1. 从应用菜单打开 **Modern 输入法**（英文名 **Modern IME**）。还没启用时，先点「加上 i」看候选变化，或按 `Ctrl+F` 查自己的词。预览不写入个人词库。实际试打默认开启学习，试打前可在「词库 → 自动学习」关闭。
 2. 按概览提示启动 Fcitx 5，选「启用并试打」。输入 `nihao`，按空格，得到「你好」。已启用时按 `Alt+T` 可直接试打。

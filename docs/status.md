@@ -27,10 +27,11 @@
 
 | 范围 | 环境与结果 |
 | --- | --- |
-| 构建和安装 | [8ba9677 的 CI](https://github.com/iyuzhang/modern-ime/actions/runs/51594776764) 通过 Ubuntu 24.04、Ubuntu 26.04、Debian 13 的 amd64 和 arm64 构建及装卸检查。另有无下载器构建、UBSan、原生 Wayland 和发布文件校验。 |
-| 编辑器和办公软件 | 同一提交的 Debian 13 amd64 包在 65 个独立会话中通过 535 项检查，覆盖 gedit、Mousepad、FeatherPad、Firefox ESR、LibreOffice Writer 和 Calc、终端及设置页。含同一操作的多次重复。 |
-| 另外测试的浏览器与 IDE | Chromium 沙箱中 74 项通过 73 项。VS Code 1.151.1 的 16 项常见输入在 X11 通过 16 项，在 Sway 原生 Wayland 通过 14 项。未通过的项目都涉及上文的自动空格。VS Code 常规测试键间隔为 85 毫秒，高速输入可能出现更多差异。 |
-| 桌面与缩放 | Ubuntu 24.04 GNOME Wayland 虚拟机验证首次启用、登录设置和离线导入。嵌套 KWin 6.3.6 验证 GTK 与 Qt 输入和 150%、200% 缩放。实体多显示器切换仍需验证。 |
+| 构建和安装 | [07ead32 的 CI](https://github.com/iyuzhang/modern-ime/actions/runs/51810236115) 通过 Ubuntu 24.04、Ubuntu 26.04、Debian 13 的 amd64 和 arm64 构建及装卸检查。另有无下载器构建、UBSan、原生 Wayland 和发布文件校验。 |
+| 本地重建 | 在上述三个系统的 amd64 环境中，从同一提交的各套 `.dsc` 换目录和时区重建，`.deb`、`.dsc` 和两份源码归档与各自第一次本地构建逐字节一致。另在 Debian sid 的隔离环境中通过 `autopkgtest` 安装和 GTK 检查。 |
+| 编辑器和办公软件 | 同一提交的 Debian 13 amd64 本地包在 65 个独立会话中通过 535 项检查，覆盖 gedit、Mousepad、FeatherPad、Firefox ESR、LibreOffice Writer 和 Calc、终端及设置页。含同一操作的多次重复。 |
+| 另外测试的浏览器与 IDE | Chromium 沙箱中 74 项通过 73 项。VS Code 1.151.1 的 16 项常见输入在 X11 通过 16 项，在 Sway 原生 Wayland 通过 14 项。未通过的项目都涉及上文的自动空格。VS Code 常规测试键间隔为 85 毫秒。另用 16 毫秒间隔重复输入 7 组内容各 3 次，X11 通过 21 项，Sway 通过 15 项。 |
+| 桌面与缩放 | 在 Ubuntu 24.04 GNOME Wayland 虚拟机中安装上述 CI 包，验证首次预览、保留现有 GNOME 输入源、启用和试打，并在文本编辑器中保存和读回 `可以用 apt install git`。嵌套 KWin 6.3.6 验证 GTK 与 Qt 输入和 150%、200% 缩放。实体多显示器切换仍需验证。 |
 | 其他打包方式 | Fedora 45 x86_64 在隔离环境中完成 RPM 构建、离线安装、GTK 和 Sway 输入检查。仓库提供[打包示例](../packaging/fedora/README.md)，未向发行版提交。 |
 
 这些结果只反映列出的操作和环境。桌面实测主要使用 x86_64。arm64 有原生 CI，语音样例另在模拟环境中运行。测试项目的通过比例无法用来估算其他应用的兼容率。
@@ -41,11 +42,11 @@
 
 ## English
 
-These notes cover the **0.5.0 release candidate**. Check `modern-ime-settings --version` first. The [CI run for 8ba9677](https://github.com/iyuzhang/modern-ime/actions/runs/51594776764) covers amd64 and arm64 builds and installation tests on Ubuntu 24.04, Ubuntu 26.04 and Debian 13. Interactive desktop tests primarily used x86_64. The [Fedora RPM](../packaging/fedora/README.md) is a local packaging example.
+These notes cover the **0.5.0 release candidate**. Check `modern-ime-settings --version` first. The [CI run for 07ead32](https://github.com/iyuzhang/modern-ime/actions/runs/51810236115) covers amd64 and arm64 builds and installation tests on Ubuntu 24.04, Ubuntu 26.04 and Debian 13. Local amd64 rebuilds from the three source packages produced byte-identical binary packages after changing the build directory and time zone. Interactive desktop tests primarily used x86_64. The [Fedora RPM](../packaging/fedora/README.md) is a local packaging example.
 
 - On GNOME Wayland, open **Modern IME** before starting Fcitx 5. The option to keep GNOME input sources can be used on its own. It disables Fcitx’s XKB override for this account across Wayland desktops. To undo it, save your work, exit Fcitx 5 and back up `~/.config/fcitx5/conf/wayland.conf`. Restore the previous top-level value of `Allow Overriding System XKB Settings`, or remove only that line if it was previously absent. Restarting Fcitx 5 may then replace your GNOME input sources. On Plasma Wayland, select Fcitx 5 as the system virtual keyboard.
 - If Firefox Snap stops accepting Chinese after you switch to Fcitx 5 at login on Ubuntu 24.04 GNOME Wayland, save your work, quit Firefox completely and start it with `env GTK_IM_MODULE=wayland firefox` for that session.
-- When an app withholds surrounding text or caret movement, use an explicit space. In VS Code on Sway, type `keyi`, Space, `shiyong`, Space twice, then `std::vector`. The first Space after `shiyong` selects 使用. The second inserts the space. Chromium may also need a space after a global switch to the US keyboard.
+- When an app withholds surrounding text or caret movement, use an explicit space. In VS Code on Sway, type `keyi`, Space, `shiyong`, Space twice, then `std::vector`. The first Space after `shiyong` selects 使用. The second inserts the space. Chromium may also need a space after a global switch to the US keyboard. In VS Code 1.151.1, 16 of 16 checks matched on X11 and 14 of 16 on Sway at 85 ms between keys. In a separate set of seven sequences repeated three times at 16 ms, 21 matched on X11 and 15 on Sway.
 - Before switching focus, select a candidate or press Enter to keep the literal input. The default asks clients to cancel unfinished input. Some applications handle composition on their own.
 - Optional dictation targets Mandarin. Check names, English and numbers before sending. Physical headsets, noise and multi-monitor changes need separate testing.
 
