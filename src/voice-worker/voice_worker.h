@@ -3,6 +3,7 @@
 #include "contracts/contracts.h"
 #include "contracts/audio_health.h"
 #include "voice-worker/sherpa_api.h"
+#include "voice-worker/recognition_input.h"
 
 #include <QDBusContext>
 #include <QObject>
@@ -113,6 +114,7 @@ private:
     ::spa_hook *stream_listener_opaque_ = nullptr;
     SherpaApi sherpa_;
     const SherpaOnnxOnlineRecognizer *recognizer_ = nullptr;
+    RecognitionInput recognition_input_{16'000};
     const SherpaOnnxOnlineStream *recognition_stream_ = nullptr;
     const SherpaOnnxVoiceActivityDetector *vad_ = nullptr;
     const SherpaOnnxOfflinePunctuation *punctuation_ = nullptr;

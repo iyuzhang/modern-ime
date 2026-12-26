@@ -2,6 +2,7 @@
 #include "contracts/voice_model.h"
 #include "language-core/voice_format.h"
 #include "voice-worker/sherpa_api.h"
+#include "voice-worker/recognition_input.h"
 
 #include <QCoreApplication>
 #include <QCommandLineParser>
@@ -103,10 +104,12 @@ int recognize(const modernime::SherpaApi &api, const modernime::SherpaOnnxOnline
 
         QElapsedTimer timer;
         timer.start();
+        modernime::RecognitionInput input(sampleRate);
         constexpr size_t kStreamingChunk = 3'200;
         for (size_t offset = 0; offset < samples.size(); offset += kStreamingChunk) {
             const auto count = std::min(kStreamingChunk, samples.size() - offset);
-            api.acceptWaveform(stream, sampleRate, samples.data() + offset, static_cast<int32_t>(count));
+            const auto chunk = input.accept({samples.data() + offset, count});
+            if (!chunk.empty()) api.acceptWaveform(stream, sampleRate, chunk.data(), static_cast<int32_t>(chunk.size()));
             while (api.isReady(recognizer, stream)) api.decode(recognizer, stream);
         }
         api.finishStream(recognizer, stream, sampleRate);

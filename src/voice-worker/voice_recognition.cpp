@@ -63,6 +63,7 @@ bool VoiceWorker::prepareDecoder() {
     if (const auto error = finishWarmup()) return failSession(*error);
     if (!recognizer_) return failSession(ErrorCode::ModelLoadFailed);
     if (vad_) sherpa_.vadReset(vad_);
+    recognition_input_ = RecognitionInput(16'000);
     recognition_stream_ = sherpa_.createStream(recognizer_);
     if (!recognition_stream_) return failSession(ErrorCode::ModelLoadFailed);
     return true;
@@ -259,10 +260,13 @@ void VoiceWorker::decodeAudio(size_t maximumChunks) {
         const auto read = read_sequence_.load(std::memory_order_relaxed);
         const auto written = write_sequence_.load(std::memory_order_acquire);
         if (read == written) break;
-        const auto count = std::min<uint64_t>(kDecodeChunkFrames, written - read);
+        const auto count = static_cast<size_t>(std::min<uint64_t>(kDecodeChunkFrames, written - read));
         for (uint64_t i = 0; i < count; ++i) decode_buffer_[i] = audio_ring_[(read + i) % kAudioRingFrames];
         read_sequence_.store(read + count, std::memory_order_release);
-        sherpa_.acceptWaveform(recognition_stream_, 16'000, decode_buffer_.data(), static_cast<int32_t>(count));
+        const auto input = recognition_input_.accept({decode_buffer_.data(), count});
+        if (!input.empty()) {
+            sherpa_.acceptWaveform(recognition_stream_, 16'000, input.data(), static_cast<int32_t>(input.size()));
+        }
         if (vad_) {
             sherpa_.vadAcceptWaveform(vad_, decode_buffer_.data(), static_cast<int32_t>(count));
             vad_speech_detected_ = vad_speech_detected_ || sherpa_.vadDetected(vad_) != 0 || sherpa_.vadEmpty(vad_) == 0;
