@@ -74,7 +74,7 @@ To check names and numbers first, turn off **Insert automatically** in **Dictati
 
 **Appearance** offers 16 themes. X11 uses the custom panel by default. Wayland uses the native Fcitx panel. **Prefer horizontal** requests a vertical list for very long rows to keep the first candidate in view. The desktop may choose its own layout.
 
-You can preview a Classic UI color scheme before applying it. A confirmed change affects every input method using that panel and can be undone.
+You can preview a Classic UI color scheme before applying it. A confirmed change affects every input method using that panel and can be undone. [Compare the two color schemes in GNOME Text Editor](docs/images/README.md#native-candidate-window).
 
 ![Previewing Mint Cat with horizontal candidates in the Appearance tab on GNOME Wayland](docs/images/appearance-en.png)
 

@@ -1,10 +1,10 @@
 # How the screenshots were made
 
-All images here show the installed Modern IME 0.5.0 release candidate at [3c2c47d](https://github.com/iyuzhang/modern-ime/commit/3c2c47ddc2ad15ec77254d4751aa33dc0e086a68). The documents, key sequences and user profiles were created for this demonstration. There is no personal input history, recorded audio or third-party wallpaper in these captures.
+All images here show installed builds of the Modern IME 0.5.0 release candidate. The documents, key sequences and user profiles were created for this demonstration. There is no personal input history, recorded audio or third-party wallpaper in these captures.
 
 ## Editor recording
 
-The two GIFs show a continuous capture of gedit 48.1 on Debian 13 with the GTK 3 frontend, Fcitx 5.1.12, X11 and the packaged plugin. A test driver sent ordinary key events to the editor. The run checked the loaded plugin, the displayed candidate lists and the final saved text. FFmpeg converted the full 2560 × 1440 recording to 1280 × 720 at 15 frames per second. The timing is unchanged. There are no added overlays or simulated suggestions.
+Both GIFs use [3c2c47d](https://github.com/iyuzhang/modern-ime/commit/3c2c47ddc2ad15ec77254d4751aa33dc0e086a68). The GIFs show a continuous capture of gedit 48.1 on Debian 13 with the GTK 3 frontend, Fcitx 5.1.12, X11 and the packaged plugin. A test driver sent ordinary key events to the editor. The run checked the loaded plugin, the displayed candidate lists and the final saved text. FFmpeg converted the full 2560 × 1440 recording to 1280 × 720 at 15 frames per second. The timing is unchanged. There are no added overlays or simulated suggestions.
 
 To repeat it, choose Smart Mix, full Pinyin, Simplified Chinese, automatic spacing, English completion, five candidates, Aurora, horizontal layout and font size 31. In gedit, open a Markdown document with the Cobalt scheme and Noto Sans Mono CJK SC at 40 pt. Put the cursor after two spaces on an empty line. Start with a fresh profile.
 
@@ -20,6 +20,18 @@ The English and Chinese takes use the same sequence. Dictionaries and learned pr
 
 ## Settings windows
 
-The PNGs are window captures from Ubuntu 24.04, GNOME 46 on Wayland. Launch Modern IME before starting Fcitx and select **Add i** in the lookup preview. For the second view, start Fcitx, open **Appearance** and select **Mint Cat** in the Classic UI preview. Previewing a color scheme leaves the running Fcitx theme unchanged.
+The lookup and Appearance PNGs are window captures from Ubuntu 24.04, GNOME 46 on Wayland. The lookup screenshots use [7c7abbe](https://github.com/iyuzhang/modern-ime/commit/7c7abbef22b9bc75466924b02605ba40eeaf607d) with the default GNOME login configuration. Launch Modern IME before starting Fcitx and select **Add i** in the lookup preview.
+
+The Appearance screenshots use [3c2c47d](https://github.com/iyuzhang/modern-ime/commit/3c2c47ddc2ad15ec77254d4751aa33dc0e086a68). Start Fcitx, open **Appearance** and select **Mint Cat** in the Classic UI preview. Previewing a color scheme leaves the running Fcitx theme unchanged.
+
+## Native candidate window
+
+These are full-screen captures of GNOME Text Editor 46.3 with [22d6e89](https://github.com/iyuzhang/modern-ime/commit/22d6e8960dcd0ca7d17d6116f3a845a9864be357) installed on Ubuntu 24.04, GNOME 46, Wayland. Fcitx 5.1.7 displayed its Classic UI through the IBus frontend. The test desktop used 800 × 600 at 100% scale. The editor used Noto Sans CJK SC 17. The candidate font stayed at Sans 10.
+
+Type `keyi` at the end of a Markdown note and look for 可以. In **Appearance**, preview **Mint Cat**, apply it to Fcitx and confirm. Try the same keys again. Use **Restore colors** to return to the previous scheme. Applications that draw their own candidates may ignore these colors.
+
+| After restoring the default scheme | With Mint Cat applied |
+| --- | --- |
+| ![White Fcitx candidate window in GNOME Text Editor](native-default.png) | ![The same text with a mint background and cat illustration in the candidate window](native-mint.png) |
 
 See the [project license](../../LICENSE) and the [theme artwork notes](../../assets/themes/README.md).
