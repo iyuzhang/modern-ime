@@ -47,7 +47,7 @@ Run this from the directory containing `SHA256SUMS`. It selects the package for 
 3. Choose **Enable and try**. Type `nihao` and press Space to get 你好. If already enabled, press `Alt+T` in **Overview** to focus the practice area. Select **Mixed** to type the line from the recording with step-by-step hints.
 4. Open an editor and choose Modern IME from the Fcitx menu. If the Fcitx shortcut (often `Ctrl+Space`) activates a different input method, choose **Make default** in **Overview**.
 
-If you need to start Fcitx 5 manually after each login, open **Diagnostics → Use Fcitx 5 at sign-in**. On Ubuntu 26.04 with GNOME Wayland, you can [add or remove a startup entry](docs/status.md#english) there.
+If you need to start Fcitx 5 manually after each login, open **Diagnostics → Use Fcitx 5 at sign-in**. On GNOME Wayland, use [Add startup entry](docs/status.md#english) if offered. You can leave Language Support unchanged.
 
 ## Things to try
 
