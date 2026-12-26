@@ -2,9 +2,8 @@
 
 namespace modernime::gnomelogin {
 
-enum class State { Off, Enabled, External, Conflict };
+enum class State { Unavailable, Off, Enabled, Paused, External, Conflict };
 
-bool available();
 State state();
 bool setEnabled(bool enabled);
 int startAtLogin();

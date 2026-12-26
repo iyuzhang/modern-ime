@@ -449,6 +449,10 @@
         <translation>Fcitx 5 is set to start when you sign in to GNOME on Wayland. This applies to your account only.</translation>
     </message>
     <message>
+        <source>检测到其他登录设置，已暂停此启动项。如不再需要，可以移除。</source>
+        <translation>Other login settings take priority. The Modern IME startup entry is paused. You can remove it if you no longer need it.</translation>
+    </message>
+    <message>
         <source>已发现其他 Fcitx 5 启动项。请用创建它的工具管理，避免重复启动。</source>
         <translation>Another Fcitx 5 startup entry exists. Manage it with the tool that created it to avoid starting Fcitx twice.</translation>
     </message>

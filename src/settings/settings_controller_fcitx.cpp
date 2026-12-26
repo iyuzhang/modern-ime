@@ -40,7 +40,7 @@ QString SettingsController::desktopSetup() const {
     if (wayland() && desktops.contains(QStringLiteral("KDE"), Qt::CaseInsensitive)) {
         return QStringLiteral("plasma-wayland");
     }
-    if (gnomelogin::available()) return QStringLiteral("gnome-login");
+    if (gnomelogin::state() != gnomelogin::State::Unavailable) return QStringLiteral("gnome-login");
     if (desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive) &&
         !QStandardPaths::findExecutable(QStringLiteral("gnome-language-selector")).isEmpty()) {
         return QStringLiteral("language-support");
@@ -51,6 +51,8 @@ QString SettingsController::desktopSetup() const {
 
 QString SettingsController::loginState() const {
     switch (gnomelogin::state()) {
+    case gnomelogin::State::Unavailable: return {};
+    case gnomelogin::State::Paused: return QStringLiteral("paused");
     case gnomelogin::State::Enabled: return QStringLiteral("enabled");
     case gnomelogin::State::External: return QStringLiteral("external");
     case gnomelogin::State::Conflict: return QStringLiteral("conflict");

@@ -28,7 +28,7 @@
 
 | 桌面环境 | 推荐操作 |
 | --- | --- |
-| GNOME Wayland，看到「添加启动项…」 | 如果每次登录都要手动启动 Fcitx 5，在「诊断 → 登录时使用 Fcitx 5」选择「添加启动项…」并确认。已有其他启动方式时，无需重复添加。 |
+| GNOME Wayland，看到「添加启动项…」 | 如果每次登录都要手动启动 Fcitx 5，在「诊断 → 登录时使用 Fcitx 5」选择「添加启动项…」并确认。无需再改「语言支持」。已有其他启动方式时，无需重复添加。 |
 | Ubuntu GNOME，看到「打开语言支持」 | 在「语言」页把「键盘输入法系统」设为 Fcitx 5。无需应用到整个系统。关闭窗口，注销并重新登录。 |
 | KDE Plasma Wayland | 在「系统设置 → 虚拟键盘」选择名称为 **Fcitx 5** 的项目并应用，让 Plasma 启动它。回到概览启用并试打。参见[重新登录后的排查](#plasma-wayland-的输入模块提示)。 |
 | 提供 im-config 的其他桌面 | 如果页面显示 `im-config -n fcitx5`，可以普通用户身份在终端运行，再注销并重新登录。 |
@@ -48,11 +48,13 @@
 
 #### Ubuntu GNOME 的登录设置
 
-**Ubuntu 24.04 与 Firefox Snap**　在「语言支持」切换前记下原来的选项。重新登录后，分别在文本编辑器和浏览器里试打。如果只有 Firefox Snap 仍写出 `nihao`，请先保存网页内容，按 `Ctrl+Q` 并确认完全退出，再按 `Alt+F2` 运行 `env GTK_IM_MODULE=wayland firefox`。这只影响本次启动。如需恢复登录前的设置，在「语言支持」中选回原来的框架，再注销并重新登录。[上游问题记录](https://github.com/ubuntu/gnome-sdk/issues/390)
+**Ubuntu 24.04 与 Firefox Snap**　如果使用 GNOME Wayland 的默认登录设置，优先选「添加启动项…」。这样会保留桌面原来的输入模块设置。重新登录，用程序坞图标打开 Firefox，点击网页中的普通文本框，按 `Ctrl+Space` 切换到 Modern，输入 `nihao` 后按空格。
 
-**为什么有两种入口？**　在 Ubuntu 24.04 的 GNOME Wayland 会话中，「语言支持」可以切换登录框架。在 Ubuntu 26.04 上，[新版 im-config 已停止为 Wayland 启动输入法](https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1052005)。即使「语言支持」保存了选择，新登录的会话仍可能使用 IBus。
+如果看到的是「打开语言支持」，请先记下原来的输入法框架。切换到 Fcitx 5 并重新登录后，如果编辑器能打中文，只有 Firefox Snap 仍写出 `nihao`，请先保存网页内容，按 `Ctrl+Q` 并确认完全退出，再按 `Alt+F2` 运行 `env GTK_IM_MODULE=wayland firefox`。这只影响本次启动。如需恢复登录前的设置，在「语言支持」中选回原来的框架，再注销并重新登录。[上游问题记录](https://github.com/ubuntu/gnome-sdk/issues/390)
 
-「添加启动项」只在当前账号的 GNOME Wayland 登录时启动 Fcitx 5。它可能接管 IBus 的输入。此操作不会改写 `.xinputrc` 或设置应用的输入法环境变量。如果关闭了输入源保护，此启动项会暂停。重新登录后请在常用编辑器中试打。需要撤销时，在「诊断」选择「移除启动项…」。这会保留当前运行的 Fcitx 5 和输入源保护设置。
+**启动项何时生效？**　它只在当前账号登录 GNOME Wayland 时启动 Fcitx 5，可能接管 IBus 的输入。不会改写 `~/.xinputrc`、应用启动器或环境变量。要恢复原登录方式，在「诊断」选择「移除启动项…」，然后注销并重新登录。移除不会退出正在运行的 Fcitx 5，也不会撤销输入源保护。
+
+关闭输入源保护或检测到其他 Fcitx 5 启动项时，本程序的启动项会暂停。Ubuntu 24.04 的 [im-config](https://manpages.ubuntu.com/manpages/noble/man8/im-config.8.html) 会读取 `~/.xinputrc`，有该文件时请沿用原有工具。安装后再通过「语言支持」指定输入法框架，也会让本程序添加的启动项暂停。Ubuntu 26.04 的 [im-config 已停止为 Wayland 启动输入法](https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1052005)，在「语言支持」保存了选择后仍可能需要添加启动项。
 
 **保留 GNOME 输入源**　使用 GNOME Wayland 时，请先从 Modern IME 的概览或诊断页操作。若有「保留 GNOME 输入源…」按钮，可以单独确认，无需启动 Fcitx 5 或更改登录设置。直接点「启动 Fcitx 5」或「打开语言支持」也会先询问。取消后不会继续操作。
 

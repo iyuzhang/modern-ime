@@ -166,6 +166,7 @@ SH
 }
 
 check_gnome_login() {
+    local -x IM_CONFIG_PHASE=1 QT_IM_MODULE=ibus XMODIFIERS=@im=ibus
     local entry="$XDG_CONFIG_HOME/autostart/modern-ime-fcitx5.desktop"
     local layout="$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"
     local mock="$root/login"
@@ -201,16 +202,46 @@ SH
         "$1" --gnome-autostart
         rm "$entry"
         mv "$entry.saved" "$entry"
+        GTK_IM_MODULE=fcitx "$1" --gnome-autostart
+        QT_IM_MODULE=fcitx "$1" --gnome-autostart
+        QT_IM_MODULES=wayland "$1" --gnome-autostart
+        XMODIFIERS=@im=fcitx "$1" --gnome-autostart
+        env -u IM_CONFIG_PHASE "$1" --gnome-autostart
+        ln -s missing "$root/.xinputrc"
+        "$1" --gnome-autostart
+        rm "$root/.xinputrc"
+        for method in ibus fcitx5 none; do
+            printf 'run_im %s\n' "$method" > "$root/.xinputrc"
+            "$1" --gnome-autostart
+            grep -Fxq "run_im $method" "$root/.xinputrc"
+        done
+        rm "$root/.xinputrc"
+        printf '[Desktop Entry]\nExec=fcitx5\n' > "$XDG_CONFIG_HOME/autostart/fcitx5.desktop"
+        "$1" --gnome-autostart
+        rm "$XDG_CONFIG_HOME/autostart/fcitx5.desktop"
         [[ ! -e $root/starts ]]
         "$1" --gnome-autostart
         [[ $(cat "$root/starts") == 0 ]]
+        rm "$root/starts"
+        local session="$XDG_CONFIG_DIRS/autostart/im-launch.desktop"
+        mv "$session" "$session.saved"
+        printf '[Desktop Entry]\nExec=/usr/bin/true\n' > "$session"
+        printf 'run_im ibus\n' > "$root/.xinputrc"
+        "$1" --gnome-autostart
+        [[ ! -e $root/starts ]]
+        env -u IM_CONFIG_PHASE -u QT_IM_MODULE "$1" --gnome-autostart
+        [[ $(cat "$root/starts") == 0 ]]
+        mv "$session.saved" "$session"
     )
+    keys alt+7
     keys alt+d
     keys Escape
     [[ -f $entry ]]
     keys alt+d
     keys Tab space
-    [[ ! -e $entry && -e $layout && ! -e $root/.xinputrc ]]
+    [[ ! -e $entry && -e $layout ]]
+    grep -Fxq 'run_im ibus' "$root/.xinputrc"
+    rm "$root/.xinputrc"
     keys alt+7 alt+u
     keys Escape
     grep -Fxq 'Allow Overriding System XKB Settings=False' "$layout"
@@ -242,14 +273,13 @@ check_desktop_actions() {
     settings_pid=
 
     export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME
-    unset QT_IM_MODULE QT_IM_MODULES
+    unset QT_IM_MODULE QT_IM_MODULES GTK_IM_MODULE IM_CONFIG_PHASE
     export XDG_CONFIG_DIRS="$root/desktop"
     local launcher="$XDG_CONFIG_DIRS/autostart/im-launch.desktop"
     install -d -m 700 "$(dirname "$launcher")"
     printf '[Desktop Entry]\nExec=fcitx5\nHidden=true\n' > "$XDG_CONFIG_DIRS/autostart/org.fcitx.Fcitx5.desktop"
-    printf '[Desktop Entry]\nExec=/usr/bin/true\n' > "$launcher"
-    check_gnome_login "$1"
     printf "[Desktop Entry]\nExec=sh -c 'IM_CONFIG_CHECK_ENV=1 im-launch true'\n" > "$launcher"
+    check_gnome_login "$1"
     open_settings "$1"
     grep -q '/libfcitx5platforminputcontextplugin.so$' "/proc/$settings_pid/maps"
     layout="$XDG_CONFIG_HOME/fcitx5/conf/wayland.conf"

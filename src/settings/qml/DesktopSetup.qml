@@ -13,12 +13,13 @@ SectionCard {
     readonly property bool canKeepSources: !plasma && settings.sourceProtectionNeeded
     readonly property bool gnomeLogin: settings.desktopSetup === "gnome-login"
     readonly property string login: gnomeLogin ? settings.loginState : ""
-    readonly property bool canOpenSettings: showAction && (languageSupport || plasma || login === "enabled" || login === "off")
+    readonly property bool hasEntry: login === "enabled" || login === "paused"
+    readonly property bool canOpenSettings: showAction && (languageSupport || plasma || hasEntry || login === "off")
 
     SourceProtectionDialog { id: protection }
 
     function changeLogin() {
-        if (login === "enabled") {
+        if (hasEntry) {
             protection.ask(qsTr("移除登录启动项？"), qsTr("只移除 Modern IME 创建的启动项。不会退出正在运行的 Fcitx 5，也不会更改输入源保护。"),
                            qsTr("移除启动项"), false, function() { settings.setLoginEnabled(false) })
         } else if (login === "off") {
@@ -34,6 +35,7 @@ SectionCard {
             return settings.sourceProtectionNeeded ? qsTr("已暂停登录启动。保留 GNOME 输入源后，下次登录时恢复。")
                                                    : qsTr("已设置在登录 GNOME Wayland 时启动 Fcitx 5。仅对当前账号生效。")
         }
+        if (login === "paused") return qsTr("检测到其他登录设置，已暂停此启动项。如不再需要，可以移除。")
         if (login === "external") return qsTr("已发现其他 Fcitx 5 启动项。请用创建它的工具管理，避免重复启动。")
         if (login === "conflict") return qsTr("启动项内容已变更或无法读取。请检查自启动目录中的 modern-ime-fcitx5.desktop。")
         if (login === "off") return qsTr("如果每次登录 GNOME Wayland 后都需要手动启动 Fcitx 5，可以在这里添加启动项。")
@@ -65,7 +67,7 @@ SectionCard {
             visible: setup.canOpenSettings
             accelerator: "Alt+D"
             text: {
-                if (setup.gnomeLogin) return setup.login === "enabled" ? qsTr("移除启动项…") : qsTr("添加启动项…")
+                if (setup.gnomeLogin) return setup.hasEntry ? qsTr("移除启动项…") : qsTr("添加启动项…")
                 return setup.plasma ? qsTr("打开虚拟键盘设置") : qsTr("打开语言支持")
             }
             onClicked: {

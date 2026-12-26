@@ -22,7 +22,7 @@ class SettingsController final : public QObject {
     Q_PROPERTY(bool sourceProtectionNeeded READ sourceProtectionNeeded NOTIFY statusChanged)
     Q_PROPERTY(bool canUndoSourceProtection READ canUndoSourceProtection NOTIFY statusChanged)
     Q_PROPERTY(QString loginState READ loginState NOTIFY statusChanged)
-    Q_PROPERTY(QString desktopSetup READ desktopSetup CONSTANT)
+    Q_PROPERTY(QString desktopSetup READ desktopSetup NOTIFY statusChanged)
     Q_PROPERTY(bool refreshing READ refreshing NOTIFY statusChanged)
     Q_PROPERTY(bool saving READ saving NOTIFY savingChanged)
     Q_PROPERTY(QVariantList lexemes READ lexemes NOTIFY lexemesChanged)

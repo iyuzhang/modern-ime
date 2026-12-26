@@ -52,33 +52,41 @@ bool otherLauncher() {
            !startupCommand(QStringLiteral("fcitx5.desktop")).isEmpty();
 }
 
-} // namespace
-
-bool available() {
-    if (!gnomeWayland()) return false;
-    const auto current = state();
-    if (current == State::Enabled || current == State::Conflict) return true;
-    // Older im-config releases still use im-launch at Wayland login. New
-    // releases disable that entry or omit it, even with Language Support installed.
-    return !startupCommand(QStringLiteral("im-launch.desktop")).contains(QStringLiteral("im-launch"));
+bool canManageLogin() {
+    // Respect im-config on desktops where it still runs at Wayland login.
+    // Its profile hook can run even when im-launch.desktop is hidden.
+    if (qgetenv("IM_CONFIG_PHASE") != "1") {
+        return !startupCommand(QStringLiteral("im-launch.desktop")).contains(QStringLiteral("im-launch"));
+    }
+    // Keep the stock IBus environment so confined GTK apps can use Wayland.
+    const QFileInfo choice(QDir::home().filePath(QStringLiteral(".xinputrc")));
+    return !choice.exists() && !choice.isSymLink() && qgetenv("XMODIFIERS") == "@im=ibus" &&
+           qgetenv("QT_IM_MODULE") == "ibus" && !qEnvironmentVariableIsSet("QT_IM_MODULES") &&
+           !qEnvironmentVariableIsSet("GTK_IM_MODULE");
 }
 
+} // namespace
+
 State state() {
+    if (!gnomeWayland()) return State::Unavailable;
     const QFileInfo info(entryPath());
     if (info.isSymLink() || QFileInfo(info.absolutePath()).isSymLink()) return State::Conflict;
-    if (!info.exists()) return otherLauncher() ? State::External : State::Off;
+    if (!info.exists()) {
+        if (otherLauncher()) return State::External;
+        return canManageLogin() ? State::Off : State::Unavailable;
+    }
     QFile file(info.absoluteFilePath());
     const auto expected = desktopEntry();
     if (!info.isFile() || info.ownerId() != getuid() || expected.isEmpty() || info.size() != expected.size() ||
         !file.open(QIODevice::ReadOnly) || file.readAll() != expected) return State::Conflict;
-    return State::Enabled;
+    return canManageLogin() && !otherLauncher() ? State::Enabled : State::Paused;
 }
 
 bool setEnabled(bool enabled) {
-    if (!gnomeWayland()) return false;
     const auto path = entryPath();
-    if (!enabled) return state() == State::Enabled && QFile::remove(path);
-    if (!available() || state() != State::Off || !preservesInputSources(fcitxWaylandConfig())) return false;
+    const auto current = state();
+    if (!enabled) return (current == State::Enabled || current == State::Paused) && QFile::remove(path);
+    if (current != State::Off || !preservesInputSources(fcitxWaylandConfig())) return false;
     const auto entry = desktopEntry();
     const auto folder = QFileInfo(path).absolutePath();
     if (entry.isEmpty() || !QDir().mkpath(folder)) return false;
@@ -89,7 +97,7 @@ bool setEnabled(bool enabled) {
 }
 
 int startAtLogin() {
-    if (!gnomeWayland() || state() != State::Enabled || !preservesInputSources(fcitxWaylandConfig())) return 0;
+    if (state() != State::Enabled || !preservesInputSources(fcitxWaylandConfig())) return 0;
     auto *bus = QDBusConnection::sessionBus().interface();
     if (!bus) return 1;
     const auto running = bus->isServiceRegistered(fcitxbus::kService);
