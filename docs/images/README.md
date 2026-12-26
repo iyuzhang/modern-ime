@@ -4,7 +4,9 @@ All images here show installed builds of the Modern IME 0.5.0 release candidate.
 
 ## Editor recording
 
-Both GIFs use [3c2c47d](https://github.com/iyuzhang/modern-ime/commit/3c2c47ddc2ad15ec77254d4751aa33dc0e086a68). The GIFs show a continuous capture of gedit 48.1 on Debian 13 with the GTK 3 frontend, Fcitx 5.1.12, X11 and the packaged plugin. A test driver sent ordinary key events to the editor. The run checked the loaded plugin, the displayed candidate lists and the final saved text. FFmpeg converted the full 2560 × 1440 recording to 1280 × 720 at 15 frames per second. The timing is unchanged. There are no added overlays or simulated suggestions.
+Both GIFs show the [Debian 13 amd64 package from CI #54](https://github.com/iyuzhang/modern-ime/actions/runs/51904017508) at [76b64d7](https://github.com/iyuzhang/modern-ime/commit/76b64d744225193a0b9ecfcaa3c561c27dae9a0d) in gedit 48.1 with GTK 3, Fcitx 5.1.12 and X11. Recording starts with `key` already typed so the suggestions are visible when autoplay is off. The next key is `i`.
+
+A test driver sent ordinary key events to the editor, checked the loaded plugin and candidate counts, then read back the completed document. FFmpeg converted each continuous 2560 × 1440 recording to 1280 × 720 at 15 frames per second. We checked the visible suggestions in both GIFs. There are no overlays or simulated suggestions.
 
 To repeat it, choose Smart Mix, full Pinyin, Simplified Chinese, automatic spacing, English completion, five candidates, Aurora, horizontal layout and font size 31. In gedit, open a Markdown document with the Cobalt scheme and Noto Sans Mono CJK SC at 40 pt. Put the cursor after two spaces on an empty line. Start with a fresh profile.
 
