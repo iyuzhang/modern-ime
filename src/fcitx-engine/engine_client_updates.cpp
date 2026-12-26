@@ -245,9 +245,12 @@ bool acceptReply(const fcitx::InputContext *context, Interrupted &hint) {
 
 std::optional<Interrupted> splitAcknowledgement(const fcitx::InputContext *context, std::optional<Interrupted> hint) {
     if (!hint || hint->reply == Reply::Waiting || std::chrono::steady_clock::now() > hint->expires ||
-        !oneKeyBehind(context, hint->token) ||
         !matchesContinuation(context, hint->token, hint->reply == Reply::PendingCaret)) return std::nullopt;
-    // Keep the original deadline and require the missing character on the next update.
+    // Allow consecutive resets when both direct keys preceded the suspended commit's reply.
+    const auto &token = hint->token;
+    const bool twoPending = token.awaiting_first_direct_key && token.next_acknowledgement + 1 == token.length;
+    if (!twoPending && !oneKeyBehind(context, token)) return std::nullopt;
+    // Keep the original deadline and require progress on the next update.
     hint->reply = Reply::Waiting;
     return hint;
 }

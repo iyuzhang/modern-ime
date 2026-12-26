@@ -98,14 +98,14 @@ void FcitxContextClient::checkSplitAcknowledgements() {
         const auto offset = static_cast<uint>(text.size());
         context("SetSurroundingText", {text, offset, offset});
     };
-    const auto delayed = [&](const QString &first) {
+    const auto delayed = [&](const QString &first, std::string_view keys = "o") {
         report("中 ");
         type("helloW");
         expectCommit("helloW");
         capabilities(CapabilityFlag::NoFlag, false);
         report("中 hello");
         capabilities();
-        direct("o");
+        direct(keys);
         context("Reset");
         report(first);
         context("Reset");
@@ -117,6 +117,20 @@ void FcitxContextClient::checkSplitAcknowledgements() {
     delayed("中 helloW");
     report("中 helloWo");
     direct("rld ");
+    delayed("中 helloW", "or");
+    report("中 helloWo");
+    direct("ld ");
+    for (const auto &changed : {"中 helloW", "中 helloWx", "尾 helloWo"}) {
+        delayed("中 helloW", "or");
+        report(changed);
+        expectFresh();
+    }
+    delayed("中 helloX", "or");
+    report("中 helloWo");
+    expectFresh();
+    delayed("中 helloW", "orl");
+    report("中 helloWo");
+    expectFresh();
     for (const auto &first : {"中 hello", "中 hellow", "中 helloWo", "中 helloW "}) {
         delayed(first);
         report("中 helloWo");
