@@ -453,8 +453,8 @@
         <translation>Use Fcitx 5 at sign-in</translation>
     </message>
     <message>
-        <source>在系统设置的「虚拟键盘」中选择 Fcitx 5，点击「应用」。由 Plasma 启动输入法可让原生 Wayland 应用正常接入。</source>
-        <translation>In System Settings, select Fcitx 5 under Virtual Keyboard and click Apply. Let Plasma start Fcitx 5 so that native Wayland apps can connect.</translation>
+        <source>在「虚拟键盘」里选择「Fcitx 5」，点击「应用」。有些系统还会列出实验性的「Fcitx 5 Wayland 启动器」。</source>
+        <translation>Under Virtual Keyboard, select Fcitx 5 and click Apply. Some systems also list a separate experimental Fcitx 5 Wayland Launcher.</translation>
     </message>
     <message>
         <source>打开「语言支持」，在「语言」页将「键盘输入法系统」设为 Fcitx 5。无需应用到整个系统。关闭后注销并重新登录。</source>

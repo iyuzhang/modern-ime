@@ -28,9 +28,23 @@
 | --- | --- |
 | GNOME Wayland，看到「添加启动项…」 | 如果每次登录都要手动启动 Fcitx 5，在「诊断 → 登录时使用 Fcitx 5」选择「添加启动项…」并确认。已有其他启动方式时，无需重复添加。 |
 | Ubuntu GNOME，看到「打开语言支持」 | 在「语言」页把「键盘输入法系统」设为 Fcitx 5。无需应用到整个系统。关闭窗口，注销并重新登录。 |
-| KDE Plasma Wayland | 在「系统设置 → 虚拟键盘」选 Fcitx 5 并应用。让 Plasma 启动它。回到概览刷新状态。 |
+| KDE Plasma Wayland | 在「系统设置 → 虚拟键盘」选择名称为 **Fcitx 5** 的项目并应用，让 Plasma 启动它。回到概览启用并试打。参见[重新登录后的排查](#plasma-wayland-的输入模块提示)。 |
 | 提供 im-config 的其他桌面 | 如果页面显示 `im-config -n fcitx5`，可以普通用户身份在终端运行，再注销并重新登录。 |
 | 其他系统 | 按发行版的 [Fcitx 5 设置指南](https://fcitx-im.org/wiki/Setup_Fcitx_5)配置。原生 Wayland 应用还取决于桌面支持的[输入协议](https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland)。 |
+
+#### Plasma Wayland 的输入模块提示
+
+在 Debian 13 的 Plasma 6.3.6 上，系统列出了两个企鹅图标。我们选择了 **Fcitx 5**。应用后，在 KWrite 里按 `Ctrl+Space` 切换，输入 `nihao` 后按空格就能写出「你好」。第一次切到其他应用时，可能还要再按一次切换键。
+
+重新登录后，如果 Fcitx 的「Wayland 诊断」提示 `GTK_IM_MODULE` 和 `QT_IM_MODULE` 与 Wayland 前端同时生效，先在常用应用里试打。使用 Debian 的 [im-config](https://manpages.debian.org/trixie/im-config/im-config.8.en.html) 且希望由 Plasma 管理输入法时，可按以下步骤排查。
+
+1. 保存工作，记下「虚拟键盘」和 `im-config` 中原来的选择。如果自行维护 `~/.xinputrc`，请先备份并检查它。
+2. 保持 Plasma 的「虚拟键盘」为 **Fcitx 5**。用当前账号运行 `im-config`，选择使用桌面默认设置的 `none`。英文选项以 “do not activate any IM from im-config” 开头。注销并重新登录。
+3. 验证原生 Wayland 和 XWayland 应用。这个设置影响整个账号。在同一台测试机上，原生 KWrite 能正常输入，强制通过 XWayland 运行的 KWrite 只写出了 `nihao`。对受影响的 Qt 应用，可完全退出后，单独为该应用设置 `QT_IM_MODULE=fcitx` 再启动。要撤销更改，在 `im-config` 里恢复原来的选择并重新登录。
+
+[Fcitx 的 Plasma 配置建议](https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland#KDE_Plasma)也说明了 XWayland 和原生应用的差异。
+
+#### Ubuntu GNOME 的登录设置
 
 **Ubuntu 24.04 与 Firefox Snap**　在「语言支持」切换前记下原来的选项。重新登录后，分别在文本编辑器和浏览器里试打。如果只有 Firefox Snap 仍写出 `nihao`，请先保存网页内容，按 `Ctrl+Q` 并确认完全退出，再按 `Alt+F2` 运行 `env GTK_IM_MODULE=wayland firefox`。这只影响本次启动。如需恢复登录前的设置，在「语言支持」中选回原来的框架，再注销并重新登录。[上游问题记录](https://github.com/ubuntu/gnome-sdk/issues/390)
 
@@ -147,5 +161,7 @@
 ## 停用与卸载
 
 只想临时停用，可以切换到其他输入法或在 Fcitx 配置中移除 Modern 输入法。如果添加过登录启动项，建议先在「诊断」中移除。卸载会保留自启动文件，按相同路径重新安装后可能再次生效。如需恢复共享配色，请先在「外观」还原。如果改变了桌面默认输入法框架，也请按需恢复。
+
+**Plasma Wayland**　卸载 Modern IME 会保留 Fcitx 5。还在用其他 Fcitx 输入法时，保留「虚拟键盘」设置即可。如果原本只用系统键盘，在「虚拟键盘」选回「无」并应用。Debian 13 的 `im-config` 自动模式仍可能在下次登录时启动 Fcitx。我们在测试账号中选择[让桌面管理输入法](#plasma-wayland-的输入模块提示)的 `none`，重新登录后验证 Fcitx 不再启动。原来使用其他输入法框架时，请恢复自己的选择。
 
 系统包用 `sudo apt remove modern-ime` 卸载。用户源码安装请在原项目目录运行 `./tools/uninstall-user.sh`。保存工作后注销并重新登录，卸载不会清空个人文件。词库、备份、模型和日志的位置及清除范围见[本地数据与隐私](../PRIVACY.md)。

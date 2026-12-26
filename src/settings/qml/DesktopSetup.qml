@@ -35,7 +35,7 @@ SectionCard {
         if (login === "external") return qsTr("已发现其他 Fcitx 5 启动项。请用创建它的工具管理，避免重复启动。")
         if (login === "conflict") return qsTr("启动项内容已变更或无法读取。请检查自启动目录中的 modern-ime-fcitx5.desktop。")
         if (login === "off") return qsTr("如果每次登录 GNOME Wayland 后都需要手动启动 Fcitx 5，可以在这里添加启动项。")
-        if (plasma) return qsTr("在系统设置的「虚拟键盘」中选择 Fcitx 5，点击「应用」。由 Plasma 启动输入法可让原生 Wayland 应用正常接入。")
+        if (plasma) return qsTr("在「虚拟键盘」里选择「Fcitx 5」，点击「应用」。有些系统还会列出实验性的「Fcitx 5 Wayland 启动器」。")
         if (settings.sourceProtectionNeeded && languageSupport)
             return qsTr("可先保留 GNOME 的键盘布局和输入法。要更改登录设置，请打开「语言支持」。")
         if (settings.sourceProtectionNeeded)
