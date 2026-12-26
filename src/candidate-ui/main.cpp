@@ -326,12 +326,30 @@ int main(int argc, char **argv) {
             const auto items = controller.candidates();
             const auto item = items.isEmpty() ? QVariantMap{} : items.front().toMap();
             constexpr auto error = modernime::ErrorCode::AudioStreamSilent;
-            app.exit(voiceStartingVisible && view.isVisible() &&
-                             controller.mode() == QString::fromStdString(expected.voiceStatus(modernime::VoiceState::Error)) &&
-                             item.value(QStringLiteral("text")).toString() == QString::fromStdString(expected.voiceErrorText(error)) &&
-                             item.value(QStringLiteral("annotation")).toString() == QString::fromStdString(expected.voiceErrorHint(error))
-                         ? 0
-                         : 4);
+            if (!voiceStartingVisible || !view.isVisible() ||
+                controller.mode() != QString::fromStdString(expected.voiceStatus(modernime::VoiceState::Error)) ||
+                item.value(QStringLiteral("text")).toString() != QString::fromStdString(expected.voiceErrorText(error)) ||
+                item.value(QStringLiteral("annotation")).toString() != QString::fromStdString(expected.voiceErrorHint(error))) {
+                app.exit(4);
+                return;
+            }
+
+            controller.ApplyConfig(3, QStringLiteral(R"({"protocol_version":1,"font_size":32,"theme":"moon-rabbit"})"));
+            modernime::VoiceEvent review;
+            review.session_id = "large-review";
+            review.state = modernime::VoiceState::Review;
+            for (int i = 0; i < 5; ++i) review.text += "开完会以后把文件发给我，";
+            controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(review)));
+            QTimer::singleShot(50, &app, [&] {
+                const auto *viewport = root->findChild<QQuickItem *>(QStringLiteral("candidateEntries"));
+                if (!viewport || viewport->height() <= 0 ||
+                    viewport->property("contentHeight").toReal() > viewport->height() + 1) {
+                    qWarning("Large dictation text or review shortcuts need scrolling");
+                    app.exit(12);
+                    return;
+                }
+                app.exit(0);
+            });
         });
     }
     return app.exec();

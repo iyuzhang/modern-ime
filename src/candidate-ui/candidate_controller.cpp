@@ -159,7 +159,11 @@ int CandidateController::windowWidth() const {
     return area.isEmpty() ? preferredWidth : std::min(preferredWidth, area.width());
 }
 int CandidateController::preferredWindowWidth() const {
-    if (voiceActive()) return hasMascot(appearance_.theme) ? 560 : 440;
+    if (voiceActive()) {
+        // Leave room for three lines of reviewed text and the actions at large font sizes.
+        const int textWidth = std::max(440, 18 * (fontSize() + 1) + 44);
+        return textWidth + (hasMascot(appearance_.theme) ? kMascotReservedWidth : 0);
+    }
     if (vertical()) return std::max(420, appearance_.font_size * 19);
     const auto textWidth = [](const QString &text, int pixelSize, bool bold = false) {
         QFont font;
