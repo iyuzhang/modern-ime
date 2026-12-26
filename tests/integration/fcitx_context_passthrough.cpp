@@ -425,6 +425,22 @@ void FcitxContextClient::checkInlineCode() {
 void FcitxContextClient::checkGlobsAndSubscripts() {
     context("Reset");
     context("SetSurroundingText", {"", 0u, 0u});
+    direct("*");
+    context("Reset");
+    context("SetSurroundingText", {"*", 1u, 1u});
+    direct(".cpp ");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    context("SetSurroundingText", {"参见 ", 3u, 3u});
+    direct("*");
+    context("SetSurroundingText", {"参见 *", 4u, 4u});
+    context("SetSurroundingText", {"参见 *", 2u, 2u});
+    type(".nihao ");
+    expectCommit("。你好");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct("./data/part-?.log ");
+    direct("~/test-?.py ");
     direct("~/src/**/*.cpp ");
     direct("./file*.log ");
     context("Reset");
@@ -437,8 +453,51 @@ void FcitxContextClient::checkGlobsAndSubscripts() {
     context("SetSurroundingText", {"Array[0]", 8u, 8u});
     direct("[i] ");
     context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct("~/src/file*");
+    context("Reset");
+    context("SetSurroundingText", {"~/src/file*", 11u, 11u});
+    direct(".log ");
+    const auto interrupt = [&] {
+        context("Reset");
+        context("SetSurroundingText", {"", 0u, 0u});
+        type("A");
+        expectSingleCommit("A");
+        direct("rray[1");
+        context("SetSurroundingText", {"Array[1", 7u, 7u});
+        direct("]");
+        context("Reset");
+    };
+    interrupt();
+    context("SetSurroundingText", {"Array[1]", 8u, 8u});
+    direct("[i] ");
+    interrupt();
+    context("SetSurroundingText", {"Array[1]", 8u, 8u});
+    direct(".field ");
+    for (const auto text : {"Other[1]", "Array[1*", "Array[1!"}) {
+        interrupt();
+        context("SetSurroundingText", {QString::fromLatin1(text), 8u, 8u});
+        type(".nihao ");
+        expectCommit("。你好");
+    }
+    context("Reset");
     context("SetSurroundingText", {"请看 ", 3u, 3u});
     direct("*.hpp ");
+    for (const bool split : {false, true}) {
+        context("Reset");
+        context("SetSurroundingText", {"请看", 2u, 2u});
+        direct(" *");
+        if (split) context("SetSurroundingText", {"请看 ", 3u, 3u});
+        context("SetSurroundingText", {"请看 *", 4u, 4u});
+        direct(".hpp ");
+    }
+    context("Reset");
+    context("SetSurroundingText", {"支持", 2u, 2u});
+    direct(" .");
+    context("SetSurroundingText", {"支持 .", 4u, 4u});
+    direct("/src/*");
+    context("SetSurroundingText", {"支持 ./src/*", 10u, 10u});
+    direct(".hpp ");
     capabilities(CapabilityFlag::NoFlag, false);
     context("Reset");
     type("A");

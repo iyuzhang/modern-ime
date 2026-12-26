@@ -116,7 +116,7 @@ public:
         size_t length = 0;
         size_t leading_letters = 0;
         size_t colon = 0;
-        enum class Syntax { Plain, Path, Subscript, AfterStar, AfterBracket, AfterBacktick };
+        enum class Syntax { Plain, Path, Subscript, AfterWildcard, AfterBracket, AfterBacktick };
         enum class Prefix { Other, Han, Star };
         Syntax syntax = Syntax::Plain;
         Prefix prefix = Prefix::Other;

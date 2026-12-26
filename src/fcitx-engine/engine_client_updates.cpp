@@ -128,7 +128,11 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     }
     if (text.size() != end + start.following_bytes) return false;
     auto suffix = text.substr(start.byte_offset, reported);
-    if (!token.length) return length == 1 && literal::isPairEdit(suffix.front());
+    if (!token.length) {
+        if (!token.expected.bytes) return reported == 1 && literal::isPairEdit(suffix.front());
+        return reported == token.expected.bytes && reported <= kMaxTokenBytes && token.expected.matchesEnd(suffix) &&
+               (!token.before.bytes || token.before.matchesEnd(text.substr(0, start.byte_offset)));
+    }
 
     if (start.byte_offset && token.before.bytes && !token.before.matchesEnd(text.substr(0, start.byte_offset))) {
         return false;
@@ -201,6 +205,19 @@ bool leftInlineCode(const fcitx::InputContext *context, CompositionState::Litera
     if (text.size() < start.byte_offset + progress || text[start.byte_offset] != '`') return true;
     return progress == token.length && token.expected.bytes && token.length <= kMaxTokenBytes &&
            !token.expected.matchesEnd(text.substr(0, start.byte_offset + progress));
+}
+
+bool leftSeparator(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
+    if (token.length || !token.start || !token.expected.bytes) return false;
+    const auto &surrounding = context->surroundingText();
+    if (!context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) || !surrounding.isValid()) return false;
+    // Allow the preceding space to arrive on its own, but never return to it after the separator.
+    const auto &start = *token.start;
+    const std::string_view text = surrounding.text();
+    if (!token.next_acknowledgement && hasCaret(context) && surrounding.cursor() == start.cursor &&
+        text.size() == start.byte_offset + start.following_bytes &&
+        token.before.matchesEnd(text.substr(0, start.byte_offset))) return false;
+    return !matchesContinuation(context, token);
 }
 
 bool oneKeyBehind(const fcitx::InputContext *context, const CompositionState::LiteralToken &token) {
@@ -470,7 +487,7 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
             token.inline_code = true;
         }
     }
-    if (leftInlineCode(context, token)) token = {};
+    if (leftSeparator(context, token) || leftInlineCode(context, token)) token = {};
     else token.recordProgress(context);
     auto &hint = current->interrupted_literal;
     if (hint && !acceptReply(context, *hint)) hint.reset();

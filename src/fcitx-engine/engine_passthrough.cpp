@@ -50,6 +50,23 @@ void commitOrderedByte(fcitx::InputContext *context, fcitx::KeyEvent &event, con
     event.filterAndAccept();
 }
 
+// Keep one verified separator through a client reset without entering literal mode.
+void noteSeparator(const fcitx::InputContext *context, CompositionState::LiteralToken &token,
+                   std::string_view text, const std::optional<CaretPosition> &point, bool afterSpace = false) {
+    CompositionState::LiteralToken separator;
+    separator.syntax = text == "]" ? Syntax::AfterBracket : Syntax::AfterWildcard;
+    // Verify the whole edit when the client reports the subscript or path in one update.
+    if (token.length && token.start && token.expected.bytes == token.length) {
+        separator.start = token.start;
+        separator.before = token.before;
+        separator.expected = token.expected;
+    } else if (point) {
+        separator.noteOrigin(context, *point, afterSpace);
+    }
+    if (separator.start) separator.expected.append(text);
+    token = separator;
+}
+
 bool canTrackDigits(const fcitx::InputContext *context) {
     return allowsProseHints(context) && hasCaret(context);
 }
@@ -237,7 +254,9 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
         const bool attached = automatic && current->last_commit_was_ascii_word &&
                               literal::kCodeSymbols.find(ch) != std::string_view::npos;
         if (direct || attached) {
-            beginLiteral(context, text, position ? position : caretPosition(context, kMaxLiteralScanBytes));
+            // Count a pending space in the origin, just like a space inserted by the engine.
+            const auto start = position ? position : caretPosition(context, kMaxLiteralScanBytes);
+            beginLiteral(context, afterSpace ? " " + text : text, start);
             if (inlineCode) {
                 current->literal.inline_code = true;
                 // A previous word or space can still be in flight. Anchor only at its actual echo.
@@ -245,7 +264,7 @@ void ModernEngine::handleStandaloneKey(fcitx::InputContext *context, fcitx::KeyE
             }
         } else if (smart && ch == '*' && allowsProseHints(context) &&
                    (previous == ' ' || previous == '\t' || previous == '\n' || previous == fcitx::utf8::INVALID_CHAR)) {
-            current->literal.syntax = Syntax::AfterStar;
+            noteSeparator(context, current->literal, text, position, afterSpace);
         }
         // GTK may still be showing the previous line until this keystroke arrives.
         if (backtick && position) current->literal.syntax = Syntax::AfterBacktick;
@@ -305,14 +324,16 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
     if (!token.length) {
         token.start.reset();
         // Resume only on the very next key of a typed glob or subscript.
-        // Never infer code from a closing bracket or star in pasted prose.
-        const auto previous = std::exchange(token.syntax, Syntax::Plain);
-        if (previous == Syntax::Plain || shortcutModifier || !allowsProseHints(context) ||
+        // Never infer code from a separator in pasted prose.
+        const auto previous = token.syntax;
+        if (previous == Syntax::Plain) return false;
+        token = {};
+        if (shortcutModifier || !allowsProseHints(context) ||
             effectiveInputMode(current) != InputMode::Auto || effectivePunctuationMode(current) != PunctuationMode::Smart) {
             return false;
         }
         const bool index = previous == Syntax::AfterBracket;
-        if ((key.sym() == FcitxKey_period && (index || previous == Syntax::AfterStar)) ||
+        if ((key.sym() == FcitxKey_period && (index || previous == Syntax::AfterWildcard)) ||
             (key.sym() == FcitxKey_bracketleft && index)) {
             beginLiteral(context, fcitx::Key::keySymToUTF8(key.sym()), caretPosition(context));
             return true;
@@ -369,11 +390,10 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
     const bool closedIndex = smart && ch == ']' && token.syntax == Syntax::Subscript;
     // The slash in *TCP/IP* belongs to emphasis, while the slash in **/*.js starts a new path segment.
     const bool emphasis = token.prefix == Prefix::Star && token.leading_letters;
-    const bool glob = smart && ch == '*' && token.syntax == Syntax::Path && !emphasis;
+    const bool glob = smart && (ch == '*' || ch == '?') && token.syntax == Syntax::Path && !emphasis;
     const bool closeCode = token.inline_code && ch == '`';
-    token = {};
-    if (closedIndex) token.syntax = Syntax::AfterBracket;
-    if (glob) token.syntax = Syntax::AfterStar;
+    if (closedIndex || glob) noteSeparator(context, token, text, caretPosition(context));
+    else token = {};
     current->unconfirmed_space = !shortcutModifier && key.check(FcitxKey_space);
     current->last_commit_was_digit = false;
     if (clause || pair || closeMark || (mode == PunctuationMode::Chinese && PunctuationEngine::isMappable(ch))) {
