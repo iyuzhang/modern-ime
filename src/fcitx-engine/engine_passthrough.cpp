@@ -67,6 +67,16 @@ void noteSeparator(const fcitx::InputContext *context, CompositionState::Literal
     token = separator;
 }
 
+bool pendingStar(const fcitx::InputContext *context, const CompositionState::LiteralToken &token) {
+    if (token.syntax != Syntax::AfterWildcard || !token.start || token.next_acknowledgement ||
+        !token.expected.matchesEnd("*") || !hasCaret(context)) return false;
+    const auto &surrounding = context->surroundingText();
+    const auto &start = *token.start;
+    const std::string_view text = surrounding.text();
+    return surrounding.cursor() == start.cursor && text.size() == start.byte_offset + start.following_bytes &&
+           (!start.byte_offset || token.before.matchesEnd(text.substr(0, start.byte_offset)));
+}
+
 bool canTrackDigits(const fcitx::InputContext *context) {
     return allowsProseHints(context) && hasCaret(context);
 }
@@ -322,6 +332,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
         current->spaced_digit.reset();
     }
     if (!token.length) {
+        const bool star = pendingStar(context, token);
         token.start.reset();
         // Resume only on the very next key of a typed glob or subscript.
         // Never infer code from a separator in pasted prose.
@@ -336,6 +347,14 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
         if ((key.sym() == FcitxKey_period && (index || previous == Syntax::AfterWildcard)) ||
             (key.sym() == FcitxKey_bracketleft && index)) {
             beginLiteral(context, fcitx::Key::keySymToUTF8(key.sym()), caretPosition(context));
+            if (star && token.start) {
+                // Count the unreported star in the prefix, outside the literal extension.
+                token.before.append("*");
+                ++token.start->byte_offset;
+                ++token.start->cursor;
+                token.start->starts_line = false;
+                token.prefix = Prefix::Star;
+            }
             return true;
         }
         return false;

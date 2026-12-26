@@ -423,6 +423,36 @@ void FcitxContextClient::checkInlineCode() {
 }
 
 void FcitxContextClient::checkGlobsAndSubscripts() {
+    const auto delayedGlob = [&] {
+        context("Reset");
+        context("SetSurroundingText", {"", 0u, 0u});
+        direct("*.");
+        context("Reset");
+    };
+    delayedGlob();
+    context("SetSurroundingText", {"*.", 2u, 2u});
+    direct("js ");
+    for (const auto &reply : {QVariantList{"-.", 2u, 2u}, QVariantList{"*!", 2u, 2u},
+                              QVariantList{"*.", 1u, 1u}, QVariantList{"*.", 2u, 1u},
+                              QVariantList{"*.", 0u, 0u}, QVariantList{"*.", 1u, 2u},
+                              QVariantList{"*", 1u, 1u}, QVariantList{"*.a", 2u, 2u}}) {
+        delayedGlob();
+        context("SetSurroundingText", reply);
+        type("nihao ");
+        expectSingleCommit("你好");
+    }
+    delayedGlob();
+    context("FocusOut");
+    context("FocusIn");
+    context("SetSurroundingText", {"*.", 2u, 2u});
+    type("nihao ");
+    expectSingleCommit("你好");
+    context("Reset");
+    context("SetSurroundingText", {"查找 ", 3u, 3u});
+    direct("*.");
+    context("Reset");
+    context("SetSurroundingText", {"查找 *.", 5u, 5u});
+    direct("js ");
     context("Reset");
     context("SetSurroundingText", {"", 0u, 0u});
     direct("*");
