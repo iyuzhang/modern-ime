@@ -12,19 +12,13 @@
 
 ## 试用 0.5.0 候选版
 
-本页介绍正在测试的 `0.5.0-rc1`。请核对版本号。[0.4.0](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) 只提供 Ubuntu 24.04 amd64 包，界面和功能有所不同。
+**Ubuntu 24.04、Ubuntu 26.04、Debian 13** 均有 `amd64` 和 `arm64` 安装包。
 
-| 系统 | 候选版构建 |
-| --- | --- |
-| Ubuntu 24.04、26.04 和 Debian 13 | 每个系统各有 amd64、arm64 两个 `.deb` |
-| Fedora | [本地 RPM 构建说明](packaging/fedora/README.md)，默认不带下载器 |
-| Arch Linux x86_64 | [源码试用与恢复](docs/arch.md)。GNOME 用户请在安装依赖前查看登录提示。 |
-| 其他 Linux 发行版 | [源码构建和个人目录安装](docs/development.md) |
+1. [打开试用页，下载候选版](https://github.com/iyuzhang/modern-ime/pull/2)。登录 GitHub 后点「直接下载试用包」，解压到空目录。六个安装包中只需安装一个。
+2. 在解压目录打开终端，运行下面的命令。它会根据系统版本和处理器架构选择安装包，校验通过后才会请求安装。首次安装可能需要联网获取依赖。
 
-- **公开下载**　如果 [Releases](https://github.com/iyuzhang/modern-ime/releases) 已列出 `v0.5.0-rc1`，可免登录下载。按该版的安装表选择一份 `.deb`，与同一版的 `SHA256SUMS` 一起放进空目录，保留原文件名。用 `dpkg --print-architecture` 确认架构。
-- **开发预览**　若还没有该版本，登录 GitHub，打开[候选版试用说明 #2](https://github.com/iyuzhang/modern-ime/pull/2)，从指定的 CI 下载 `release-assets` 并解压到空目录。包内已有安装文件和校验清单。链接过期时可[从源码构建](docs/development.md)。
-
-在 `SHA256SUMS` 所在目录执行以下命令，按本机系统和架构选择安装包。校验和用于检查文件是否完整，请同时确认来源。首次安装可能需要联网获取系统依赖。
+<details>
+<summary><strong>展开安装命令</strong> · 自动选择并校验 .deb</summary>
 
 ```bash
 (
@@ -41,7 +35,11 @@
 )
 ```
 
-如果目录中没有唯一匹配项或校验失败，安装会停止。请核对系统版本，避免混用不同发行版的包。
+若提示文件缺失或校验失败，请核对下载来源和系统版本。不要混用不同系统的安装包。
+
+</details>
+
+[公开发行页](https://github.com/iyuzhang/modern-ime/releases)列出 `v0.5.0-rc1` 后，可免登录下载对应的 `.deb` 和同版 `SHA256SUMS`，保留原文件名，按上面的步骤安装。[0.4.0](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) 仅提供 Ubuntu 24.04 amd64 包，功能与本页不同。预览链接过期时可[从源码构建](docs/development.md)。
 
 ### 打出第一行字
 

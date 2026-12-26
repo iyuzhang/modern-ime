@@ -12,19 +12,13 @@ Type `key` and the first suggestion is the English word. Add `i` and 可以 move
 
 ## Try the 0.5.0 release candidate
 
-This page shows `0.5.0-rc1`, currently in testing. The [published 0.4.0 release](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) has a different interface and feature set. Its package is for Ubuntu 24.04 amd64 only.
+**Ubuntu 24.04, Ubuntu 26.04 and Debian 13** each have packages for `amd64` and `arm64`.
 
-| Distribution | Candidate builds |
-| --- | --- |
-| Ubuntu 24.04, Ubuntu 26.04 and Debian 13 | Separate amd64 and arm64 packages for each release |
-| Fedora | [Build an RPM locally](packaging/fedora/README.md). The default recipe omits the downloaders. |
-| Arch Linux x86_64 | [Build for your account](docs/arch.md#per-user-installation). On GNOME, check the sign-in notes before installing dependencies. |
-| Other Linux systems | [Build and install from source](docs/development.md) |
+1. Sign in to GitHub and [download the preview ZIP](https://github.com/iyuzhang/modern-ime/pull/2) using the link under **What to review**. Extract it into an empty folder. You only need one of the six packages.
+2. Open a terminal in that folder. The command below selects the right package for your system and CPU, checks its checksum and asks for permission to install. You may need a network connection for dependencies.
 
-- **Public download.** If `v0.5.0-rc1` is listed under [Releases](https://github.com/iyuzhang/modern-ime/releases), you can download it without signing in. Use `dpkg --print-architecture` to check your CPU architecture. Save the matching `.deb` and `SHA256SUMS` from that release in an empty folder without renaming either file.
-- **Development preview.** If this version is not listed yet, sign in to GitHub and use the CI link in the [preview notes for #2](https://github.com/iyuzhang/modern-ime/pull/2). Download `release-assets` and extract it into an empty folder. It includes all six packages and the checksum file. If the preview has expired, you can [build from source](docs/development.md).
-
-Run this from the directory containing `SHA256SUMS`. It selects the package for the current OS release and CPU and stops if the matching checksum is missing, ambiguous or incorrect. Check the build source too. The first installation may need a network connection to fetch system packages.
+<details>
+<summary><strong>Show installation command</strong> · Select and verify the .deb</summary>
 
 ```bash
 (
@@ -40,6 +34,12 @@ Run this from the directory containing `SHA256SUMS`. It selects the package for 
   sudo apt install "./$file"
 )
 ```
+
+If the file is missing or verification fails, check the download source and your system version. Keep packages for different releases separate.
+
+</details>
+
+Once [Releases](https://github.com/iyuzhang/modern-ime/releases) lists `v0.5.0-rc1`, you can download the matching `.deb` and `SHA256SUMS` without signing in. Keep their original filenames and use the same command. The [0.4.0 release](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) only supports Ubuntu 24.04 amd64 and has a different feature set. If the preview expires, you can [build from source](docs/development.md).
 
 ### Start typing
 
