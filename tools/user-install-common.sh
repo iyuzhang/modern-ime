@@ -49,6 +49,11 @@ modern_ime_user_files() {
 }
 
 modern_ime_refresh_desktop() {
+  # Refresh activation entries even when the session bus predates the service directory.
+  if [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] && command -v dbus-send >/dev/null 2>&1; then
+    dbus-send --session --dest=org.freedesktop.DBus --print-reply --reply-timeout=3000 \
+      /org/freedesktop/DBus org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1 || true
+  fi
   if command -v update-desktop-database >/dev/null 2>&1 && [[ -d $data_home/applications ]]; then
     update-desktop-database "$data_home/applications" || true
   fi

@@ -47,6 +47,13 @@ cat > "$root/bin/pacman" <<'MOCK'
 #!/usr/bin/env bash
 [[ $* == '-Q modern-ime' && ${PACMAN_INSTALLED:-} == 1 ]]
 MOCK
+cat > "$root/bin/dbus-send" <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+printf '%s\n' "$*" >> "$HOME/../reloads"
+exit "${RELOAD_STATUS:-0}"
+MOCK
+export DBUS_SESSION_BUS_ADDRESS=unix:path="$root/session"
 chmod +x "$root/bin/"*
 ln -s /usr/bin/true "$root/bin/ctest"
 
@@ -90,12 +97,16 @@ unlink "$prefix/bin/modern-ime-settings"
 expect_failure env FAIL_AT="$data_home/applications/modern-ime-settings.desktop" "${install[@]}"
 [[ ! -e $prefix/bin/modern-ime-candidate-ui && -e $units/modern-ime-service.service ]]
 
+[[ ! -e $root/reloads ]]
 "${install[@]}"
+reload="--session --dest=org.freedesktop.DBus --print-reply --reply-timeout=3000 /org/freedesktop/DBus org.freedesktop.DBus.ReloadConfig"
+[[ $(cat "$root/reloads") == "$reload" ]]
 [[ $(cat "$program") == 'new program' && -f $addon ]]
 [[ -f $data_home/modern-ime/install-dictionary.sh && -f $data_home/modern-ime/install-voice-model.sh ]]
 sha256sum --status --check "$root/user-files"
-bash "$tools/uninstall-user.sh"
-bash "$tools/uninstall-user.sh"
+RELOAD_STATUS=1 bash "$tools/uninstall-user.sh"
+env -u DBUS_SESSION_BUS_ADDRESS bash "$tools/uninstall-user.sh"
+[[ $(cat "$root/reloads") == "$reload"$'\n'"$reload" ]]
 while IFS= read -r file; do [[ ! -e $file ]]; done < "$root/manifest"
 sha256sum --status --check "$root/user-files"
 printf 'Verified package conflicts, concurrent deployment, rollback and preservation of user files.\n'
