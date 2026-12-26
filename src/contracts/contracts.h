@@ -213,6 +213,7 @@ struct ConfigSnapshot {
     AnimationStyle animation_style = AnimationStyle::Pop;
     VoiceTriggerMode voice_trigger = VoiceTriggerMode::PushToTalk;
     bool voice_auto_commit = false;
+    bool voice_hold_auto_commit = true;
     bool voice_format_numbers = true;
     // These are portable Fcitx key names (for example "F8" or
     // "Control+Return"). Keeping them in the shared snapshot lets both the

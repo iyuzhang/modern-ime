@@ -29,6 +29,7 @@ PageScroll {
                                        && settings.diagnostics.selected_model_available === true
                                        && settings.diagnostics.voice_runtime_available === true
     readonly property bool toggleMode: config.voice_trigger === "toggle"
+    readonly property bool autoCommit: toggleMode ? config.voice_auto_commit === true : config.voice_hold_auto_commit !== false
     readonly property string voiceKey: settings.formatHotkey(config.voice_hotkey || "F8")
     readonly property string cancelKey: settings.formatHotkey(config.cancel_hotkey || "Escape")
     readonly property string commitKey: settings.formatHotkey(config.commit_raw_hotkey || "Return")
@@ -37,10 +38,12 @@ PageScroll {
                   : !config.microphone
                   ? qsTr("选好麦克风后才能用 %1 听写。当前按键会交给应用。").arg(voiceKey)
                   : toggleMode
-                  ? (config.voice_auto_commit
+                  ? (autoCommit
                      ? qsTr("按 %1 开始，再按一次结束。识别后自动提交。按 %2 取消。").arg(voiceKey).arg(cancelKey)
-                     : qsTr("按 %1 开始，再按一次结束。识别后按 %2 确认。按 %3 取消。").arg(voiceKey).arg(commitKey).arg(cancelKey))
-                  : qsTr("按住 %1 说话，松开自动提交。松开前按 %2 取消。").arg(voiceKey).arg(cancelKey)
+                     : qsTr("按 %1 开始，再按一次结束。校对后按 %2 提交，按 %3 取消。").arg(voiceKey).arg(commitKey).arg(cancelKey))
+                  : autoCommit
+                  ? qsTr("按住 %1 说话，松开自动提交。松开前按 %2 取消。").arg(voiceKey).arg(cancelKey)
+                  : qsTr("按住 %1 说话，松开后校对。按 %2 提交，按 %3 取消。").arg(voiceKey).arg(commitKey).arg(cancelKey)
     property string previewId: ""
     readonly property var models: settings.voiceModels
     readonly property var active: findModel(config.model_id)
@@ -251,10 +254,9 @@ PageScroll {
                 onActivated: function(idx) { page.saveField("voice_trigger", idx === 1 ? "toggle" : "push_to_talk") }
             }
             DarkSwitch {
-                visible: page.toggleMode
-                text: qsTr("焦点未变化时自动提交")
-                checked: page.config.voice_auto_commit === true
-                onToggled: page.saveField("voice_auto_commit", checked)
+                text: qsTr("自动提交听写结果")
+                checked: page.autoCommit
+                onToggled: page.saveField(page.toggleMode ? "voice_auto_commit" : "voice_hold_auto_commit", checked)
             }
         }
     }

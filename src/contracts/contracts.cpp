@@ -339,6 +339,7 @@ std::string serialize(const ConfigSnapshot &snapshot) {
     object.insert(QStringLiteral("animation_style"), animationStyleName(snapshot.animation_style));
     object.insert(QStringLiteral("voice_trigger"), triggerName(snapshot.voice_trigger));
     object.insert(QStringLiteral("voice_auto_commit"), snapshot.voice_auto_commit);
+    object.insert(QStringLiteral("voice_hold_auto_commit"), snapshot.voice_hold_auto_commit);
     object.insert(QStringLiteral("voice_format_numbers"), snapshot.voice_format_numbers);
     object.insert(QStringLiteral("voice_hotkey"), qs(snapshot.voice_hotkey));
     object.insert(QStringLiteral("cancel_hotkey"), qs(snapshot.cancel_hotkey));
@@ -421,6 +422,7 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     }
     result.voice_trigger = parseTrigger(object.value(QStringLiteral("voice_trigger")).toString());
     result.voice_auto_commit = object.value(QStringLiteral("voice_auto_commit")).toBool();
+    result.voice_hold_auto_commit = object.value(QStringLiteral("voice_hold_auto_commit")).toBool(true);
     result.voice_format_numbers = object.value(QStringLiteral("voice_format_numbers")).toBool(true);
     if (object.contains(QStringLiteral("voice_hotkey"))) result.voice_hotkey = ss(object.value(QStringLiteral("voice_hotkey")).toString(qs(result.voice_hotkey)));
     if (object.contains(QStringLiteral("cancel_hotkey"))) result.cancel_hotkey = ss(object.value(QStringLiteral("cancel_hotkey")).toString());

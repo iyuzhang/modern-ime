@@ -405,7 +405,6 @@ void ModernEngine::refreshCompositions(UpdateReason reason) {
 
 void ModernEngine::applyConfig(CompositionState *current) const {
     current->voice_trigger = config_.voice_trigger;
-    current->voice_auto_commit = config_.voice_auto_commit;
     current->candidate_page_size = config_.candidate_count;
     current->candidate_layout = config_.layout;
 }

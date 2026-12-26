@@ -41,7 +41,18 @@ TEST_CASE("voice defaults require an explicit microphone and select the large Ma
     const auto parsed = modernime::parseConfigSnapshot(R"({"protocol_version":1})");
     REQUIRE(parsed);
     CHECK(parsed->microphone.empty());
+    CHECK(parsed->voice_hold_auto_commit);
+    CHECK_FALSE(parsed->voice_auto_commit);
     CHECK(parsed->model_id == "wenetspeech-zipformer-large");
+}
+TEST_CASE("voice confirmation preferences round trip independently for each trigger") {
+    modernime::ConfigSnapshot input;
+    input.voice_auto_commit = true;
+    input.voice_hold_auto_commit = false;
+    const auto parsed = modernime::parseConfigSnapshot(modernime::serialize(input));
+    REQUIRE(parsed);
+    CHECK(parsed->voice_auto_commit);
+    CHECK_FALSE(parsed->voice_hold_auto_commit);
 }
 TEST_CASE("input strategy defaults to automatic mixed input and round trips") {
     modernime::ConfigSnapshot input;

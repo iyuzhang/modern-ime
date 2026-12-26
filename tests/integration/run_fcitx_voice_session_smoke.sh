@@ -112,8 +112,8 @@ release_phrase() {
 }
 
 set_voice_trigger() {
-  printf '{"protocol_version":1,"microphone":"synthetic-test","voice_trigger":"%s","voice_auto_commit":false,"voice_hotkey":"%s","candidate_ui_mode":"%s"}\n' \
-    "$1" "${2:-F8}" "${3:-auto}" > "$XDG_CONFIG_HOME/modern-ime/config.json"
+  printf '{"protocol_version":1,"microphone":"synthetic-test","voice_trigger":"%s","voice_hotkey":"%s","candidate_ui_mode":"%s"%s}\n' \
+    "$1" "${2:-F8}" "${3:-auto}" "${4:-}" > "$XDG_CONFIG_HOME/modern-ime/config.json"
   fcitx_controller ReloadAddonConfig modernime >/dev/null
 }
 
@@ -388,5 +388,43 @@ entered+="$long_phrase"
 wait_for 'one complete transcript from the last page' fixture_has "\"firstText\":\"$entered\""
 wait_for 'review hidden on confirmation' candidate_has '"visible":false'
 fixture_has '"firstPages":1'
+
+hold_review=',"voice_hold_auto_commit":false,"next_page_hotkey":"Control+Page_Down"'
+set_voice_trigger push_to_talk F8 auto "$hold_review"
+release_phrase 17
+wait_for 'manual release before the result' fixture_has '"stops":14'
+xdotool key Return
+set_voice_trigger push_to_talk F8 auto
+finish_request CompleteStop 14 "$long_phrase"
+wait_for 'preserving the original review choice' candidate_has '"voice_review_page":1'
+xdotool key "$f8_keycode"
+fcitx_controller CurrentInputMethod >/dev/null
+fixture_has '"starts":17'
+fixture_has "\"firstText\":\"$entered\""
+xdotool key Escape
+wait_for 'cancel without inserting' candidate_has '"visible":false'
+fixture_has "\"firstText\":\"$entered\""
+
+set_voice_trigger push_to_talk F8 auto "$hold_review"
+release_phrase 18
+wait_for 'second manual release' fixture_has '"stops":15'
+finish_request CompleteStop 15 "$long_phrase"
+wait_for 'starting at the first page' candidate_has '"voice_review_page":1'
+xdotool key ctrl+Page_Down
+wait_for 'configured review shortcut' candidate_has '"voice_review_page":2'
+xdotool key Return
+entered+="$long_phrase"
+wait_for 'confirmed hold-to-talk text' fixture_has "\"firstText\":\"$entered\""
+fixture_has '"firstPages":1'
+
+set_voice_trigger toggle F8 native ',"voice_auto_commit":true,"voice_hold_auto_commit":false'
+xdotool key "$f8_keycode"
+wait_for 'automatic toggle start' fixture_has '"starts":19'
+finish_request CompleteStart 19
+xdotool key "$f8_keycode"
+wait_for 'automatic toggle stop' fixture_has '"stops":16'
+finish_request CompleteStop 16 "按键切换"
+entered+="按键切换"
+wait_for 'independent toggle preference' fixture_has "\"firstText\":\"$entered\""
 
 printf 'Fcitx voice responsiveness, cancellation, service recovery and stale-session isolation verified.\n'

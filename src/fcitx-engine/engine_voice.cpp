@@ -18,10 +18,6 @@ bool acceptsVoice(const fcitx::InputContext &context) {
     return context.hasFocus() && !flags.test(fcitx::CapabilityFlag::Password) && !flags.test(fcitx::CapabilityFlag::Sensitive);
 }
 
-bool autoCommitsVoice(const CompositionState &current) {
-    return current.voice_trigger == VoiceTriggerMode::PushToTalk || current.voice_auto_commit;
-}
-
 bool voiceRequestSucceeded(fcitx::dbus::Message &reply) {
     bool success = false;
     return reply.type() == fcitx::dbus::MessageType::Reply && (reply >> success) && success;
@@ -99,7 +95,7 @@ void ModernEngine::requestVoice(fcitx::InputContext *context) {
         return;
     }
     if (current->voice_state == VoiceState::Finalizing || current->voice_stop_requested || current->after_voice) {
-        current->voice_followup_requested = current->voice_trigger == VoiceTriggerMode::PushToTalk;
+        current->voice_followup_requested = current->voice_auto_commit && current->voice_trigger == VoiceTriggerMode::PushToTalk;
         return;
     }
     if (!current->voice_session_id.empty()) {
@@ -112,6 +108,9 @@ void ModernEngine::requestVoice(fcitx::InputContext *context) {
     const auto session = producer_id_ + "-" + std::to_string(++next_sequence_);
     current->voice_session_id = session;
     current->voice_state = VoiceState::Starting;
+    // Keep the original confirmation choice if settings change before the result arrives.
+    current->voice_auto_commit = current->voice_trigger == VoiceTriggerMode::PushToTalk
+                                     ? config_.voice_hold_auto_commit : config_.voice_auto_commit;
     current->voice_native_panel = !wantsModernUi(context);
     if (current->voice_native_panel) showNativeProgress(context, panel_text_, config_, VoiceState::Starting);
     const auto *method = current->voice_native_panel ? "StartVoiceForInputPanel" : "StartVoice";
@@ -216,7 +215,7 @@ void ModernEngine::handleVoiceEvent(const VoiceEvent &event) {
             if (current->voice_result_timeout) current->voice_result_timeout->setEnabled(false);
             current->voice_state = VoiceState::Review;
             current->voice_result = event.text;
-            if (autoCommitsVoice(*current)) {
+            if (current->voice_auto_commit) {
                 commitVoiceResult(context);
             } else if (current->voice_native_panel) {
                 showNativeReview(context, panel_text_, config_, voiceReviewPage(event.text, 1, true));
@@ -287,7 +286,7 @@ bool ModernEngine::handleVoiceTyping(fcitx::InputContext *context, fcitx::KeyEve
             current->voice_pressed_key.reset();
             stopVoice(context);
         }
-        if (current->voice_state != VoiceState::Finalizing || !autoCommitsVoice(*current)) return false;
+        if (current->voice_state != VoiceState::Finalizing || !current->voice_auto_commit) return false;
         current->voice_followup_requested = false;
         hideVoicePanel(context);
         selected.emplace();

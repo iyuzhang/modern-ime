@@ -2560,12 +2560,16 @@
         <translation>Press %1 to start and again to stop. Recognized text is inserted automatically. Press %2 to cancel.</translation>
     </message>
     <message>
-        <source>按 %1 开始，再按一次结束。识别后按 %2 确认。按 %3 取消。</source>
-        <translation>Press %1 to start and again to stop. Press %2 to confirm the text or %3 to cancel.</translation>
+        <source>按 %1 开始，再按一次结束。校对后按 %2 提交，按 %3 取消。</source>
+        <translation>Press %1 to start and again to stop. Review the text, then press %2 to insert or %3 to cancel.</translation>
     </message>
     <message>
         <source>按住 %1 说话，松开自动提交。松开前按 %2 取消。</source>
         <translation>Hold %1 to speak and release to insert the text. Press %2 before releasing to cancel.</translation>
+    </message>
+    <message>
+        <source>按住 %1 说话，松开后校对。按 %2 提交，按 %3 取消。</source>
+        <translation>Hold %1 to speak and release to review. Press %2 to insert the text or %3 to cancel.</translation>
     </message>
     <message>
         <source>按住说话</source>
@@ -2576,8 +2580,8 @@
         <translation>Press to toggle</translation>
     </message>
     <message>
-        <source>焦点未变化时自动提交</source>
-        <translation>Insert if focus stays in the same field</translation>
+        <source>自动提交听写结果</source>
+        <translation>Insert automatically</translation>
     </message>
     <message>
         <source>语音快捷键已停用。请在「快捷键」页重新绑定后再听写。</source>
