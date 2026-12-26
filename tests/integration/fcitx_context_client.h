@@ -120,6 +120,7 @@ private:
     void checkPrivateInput();
     void checkLearningReset();
     void checkPinyinCorrections();
+    void checkMixedPinyin();
     void checkStructuredInput();
     void highlightPrefix(const QString &text);
     void checkCharacterLearning();

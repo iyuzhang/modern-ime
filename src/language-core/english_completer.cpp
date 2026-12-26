@@ -103,6 +103,11 @@ bool EnglishCompleter::isLearnableWord(std::string_view token) {
            std::all_of(token.begin(), token.end(), [](unsigned char ch) { return ch >= 'a' && ch <= 'z'; });
 }
 
+bool EnglishCompleter::hasWord(std::string_view token) const {
+    const auto it = std::ranges::lower_bound(words_, token, {}, &WordEntry::word);
+    return it != words_.end() && it->word == token;
+}
+
 bool EnglishCompleter::hasBuiltinMatch(std::string_view token) const {
     if (token.size() < 2 || token.size() > kMaxWordLength || !isAsciiAlpha(token)) return false;
     const auto lower = toLowerAscii(token);

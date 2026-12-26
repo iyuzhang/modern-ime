@@ -178,6 +178,65 @@ void FcitxContextClient::checkPinyinCorrections() {
     require(!service("ListLexemes", {raw}).toString().contains(raw), "Correction was learned or blocked");
 }
 
+void FcitxContextClient::checkMixedPinyin() {
+    const auto saved = config_;
+    config_.candidate_ui_mode = CandidateUiMode::Native;
+    configure();
+    const auto raw = "dakaigithub";
+    const auto begin = [&] {
+        context("Reset");
+        type(raw);
+        await([&] {
+            return clientPreedit_ == raw && candidates_.size() >= 2 &&
+                   candidates_.first().second == "打开 GitHub";
+        }, "The technical term replaced the reading or lost its first choice");
+    };
+    begin();
+    require(!key(FcitxKey_Delete, KeyState::Ctrl), "Forgetting a generated phrase changed the dictionary");
+    key(FcitxKey_BackSpace);
+    key(FcitxKey_b);
+    key(FcitxKey_space);
+    expectSingleCommit("打开 GitHub");
+    begin();
+    const auto second = candidates_.at(1).second;
+    key(FcitxKey_2);
+    expectSingleCommit(second);
+    begin();
+    type("kankan");
+    key(FcitxKey_comma);
+    expectSingleCommit("打开 GitHub 看看，");
+    begin();
+    key(FcitxKey_comma);
+    expectSingleCommit("打开 GitHub，");
+    context("Reset");
+    type("ubuntuanzhuang");
+    key(FcitxKey_space);
+    expectSingleCommit("Ubuntu 安装");
+    begin();
+    key(FcitxKey_Left, KeyState::Ctrl);
+    await([&] { return highlighted_ == "dakai"; }, "Ctrl+Left split the English term");
+    key(FcitxKey_Right, KeyState::Ctrl);
+    key(FcitxKey_space);
+    expectSingleCommit("打开 GitHub");
+    context("Reset");
+    require(preferenceCount() == 0, "A mixed phrase created a learned preference");
+    require(!service("ListLexemes", {raw}).toString().contains(raw), "A mixed phrase entered the user dictionary");
+    config_.learn_from_input = false;
+    configure();
+    begin();
+    key(FcitxKey_Return);
+    expectSingleCommit(raw);
+    begin();
+    key(FcitxKey_equal);
+    expectSingleCommit("dakaigithub=");
+    begin();
+    key(FcitxKey_slash);
+    expectSingleCommit("dakaigithub/");
+    context("Reset");
+    config_ = saved;
+    configure();
+}
+
 void FcitxContextClient::checkStructuredInput() {
     config_.candidate_ui_mode = modernime::CandidateUiMode::Native;
     configure();

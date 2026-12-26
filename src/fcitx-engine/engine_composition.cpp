@@ -229,6 +229,7 @@ bool ModernEngine::prepareTokenJoin(fcitx::InputContext *context, const fcitx::K
     if (std::string_view("_@+#>").find(text.front()) != std::string_view::npos) return true;
     if (choice && choice->candidate().literal) return true;
     if (!atEnd || current->single_char_only || isPrivateInput(context)) return false;
+    if (choice && choice->candidate().source == CandidateSource::Mixed) return text == "/";
     if (choice && choice->candidate().source != CandidateSource::Pinyin &&
         choice->candidate().source != CandidateSource::Continuation) return false;
     if (effectiveInputMode(current) == InputMode::Auto && InputClassifier::startsAddress(current->buffer, text.front())) {
@@ -463,15 +464,24 @@ bool ModernEngine::applyCandidate(fcitx::InputContext *context, const Candidate 
         return true;
     }
 
-    std::vector<std::string> committedSegments = current->selected_words;
-    for (const auto &segment : candidateSegments) committedSegments.push_back(segment);
+    const bool mixed = candidate.source == CandidateSource::Mixed;
+    std::vector<std::string> committedSegments;
+    if (mixed) {
+        current->clearChineseContext();
+        committedSegments = candidate.word_segments;
+    } else {
+        committedSegments = current->selected_words;
+        committedSegments.insert(committedSegments.end(), candidateSegments.begin(), candidateSegments.end());
+    }
 
     auto deferred = candidateLearning(context, candidate, globalIndex, *advance, committedSegments);
     const std::string lastWordPinyin =
         (!candidate.literal && !committedSegments.empty())
             ? trailingWordFullPinyin(candidate.full_pinyin, committedSegments.back())
             : std::string{};
-    const bool chineseWord = !candidate.literal && candidate.source != CandidateSource::Special;
+    const bool asciiTail = candidate.literal || (mixed && committedSegments.empty());
+    const bool chineseWord = !asciiTail && candidate.source != CandidateSource::Special;
+    // Keep Chinese sentence marks even when the final term is English.
     const auto suffix = commitSuffix(context, separator, candidate.literal, advance->composed_text);
     commitComposition(context, advance->composed_text, chineseWord, committedSegments, lastWordPinyin, suffix);
     if (deferred) {

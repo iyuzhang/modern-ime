@@ -11,6 +11,7 @@ function annotation(tag) {
     case "代码": return qsTranslate("CandidateLabels", "代码")
     case "个人英文": return qsTranslate("CandidateLabels", "个人英文")
     case "终端原文": return qsTranslate("CandidateLabels", "终端原文")
+    case "混输": return qsTranslate("CandidateLabels", "混输")
     case "纠错": return qsTranslate("CandidateLabels", "纠错")
     case "算式": return qsTranslate("CandidateLabels", "算式")
     case "等式": return qsTranslate("CandidateLabels", "等式")

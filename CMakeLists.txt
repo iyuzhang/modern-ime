@@ -79,6 +79,7 @@ add_library(modern-ime-language-core STATIC
     src/language-core/lexicon_store.cpp
     src/language-core/numbered_identifiers.cpp
     src/language-core/opencc_converter.cpp
+    src/language-core/mixed_pinyin.cpp
     src/language-core/pinyin_continuation.cpp
     src/language-core/pinyin_correction.cpp
     src/language-core/pinyin_engine.cpp

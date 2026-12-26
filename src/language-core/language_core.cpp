@@ -165,6 +165,7 @@ void LanguageCore::applyConfig(const ConfigSnapshot &config) {
     digit_policy_ = config.digit_policy;
     enable_quick_expressions_ = config.enable_quick_expressions;
     enable_english_completion_ = config.enable_english_completion;
+    insert_spacing_ = config.insert_spacing;
     if (pinyin_) pinyin_->configure(config.pinyin_scheme, config.fuzzy_pinyin);
 }
 
@@ -408,6 +409,7 @@ bool LanguageCore::startsRelativePath(std::string_view input, const InputContext
 bool LanguageCore::startsCodeIdentifier(std::string_view input, const InputContextFeatures &features,
                                         const Candidate &first, bool preserveShortcuts) const {
     if (features.mode != InputMode::Auto || input.empty()) return false;
+    if (first.source == CandidateSource::Mixed) return true;
     if (first.literal) return first.text == input;
     if ((first.source != CandidateSource::Pinyin && first.source != CandidateSource::Continuation) ||
         hasPromotedUserLexeme(input) ||
@@ -544,7 +546,10 @@ CompositionQuery LanguageCore::query(std::string_view input, size_t limit,
             }));
         decoded = pinyin_->decode(raw, session, canContinue ? features.previous_chinese_word : std::string_view{});
         if (ordinaryProse && unlearned && !singleCharOnly) {
-            pinyin_->recoverIncompleteSentence(raw, decoded, kLeadingSentenceCandidates);
+            const bool mixed = features.mode == InputMode::Auto && enable_english_completion_ &&
+                !isShuangpin() && !features.quantity.active() && !technicalMatch &&
+                !classifier_.hasLearnedChinesePreference(raw, features) && offerMixedPinyin(raw, decoded);
+            if (!mixed) pinyin_->recoverIncompleteSentence(raw, decoded, kLeadingSentenceCandidates);
         }
         pinyinMatchedSentence = !decoded.sentences.empty();
         if (technicalMatch && unlearned &&

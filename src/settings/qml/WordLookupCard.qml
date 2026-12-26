@@ -13,6 +13,7 @@ SectionCard {
     readonly property bool mixed: lookup.keys === "key" || lookup.keys === "keyi"
     readonly property var examples: [
         {label: qsTr("中英混输"), keys: "key"},
+        {label: qsTr("连打词组"), keys: "dakaigithubkankan"},
         {label: qsTr("拼音"), keys: "nihao"},
         {label: qsTr("英文补全"), keys: "insta"},
         {label: qsTr("拆字"), keys: "ujinjinjin"},
@@ -178,6 +179,8 @@ SectionCard {
             if (lookup.keys === "key")
                 return field.activeFocus ? qsTr("再敲一个 i，看看首选词怎么变。按 Ctrl+F 试试自己的拼音。")
                                          : qsTr("点「加上 i」，看看首选词怎么变。按 Ctrl+F 试试自己的拼音。")
+            if (lookup.keys === "dakaigithubkankan")
+                return qsTr("dakai、github、kankan 连着打。启用后，按一次空格就能选中整组词。")
             if (lookup.keys === "keyi" && stage.candidates.length)
                 return qsTr("首选词变成了「%1」。删去 i 试试。").arg(stage.candidates[0].text)
             return field.activeFocus ? qsTr("点击或按 ↑ ↓ 选词，按 Enter 复制。按 Ctrl+F 重新查词。")

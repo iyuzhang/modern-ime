@@ -18,7 +18,7 @@ constexpr uint64_t kPendingCommitFlushDelayUs = 1'500'000;
 
 bool excludesLearning(CandidateSource source) {
     return source == CandidateSource::Special || source == CandidateSource::Quantity ||
-           source == CandidateSource::Correction;
+           source == CandidateSource::Correction || source == CandidateSource::Mixed;
 }
 
 bool isNonLearnableAnnotation(std::string_view annotation) {
@@ -205,8 +205,7 @@ bool ModernEngine::forgetCandidateAt(fcitx::InputContext *context,
     auto *current = state(context);
     if (isPrivateInput(context) || !list || index < 0 || index >= list->size() || current->buffer.empty()) return false;
     const auto *candidate = candidateDataAt(list, index);
-    if (!candidate || candidate->literal || candidate->source == CandidateSource::Special ||
-        candidate->source == CandidateSource::Correction) return false;
+    if (!candidate || candidate->literal || excludesLearning(candidate->source)) return false;
 
     const std::string canonical = canonicalTextOf(*candidate);
     const auto reading = current->buffer.substr(0, candidate->consumed_input);

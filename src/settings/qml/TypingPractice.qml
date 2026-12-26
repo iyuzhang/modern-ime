@@ -107,6 +107,12 @@ SectionCard {
                 result.push({label: qsTr("中英混输"), mixed: true, target: mixedParts.join(""),
                              hint: qsTr("先输入 key，暂时不要选词。")})
         }
+        if (mixed && full && config.enable_english_completion) {
+            const open = config.traditional_chinese ? "打開" : "打开"
+            const phrase = [open, "GitHub", "看看"].join(config.insert_spacing === false ? "" : " ")
+            result.push({label: qsTr("连打词组"), target: phrase,
+                         hint: qsTr("连续输入 dakaigithubkankan，按一次空格，打出「%1」。").arg(phrase)})
+        }
         if (mixed || english)
             result.push({label: qsTr("命令"), hint: english ? qsTr("当前为英文直输。输入 git status，或在「输入」页切换到智能混合。")
                         : qsTr("输入 git，按空格。再输入 status，按 %1 提交原文。").arg(rawKey), target: "git status"})

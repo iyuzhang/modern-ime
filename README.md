@@ -55,6 +55,7 @@ GNOME Wayland 有多个输入源时，请先了解[保留输入源的影响](doc
 
 | 想输入 | 在默认智能混合、全拼下试试 |
 | --- | --- |
+| 打开 GitHub 看看 | 选「连打词组」，输入 `dakaigithubkankan`，最后只按一次空格。 |
 | `git status` | `git` → 空格 → `status` → 回车。回车原样提交，不补尾空格。 |
 | `install` | 输入 `insta`，按 `install` 旁的编号。 |
 | `fcitx5`、`qt6` | 直接输入。面板提示「数字直输」时，数字会跟着词走。 |

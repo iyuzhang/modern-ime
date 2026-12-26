@@ -59,5 +59,21 @@ int main(int argc, char **argv) {
     if (done() || step() != 4) return 14;
     editor->setProperty("text", QString{});
     if (step() || done() || guide() != first) return 15;
+    config["insert_spacing"] = true;
+    config["enable_english_completion"] = true;
+    practice->setProperty("config", config);
+    practice->setProperty("selected", 2);
+    if (!guide().contains("dakaigithubkankan") || !guide().contains("打开 GitHub 看看")) return 16;
+    editor->setProperty("text", QStringLiteral("打开 GitHub 看看"));
+    if (!done()) return 17;
+    config["insert_spacing"] = false;
+    config["traditional_chinese"] = true;
+    practice->setProperty("config", config);
+    if (done() || !guide().contains("打開GitHub看看")) return 18;
+    editor->setProperty("text", QStringLiteral("打開GitHub看看"));
+    if (!done()) return 19;
+    config["enable_english_completion"] = false;
+    practice->setProperty("config", config);
+    if (done() || guide().contains("dakaigithubkankan")) return 20;
     return 0;
 }

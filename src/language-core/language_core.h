@@ -168,6 +168,8 @@ private:
                                           int64_t now) const;
     void syncLexemesToPinyinEngine(const std::vector<Lexeme> &entries);
 
+    bool offerMixedPinyin(std::string_view raw, PinyinDecodeResult &decoded) const;
+
     std::unique_ptr<PinyinEngine> pinyin_;
     std::unique_ptr<LexiconStore> lexicon_;
     InputClassifier classifier_;
@@ -182,6 +184,7 @@ private:
     DigitPolicy digit_policy_ = DigitPolicy::Smart;
     bool enable_quick_expressions_ = true;
     bool enable_english_completion_ = true;
+    bool insert_spacing_ = true;
 };
 
 } // namespace modernime

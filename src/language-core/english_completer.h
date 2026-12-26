@@ -25,6 +25,9 @@ public:
     // Checks for a built-in word or strong prefix without promoting arbitrary system dictionary entries.
     bool hasBuiltinMatch(std::string_view token) const;
 
+    // Checks for an exact lowercase word in the active vocabulary.
+    bool hasWord(std::string_view token) const;
+
     // Limits literal preferences to short lowercase words that can compete with pinyin.
     static bool isLearnableWord(std::string_view token);
 

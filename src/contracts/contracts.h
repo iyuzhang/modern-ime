@@ -62,6 +62,7 @@ enum class CandidateSource {
     Correction,
     Quantity,
     Continuation,
+    Mixed,
 };
 inline constexpr auto CANDIDATE_UI_SERVICE = "org.modernime.UI1";
 inline constexpr auto CANDIDATE_UI_PATH = "/org/modernime/UI1";

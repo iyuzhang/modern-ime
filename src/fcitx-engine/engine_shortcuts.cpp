@@ -50,6 +50,7 @@ bool canExtendIdentifier(const CompositionState &state, const std::shared_ptr<fc
     if (!first) return false;
     const auto text = fcitx::Key::keySymToUTF8(key.sym());
     if (text.size() != 1) return false;
+    if (first->source == CandidateSource::Mixed) return true;
     if (first->source == CandidateSource::Literal && first->text == state.buffer) return true;
     return InputClassifier::startsNumberedIdentifier(state.buffer, text.front());
 }

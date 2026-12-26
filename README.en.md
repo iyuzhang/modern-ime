@@ -56,6 +56,7 @@ These examples use Smart Mix with full Pinyin and a fresh dictionary.
 
 | Result | Keys |
 | --- | --- |
+| 打开 GitHub 看看 (“Take a look at GitHub”) | Choose **One Space**. Type `dakaigithubkankan` and press Space once. |
 | `git status` | `git` → Space → `status` → Enter. Enter commits the literal text without adding a trailing space. |
 | `install` | Type `insta` and press the number shown next to `install`. |
 | `fcitx5`, `qt6` | Type the name including the digit. The panel shows when digits belong to the text. |

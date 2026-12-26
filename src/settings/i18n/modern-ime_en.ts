@@ -87,6 +87,10 @@
         <translation>As typed</translation>
     </message>
     <message>
+        <source>混输</source>
+        <translation>Mixed</translation>
+    </message>
+    <message>
         <source>纠错</source>
         <translation>Typo</translation>
     </message>
@@ -2386,6 +2390,14 @@
 <context>
     <name>TypingPractice</name>
     <message>
+        <source>连打词组</source>
+        <translation>One Space</translation>
+    </message>
+    <message>
+        <source>连续输入 dakaigithubkankan，按一次空格，打出「%1」。</source>
+        <translation>Type dakaigithubkankan without spaces. Press Space once to enter “%1”.</translation>
+    </message>
+    <message>
         <source>试打区</source>
         <translation>Try it out</translation>
     </message>
@@ -2802,6 +2814,14 @@
 </context>
 <context>
     <name>WordLookupCard</name>
+    <message>
+        <source>连打词组</source>
+        <translation>One Space</translation>
+    </message>
+    <message>
+        <source>dakai、github、kankan 连着打。启用后，按一次空格就能选中整组词。</source>
+        <translation>Type dakai, github and kankan together. Once Modern IME is active, press Space to select the whole phrase.</translation>
+    </message>
     <message>
         <source>中英混输</source>
         <translation>Mixed</translation>
