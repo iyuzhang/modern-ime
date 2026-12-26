@@ -11,9 +11,9 @@
     <name>iyuzhang</name>
   </developer>
   <description>
-    <p>Type Chinese and English in the same text field. Enter key to see
-    English suggestions, then add i to bring 可以 to the front. Preview
-    the suggestions in Settings before enabling the input method.</p>
+    <p>Type Chinese and English in the same text field. Start with “key”
+    to see English suggestions. Add “i” to bring 可以 to the front. Preview
+    suggestions in Settings before enabling the input method.</p>
     <p xml:lang="zh_CN">在同一个输入框里写中文和英文。输入 key 时先看到英文，再加一个 i，首选变成「可以」。启用前就能在设置中体验候选变化。</p>
     <p>Choose full Pinyin or one of seven Shuangpin layouts, save names and
     phrases in a personal dictionary and preview 16 candidate themes.</p>
@@ -36,14 +36,19 @@
     <screenshot type="default">
       <caption>Try Pinyin and English suggestions before setup</caption>
       <caption xml:lang="zh_CN">启用前预览中英文候选</caption>
-      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/lookup-en.png</image>
-      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/lookup-zh.png</image>
+      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/2730f1613be50da9ffebe2cbfe3b369155bcf7ba/docs/images/lookup-en.png</image>
+      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/2730f1613be50da9ffebe2cbfe3b369155bcf7ba/docs/images/lookup-zh.png</image>
     </screenshot>
     <screenshot>
       <caption>Preview the Mint Cat color scheme for Fcitx Classic UI</caption>
       <caption xml:lang="zh_CN">为 Fcitx 经典界面预览薄荷猫咪配色</caption>
       <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/appearance-en.png</image>
       <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/appearance-zh.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Type in GNOME Text Editor with Mint Cat applied to Fcitx</caption>
+      <caption xml:lang="zh_CN">在 GNOME 文本编辑器中使用薄荷猫咪配色输入拼音</caption>
+      <image type="source" width="800" height="600">https://raw.githubusercontent.com/iyuzhang/modern-ime/2730f1613be50da9ffebe2cbfe3b369155bcf7ba/docs/images/native-mint.png</image>
     </screenshot>
   </screenshots>
   <icon type="stock">modern-ime</icon>
