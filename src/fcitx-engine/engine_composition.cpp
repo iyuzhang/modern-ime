@@ -602,7 +602,7 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     using fcitx::CapabilityFlag;
     static constexpr fcitx::CapabilityFlags numeric{CapabilityFlag::Digit, CapabilityFlag::Number, CapabilityFlag::Dialable};
     const bool clause = PunctuationEngine::isClauseMark(separator);
-    const bool syntax = separator == ';' || separator == '"' || separator == '\'';
+    const bool syntax = separator == '(' || separator == ';' || separator == '"' || separator == '\'';
     if ((clause || syntax) && pctx.mode == PunctuationMode::Smart && pctx.input_mode == InputMode::Auto &&
         !pctx.terminal && !pctx.url && !pctx.email && !pctx.code_context && !current->hasInlineEcho() &&
         !context->capabilityFlags().testAny(numeric)) {

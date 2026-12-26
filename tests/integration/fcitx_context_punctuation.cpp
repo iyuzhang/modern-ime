@@ -209,6 +209,21 @@ void FcitxContextClient::checkMixedPunctuation() {
     type("python?");
     expectSingleCommit("python？");
 
+    for (const auto *text : {"if ", "  while  ", "前一行\n\tfor "}) {
+        start(text);
+        key(FcitxKey_parenleft);
+        expectSingleCommit("(");
+        key(FcitxKey_parenright);
+        expectSingleCommit(")");
+    }
+    for (const auto *text : {"请看 if ", "what if ", "API "}) {
+        start(text);
+        key(FcitxKey_parenleft);
+        expectSingleCommit("（");
+        key(FcitxKey_parenright);
+        expectSingleCommit("）");
+    }
+
     start("select id, name from users limit 10");
     require(!key(FcitxKey_semicolon), "SQL terminator was converted");
     start("今天总计 10");

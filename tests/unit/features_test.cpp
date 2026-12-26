@@ -99,6 +99,21 @@ TEST_CASE("Straight quotes and semicolons depend on the current line and explici
     CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', std::string(1024, 'x')));
 }
 
+TEST_CASE("Spaced control statements keep ASCII parentheses at the start of a line") {
+    using modernime::PunctuationEngine;
+    for (const auto *line : {"if ", "  while  ", "\tfor\t", "前一行\n  switch ", "catch ", "else if ", "foreach "}) {
+        CAPTURE(line);
+        CHECK(PunctuationEngine::followsAsciiSyntax('(', line));
+        CHECK_FALSE(PunctuationEngine::followsAsciiSyntax('"', line));
+    }
+    for (const auto *line : {"", "   ", "diff ", "IF ", "for example ", "请看 if ", "what if ", "if", "API ",
+                             "if \n", "switch: ", "else if you ", "\t#if ", "如果 "}) {
+        CAPTURE(line);
+        CHECK_FALSE(PunctuationEngine::followsAsciiSyntax('(', line));
+    }
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax('(', std::string(200, ' ') + "if "));
+}
+
 TEST_CASE("Bilingual clauses preserve dots and colons in filenames, versions and times") {
     using modernime::PunctuationEngine;
     for (const auto *text : {"请发 PDF", "使用HTTP", "系统是 iOS", "兼容 iPadOS", "你用的是 Python", "使用 Git", "支持 Linux",
