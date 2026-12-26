@@ -7,7 +7,10 @@ Rectangle {
     property int from: 0
     property int to: 100
     property int stepSize: 1
-    property int value: 0
+    required property int configuredValue
+    readonly property int minimumValue: from
+    readonly property int maximumValue: to
+    property int value
     property string suffix: ""
     signal valueModified(int newValue)
 
@@ -15,13 +18,28 @@ Rectangle {
     implicitHeight: 36
     radius: 8
     color: "#10141c"
-    border.color: "#323d52"
-    border.width: 1
+    activeFocusOnTab: true
+    Accessible.role: Accessible.SpinBox
+    Accessible.description: value + " " + suffix
+    // Route direct accessibility writes through the same save path as keyboard and pointer input.
+    onConfiguredValueChanged: value = configuredValue
+    onValueChanged: {
+        if (value === configuredValue) return
+        const delta = value - configuredValue
+        value = configuredValue
+        adjust(delta)
+    }
+    Keys.onUpPressed: adjust(stepSize)
+    Keys.onDownPressed: adjust(-stepSize)
+    Keys.onRightPressed: adjust(stepSize)
+    Keys.onLeftPressed: adjust(-stepSize)
+    border.color: activeFocus ? "#91baff" : "#323d52"
+    border.width: activeFocus ? 2 : 1
 
     function adjust(delta) {
-        const next = Math.max(from, Math.min(to, value + delta))
+        if (!enabled || !visible) return
+        const next = Math.max(from, Math.min(to, configuredValue + delta))
         if (next !== value) {
-            value = next
             valueModified(next)
         }
     }

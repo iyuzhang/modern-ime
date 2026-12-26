@@ -13,6 +13,31 @@ namespace {
 constexpr size_t kMinCompleteSyllableLength = 2;
 constexpr size_t kMaxPinyinSyllableLength = 6;
 
+// Limit hints to exact arguments that collide with ordinary Chinese readings.
+constexpr std::string_view kRun[]{"run"};
+constexpr std::string_view kNpm[]{"ci", "install", "run", "uninstall"};
+constexpr std::string_view kGit[]{"add", "checkout", "gui", "init", "log", "restore", "stash", "switch"};
+constexpr std::string_view kPackages[]{"install", "remove", "search", "update", "upgrade"};
+constexpr std::string_view kFlatpak[]{"install", "run", "uninstall", "update"};
+constexpr std::string_view kPip[]{"freeze", "install", "show", "uninstall"};
+constexpr std::string_view kContainer[]{"compose", "run"};
+constexpr std::string_view kCompose[]{"down", "up"};
+constexpr std::string_view kSudo[]{"apt", "dnf", "pip", "vim"};
+constexpr std::string_view kKubectl[]{"get", "run"};
+constexpr std::string_view kScripts[]{"dev"};
+constexpr std::string_view kGo[]{"mod", "run"};
+constexpr std::string_view kModule[]{"tidy"};
+struct Command {
+    std::string_view name;
+    std::span<const std::string_view> arguments;
+};
+constexpr Command kCommands[]{
+    {"apt", kPackages}, {"brew", kPackages}, {"bun", kRun}, {"cargo", kRun}, {"compose", kCompose},
+    {"dnf", kPackages}, {"docker", kContainer}, {"dotnet", kRun}, {"flatpak", kFlatpak}, {"git", kGit},
+    {"go", kGo}, {"kubectl", kKubectl}, {"mod", kModule}, {"npm", kNpm}, {"pip", kPip}, {"pnpm", kNpm},
+    {"podman", kContainer}, {"run", kScripts}, {"sudo", kSudo}, {"uv", kRun}, {"yarn", kRun},
+};
+
 std::string preferenceKey(std::string_view token, std::string_view scope) {
     std::string result(token);
     result.push_back('\0');
@@ -72,6 +97,22 @@ int64_t nowSeconds() {
 
 } // namespace
 
+SubcommandHints::SubcommandHints(std::string_view command) : directory_(command == "cd") {
+    const auto found = std::ranges::find(kCommands, command, &Command::name);
+    if (found != std::end(kCommands)) words_ = found->arguments;
+}
+
+bool SubcommandHints::isArgument(std::string_view token) {
+    return std::ranges::any_of(kCommands, [token](const Command &command) {
+        return std::ranges::find(command.arguments, token) != command.arguments.end();
+    });
+}
+
+bool SubcommandHints::contains(std::string_view token) const {
+    if (directory_) return InputClassifier::isDirectoryName(token);
+    return std::ranges::find(words_, token) != words_.end();
+}
+
 void InputClassifier::setPreferences(const std::vector<InputPreference> &preferences) {
     input_preferences_.clear();
     input_preferences_.reserve(preferences.size());
@@ -99,12 +140,16 @@ void InputClassifier::recordPreferenceInMemory(std::string_view token, std::stri
     if (!normScope.empty()) apply(normScope);
 }
 
-bool InputClassifier::prefersLiteral(std::string_view input, const InputContextFeatures &features) const {
+bool InputClassifier::prefersLiteral(std::string_view input, const InputContextFeatures &features,
+                                     bool completeShuangpin) const {
     if (features.mode == InputMode::English) return true;
     if (features.mode == InputMode::Chinese || input.empty()) return false;
     if (hasDeveloperStructure(input) || features.url || features.email || features.code_context) return true;
     const bool developerWord = isDeveloperWord(input);
-    if (const auto learned = learnedLiteralPreference(input, features, !developerWord)) return *learned;
+    const auto rule = developerWord ? PreferenceRule::Any : PreferenceRule::RepeatedLiteral;
+    if (const auto learned = learnedLiteralPreference(input, features, rule)) return *learned;
+    if (completeShuangpin && !features.terminal) return false;
+    if (!features.suggestedUnit(input).empty()) return true;
     return developerWord && !isDeveloperPinyinCollision(input);
 }
 
@@ -119,18 +164,48 @@ bool InputClassifier::shouldAutoCommitLiteral(std::string_view input, const Inpu
 }
 
 bool InputClassifier::hasLearnedChinesePreference(std::string_view input, const InputContextFeatures &features) const {
-    const auto learned = learnedLiteralPreference(input, features, false);
+    const auto learned = learnedLiteralPreference(input, features);
     return learned.has_value() && !*learned;
 }
 
-bool InputClassifier::shouldAppendDigit(std::string_view input, const InputContextFeatures &features) const {
-    if (features.mode != InputMode::Auto || input.empty()) return false;
-    if (features.code_context || hasDeveloperStructure(input)) return true;
-    static const std::unordered_set<std::string> kVersionedPrefixes{
-        "css", "ecma", "es", "gpt", "html", "http", "https", "ipv", "llama", "node",
-        "npm", "python", "qt", "sha", "tls", "utf", "vue",
+bool InputClassifier::startsAddress(std::string_view input, char separator) {
+    if (separator == '.') {
+        static constexpr std::string_view prefixes[]{"com", "dev", "io", "net", "org", "www"};
+        return std::ranges::find(prefixes, input) != std::end(prefixes);
+    }
+    if (separator != ':') return false;
+    static constexpr std::string_view schemes[]{
+        "file", "ftp", "ftps", "http", "https", "mailto", "sftp", "ssh", "ws", "wss",
     };
-    return kVersionedPrefixes.contains(normalizedToken(input));
+    return std::ranges::find(schemes, input) != std::end(schemes);
+}
+
+bool InputClassifier::isAssignmentName(std::string_view input) {
+    if (input.size() == 1) return input.front() >= 'a' && input.front() <= 'z';
+    // Prefer exact field names over completions. A partial match can be a Chinese abbreviation.
+    static const std::unordered_set<std::string_view> fields{
+        "active", "address", "alpha", "beta", "cache", "code", "color", "count", "data", "date", "debug",
+        "dir", "email", "enabled", "encoding", "end", "file", "format", "group", "height", "host", "id",
+        "index", "input", "key", "lang", "level", "limit", "locale", "log", "max", "min", "mode", "name",
+        "offset", "ok", "order", "os", "output", "page", "path", "port", "ref", "size", "sort", "start",
+        "status", "tag", "time", "timeout", "timezone", "title", "token", "type", "url", "user", "value",
+        "version", "width",
+    };
+    return fields.contains(input);
+}
+
+bool InputClassifier::isDirectoryName(std::string_view input) {
+    static const std::unordered_set<std::string_view> names{
+        "app", "apps", "assets", "bin", "build", "cmake", "cmd", "config", "contrib", "data", "debian",
+        "demo", "dev", "dist", "doc", "docs", "etc", "examples", "fonts", "home", "icons", "images", "img",
+        "include", "lib", "local", "log", "logs", "media", "mnt", "opt", "out", "packages", "pkg", "plugins",
+        "proc", "public", "res", "resources", "root", "run", "sbin", "scripts", "share", "src", "srv", "static",
+        "styles", "sys", "templates", "test", "tests", "tmp", "tools", "ui", "usr", "var", "vendor", "web",
+        "desktop", "documents", "downloads", "music", "pictures", "videos", "work", "workspace",
+        "cpp", "css", "html", "js", "php", "py", "qml", "qt", "rs", "ts",
+        "alpha", "beta", "nightly", "releases", "stable",
+    };
+    return names.contains(input);
 }
 
 bool InputClassifier::isDeveloperWord(std::string_view value) {
@@ -139,10 +214,10 @@ bool InputClassifier::isDeveloperWord(std::string_view value) {
         // pinyin readings. Ambiguous commands such as "su" and "du" stay out
         // of this direct set so normal Chinese input remains reachable.
         "alias", "apt", "awk", "bash", "bg", "brew", "cat", "cd", "chmod", "chown", "clear", "cmake", "code", "cp",
-        "curl", "cut", "df", "dig", "docker", "egrep", "env", "exit", "export", "fg", "fgrep", "find", "flatpak",
+        "curl", "cut", "df", "dig", "docker", "dotnet", "egrep", "env", "exit", "export", "fg", "fgrep", "find", "flatpak",
         "free", "gcc", "gdb", "git", "grep", "gunzip", "gzip", "head", "history", "htop", "jobs", "journalctl",
         "kill", "kubectl", "less", "ll", "ln", "ls", "lsblk", "lsof", "mkdir", "more", "mv", "nano", "netstat", "ninja", "nohup",
-        "npm", "nvim", "pacman", "pgrep", "pip", "pkill", "pnpm", "printenv", "ps", "psql", "pwd", "rg", "rm", "rmdir",
+        "npm", "nvim", "pacman", "pgrep", "pip", "pkill", "pnpm", "podman", "printenv", "ps", "psql", "pwd", "rg", "rm", "rmdir",
         "rsync", "scp", "screen", "sed", "snap", "sort", "source", "ssh", "stat", "sudo", "systemctl", "tail", "tar",
         "tee", "tmux", "top", "touch", "tr", "unalias", "uniq", "unzip", "vim", "wc", "wget", "whereis", "which",
         "xargs", "yarn", "zip", "zsh",
@@ -167,7 +242,7 @@ bool InputClassifier::hasDeveloperStructure(std::string_view value) {
     return std::any_of(value.begin(), value.end(), [](unsigned char character) {
         return std::isupper(character) || std::isdigit(character) || character == '.' || character == '_' ||
                character == '-' || character == '/' || character == '@' || character == ':' || character == '+' ||
-               character == '#' || character == '>';
+               character == '#' || character == '>' || character == '=' || character == '[';
     });
 }
 
@@ -175,7 +250,7 @@ bool InputClassifier::looksLikeLatinOrNumber(std::string_view value) {
     return !value.empty() && std::all_of(value.begin(), value.end(), [](unsigned char character) {
         return std::isalnum(character) || character == '.' || character == '_' || character == '-' ||
                character == '/' || character == '@' || character == ':' || character == '+' || character == '#' ||
-               character == '>';
+               character == '>' || character == '=' || character == '[';
     });
 }
 
@@ -199,11 +274,12 @@ std::string InputClassifier::normalizedToken(std::string_view value) {
 
 std::optional<bool> InputClassifier::learnedLiteralPreference(std::string_view input,
                                                               const InputContextFeatures &features,
-                                                              bool requireRepeatedLiteral) const {
+                                                              PreferenceRule rule) const {
     const auto token = normalizedToken(input);
     uint64_t literal = 0;
     uint64_t chinese = 0;
     uint64_t literalSelections = 0;
+    uint64_t chineseSelections = 0;
     std::optional<bool> lastLiteral;
     const auto include = [&](std::string_view scope, uint64_t weight) {
         const auto found = input_preferences_.find(preferenceKey(token, scope));
@@ -211,6 +287,7 @@ std::optional<bool> InputClassifier::learnedLiteralPreference(std::string_view i
         literal += found->second.literal_count * weight;
         chinese += found->second.chinese_count * weight;
         literalSelections = std::max(literalSelections, found->second.literal_count);
+        chineseSelections = std::max(chineseSelections, found->second.chinese_count);
         if (!lastLiteral || !scope.empty()) lastLiteral = found->second.last_literal;
     };
     include({}, 1);
@@ -218,7 +295,8 @@ std::optional<bool> InputClassifier::learnedLiteralPreference(std::string_view i
     std::optional<bool> learned;
     if (literal != chinese) learned = literal > chinese;
     else if (lastLiteral && literal + chinese > 0) learned = *lastLiteral;
-    if (learned && *learned && requireRepeatedLiteral && literalSelections < 2) return std::nullopt;
+    if (learned && *learned && rule == PreferenceRule::RepeatedLiteral && literalSelections < 2) return std::nullopt;
+    if (learned && !*learned && rule == PreferenceRule::RepeatedChinese && chineseSelections < 2) return std::nullopt;
     if (learned) return learned;
     return std::nullopt;
 }

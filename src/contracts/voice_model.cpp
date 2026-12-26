@@ -14,7 +14,7 @@ namespace {
 QString resolveModelFile(const QString &directory, const QString &relative, bool optional, QString *error) {
     if (relative.isEmpty() && optional) return {};
     const auto clean = QDir::cleanPath(relative);
-    if (relative.isEmpty() || QDir::isAbsolutePath(relative) || clean == QStringLiteral("..") || clean.startsWith(QStringLiteral("../"))) {
+    if (relative.isEmpty() || relative.contains(QChar::Null) || QDir::isAbsolutePath(relative) || clean == QStringLiteral("..") || clean.startsWith(QStringLiteral("../"))) {
         if (error) *error = QStringLiteral("invalid model file path: ") + relative;
         return {};
     }
@@ -22,7 +22,8 @@ QString resolveModelFile(const QString &directory, const QString &relative, bool
     const QFileInfo file(path);
     const auto root = QFileInfo(directory).canonicalFilePath();
     const auto canonical = file.canonicalFilePath();
-    if (!file.isFile() || root.isEmpty() || canonical.isEmpty() || !canonical.startsWith(root + QLatin1Char('/'))) {
+    if (!file.isFile() || !file.isReadable() || file.size() <= 0 || root.isEmpty() ||
+        canonical.isEmpty() || !canonical.startsWith(root + QLatin1Char('/'))) {
         if (error) *error = QStringLiteral("missing model file: ") + clean;
         return {};
     }
@@ -31,20 +32,29 @@ QString resolveModelFile(const QString &directory, const QString &relative, bool
 } // namespace
 
 std::optional<VoiceModelSpec> loadVoiceModelSpec(const QString &directory, QString *error) {
-    QFile manifest(QDir(directory).filePath(QStringLiteral("model.json")));
+    if (error) error->clear();
+    const auto manifestPath = resolveModelFile(directory, QStringLiteral("model.json"), false, error);
+    if (manifestPath.isEmpty()) return std::nullopt;
+    QFile manifest(manifestPath);
     if (!manifest.open(QIODevice::ReadOnly)) {
         if (error) *error = QStringLiteral("missing model.json");
         return std::nullopt;
     }
+    constexpr qint64 maxManifestSize = 1024 * 1024;
+    const auto bytes = manifest.read(maxManifestSize + 1);
+    if (bytes.size() > maxManifestSize || manifest.error() != QFile::NoError) {
+        if (error) *error = QStringLiteral("invalid model.json size or read failure");
+        return std::nullopt;
+    }
     QJsonParseError parseError;
-    const auto document = QJsonDocument::fromJson(manifest.readAll(), &parseError);
+    const auto document = QJsonDocument::fromJson(bytes, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
         if (error) *error = QStringLiteral("invalid model.json");
         return std::nullopt;
     }
     const auto object = document.object();
     const auto id = object.value(QStringLiteral("id")).toString();
-    if (object.value(QStringLiteral("format")).toString() != QStringLiteral("modern-ime-model") || id.isEmpty()) {
+    if (object.value(QStringLiteral("format")).toString() != QStringLiteral("modern-ime-model") || !isValidVoiceModelId(id)) {
         if (error) *error = QStringLiteral("unsupported model manifest");
         return std::nullopt;
     }
@@ -54,34 +64,37 @@ std::optional<VoiceModelSpec> loadVoiceModelSpec(const QString &directory, QStri
     result.directory = QDir(directory).absolutePath();
     result.source = object.value(QStringLiteral("source")).toString();
     result.license = object.value(QStringLiteral("license")).toString(QStringLiteral("UNKNOWN"));
-    QString encoderName;
-    QString decoderName;
-    QString joinerName;
-    QString tokensName;
-    QString bpeName;
-    const auto files = object.value(QStringLiteral("files")).toObject();
-    if (!files.isEmpty()) {
-        if (object.value(QStringLiteral("kind")).toString() != QStringLiteral("transducer")) {
-            if (error) *error = QStringLiteral("unsupported recognizer kind");
-            return std::nullopt;
-        }
-        encoderName = files.value(QStringLiteral("encoder")).toString();
-        decoderName = files.value(QStringLiteral("decoder")).toString();
-        joinerName = files.value(QStringLiteral("joiner")).toString();
-        tokensName = files.value(QStringLiteral("tokens")).toString();
-        bpeName = files.value(QStringLiteral("bpe_vocab")).toString();
-        result.modeling_unit = object.value(QStringLiteral("modeling_unit")).toString(QStringLiteral("cjkchar"));
-        result.supports_hotwords = object.value(QStringLiteral("supports_hotwords")).toBool();
-    } else if (id == QString::fromLatin1(kLegacyBilingualVoiceModel)) {
-        encoderName = QStringLiteral("encoder-epoch-99-avg-1.int8.onnx");
-        decoderName = QStringLiteral("decoder-epoch-99-avg-1.onnx");
-        joinerName = QStringLiteral("joiner-epoch-99-avg-1.int8.onnx");
-        tokensName = QStringLiteral("tokens.txt");
-        bpeName = QStringLiteral("bpe.vocab");
-        result.modeling_unit = QStringLiteral("cjkchar+bpe");
-        result.supports_hotwords = true;
-    } else {
+    if (!object.value(QStringLiteral("files")).isObject()) {
         if (error) *error = QStringLiteral("model manifest does not describe its files");
+        return std::nullopt;
+    }
+    const auto files = object.value(QStringLiteral("files")).toObject();
+    if (object.value(QStringLiteral("kind")).toString() != QStringLiteral("transducer")) {
+        if (error) *error = QStringLiteral("unsupported recognizer kind");
+        return std::nullopt;
+    }
+    const auto encoderName = files.value(QStringLiteral("encoder")).toString();
+    const auto decoderName = files.value(QStringLiteral("decoder")).toString();
+    const auto joinerName = files.value(QStringLiteral("joiner")).toString();
+    const auto tokensName = files.value(QStringLiteral("tokens")).toString();
+    const auto bpeName = files.value(QStringLiteral("bpe_vocab")).toString();
+    const auto unit = object.value(QStringLiteral("modeling_unit"));
+    result.modeling_unit = unit.isUndefined() ? QStringLiteral("cjkchar") : unit.toString();
+    const auto hotwords = object.value(QStringLiteral("supports_hotwords"));
+    if ((!hotwords.isUndefined() && !hotwords.isBool()) ||
+        (files.contains(QStringLiteral("bpe_vocab")) && !files.value(QStringLiteral("bpe_vocab")).isString())) {
+        if (error) *error = QStringLiteral("invalid recognizer options");
+        return std::nullopt;
+    }
+    result.supports_hotwords = hotwords.toBool();
+
+    const bool usesBpe = result.modeling_unit == QStringLiteral("bpe") || result.modeling_unit == QStringLiteral("cjkchar+bpe");
+    if (!usesBpe && result.modeling_unit != QStringLiteral("cjkchar")) {
+        if (error) *error = QStringLiteral("unsupported modeling_unit");
+        return std::nullopt;
+    }
+    if (usesBpe && bpeName.isEmpty()) {
+        if (error) *error = QStringLiteral("bpe_vocab is required for this modeling_unit");
         return std::nullopt;
     }
 
@@ -95,7 +108,7 @@ std::optional<VoiceModelSpec> loadVoiceModelSpec(const QString &directory, QStri
 }
 
 bool isValidVoiceModelId(QStringView modelId) {
-    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"));
+    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\z"));
     return pattern.match(modelId.toString()).hasMatch();
 }
 

@@ -1,405 +1,273 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
+import QtQuick.Window 2.15
 
 Rectangle {
     id: root
-    color: "#0e1117"
+    color: "#11151e"
     focus: true
 
     property int page: 0
-    property var config: ({})
-    property var diagData: ({})
-    property string captureField: ""
-    property string captureBanner: ""
-    property bool captureError: false
-    property string toastText: ""
-    property string toastTone: "info" // "info" | "success" | "warn"
+    property bool closingConfirmed: false
+    property bool closeAfterSave: false
+    property bool closeAfterColors: false
+    readonly property bool small: width < 860
+    readonly property bool canEdit: settings.connected && !settings.saving
+    readonly property bool canAdjust: canEdit || settings.adjusting
 
-    readonly property bool serviceConnected: settings.diagnostics.length > 0
-
-    readonly property var navItems: [
-        { icon: "overview", label: "概览" },
-        { icon: "input", label: "输入" },
-        { icon: "lexicon", label: "词库" },
-        { icon: "voice", label: "语音" },
-        { icon: "appearance", label: "外观" },
-        { icon: "hotkeys", label: "快捷键" },
-        { icon: "diagnostics", label: "诊断" }
-    ]
-
-    function showToast(message, tone) {
-        if (!message || message.length === 0) return
-        toastText = message
-        toastTone = tone || (message.indexOf("失败") !== -1 || message.indexOf("未保存") !== -1 ? "warn" : "success")
-        toastTimer.restart()
+    function navigate(index, keyboard = true) {
+        if (!settings.connected && index !== 0 && index !== 6) index = 0
+        page = index
+        nav.focusCurrent(keyboard)
     }
 
-    function parseDiagnosticsSafe() {
-        if (!settings.diagnostics) {
-            diagData = ({})
-            return
-        }
-        try {
-            diagData = JSON.parse(settings.diagnostics)
-        } catch (e) {
-            diagData = ({})
-        }
-    }
-
-    function saveField(field, value) {
-        const next = JSON.parse(JSON.stringify(config))
-        next[field] = value
-        if (settings.saveConfig(JSON.stringify(next))) {
-            config = next
-        }
+    function saveField(field, value, preview = false) {
+        const patch = {}
+        patch[field] = value
+        if (preview) settings.adjustConfig(patch)
+        else settings.saveConfig(patch)
     }
 
     function saveFuzzyFlag(name, checked) {
-        const next = JSON.parse(JSON.stringify(config))
-        if (!next.fuzzy_pinyin) next.fuzzy_pinyin = {}
-        next.fuzzy_pinyin[name] = checked
-        if (settings.saveConfig(JSON.stringify(next))) {
-            config = next
-        }
+        const fuzzy = Object.assign({}, settings.previewConfig.fuzzy_pinyin || {})
+        fuzzy[name] = checked
+        settings.adjustConfig({fuzzy_pinyin: fuzzy})
     }
 
-    function capturedKey(event) {
-        if (event.key >= Qt.Key_F1 && event.key <= Qt.Key_F35) return "F" + (event.key - Qt.Key_F1 + 1)
-        const names = {}
-        names[Qt.Key_Escape] = "Escape"; names[Qt.Key_Return] = "Return"; names[Qt.Key_Enter] = "KP_Enter"; names[Qt.Key_Space] = "space"
-        names[Qt.Key_Left] = "Left"; names[Qt.Key_Right] = "Right"; names[Qt.Key_Up] = "Up"; names[Qt.Key_Down] = "Down"
-        names[Qt.Key_PageUp] = "Page_Up"; names[Qt.Key_PageDown] = "Page_Down"; names[Qt.Key_Home] = "Home"; names[Qt.Key_End] = "End"
-        names[Qt.Key_Backspace] = "BackSpace"; names[Qt.Key_Delete] = "Delete"; names[Qt.Key_Tab] = "Tab"
-        names[Qt.Key_BracketLeft] = "bracketleft"; names[Qt.Key_BracketRight] = "bracketright"
-        names[Qt.Key_Period] = "period"; names[Qt.Key_Comma] = "comma"; names[Qt.Key_Minus] = "minus"; names[Qt.Key_Equal] = "equal"
-        if (names[event.key]) return names[event.key]
-        if (event.text && /^[a-zA-Z0-9]$/.test(event.text)) {
-            return (event.modifiers & Qt.ShiftModifier) ? event.text.toUpperCase() : event.text.toLowerCase()
-        }
-        return ""
+    function notify(message, error, belowHeader = false) {
+        const focusItem = root.Window.window && root.Window.window.activeFocusItem
+        toast.above = !belowHeader && !!focusItem
+                      && focusItem.mapToItem(root, 0, focusItem.height).y > root.height - 80
+        toast.configError = false
+        toast.label = message
+        toast.error = error
+        toastTimer.restart()
     }
 
-    function handleCapturedKey(event) {
-        if (!captureField) return
-        const name = capturedKey(event)
-        if (!name || event.key === Qt.Key_Control || event.key === Qt.Key_Alt || event.key === Qt.Key_Shift || event.key === Qt.Key_Meta) {
-            captureError = true
-            captureBanner = "请按下至少一个非修饰键，例如 F8、Ctrl+Enter 或 PgUp。"
-            event.accepted = true
-            return
-        }
-        const modifiers = []
-        if (event.modifiers & Qt.ControlModifier) modifiers.push("Control")
-        if (event.modifiers & Qt.AltModifier) modifiers.push("Alt")
-        if (event.modifiers & Qt.MetaModifier) modifiers.push("Super")
-        if ((event.modifiers & Qt.ShiftModifier) && !/^[a-z]$/.test(name)) modifiers.push("Shift")
-        const binding = modifiers.concat([name]).join("+")
-        const next = JSON.parse(JSON.stringify(config))
-        next[captureField] = binding
-        if (settings.saveConfig(JSON.stringify(next))) {
-            config = next
-            captureError = false
-            captureBanner = ""
-            captureField = ""
-            showToast("快捷键已更新并生效", "success")
-        } else {
-            captureError = true
-            captureBanner = "未保存：快捷键无效、缺少修饰键，或与其他操作冲突。"
-        }
-        event.accepted = true
+    Connections {
+        target: uiLanguage
+        function onSaveFailed(message) { root.notify(message, true) }
+        function onChanged() { toastTimer.stop() }
     }
 
-    function resetAllHotkeys() {
-        const next = JSON.parse(JSON.stringify(config))
-        next.mode_toggle_hotkey = "Control+Alt+space"
-        next.punctuation_toggle_hotkey = "Control+period"
-        next.traditional_toggle_hotkey = "Control+Shift+F"
-        next.voice_hotkey = "F8"
-        next.cancel_hotkey = "Escape"
-        next.commit_raw_hotkey = "Return"
-        next.previous_page_hotkey = "Page_Up"
-        next.next_page_hotkey = "Page_Down"
-        next.previous_candidate_hotkey = "Left"
-        next.next_candidate_hotkey = "Right"
-        if (settings.saveConfig(JSON.stringify(next))) {
-            config = next
-            captureField = ""
-            captureBanner = ""
-            captureError = false
-            showToast("全部快捷键已恢复为默认设置", "success")
-        }
-    }
-
-    Keys.onPressed: function(event) { root.handleCapturedKey(event) }
-
-    onPageChanged: {
-        if (page !== 5) {
-            captureField = ""
-            captureBanner = ""
-            captureError = false
-        }
-    }
-
+    // Fcitx 5.1 can change the current input method without notifying clients.
     Timer {
-        id: toastTimer
-        interval: 3400
-        onTriggered: root.toastText = ""
+        interval: 900
+        repeat: true
+        triggeredOnStart: true
+        running: root.visible && !!root.Window.window && root.Window.window.visible && root.Window.window.active
+                 && (root.page === 0 || root.page === 6) && overview.added
+        onTriggered: settings.checkInputMethod()
     }
 
-    Component.onCompleted: {
-        try { config = JSON.parse(settings.configJson || "{}") } catch (e) { config = ({}) }
-        parseDiagnosticsSafe()
-        settings.refresh()
+    Connections {
+        target: classicColors
+        function onFinished(success, message) {
+            root.notify(message, !success, true)
+            if (!root.closeAfterColors) return
+            root.closeAfterColors = false
+            if (success) Qt.callLater(function() { root.Window.window.close() })
+        }
     }
 
     Connections {
         target: settings
-        function onChanged() {
-            try { root.config = JSON.parse(settings.configJson || "{}") } catch (e) {}
-            root.parseDiagnosticsSafe()
+        function onStatusChanged() {
+            if (!settings.connected) {
+                root.closeAfterSave = false
+                if (root.page !== 6) root.page = 0
+            }
         }
-        function onNotification(message) {
-            root.showToast(message)
+        function onConfigSaved(success, error) {
+            if (toast.configError) toastTimer.stop()
+            if (error && !configAlert.visible) {
+                root.notify(error, true)
+                toast.configError = true
+            }
+            if (!root.closeAfterSave) return
+            root.closeAfterSave = false
+            if (success) Qt.callLater(function() { root.Window.window.close() })
+        }
+        function onVoiceModelInstallChanged() {
+            if (root.page === 3 && settings.voiceModelInstallRunning) toastTimer.stop()
+        }
+        function onDictInstallChanged() {
+            if (root.page === 2 && settings.dictInstallRunning) toastTimer.stop()
+        }
+        function onInstallationFailed(voice, message) {
+            if (root.page === (voice ? 3 : 2)) toastTimer.stop()
+            else root.notify(message, true)
+        }
+        function onNotification(message, error) { root.notify(message, error) }
+    }
+
+    ConfirmationDialog {
+        id: closePrompt
+        cancelLabel: qsTr("继续安装")
+    }
+    Connections {
+        target: root.Window.window
+        function onClosing(event) {
+            if (classicColors.writing) {
+                event.accepted = false
+                root.closeAfterColors = true
+                root.notify(qsTr("正在保存配色，完成后将自动关闭。"), false)
+                return
+            }
+            if (settings.adjusting) {
+                event.accepted = false
+                root.closeAfterSave = true
+                root.notify(qsTr("正在保存，完成后将自动关闭。"), false)
+                return
+            }
+            if (root.closingConfirmed || (!settings.voiceModelInstallRunning && !settings.dictInstallRunning)) return
+            event.accepted = false
+            if (closePrompt.visible) return
+            closePrompt.ask(qsTr("安装尚未完成"), qsTr("关闭窗口会中断当前安装。稍后可以重新下载或导入。"),
+                            qsTr("中断并关闭"), true, function() {
+                                root.closingConfirmed = true
+                                root.Window.window.close()
+                            })
         }
     }
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 14
+        spacing: 0
 
-        // Sidebar navigation rail
-        Rectangle {
-            Layout.preferredWidth: 218
+        Navigation {
+            id: nav
             Layout.fillHeight: true
-            radius: 14
-            color: "#151922"
-            border.color: "#232a38"
-            border.width: 1
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 14
-                spacing: 6
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 10
-                    Layout.leftMargin: 6
-                    spacing: 4
-                    Text {
-                        text: "Modern IME"
-                        color: "#f4f7ff"
-                        font.pixelSize: 21
-                        font.bold: true
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "本地智能中英与语音输入"
-                        color: "#8190ab"
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                    }
-                }
-
-                Repeater {
-                    model: root.navItems
-                    delegate: Rectangle {
-                        readonly property bool active: index === root.page
-                        Layout.fillWidth: true
-                        implicitHeight: 38
-                        radius: 8
-                        color: active ? "#213250" : (navMouse.containsMouse ? "#1c2331" : "transparent")
-                        Behavior on color { ColorAnimation { duration: 90 } }
-
-                        Rectangle {
-                            visible: active
-                            width: 3
-                            height: 18
-                            radius: 1.5
-                            anchors.left: parent.left
-                            anchors.leftMargin: 4
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: "#6ea1ff"
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 14
-                            anchors.rightMargin: 12
-                            spacing: 10
-
-                            NavIcon {
-                                Layout.preferredWidth: 16
-                                Layout.preferredHeight: 16
-                                name: modelData.icon
-                                strokeColor: active ? "#8bb6ff" : (navMouse.containsMouse ? "#c6d1e3" : "#7e8ea8")
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.label
-                                color: active ? "#ffffff" : "#c6d1e3"
-                                font.pixelSize: 14
-                                font.weight: active ? Font.DemiBold : Font.Normal
-                            }
-                        }
-
-                        MouseArea {
-                            id: navMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.page = index
-                        }
-                    }
-                }
-
-                Item { Layout.fillHeight: true }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 40
-                    radius: 9
-                    color: "#11151e"
-                    border.color: "#242d3e"
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 8
-
-                        Rectangle {
-                            width: 8
-                            height: 8
-                            radius: 4
-                            color: root.serviceConnected ? "#4cc38a" : "#e56b6f"
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: root.serviceConnected ? "服务在线" : "服务未连接"
-                            color: root.serviceConnected ? "#b7e8cf" : "#ffb4ab"
-                            font.pixelSize: 12
-                        }
-
-                        Text {
-                            text: "v0.4.0"
-                            color: "#6c7a93"
-                            font.pixelSize: 11
-                        }
-                    }
-                }
-            }
+            Layout.preferredWidth: root.width < 760 ? 68 : (root.width < 970 ? 164 : 214)
+            currentPage: root.page
+            compact: root.width < 760
+            shortcutsEnabled: !hotkeys.recording && !closePrompt.visible
+            onNavigate: function(index, keyboard) { root.navigate(index, keyboard) }
         }
 
-        // Main content area
-        Rectangle {
-            Layout.fillWidth: true
+        Item {
             Layout.fillHeight: true
-            radius: 14
-            color: "#151922"
-            border.color: "#232a38"
-            border.width: 1
-            clip: true
+            Layout.fillWidth: true
 
             StackLayout {
                 anchors.fill: parent
-                anchors.margins: 26
-                anchors.rightMargin: 14
+                anchors.topMargin: configAlert.visible ? configAlert.height + 20 : (root.height < 520 ? 14 : 24)
+                anchors.leftMargin: root.small ? 16 : 28
+                anchors.rightMargin: root.small ? 4 : 12
+                anchors.bottomMargin: 8
                 currentIndex: root.page
 
                 OverviewPage {
-                    diagData: root.diagData
-                    serviceConnected: root.serviceConnected
+                    id: overview
+                    dictationHint: voicePage.configured ? voicePage.shortcutHint : ""
+                    themeName: qsTranslate("CandidateThemes", appearance.activeTheme.name)
+                    onNavigate: function(index) { root.navigate(index) }
                 }
 
                 InputPage {
-                    config: root.config
-                    onSaveField: function(field, value) { root.saveField(field, value) }
+                    id: inputPage
+                    enabled: root.canAdjust
+                    config: settings.previewConfig
+                    onSaveField: function(field, value) { root.saveField(field, value, true) }
                     onSaveFuzzy: function(flagName, checked) { root.saveFuzzyFlag(flagName, checked) }
                 }
 
                 LexiconPage {}
 
                 VoicePage {
-                    config: root.config
+                    id: voicePage
+                    enabled: root.canEdit
+                    config: settings.config
+                    inputAdded: overview.added
+                    onPracticeRequested: {
+                        root.navigate(0)
+                        Qt.callLater(overview.tryDictation)
+                    }
                     onSaveField: function(field, value) { root.saveField(field, value) }
                 }
 
                 AppearancePage {
-                    config: root.config
-                    onSaveField: function(field, value) { root.saveField(field, value) }
+                    id: appearance
+                    nativePanel: overview.nativePanel
+                    canPractice: overview.added
+                    onPracticeRequested: {
+                        root.navigate(0)
+                        Qt.callLater(overview.tryTyping)
+                    }
+                    enabled: root.canAdjust
+                    config: settings.previewConfig
+                    onOpenDisplaySettings: {
+                        root.navigate(1)
+                        Qt.callLater(inputPage.focusDisplayMode)
+                    }
+                    onSaveField: function(field, value) { root.saveField(field, value, true) }
                 }
 
                 HotkeysPage {
-                    config: root.config
-                    captureField: root.captureField
-                    captureBanner: root.captureBanner
-                    captureError: root.captureError
-                    onStartCapture: function(field, title) {
-                        root.captureField = field
-                        root.captureError = false
-                        root.captureBanner = "正在录入「" + title + "」，请直接按下新组合键（按 Esc 也会被录制，如需退出请点击右侧取消录入）。"
-                        root.forceActiveFocus()
-                    }
-                    onCancelCapture: {
-                        root.captureField = ""
-                        root.captureError = false
-                        root.captureBanner = ""
-                    }
-                    onResetSingleHotkey: function(field, defaultBinding) {
-                        root.saveField(field, defaultBinding)
-                    }
-                    onResetAllHotkeys: root.resetAllHotkeys()
+                    id: hotkeys
+                    config: settings.config
                 }
 
-                DiagnosticsPage {
-                    diagData: root.diagData
-                    rawDiagnostics: settings.diagnostics
-                    serviceConnected: root.serviceConnected
-                    onNotifyToast: function(msg) { root.showToast(msg, "success") }
-                }
+                DiagnosticsPage {}
             }
 
-            // Floating global toast banner
+            DarkButton {
+                id: configAlert
+                visible: settings.connected && settings.diagnostics.config_healthy === false && root.page !== 6
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.leftMargin: root.small ? 16 : 28
+                anchors.rightMargin: root.small ? 20 : 28
+                anchors.topMargin: 10
+                variant: "danger"
+                text: qsTr("设置文件不可用，已暂停保存。点击查看诊断")
+                onVisibleChanged: if (visible && toast.configError) toastTimer.stop()
+                onClicked: root.navigate(6)
+            }
+
             Rectangle {
                 id: toast
-                visible: root.toastText.length > 0
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.rightMargin: 24
-                anchors.bottomMargin: 20
-                width: Math.min(parent.width - 48, toastLabel.implicitWidth + 36)
-                height: 38
+                property string label: ""
+                property bool error: false
+                property bool above: false
+                property bool configError: false
+                visible: toastTimer.running
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: above ? (configAlert.visible ? configAlert.y + configAlert.height + 8 : 16)
+                         : parent.height - height - 16
+                width: Math.min(parent.width - 40, Math.ceil(toastMeasure.advanceWidth) + 36)
+                height: toastLabel.implicitHeight + 20
                 radius: 9
-                color: root.toastTone === "warn" ? "#3b2326" : "#183329"
-                border.color: root.toastTone === "warn" ? "#91454d" : "#2f7859"
-                border.width: 1
-                z: 10
+                color: error ? "#40242c" : "#15382f"
+                border.color: error ? "#b65363" : "#33876d"
 
-                RowLayout {
+                TextMetrics {
+                    id: toastMeasure
+                    text: toast.label
+                    font: toastLabel.font
+                }
+                Text {
+                    id: toastLabel
+                    anchors.centerIn: parent
+                    width: parent.width - 32
+                    text: toast.label
+                    textFormat: Text.PlainText
+                    color: toast.error ? "#ffd2d6" : "#d7f7e7"
+                    font.pixelSize: 13
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    Accessible.role: Accessible.AlertMessage
+                    Accessible.name: text
+                }
+                MouseArea {
                     anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    spacing: 8
-                    Rectangle {
-                        width: 7
-                        height: 7
-                        radius: 3.5
-                        color: root.toastTone === "warn" ? "#ff8b94" : "#4cc38a"
-                    }
-                    Text {
-                        id: toastLabel
-                        Layout.fillWidth: true
-                        text: root.toastText
-                        color: root.toastTone === "warn" ? "#ffd2d6" : "#d7f7e7"
-                        font.pixelSize: 12
-                        font.weight: Font.Medium
-                        elide: Text.ElideRight
-                    }
+                    onClicked: toastTimer.stop()
+                }
+                Timer {
+                    id: toastTimer
+                    interval: toast.error ? 5200 : 2400
                 }
             }
         }

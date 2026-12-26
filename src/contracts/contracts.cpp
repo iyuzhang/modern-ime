@@ -60,6 +60,18 @@ PunctuationMode parsePunctuationMode(const QString &value) {
     if (value == QStringLiteral("english")) return PunctuationMode::English;
     return PunctuationMode::Smart;
 }
+QString digitPolicyName(DigitPolicy value) {
+    switch (value) {
+    case DigitPolicy::Select: return QStringLiteral("select");
+    case DigitPolicy::Literal: return QStringLiteral("literal");
+    default: return QStringLiteral("smart");
+    }
+}
+DigitPolicy parseDigitPolicy(const QString &value) {
+    if (value == QStringLiteral("select")) return DigitPolicy::Select;
+    if (value == QStringLiteral("literal")) return DigitPolicy::Literal;
+    return DigitPolicy::Smart;
+}
 QString candidateUiModeName(CandidateUiMode value) {
     switch (value) {
     case CandidateUiMode::Modern: return QStringLiteral("modern");
@@ -195,6 +207,22 @@ std::string finalizeVoiceTranscript(std::string_view value) {
     return ss(text);
 }
 
+PunctuatedTranscript applyVoicePunctuation(std::string_view original, std::string_view restored) {
+    const auto source = cleanVoiceTranscript(original);
+    const auto candidate = cleanVoiceTranscript(restored);
+    constexpr QStringView marks = u"。！？；：，、.!?;:,…";
+    qsizetype matched = 0;
+    for (const auto ch : candidate) {
+        if (matched < source.size() && ch == source.at(matched)) {
+            ++matched;
+        } else if (!marks.contains(ch)) {
+            return {finalizeVoiceTranscript(original), true};
+        }
+    }
+    if (source.isEmpty() || matched != source.size()) return {finalizeVoiceTranscript(original), true};
+    return {finalizeVoiceTranscript(restored), false};
+}
+
 std::string previewVoiceTranscript(std::string_view value) {
     auto text = cleanVoiceTranscript(value);
     // A partial hypothesis frequently changes its last clause. Suppressing
@@ -221,6 +249,7 @@ std::string serialize(const CandidateSnapshot &snapshot) {
     object.insert(QStringLiteral("pages"), snapshot.pages);
     object.insert(QStringLiteral("layout"), layoutName(snapshot.layout));
     object.insert(QStringLiteral("mode"), qs(snapshot.mode));
+    if (!snapshot.digit_hint.empty()) object.insert(QStringLiteral("digit_hint"), qs(snapshot.digit_hint));
     object.insert(QStringLiteral("cursor_x"), snapshot.cursor_x);
     object.insert(QStringLiteral("cursor_y"), snapshot.cursor_y);
     object.insert(QStringLiteral("cursor_height"), snapshot.cursor_height);
@@ -257,6 +286,7 @@ std::optional<CandidateSnapshot> parseCandidateSnapshot(std::string_view value) 
     result.pages = object.value(QStringLiteral("pages")).toInt(1);
     result.layout = parseLayout(object.value(QStringLiteral("layout")).toString());
     result.mode = ss(object.value(QStringLiteral("mode")).toString(QStringLiteral("中文")));
+    result.digit_hint = ss(object.value(QStringLiteral("digit_hint")).toString());
     result.cursor_x = object.value(QStringLiteral("cursor_x")).toInt(-1);
     result.cursor_y = object.value(QStringLiteral("cursor_y")).toInt(-1);
     result.cursor_height = object.value(QStringLiteral("cursor_height")).toInt();
@@ -282,15 +312,18 @@ std::string serialize(const ConfigSnapshot &snapshot) {
     object.insert(QStringLiteral("pinyin_scheme"), pinyinSchemeName(snapshot.pinyin_scheme));
     object.insert(QStringLiteral("fuzzy_pinyin"), serializeFuzzyPinyin(snapshot.fuzzy_pinyin));
     object.insert(QStringLiteral("punctuation_mode"), punctuationModeName(snapshot.punctuation_mode));
+    object.insert(QStringLiteral("digit_policy"), digitPolicyName(snapshot.digit_policy));
     object.insert(QStringLiteral("shift_tap_toggle"), snapshot.shift_tap_toggle);
     object.insert(QStringLiteral("traditional_chinese"), snapshot.traditional_chinese);
     object.insert(QStringLiteral("bracket_select_char"), snapshot.bracket_select_char);
     object.insert(QStringLiteral("minus_equal_page"), snapshot.minus_equal_page);
+    object.insert(QStringLiteral("learn_from_input"), snapshot.learn_from_input);
     object.insert(QStringLiteral("enable_prediction"), snapshot.enable_prediction);
     object.insert(QStringLiteral("enable_emoji"), snapshot.enable_emoji);
     object.insert(QStringLiteral("enable_quick_expressions"), snapshot.enable_quick_expressions);
     object.insert(QStringLiteral("enable_english_completion"), snapshot.enable_english_completion);
     object.insert(QStringLiteral("show_segmented_preedit"), snapshot.show_segmented_preedit);
+    object.insert(QStringLiteral("commit_preedit_on_focus_out"), snapshot.commit_preedit_on_focus_out);
     object.insert(QStringLiteral("candidate_ui_mode"), candidateUiModeName(snapshot.candidate_ui_mode));
     object.insert(QStringLiteral("control_mode_toggle"), snapshot.control_mode_toggle);
     object.insert(QStringLiteral("mode_toggle_hotkey"), qs(snapshot.mode_toggle_hotkey));
@@ -306,6 +339,8 @@ std::string serialize(const ConfigSnapshot &snapshot) {
     object.insert(QStringLiteral("animation_style"), animationStyleName(snapshot.animation_style));
     object.insert(QStringLiteral("voice_trigger"), triggerName(snapshot.voice_trigger));
     object.insert(QStringLiteral("voice_auto_commit"), snapshot.voice_auto_commit);
+    object.insert(QStringLiteral("voice_hold_auto_commit"), snapshot.voice_hold_auto_commit);
+    object.insert(QStringLiteral("voice_format_numbers"), snapshot.voice_format_numbers);
     object.insert(QStringLiteral("voice_hotkey"), qs(snapshot.voice_hotkey));
     object.insert(QStringLiteral("cancel_hotkey"), qs(snapshot.cancel_hotkey));
     object.insert(QStringLiteral("commit_raw_hotkey"), qs(snapshot.commit_raw_hotkey));
@@ -324,7 +359,11 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
         return std::nullopt;
     }
     ConfigSnapshot result;
-    result.version = object.value(QStringLiteral("version")).toInteger(1);
+    if (object.contains(QStringLiteral("version"))) {
+        const auto version = object.value(QStringLiteral("version")).toInteger(-1);
+        if (version < 0) return std::nullopt;
+        result.version = static_cast<uint64_t>(version);
+    }
     result.chinese_mode = object.value(QStringLiteral("chinese_mode")).toBool(true);
     if (object.contains(QStringLiteral("input_mode"))) {
         result.input_mode = parseInputMode(object.value(QStringLiteral("input_mode")).toString());
@@ -338,6 +377,7 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     if (object.contains(QStringLiteral("fuzzy_pinyin"))) {
         result.fuzzy_pinyin = parseFuzzyPinyin(object.value(QStringLiteral("fuzzy_pinyin")).toObject());
     }
+    result.digit_policy = parseDigitPolicy(object.value(QStringLiteral("digit_policy")).toString());
     if (object.contains(QStringLiteral("punctuation_mode"))) {
         result.punctuation_mode = parsePunctuationMode(object.value(QStringLiteral("punctuation_mode")).toString());
     }
@@ -345,11 +385,14 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     result.traditional_chinese = object.value(QStringLiteral("traditional_chinese")).toBool(false);
     result.bracket_select_char = object.value(QStringLiteral("bracket_select_char")).toBool(true);
     result.minus_equal_page = object.value(QStringLiteral("minus_equal_page")).toBool(true);
+    result.learn_from_input = !object.contains(QStringLiteral("learn_from_input")) ||
+                              object.value(QStringLiteral("learn_from_input")).toBool(false);
     result.enable_prediction = object.value(QStringLiteral("enable_prediction")).toBool(false);
     result.enable_emoji = object.value(QStringLiteral("enable_emoji")).toBool(true);
     result.enable_quick_expressions = object.value(QStringLiteral("enable_quick_expressions")).toBool(true);
     result.enable_english_completion = object.value(QStringLiteral("enable_english_completion")).toBool(true);
     result.show_segmented_preedit = object.value(QStringLiteral("show_segmented_preedit")).toBool(true);
+    result.commit_preedit_on_focus_out = object.value(QStringLiteral("commit_preedit_on_focus_out")).toBool(false);
     if (object.contains(QStringLiteral("candidate_ui_mode"))) {
         result.candidate_ui_mode = parseCandidateUiMode(object.value(QStringLiteral("candidate_ui_mode")).toString());
     }
@@ -360,10 +403,10 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
         result.mode_toggle_hotkey = ss(object.value(QStringLiteral("mode_toggle_hotkey")).toString());
     }
     if (object.contains(QStringLiteral("punctuation_toggle_hotkey"))) {
-        result.punctuation_toggle_hotkey = ss(object.value(QStringLiteral("punctuation_toggle_hotkey")).toString());
+        result.punctuation_toggle_hotkey = ss(object.value(QStringLiteral("punctuation_toggle_hotkey")).toString(qs(result.punctuation_toggle_hotkey)));
     }
     if (object.contains(QStringLiteral("traditional_toggle_hotkey"))) {
-        result.traditional_toggle_hotkey = ss(object.value(QStringLiteral("traditional_toggle_hotkey")).toString());
+        result.traditional_toggle_hotkey = ss(object.value(QStringLiteral("traditional_toggle_hotkey")).toString(qs(result.traditional_toggle_hotkey)));
     }
     result.insert_spacing = object.value(QStringLiteral("insert_spacing")).toBool(true);
     result.candidate_count = std::clamp(object.value(QStringLiteral("candidate_count")).toInt(7), 3, 9);
@@ -379,7 +422,9 @@ std::optional<ConfigSnapshot> parseConfigSnapshot(std::string_view value) {
     }
     result.voice_trigger = parseTrigger(object.value(QStringLiteral("voice_trigger")).toString());
     result.voice_auto_commit = object.value(QStringLiteral("voice_auto_commit")).toBool();
-    if (object.contains(QStringLiteral("voice_hotkey"))) result.voice_hotkey = ss(object.value(QStringLiteral("voice_hotkey")).toString());
+    result.voice_hold_auto_commit = object.value(QStringLiteral("voice_hold_auto_commit")).toBool(true);
+    result.voice_format_numbers = object.value(QStringLiteral("voice_format_numbers")).toBool(true);
+    if (object.contains(QStringLiteral("voice_hotkey"))) result.voice_hotkey = ss(object.value(QStringLiteral("voice_hotkey")).toString(qs(result.voice_hotkey)));
     if (object.contains(QStringLiteral("cancel_hotkey"))) result.cancel_hotkey = ss(object.value(QStringLiteral("cancel_hotkey")).toString());
     if (object.contains(QStringLiteral("commit_raw_hotkey"))) result.commit_raw_hotkey = ss(object.value(QStringLiteral("commit_raw_hotkey")).toString());
     if (object.contains(QStringLiteral("previous_page_hotkey"))) result.previous_page_hotkey = ss(object.value(QStringLiteral("previous_page_hotkey")).toString());

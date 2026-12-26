@@ -7,6 +7,8 @@
 #include "language-core/special_input.h"
 #include "language-core/u_mode_resolver.h"
 
+#include <QTemporaryDir>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -40,7 +42,7 @@ TEST_CASE("punctuationEngine_mapsChineseAndPairedQuotes") {
     REQUIRE(engine.map('"', ctx) == "”");
     REQUIRE(engine.map('\'', ctx) == "‘");
     REQUIRE(engine.map('\'', ctx) == "’");
-    engine.resetQuotes();
+    engine.resetPairs();
     REQUIRE(engine.map('"', ctx) == "“");
 }
 
@@ -73,6 +75,164 @@ TEST_CASE("punctuationEngine_smartModeRespectsAsciiDigitTerminalAndCodeContexts"
     modernime::PunctuationContext englishPunc = afterChinese;
     englishPunc.mode = modernime::PunctuationMode::English;
     REQUIRE_FALSE(engine.map(',', englishPunc).has_value());
+}
+
+TEST_CASE("Straight quotes and semicolons depend on the current line and explicit syntax") {
+    using modernime::PunctuationEngine;
+    for (const auto *line : {"git commit -m ", "git commit --message ", "请看 git commit -m ",
+                             "例如 ssh -i ", "cmd --flag=", "env NAME = ",
+                             "中文\n  NAME=", "  command\t-q\t"}) {
+        CAPTURE(line);
+        CHECK(PunctuationEngine::followsAsciiSyntax('"', line));
+        CHECK(PunctuationEngine::followsAsciiSyntax('\'', line));
+        CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(',', line));
+    }
+    for (const auto *line : {"git commit -m", "中文 -m ", "git 后面加 -m ", "label ",
+                             "word - ", "123 = ", "A -- ", "\t", ""}) {
+        CAPTURE(line);
+        CHECK_FALSE(PunctuationEngine::followsAsciiSyntax('"', line));
+    }
+    CHECK(PunctuationEngine::followsAsciiSyntax(';', "上一行\nSELECT 1"));
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', "SELECT 1\n123"));
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', "本次共 10"));
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', "请看 PDF"));
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax(';', std::string(1024, 'x')));
+}
+
+TEST_CASE("Spaced control statements keep ASCII parentheses at the start of a line") {
+    using modernime::PunctuationEngine;
+    for (const auto *line : {"if ", "  while  ", "\tfor\t", "前一行\n  switch ", "catch ", "else if ", "foreach "}) {
+        CAPTURE(line);
+        CHECK(PunctuationEngine::followsAsciiSyntax('(', line));
+        CHECK_FALSE(PunctuationEngine::followsAsciiSyntax('"', line));
+    }
+    for (const auto *line : {"", "   ", "diff ", "IF ", "for example ", "请看 if ", "what if ", "if", "API ",
+                             "if \n", "switch: ", "else if you ", "\t#if ", "如果 "}) {
+        CAPTURE(line);
+        CHECK_FALSE(PunctuationEngine::followsAsciiSyntax('(', line));
+    }
+    CHECK_FALSE(PunctuationEngine::followsAsciiSyntax('(', std::string(200, ' ') + "if "));
+}
+
+TEST_CASE("Bilingual clauses preserve dots and colons in filenames, versions and times") {
+    using modernime::PunctuationEngine;
+    for (const auto *text : {"请发 PDF", "使用HTTP", "系统是 iOS", "兼容 iPadOS", "你用的是 Python", "使用 Git", "支持 Linux",
+                             "推荐用 python", "我提了个 pr", "现在是 8:05", "开始：23:59:30", "安装 v2.0.4"}) {
+        CAPTURE(text);
+        CHECK(PunctuationEngine::followsMixedTerm(text));
+    }
+    for (const auto *text : {"PDF", "Look at PDF", "文档 PDF ", "请发 pdf", "符号 X", "格式 key_ID", "表格 A1",
+                             "参数 parseURL", "内容 kABC", "函数 getID", "路径 ./中文PDF", "链接 https://example.org/下载PDF",
+                             "地址 10.0.0.1", "请看 a.pdf", "使用 std::ID", "路径 /PDF", "金额 100", "时间 25:01",
+                             "现在 08:61", "今天 8:45:00.1", "列名：id", "版本 v2.", "链接 https://example.org/API",
+                             "你使用的是 foo_bar", "切换分支 git log", "工具路径：bin", "输入参数 parseUrl",
+                             "完整路径 ./task", "请设置 foo2", "使用命令 x", "你使用的是 https://api"}) {
+        CAPTURE(text);
+        CHECK_FALSE(PunctuationEngine::followsMixedTerm(text));
+    }
+    CHECK(PunctuationEngine::followsMixedTerm("升级到 ", "V2.0"));
+    CHECK_FALSE(PunctuationEngine::followsMixedTerm("升级到 ", "1.0"));
+
+    PunctuationEngine engine;
+    modernime::PunctuationContext context;
+    context.after_digit = context.after_ascii_word = context.after_mixed_term = true;
+    CHECK(engine.map(',', context) == "，");
+    CHECK(engine.map('!', context) == "！");
+    CHECK(engine.map('?', context) == "？");
+    CHECK(engine.map(';', context) == "；");
+    CHECK_FALSE(engine.map('.', context));
+    CHECK_FALSE(engine.map(':', context));
+    context.terminal = true;
+    CHECK_FALSE(engine.map(',', context));
+    CHECK_FALSE(engine.map('?', context));
+    context.terminal = false;
+    context.url = true;
+    CHECK_FALSE(engine.map('!', context));
+    context.url = false;
+    context.email = true;
+    CHECK_FALSE(engine.map(';', context));
+    context.email = false;
+    context.code_context = true;
+    CHECK_FALSE(engine.map('?', context));
+}
+
+TEST_CASE("punctuationEngine_pairsSmartDelimitersAcrossLanguageChanges") {
+    modernime::PunctuationEngine engine;
+    modernime::PunctuationContext neutral;
+    auto chinese = neutral;
+    chinese.after_chinese_word = true;
+    auto ascii = neutral;
+    ascii.after_ascii_word = true;
+    CHECK(engine.map('(', chinese) == "（");
+    CHECK(engine.hasOpenPair());
+    CHECK(engine.map('"', neutral) == "“");
+    CHECK(engine.map('"', ascii) == "”");
+    CHECK(engine.hasOpenPair());
+    CHECK(engine.map(')', ascii) == "）");
+    CHECK_FALSE(engine.hasOpenPair());
+    CHECK(engine.map('(', ascii) == "(");
+    CHECK(engine.map('"', neutral) == "\"");
+    CHECK(engine.map('"', chinese) == "\"");
+    CHECK(engine.map(',', neutral) == ",");
+    CHECK(engine.map(',', chinese) == "，");
+    CHECK(engine.map(')', chinese) == ")");
+    CHECK(engine.map(',', neutral) == "，");
+    CHECK(engine.map('(', neutral) == "（");
+    CHECK(engine.map('(', ascii) == "(");
+    CHECK(engine.map(')', neutral) == ")");
+    CHECK(engine.map(')', ascii) == "）");
+}
+
+TEST_CASE("Chinese titles and labels keep their closing mark after a Latin word") {
+    modernime::PunctuationEngine engine;
+    modernime::PunctuationContext prose;
+    auto latin = prose;
+    latin.after_ascii_word = true;
+    CHECK(engine.map('<', prose) == "《");
+    CHECK(engine.map('[', prose) == "【");
+    CHECK_FALSE(engine.map('>', latin));
+    CHECK(engine.map(']', latin) == "】");
+    CHECK(engine.map('>', latin) == "》");
+    CHECK_FALSE(engine.hasOpenPair());
+    CHECK_FALSE(engine.map('>', latin));
+    CHECK_FALSE(engine.map('[', latin));
+    CHECK_FALSE(engine.map('<', latin));
+    CHECK_FALSE(engine.hasOpenPair());
+
+    CHECK(engine.map('<', prose) == "《");
+    engine.resetPairs();
+    CHECK_FALSE(engine.map('>', latin));
+    CHECK(engine.map('[', prose) == "【");
+    latin.terminal = true;
+    CHECK_FALSE(engine.map(']', latin));
+    CHECK_FALSE(engine.hasOpenPair());
+}
+
+TEST_CASE("punctuationEngine_resetsSmartPairsOnExternalEditsOrExplicitModes") {
+    modernime::PunctuationEngine engine;
+    modernime::PunctuationContext ctx;
+    ctx.after_ascii_word = true;
+    CHECK(engine.map('(', ctx) == "(");
+    engine.resetPairs();
+    ctx.after_ascii_word = false;
+    CHECK(engine.map(')', ctx) == "）");
+    ctx.terminal = true;
+    CHECK_FALSE(engine.map('"', ctx));
+    ctx.terminal = false;
+    ctx.after_ascii_word = true;
+    CHECK(engine.map('(', ctx) == "(");
+    ctx.mode = modernime::PunctuationMode::Chinese;
+    CHECK(engine.map(')', ctx) == "）");
+    ctx.mode = modernime::PunctuationMode::English;
+    CHECK_FALSE(engine.map('(', ctx));
+    ctx.mode = modernime::PunctuationMode::Smart;
+    ctx.input_mode = modernime::InputMode::Chinese;
+    CHECK(engine.map('(', ctx) == "（");
+    ctx.input_mode = modernime::InputMode::Auto;
+    for (int n = 0; n < 40; ++n) engine.map('(', ctx);
+    engine.resetPairs();
+    ctx.after_ascii_word = false;
+    CHECK(engine.map('"', ctx) == "“");
 }
 
 TEST_CASE("specialInput_vModeConvertsNumbersCurrencyDatesAndArithmetic") {
@@ -122,6 +282,37 @@ TEST_CASE("specialInput_quickExpressionsResolveDateTimeWeekday") {
     REQUIRE(week.size() == 2);
     CHECK(week.at(0).text == "星期二");
     CHECK(week.at(1).text == "周二");
+}
+
+TEST_CASE("specialInput_vModePreservesZerosAndChecksCalendarDates") {
+    using modernime::SpecialInputResolver;
+    const auto amount = SpecialInputResolver::resolveVMode("v10001.02");
+    REQUIRE(amount.size() == 3);
+    CHECK(amount.front().text == "一万零一点零二");
+    CHECK(amount.back().text == "壹万零壹元零贰分");
+    const auto large = SpecialInputResolver::resolveVMode("v100000001");
+    REQUIRE_FALSE(large.empty());
+    CHECK(large.front().text == "一亿零一");
+
+    const auto leapDay = SpecialInputResolver::resolveVMode("v2024.02.29");
+    REQUIRE_FALSE(leapDay.empty());
+    CHECK(leapDay.front().text == "2024年2月29日");
+    CHECK(SpecialInputResolver::resolveVMode("v2025.2.29").empty());
+    CHECK(SpecialInputResolver::resolveVMode("v2026.4.31").empty());
+    CHECK(SpecialInputResolver::resolveVMode("v2026.5.31.1").empty());
+}
+
+TEST_CASE("specialInput_vModeHandlesSmallValuesAndInvalidExpressions") {
+    using modernime::SpecialInputResolver;
+    const auto fraction = SpecialInputResolver::resolveVMode("v1/10000000");
+    REQUIRE_FALSE(fraction.empty());
+    CHECK(fraction.front().text == "1e-07");
+    const auto decimal = SpecialInputResolver::resolveVMode("v0.1+0.2");
+    REQUIRE_FALSE(decimal.empty());
+    CHECK(decimal.front().text == "0.3");
+    CHECK(SpecialInputResolver::resolveVMode("v1/(3-3)").empty());
+    CHECK(SpecialInputResolver::resolveVMode("v(2+1").empty());
+    CHECK(SpecialInputResolver::resolveVMode("v1" + std::string(4096, '-') + "1").empty());
 }
 
 TEST_CASE("specialInput_emojiMatchesPinyin") {
@@ -175,6 +366,32 @@ TEST_CASE("languageCore_shuangpinXiaoheAndFuzzyPinyinDecodeChinese") {
     CHECK(std::any_of(veUe.begin(), veUe.end(), [](const modernime::Candidate &c) { return c.text == "略"; }));
 }
 
+TEST_CASE("languageCore_usesRawKeyOffsetsAndSchemeSpecificPunctuation") {
+    modernime::LanguageCore core(":memory:");
+    modernime::ConfigSnapshot config;
+    modernime::InputContextFeatures chinese;
+    chinese.mode = modernime::InputMode::Chinese;
+    CHECK_FALSE(core.acceptsShuangpinFinal("m", ';'));
+    CHECK(core.query("xi'an", 9, chinese).syllable_boundaries == std::vector<size_t>{0, 3, 5});
+    config.pinyin_scheme = modernime::PinyinScheme::ShuangpinXiaohe;
+    core.applyConfig(config);
+    CHECK_FALSE(core.acceptsShuangpinFinal("m", ';'));
+    CHECK(core.query("vsgo", 9, chinese).syllable_boundaries == std::vector<size_t>{0, 2, 4});
+    for (const auto scheme : {modernime::PinyinScheme::ShuangpinMS, modernime::PinyinScheme::ShuangpinZiguang}) {
+        config.pinyin_scheme = scheme;
+        core.applyConfig(config);
+        CHECK(core.acceptsShuangpinFinal("m", ';'));
+        CHECK(core.acceptsShuangpinFinal("ni'm", ';'));
+        CHECK_FALSE(core.acceptsShuangpinFinal("m;", ';'));
+        const auto result = core.query("m;", 9, chinese);
+        CHECK(result.segmented_preedit == "ming");
+        CHECK(core.isCleanPinyinMatch("m;", "明", "ming"));
+        CHECK(std::any_of(result.candidates.begin(), result.candidates.end(), [](const auto &item) {
+            return item.text == "明" && item.full_pinyin == "ming";
+        }));
+    }
+}
+
 TEST_CASE("languageCore_learnedWordParticipatesInSentenceAndForgetBlocksCandidate") {
     modernime::LanguageCore core(":memory:");
     modernime::InputContextFeatures features;
@@ -223,7 +440,8 @@ TEST_CASE("languageCore_singleCommitDoesNotPolluteUserDictAndSegmentHistoryImpro
 
 TEST_CASE("languageCore_openccConvertsSimplifiedToTraditionalWhenEnabled") {
     modernime::OpenCCConverter converter;
-    if (!converter.available()) return;
+    REQUIRE(converter.available());
+    const auto traditional = "國家";
     CHECK(converter.toTraditional("现代输入法") == "現代輸入法");
     CHECK(converter.toTraditional("GitHub") == "GitHub");
 
@@ -231,8 +449,19 @@ TEST_CASE("languageCore_openccConvertsSimplifiedToTraditionalWhenEnabled") {
     modernime::ConfigSnapshot config;
     config.traditional_chinese = true;
     core.applyConfig(config);
-    const auto candidates = core.candidates("guojia", 9);
-    CHECK(std::any_of(candidates.begin(), candidates.end(), [](const modernime::Candidate &c) { return c.text == "國家"; }));
+    modernime::InputContextFeatures features;
+    const auto checkOutput = [&](std::string_view expected) {
+        const auto response = core.query("guojia", 9, features);
+        REQUIRE_FALSE(response.candidates.empty());
+        CHECK(response.candidates.front().text == expected);
+        CHECK(response.candidates.front().canonical_text == "国家");
+        CHECK(response.top_sentence == expected);
+    };
+    checkOutput(traditional);
+    features.traditional_chinese = false;
+    checkOutput("国家");
+    features.traditional_chinese = true;
+    checkOutput(traditional);
 }
 
 TEST_CASE("lexiconStore_recordCommitAndBlockEntryPersist") {
@@ -258,6 +487,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     input.fuzzy_pinyin.l_n = true;
     input.fuzzy_pinyin.advanced_typo = false;
     input.punctuation_mode = modernime::PunctuationMode::Chinese;
+    input.digit_policy = modernime::DigitPolicy::Literal;
     input.shift_tap_toggle = false;
     input.traditional_chinese = true;
     input.bracket_select_char = false;
@@ -267,6 +497,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     input.enable_quick_expressions = false;
     input.enable_english_completion = false;
     input.show_segmented_preedit = false;
+    input.commit_preedit_on_focus_out = true;
     input.candidate_ui_mode = modernime::CandidateUiMode::Native;
     input.punctuation_toggle_hotkey = "Control+comma";
     input.traditional_toggle_hotkey = "Control+Shift+T";
@@ -278,6 +509,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     CHECK(parsed->fuzzy_pinyin.l_n);
     CHECK_FALSE(parsed->fuzzy_pinyin.advanced_typo);
     CHECK(parsed->punctuation_mode == modernime::PunctuationMode::Chinese);
+    CHECK(parsed->digit_policy == modernime::DigitPolicy::Literal);
     CHECK_FALSE(parsed->shift_tap_toggle);
     CHECK(parsed->traditional_chinese);
     CHECK_FALSE(parsed->bracket_select_char);
@@ -287,6 +519,7 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     CHECK_FALSE(parsed->enable_quick_expressions);
     CHECK_FALSE(parsed->enable_english_completion);
     CHECK_FALSE(parsed->show_segmented_preedit);
+    CHECK(parsed->commit_preedit_on_focus_out);
     CHECK(parsed->candidate_ui_mode == modernime::CandidateUiMode::Native);
     CHECK(parsed->punctuation_toggle_hotkey == "Control+comma");
     CHECK(parsed->traditional_toggle_hotkey == "Control+Shift+T");
@@ -295,7 +528,12 @@ TEST_CASE("configSnapshot_newInputFeaturesRoundTripWithV1BackwardsCompatibility"
     REQUIRE(legacy);
     CHECK(legacy->pinyin_scheme == modernime::PinyinScheme::FullPinyin);
     CHECK(legacy->punctuation_mode == modernime::PunctuationMode::Smart);
+    CHECK(legacy->digit_policy == modernime::DigitPolicy::Smart);
+    const auto unknown = modernime::parseConfigSnapshot(R"({"protocol_version":1,"digit_policy":"unknown"})");
+    REQUIRE(unknown);
+    CHECK(unknown->digit_policy == modernime::DigitPolicy::Smart);
     CHECK(legacy->shift_tap_toggle);
+    CHECK_FALSE(legacy->commit_preedit_on_focus_out);
     CHECK(legacy->fuzzy_pinyin.common_typo);
     CHECK(legacy->fuzzy_pinyin.advanced_typo);
     CHECK(legacy->fuzzy_pinyin.ve_ue);
@@ -342,6 +580,19 @@ TEST_CASE("inputClassifier_pinyinContinuationPrefixNeverAutoCommits") {
     CHECK(core.shouldAutoCommitLiteral("std::vector", features, core.candidates("std::vector", 9, features)));
 }
 
+TEST_CASE("isLearnableWord_onlyAcceptsShortLowercaseAsciiWords") {
+    for (const auto word : {"i", "key", "keyi", "git", "abcdefghijklmnopqrstuvwxyzab"}) {
+        CAPTURE(word);
+        CHECK(modernime::EnglishCompleter::isLearnableWord(word));
+    }
+    for (const auto word : {"", "GitHub", "foo_bar", "hello.world", "file.txt", "home/file", "user@example",
+                            "12345678901234567890", "ux4E2D", "v10001", "ni'hao", "m;", "中文",
+                            "abcdefghijklmnopqrstuvwxyzabc"}) {
+        CAPTURE(word);
+        CHECK_FALSE(modernime::EnglishCompleter::isLearnableWord(word));
+    }
+}
+
 TEST_CASE("englishCompleter_completesTechWordsAndPreservesCase") {
     modernime::EnglishCompleter completer({});
     const auto lower = completer.complete("kuber", 4);
@@ -366,13 +617,17 @@ TEST_CASE("languageCore_englishCompletionDoesNotClutterNormalChinesePinyin") {
     modernime::InputContextFeatures features;
     features.mode = modernime::InputMode::Auto;
 
-    const auto kuber = core.candidates("kuber", 9, features);
+    const auto english = core.query("kuber", 9, features);
+    CHECK(english.segmented_preedit == "kuber");
+    const auto &kuber = english.candidates;
     REQUIRE(kuber.size() >= 2);
     CHECK(kuber[0].text == "kuber");
     CHECK(kuber[1].text == "kubernetes");
     CHECK(kuber[1].annotation == "英文");
 
-    const auto nihao = core.candidates("nihao", 9, features);
+    const auto chinese = core.query("nihao", 9, features);
+    CHECK((chinese.segmented_preedit == "ni hao" || chinese.segmented_preedit == "ni'hao"));
+    const auto &nihao = chinese.candidates;
     REQUIRE_FALSE(nihao.empty());
     CHECK(nihao.front().text == "你好");
     CHECK(std::none_of(nihao.begin(), nihao.end(), [](const auto &c) { return c.annotation == "英文"; }));
@@ -396,6 +651,15 @@ TEST_CASE("uModeResolver_chaiziUnicodeSymbolsAndShuangpinExclusion") {
     CHECK(unicode.candidates.front().annotation == "U+4E2D");
     CHECK(core.shouldAppendDigit("ux", features));
     CHECK(core.shouldAppendDigit("ux4e", features));
+    const auto upper = core.query("ux4E2D", 9, features);
+    REQUIRE(upper.special_mode);
+    REQUIRE_FALSE(upper.candidates.empty());
+    CHECK(upper.candidates.front().text == "中");
+    CHECK_FALSE(core.shouldAutoCommitLiteral("ux4E", features, {}));
+    CHECK(modernime::UModeResolver::resolve("ux7F", 9).empty());
+    CHECK(modernime::UModeResolver::resolve("ux80", 9).empty());
+    CHECK(modernime::UModeResolver::resolve("uxD800", 9).empty());
+    CHECK(modernime::UModeResolver::resolve("ux110000", 9).empty());
 
     const auto arrows = core.query("ujt", 9, features);
     CHECK(arrows.special_mode);
@@ -476,6 +740,37 @@ TEST_CASE("pinyinEngine_reloadExtraDictionariesHotLoadsAndRemovesUserDict") {
     CHECK(core.loadedDictionaries().size() == beforeCount);
 
     std::filesystem::remove_all(tempDir);
+}
+
+TEST_CASE("pinyinEngine_keepsValidDictionariesAcrossBrokenFilesAndDeduplicatesAliases") {
+    QTemporaryDir temporary;
+    REQUIRE(temporary.isValid());
+    const auto directory = std::filesystem::path(temporary.path().toStdString());
+    const auto regular = directory / "a.txt";
+    const auto second = directory / "c.txt";
+    std::ofstream(regular) << "星穹铁道 xing'qiong'tie'dao 0.0\n";
+    std::ofstream(directory / "b.dict") << "invalid\n";
+    std::ofstream(second) << "词条测试 ci'tiao'ce'shi 0.0\n";
+    std::ofstream(directory / "empty.txt");
+    std::ofstream(directory / ".hidden.txt") << "词条测试 ci'tiao'ce'shi 0.0\n";
+    std::filesystem::create_symlink(regular, directory / "link.txt");
+    std::filesystem::create_hard_link(regular, directory / "copy.txt");
+    std::filesystem::create_directory(directory / "not-a-file.dict");
+
+    modernime::LanguageCore core(":memory:", "/usr/share/libime/sc.dict", {directory, directory});
+    const auto names = core.loadedDictionaries();
+    CHECK(std::count(names.begin(), names.end(), "a.txt") == 1);
+    CHECK(std::count(names.begin(), names.end(), "c.txt") == 1);
+    for (const auto *name : {"b.dict", "empty.txt", ".hidden.txt", "link.txt", "copy.txt", "not-a-file.dict"}) {
+        CHECK(std::find(names.begin(), names.end(), name) == names.end());
+    }
+
+    std::filesystem::remove(regular);
+    core.reloadExtraDictionaries();
+    const auto reloaded = core.loadedDictionaries();
+    CHECK(std::find(reloaded.begin(), reloaded.end(), "a.txt") == reloaded.end());
+    CHECK(std::count(reloaded.begin(), reloaded.end(), "copy.txt") == 1);
+    CHECK(std::count(reloaded.begin(), reloaded.end(), "c.txt") == 1);
 }
 
 TEST_CASE("pinyinEngine_isCleanPinyinMatchRejectsTyposAndAcceptsFuzzyJianpinShuangpin") {

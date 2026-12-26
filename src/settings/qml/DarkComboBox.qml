@@ -3,15 +3,28 @@ import QtQuick.Controls 2.15
 
 ComboBox {
     id: control
+    required property int configuredIndex
+
+    // Restore the configured choice when translation replaces the model without changing its size.
+    currentIndex: model && configuredIndex >= 0 && configuredIndex < count ? configuredIndex : -1
     implicitHeight: 36
     hoverEnabled: true
+    Accessible.description: popup.visible && highlightedIndex >= 0 ? textAt(highlightedIndex) : displayText
+    DarkToolTip {
+        visible: control.hovered && control.contentItem.truncated
+        text: control.displayText
+        delay: 600
+    }
 
     contentItem: Text {
         leftPadding: 12
         rightPadding: 28
         text: control.displayText
+        textFormat: Text.PlainText
         color: control.enabled ? "#eef2fa" : "#6c7a93"
         font.pixelSize: 13
+        minimumPixelSize: 11
+        fontSizeMode: Text.HorizontalFit
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
     }
@@ -32,13 +45,20 @@ ComboBox {
     }
 
     delegate: ItemDelegate {
+        id: option
         width: control.popup.width - 12
         height: 34
         highlighted: control.highlightedIndex === index
+        text: control.textRole && modelData[control.textRole] !== undefined ? modelData[control.textRole] : modelData
+        Accessible.name: text
+        Accessible.selected: highlighted
         contentItem: Text {
-            text: control.textRole ? (modelData[control.textRole] !== undefined ? modelData[control.textRole] : modelData) : modelData
+            text: option.text
+            textFormat: Text.PlainText
             color: parent.highlighted ? "#ffffff" : "#dde5f4"
             font.pixelSize: 13
+            minimumPixelSize: 11
+            fontSizeMode: Text.HorizontalFit
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
         }
@@ -49,6 +69,7 @@ ComboBox {
     }
 
     popup: Popup {
+        onAboutToShow: contentItem.parent.Accessible.name = control.Accessible.name
         y: control.height + 4
         width: control.width
         implicitHeight: Math.min(contentItem.implicitHeight + 12, 260)

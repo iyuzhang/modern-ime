@@ -10,49 +10,205 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DEBIAN_FRONTEND: noninteractive
+  LC_ALL: C.UTF-8
+  MODERN_IME_PREVIEW: ${{ github.ref_type != 'tag' && format('{0}.g{1}', github.run_number, github.sha) || '' }}
+
 jobs:
   build:
-    name: Build, test and package
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    name: Build on ${{ matrix.suite }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ubuntu-24.04, ubuntu-26.04, debian-13]
+        arch: [amd64, arm64]
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+          - {suite: ubuntu-24.04, image: 'ubuntu:24.04'}
+          - {suite: ubuntu-26.04, image: 'ubuntu:26.04'}
+          - {suite: debian-13, image: 'debian:trixie-slim'}
+    container: ${{ matrix.image }}
     steps:
+      - name: Prepare clean system
+        run: |
+          apt-get -o Acquire::Retries=3 update
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Install build and test dependencies
+      - name: Resolve build dependencies from debian/control
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ pkg-config catch2 libsqlite3-dev libboost-iostreams-dev \
-            qt6-base-dev qt6-declarative-dev qml6-module-qtquick \
-            qml6-module-qtquick-controls qml6-module-qtquick-layouts \
-            qml6-module-qtquick-templates qml6-module-qtquick-window \
-            qml6-module-qtqml-workerscript \
-            fcitx5 fcitx5-frontend-qt6 libfcitx5core-dev libfcitx5config-dev \
-            libfcitx5utils-dev libimecore-dev libimepinyin-dev libpipewire-0.3-dev \
-            dbus-daemon libglib2.0-bin xvfb xauth xdotool dpkg-dev fakeroot file
-      - name: Build and run Release tests
-        run: ./tools/build-deb.sh
-      - name: Verify tag and record package checksum
-        working-directory: dist
+          apt-get -o Acquire::Retries=3 build-dep -y --no-install-recommends .
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends lintian
+          useradd -m -s /bin/bash builder
+          install -d -o builder -g builder /build "$PWD/dist"
+      - name: Build and test as an ordinary user
         run: |
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            version=$(dpkg-deb -f modern-ime_*_amd64.deb Version)
-            [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          test "$(dpkg --print-architecture)" = "${{ matrix.arch }}"
+          test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = "$GITHUB_SHA"
+          runuser -u builder -- env MODERN_IME_PREVIEW="$MODERN_IME_PREVIEW" CMAKE_BUILD_PARALLEL_LEVEL=3 MODERN_IME_ENFORCE_LATENCY=1 \
+            "$PWD/tools/build-deb.sh" /build/package "$PWD/dist"
+          cd dist
+          sha256sum --strict --check SHA256SUMS
+          runuser -u builder -- lintian --fail-on error,warning ./modern-ime_*_${{ matrix.arch }}.deb
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            version=$(dpkg-deb -f modern-ime_*_${{ matrix.arch }}.deb Version)
+            upstream=${version%-*}
+            [[ "v${upstream/\~/-}" == "$GITHUB_REF_NAME" ]]
           fi
-          sha256sum modern-ime_*_amd64.deb > SHA256SUMS
+      - name: Rebuild the Debian source package in a different path and time zone
+        if: matrix.suite == 'debian-13' && matrix.arch == 'amd64'
+        run: |
+          runuser -u builder -- dpkg-source -x dist/*.dsc /build/rebuilt
+          runuser -u builder -- env TZ=UTC-8 bash -ec '
+            cd /build/rebuilt
+            dpkg-buildpackage --no-sign --build=full --jobs=2
+          '
+          for file in dist/*.deb dist/*.dsc dist/*.tar.xz; do
+            cmp "$file" "/build/${file##*/}"
+          done
+      - name: Check Qt 6.4 cache invalidation after a reproducible rebuild
+        if: matrix.suite == 'ubuntu-24.04'
+        run: runuser -u builder -- bash tests/integration/run_qml_cache_smoke.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: modern-ime-ubuntu-24.04-amd64
-          path: |
-            dist/modern-ime_*_amd64.deb
-            dist/SHA256SUMS
+          name: modern-ime-${{ matrix.suite }}-${{ matrix.arch }}
+          path: dist/
           if-no-files-found: error
-          retention-days: 14
+          compression-level: 0
 
-  package-smoke:
-    name: Install and smoke-test the Debian package
+  installed:
+    name: Install on ${{ matrix.suite }} (${{ matrix.arch }})
     needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ubuntu-24.04, ubuntu-26.04, debian-13]
+        arch: [amd64, arm64]
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+          - {suite: ubuntu-24.04, image: 'ubuntu:24.04'}
+          - {suite: ubuntu-26.04, image: 'ubuntu:26.04'}
+          - {suite: debian-13, image: 'debian:trixie-slim'}
+    container: ${{ matrix.image }}
+    steps:
+      - name: Prepare clean system
+        run: |
+          apt-get -o Acquire::Retries=3 update
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends ca-certificates git
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: modern-ime-${{ matrix.suite }}-${{ matrix.arch }}
+          path: dist
+      - name: Install with required dependencies only
+        run: |
+          (cd dist && sha256sum --strict --check SHA256SUMS)
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            -o 'Dpkg::Options::=--path-include=/usr/share/doc/modern-ime/*' \
+            -o 'Dpkg::Options::=--path-include=/usr/share/man/man1/modern-ime*' \
+            ./dist/modern-ime_*_${{ matrix.arch }}.deb
+          test -z "$(dpkg --verify modern-ime)"
+          dpkg-query -W -f='${db:Status-Status} ${Provides}\n' | grep -E '^installed (.*, )?dbus-session-bus(, |$)'
+          for unit_link in /etc/systemd/user/{default,graphical-session}.target.wants/modern-ime-{service,ui}.service; do
+            test ! -e "$unit_link"
+            test ! -L "$unit_link"
+          done
+          test "$(dpkg-query -W -f='${Architecture}' modern-ime)" = "${{ matrix.arch }}"
+          version=$(dpkg-deb -f dist/modern-ime_*_${{ matrix.arch }}.deb Version)
+          upstream=${version%-*}
+          modern-ime-service --version | grep -Fx "modern-ime-service ${upstream/\~/-}"
+      - name: Verify desktop metadata, both windows and live Fcitx setup
+        run: |
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            appstream dbus-daemon desktop-file-utils fonts-noto-cjk libglib2.0-bin python3 xauth xdotool xvfb
+          useradd -m -s /bin/bash tester
+          runuser -u tester -- debian/tests/installed
+      - name: Launch the desktop entry and type on first use without a preset input module
+        run: runuser -u tester -- bash tests/integration/run_settings_launch_smoke.sh --installed
+      - name: Type in GTK 3 and 4 and check password fields
+        run: |
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 gir1.2-gtk-3.0 gir1.2-gtk-4.0 python3-gi
+          runuser -u tester -- bash tests/integration/run_installed_input_smoke.sh
+      - name: Type on native Wayland with the installed Fcitx module
+        if: matrix.suite == 'debian-13'
+        run: |
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends fcitx5-modules grim sway wtype
+          runuser -u tester -- bash tests/integration/run_fcitx_wayland_smoke.sh --installed
+      - name: Remove the package
+        run: |
+          apt-get -y purge modern-ime
+          test ! -e /usr/bin/modern-ime-settings
+
+  quality:
+    name: Wayland, diagnostics and undefined behavior checks
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    timeout-minutes: 35
+    steps:
+      - name: Prepare clean system
+        run: |
+          apt-get -o Acquire::Retries=3 update
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends ca-certificates git
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install development and headless Wayland tools
+        run: |
+          apt-get -o Acquire::Retries=3 build-dep -y --no-install-recommends .
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            appstream desktop-file-utils fcitx5-modules gir1.2-gtk-3.0 grim python3-gi shellcheck sway wtype
+          useradd -m -s /bin/bash builder
+          install -d -o builder -g builder /build
+      - name: Validate scripts and desktop integration
+        run: |
+          shellcheck -x tools/*.sh tests/integration/*.sh debian/tests/installed
+          bash tests/integration/check_deb_versions.sh
+          runuser -u builder -- python3 -B tests/integration/test_evaluate_fleurs.py
+          desktop-file-validate data/modern-ime-settings.desktop
+          appstreamcli validate --no-net --pedantic data/*.metainfo.xml
+      - name: Check a build without downloaders, native Wayland and sanitized C++ tests
+        run: |
+          runuser -u builder -- cmake -S . -B /build/debug -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Debug \
+            -DMODERN_IME_WARNINGS_AS_ERRORS=ON -DMODERN_IME_REQUIRE_X11_TESTS=ON \
+            -DMODERN_IME_ENABLE_DOWNLOADS=OFF \
+            -DMODERN_IME_REQUIRE_TRANSLATIONS=ON -DMODERN_IME_ENABLE_WAYLAND_TESTS=ON \
+            -DCMAKE_CXX_FLAGS_DEBUG="-O1 -g1 -D_GLIBCXX_ASSERTIONS -fsanitize=undefined -fno-sanitize-recover=all"
+          runuser -u builder -- cmake --build /build/debug --parallel 3
+          runuser -u builder -- env DESTDIR=/build/stage cmake --install /build/debug
+          test -x /build/stage/usr/bin/modern-ime-settings
+          test ! -e /build/stage/usr/share/modern-ime/install-voice-model.sh
+          test ! -e /build/stage/usr/share/modern-ime/install-dictionary.sh
+          runuser -u builder -- ctest --test-dir /build/debug --output-on-failure --no-tests=error \
+            -R '^modern-ime-(unit|model-installer-smoke|service-voice-smoke|fcitx-context-smoke|fcitx-wayland-smoke)$'
+      - name: Exercise isolated X11 input tests with GNOME session variables
+        run: |
+          runuser -u builder -- env QT_IM_MODULE=ibus QT_IM_MODULES='wayland;ibus' QT_QPA_PLATFORM=wayland \
+            ctest --test-dir /build/debug --output-on-failure --no-tests=error \
+            -R '^modern-ime-(fcitx-composition|fcitx-voice-session|settings-x11|settings-x11-preference)-smoke$'
+
+  assemble:
+    name: Verify release assets
+    needs: [installed, quality]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -61,53 +217,44 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: modern-ime-ubuntu-24.04-amd64
-          path: dist
-      - name: Install the package with its declared dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends dbus-daemon desktop-file-utils
-          (cd dist && sha256sum --check SHA256SUMS)
-          sudo apt-get install -y --no-install-recommends \
-            -o 'Dpkg::Options::=--path-include=/usr/share/doc/modern-ime/*' \
-            ./dist/modern-ime_*_amd64.deb
-          verification=$(dpkg --verify modern-ime)
-          if [[ -n "$verification" ]]; then
-            printf '%s\n' "$verification" >&2
-            exit 1
-          fi
-          desktop-file-validate /usr/share/applications/modern-ime-settings.desktop
-      - name: Run installed UI binaries on a private D-Bus session
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          dbus-run-session --config-file=tests/fixtures/dbus-session-isolated.conf -- \
-            /usr/bin/modern-ime-settings --smoke-test
-          dbus-run-session --config-file=tests/fixtures/dbus-session-isolated.conf -- \
-            /usr/bin/modern-ime-candidate-ui --smoke-test
+          pattern: modern-ime-*
+          path: packages
+      - name: Verify the six builds and assemble portable release filenames
+        run: tools/assemble-release.sh packages release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-assets
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
 
   release:
-    name: Publish GitHub Release
-    needs: [build, package-smoke]
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    name: Publish a new tagged release
+    needs: assemble
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: modern-ime-ubuntu-24.04-amd64
-          path: dist
-      - name: Create or update GitHub Release
+          name: release-assets
+          path: release
+      - name: Check the release contents
+        run: cd release && sha256sum --strict --check SHA256SUMS
+      - name: Attest the packages, archives and checksums built from this tag
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'release/*'
+      - name: Create release without overwriting published files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/modern-ime_*_amd64.deb dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/modern-ime_*_amd64.deb dist/SHA256SUMS \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "Modern IME $GITHUB_REF_NAME" \
-              --generate-notes
-          fi
+          cd release
+          flags=(--verify-tag --generate-notes)
+          if [[ $GITHUB_REF_NAME == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" modern-ime-* INSTALL.md SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --title "Modern IME $GITHUB_REF_NAME" --notes "$(cat INSTALL.md)" "${flags[@]}"

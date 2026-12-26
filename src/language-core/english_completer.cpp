@@ -22,13 +22,6 @@ bool isAsciiAlpha(std::string_view text) {
     });
 }
 
-bool isLowerAsciiWord(std::string_view text) {
-    return text.size() >= 4 && text.size() <= kMaxWordLength &&
-           std::all_of(text.begin(), text.end(), [](unsigned char ch) {
-               return ch >= 'a' && ch <= 'z';
-           });
-}
-
 std::string toLowerAscii(std::string_view text) {
     std::string out(text);
     std::transform(out.begin(), out.end(), out.begin(), [](unsigned char ch) {
@@ -62,12 +55,15 @@ EnglishCompleter::EnglishCompleter(std::filesystem::path systemWordList) {
     finalizeIndex();
 }
 
-std::vector<Candidate> EnglishCompleter::complete(std::string_view prefix, size_t limit, uint16_t minPriority) const {
+std::vector<Candidate> EnglishCompleter::complete(std::string_view prefix, size_t limit,
+                                                   Vocabulary vocabulary) const {
     std::vector<Candidate> results;
     if (limit == 0 || prefix.size() < kMinPrefixLength || !isAsciiAlpha(prefix) || words_.empty()) {
         return results;
     }
 
+    const uint16_t minPriority = vocabulary == Vocabulary::Technical ? kTechHighPriority
+                                 : vocabulary == Vocabulary::Builtin ? kCommonHighPriority : 0;
     const std::string lower = toLowerAscii(prefix);
     auto it = std::lower_bound(words_.begin(), words_.end(), lower,
                                [](const WordEntry &entry, const std::string &target) {
@@ -102,7 +98,34 @@ std::vector<Candidate> EnglishCompleter::complete(std::string_view prefix, size_
 
 size_t EnglishCompleter::wordCount() const { return words_.size(); }
 
+bool EnglishCompleter::isLearnableWord(std::string_view token) {
+    return !token.empty() && token.size() <= kMaxWordLength &&
+           std::all_of(token.begin(), token.end(), [](unsigned char ch) { return ch >= 'a' && ch <= 'z'; });
+}
+
+bool EnglishCompleter::hasWord(std::string_view token) const {
+    const auto it = std::ranges::lower_bound(words_, token, {}, &WordEntry::word);
+    return it != words_.end() && it->word == token;
+}
+
+bool EnglishCompleter::hasBuiltinMatch(std::string_view token) const {
+    if (token.size() < 2 || token.size() > kMaxWordLength || !isAsciiAlpha(token)) return false;
+    const auto lower = toLowerAscii(token);
+    auto it = std::lower_bound(words_.begin(), words_.end(), lower,
+                               [](const WordEntry &entry, const auto &word) { return entry.word < word; });
+    for (size_t i = 0; it != words_.end() && i < kMaxPrefixScan; ++it, ++i) {
+        if (!it->word.starts_with(lower)) break;
+        if (it->priority == kTechHighPriority && it->word == lower) return true;
+        if (token.size() >= 4 && it->priority >= kCommonHighPriority) return true;
+    }
+    return false;
+}
+
 void EnglishCompleter::loadBuiltinVocabulary() {
+    static constexpr const char *kCommandWords[] = {
+        "add", "app", "bar", "baz", "checkout", "echo", "flask", "foo", "freeze", "go", "init", "log",
+        "pods", "printf", "pytest", "requirements", "restore", "stash", "tool", "uninstall",
+    };
     static constexpr const char *kTechWords[] = {
         "abstract", "access", "account", "action", "adapter", "address", "admin", "agent", "algorithm", "alias",
         "allocate", "android", "angular", "annotation", "ansible", "anthropic", "apache", "application", "architecture", "archive",
@@ -203,6 +226,7 @@ void EnglishCompleter::loadBuiltinVocabulary() {
         "tree", "trigger", "trim", "true", "truncate", "trust", "tunnel", "tuple", "type", "typedef", "typescript",
     };
     static constexpr const char *kCommonWords[] = {
+        "apple", "hello", "home", "world",
         "about", "above", "accept", "actually", "after", "again", "against", "agree", "ahead", "allow",
         "almost", "already", "always", "amount", "analysis", "another", "answer", "anyone", "anything", "appear",
         "apply", "approach", "around", "article", "assume", "attach", "attempt", "attention", "author", "avoid",
@@ -232,6 +256,7 @@ void EnglishCompleter::loadBuiltinVocabulary() {
     const auto addRange = [&](const auto &list, uint16_t priority) {
         for (const char *word : list) words_.push_back({word, priority});
     };
+    addRange(kCommandWords, kTechHighPriority);
     addRange(kTechWords, kTechHighPriority);
     addRange(kTechWordsPart2, kTechHighPriority);
     addRange(kTechWordsPart3, kTechHighPriority);
@@ -248,7 +273,7 @@ void EnglishCompleter::loadSystemWordList(const std::filesystem::path &path) {
     std::string line;
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (!isLowerAsciiWord(line)) continue;
+        if (line.size() < 4 || !isLearnableWord(line)) continue;
         words_.push_back({std::move(line), kSystemWordPriority});
     }
 }

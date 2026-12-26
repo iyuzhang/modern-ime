@@ -1,0 +1,28 @@
+.TH MODERN-IME-SERVICE 1 "December 2026" "Modern IME" "User Commands"
+.SH NAME
+modern-ime-service \- manage preferences, dictionaries and local dictation
+.SH SYNOPSIS
+.B modern-ime-service
+.RI [ option ]
+.SH DESCRIPTION
+This per-user service runs on the session bus as org.modernime.Service1.
+It supplies the settings window and Fcitx 5 engine with configuration and
+dictionary data. It also manages the optional offline voice worker.
+The service can be activated on demand by D-Bus.
+.SH OPTIONS
+.TP
+.B \-\-version
+Print the program version and exit.
+.TP
+.B \-\-help
+List the available options.
+.SH FILES
+.TP
+.I $XDG_STATE_HOME/modern-ime
+Local logs. The default is ~/.local/state/modern-ime.
+.TP
+.I /usr/share/modern-ime/dbus/org.modernime.Service1.xml
+Description of the session bus interface.
+.SH SEE ALSO
+.BR modern-ime-settings (1),
+.BR modern-ime-voice-worker (1)

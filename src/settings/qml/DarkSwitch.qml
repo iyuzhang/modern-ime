@@ -15,6 +15,13 @@ Switch {
         elide: Text.ElideRight
     }
 
+    background: Rectangle {
+        radius: 6
+        color: "transparent"
+        border.color: "#93baff"
+        border.width: control.visualFocus ? 2 : 0
+    }
+
     indicator: Rectangle {
         implicitWidth: 40
         implicitHeight: 22

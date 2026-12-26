@@ -1,136 +1,137 @@
-# 开发、测试和部署
+# 开发、打包与验收
 
-## 基线环境
+[使用手册](usage.md) · [架构](architecture.md) · [验证范围](status.md) · [参与项目](../CONTRIBUTING.md)
 
-当前已验证环境：Ubuntu 24.04 x86_64、KDE Plasma 5.27、X11、Fcitx5 5.1.7、Qt 6.4、libime 1.1、PipeWire 1.0、CMake 3.28 和 GCC 13。
+想改代码或做发行版包，使用 Git 检出目录。只想试用，先看[安装说明](../README.md)。下文命令在项目根目录执行。构建、测试和安装到个人目录都使用普通账号。
 
-Ubuntu 开发依赖：
+## 从干净环境开始
+
+推荐在 Debian 13、Ubuntu 24.04 或 26.04 中准备一次性开发环境。仓库的 `debian/control` 同时描述编译依赖和测试工具，适合直接交给 apt 解析。
 
 ```bash
 sudo apt update
-sudo apt install cmake ninja-build g++ pkg-config catch2 libsqlite3-dev libboost-iostreams-dev \
-  dbus-daemon libglib2.0-bin xvfb xauth xdotool desktop-file-utils \
-  curl ca-certificates bzip2 dpkg-dev fakeroot file \
-  qt6-base-dev qt6-declarative-dev qml6-module-qtquick \
-  qml6-module-qtquick-controls qml6-module-qtqml-workerscript \
-  qml6-module-qtquick-layouts qml6-module-qtquick-templates \
-  qml6-module-qtquick-window \
-  fcitx5 fcitx5-frontend-qt6 \
-  libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev \
-  libimecore-dev libimepinyin-dev libpipewire-0.3-dev
+sudo apt install --no-install-recommends build-essential git ca-certificates
+sudo apt build-dep --no-install-recommends .
 ```
 
-## 构建与最低检查
+在 Arch Linux 上，请先看[依赖、个人安装与 GNOME 登录说明](arch.md)。安装 Fcitx 5 后，系统可能会在下次登录时启动它。
+
+从其他发行版移植时，准备 C++20 编译器、CMake 3.28 以上、Ninja、pkg-config、Qt 6.4 以上（Core、DBus、Gui、QML、Quick、Quick Controls、SVG 和翻译工具）、SQLite、OpenCC、PipeWire、Fcitx 5、libime 和 Boost.Iostreams。已测试的下限为 Fcitx 5.1.7、libime 1.1.5。运行时需有拼音词典和语言模型。测试另用 Catch2 3、中文字体、私有 D-Bus、Fcitx Qt 6 前端和 Xvfb 等工具。[Fedora 打包示例](../packaging/fedora/README.md)列有 RPM 依赖。
+
+### 编译与测试
 
 ```bash
-cmake -S . -B build-debug -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DMODERN_IME_REQUIRE_X11_TESTS=ON \
-  -DMODERN_IME_WARNINGS_AS_ERRORS=ON
-cmake --build build-debug --parallel
-ctest --test-dir build-debug --output-on-failure
-
 cmake -S . -B build-release -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DMODERN_IME_REQUIRE_X11_TESTS=ON \
-  -DMODERN_IME_WARNINGS_AS_ERRORS=ON
-cmake --build build-release --parallel
-ctest --test-dir build-release --output-on-failure
-git diff --check
+  -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
+  -DMODERN_IME_WARNINGS_AS_ERRORS=ON \
+  -DMODERN_IME_REQUIRE_TRANSLATIONS=ON \
+  -DMODERN_IME_REQUIRE_X11_TESTS=ON
+cmake --build build-release --parallel 4
+ctest --test-dir build-release --output-on-failure --no-tests=error
 ```
 
-CTest 当前包含：
+这个配置要求能生成英文翻译并运行 X11 测试。首次编译耗时较长，内存紧张时降低并发数。配置、编译和常规测试均无需下载模型、录音或扩展词库。下面的命令便于改动后单独复查。
 
-- 核心候选、词库和契约单元测试。
-- offscreen Qt + 150% 缩放的候选窗 smoke test，覆盖长候选换行、屏幕边缘定位、光标更新时保持滚动位置，以及候选更新后滚动显示键盘高亮项。
-- offscreen 设置页 smoke test，覆盖首次安装时没有模型的界面加载，以及可选模型安装器的异步启动和完成状态。
-- 数字全零音频策略和候选窗错误提示回归；安装系统包后，offscreen 测试使用无激活目录的私有 D-Bus，禁止意外启动真实桌面服务。
-- Xvfb/xcb 候选窗层级和无焦点 smoke test。
-- 私有 Xvfb、D-Bus 和 Fcitx 会话中的真实 Qt 客户端端到端测试：覆盖连续组句、整句学习和运行中词库热更新；同一会话还输入 `git status`、`ls, ll`、`React`、`std::vector`、`main`、路径、命令参数和普通拼音，验证命令自动提交后候选窗隐藏、代码结构英文直通、开发词后无空格拼音恢复、`Ctrl+Alt+Space` 临时中文/恢复智能、临时中文禁止 `git` 自动提交、Ctrl 组合键不误切、边界恢复、预编辑按回车提交原文、上屏后回车交给应用、中文标点、中英文间距及显式英文直输。
-- 私有 Fcitx 会话中的语音控制回归，覆盖 D-Bus 响应等待期间的键盘处理、快速松开 F8 和旧会话结果隔离。
-- 候选窗鼠标回归使用同一私有 Fcitx/Qt 会话，覆盖点击翻页、点击提交、焦点保留，以及按住翻页按钮期间候选页变化后松开。
-- 短拼音候选计算的 P95 门槛，另记录长拼音在空词库和 10,000 条个人词条下的 P95。
+| 改动范围 | 在 `ctest --test-dir build-release --output-on-failure` 后追加 |
+| --- | --- |
+| 拼音、混输、词库和响应时间 | `-R 'unit\|lexicon-startup\|keyboard-latency\|fcitx-context'` |
+| 主界面、主题、候选定位、字号和点击区域 | `-R 'settings\|candidate-ui\|classic-colors\|fcitx-composition'` |
+| 听写状态、设备、失焦取消、模型和词库安装 | `-R 'voice\|installer'` |
 
-`modern-ime-asr-smoke` 需要已安装模型，用于固定音频的离线识别、标点、RTF 和 CER 检查，不属于默认 CTest。示例：
+耗时基准会报告按键处理时间。只在负载可控的 Release 构建中使用 `MODERN_IME_ENFORCE_LATENCY=1` 检查限值。语音推理和真实音频设备另行测试，见[听写验收](voice.md#开发者验收)。
+
+### 原生 Wayland
+
+在 Debian 13 额外安装以下依赖。需要 Sway 1.10 或更新版本，使用普通用户启动隔离的无显示器会话。
 
 ```bash
-modern-ime-asr-smoke --wav sample.wav --expected '参考文本' --max-cer 0.15 --json
-modern-ime-asr-smoke --wav sample.wav --hotwords ~/.local/share/modern-ime/voice-hotwords.txt --json
+sudo apt install --no-install-recommends fcitx5-modules gir1.2-gtk-3.0 \
+  grim python3-gi sway wtype
+cmake -S . -B build-release -DMODERN_IME_ENABLE_WAYLAND_TESTS=ON
+cmake --build build-release --parallel 4
+ctest --test-dir build-release --output-on-failure --no-tests=error -R fcitx-wayland
 ```
 
-默认普通话模型自带的 `test_wavs/0.wav` 可用于安装完整性回归；当前部署可按[上游公开解码结果](https://github.com/k2-fsa/sherpa/blob/master/docs/source/onnx/pretrained_models/online-transducer/code-zipformer/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30.txt)通过 `--max-cer 0` 并恢复内部逗号和句末句号。该检查只能证明模型、运行时和最终标点链路没有退化，不能替代真实用户语料，也不覆盖流式候选的刷新节奏。
+不要在个人桌面的会话总线上注入候选快照或按键。测试程序通过独立的会话总线、输入法配置和虚拟显示验证上屏结果。真实桌面还需检查窗口移动、跨屏缩放、快捷键冲突和系统输入源。
 
-实时候选不得调用离线标点模型。流式识别的中间假设可能过短或形状不稳定，CT-Transformer/ONNX Runtime 会拒绝部分输入；只在 Stop 最终化阶段对完整文本调用标点，并保留异常降级到原始文本的保护。修改该链路时应确认 `punctuation_failures` 诊断字段不会伴随 worker 重启。
+## 选择一种安装方式
 
-测试语料必须由用户明确授权录制；运行时不会保存麦克风音频。推广前的语音发布门槛应包含：首句不丢、短词/长句、流式与最终标点、静音、背景噪声、蓝牙重连、连续 100 次会话、CER 和 RTF。
+### 构建 Debian 或 Ubuntu 包
 
-## 安装
-
-### 构建 Debian 安装包
-
-面向普通用户的安装包使用 CPack 生成：
+在与目标系统版本、架构相同的环境中运行。脚本使用 debhelper 和 `dpkg-buildpackage`，从已跟踪文件创建独立的构建目录，运行测试，产出一个二进制包、一套 Debian 源码包、构建信息和校验清单。新文件要先加入 Git 索引。每次指定空的输出目录，避免选到其他系统的包。
 
 ```bash
-./tools/build-deb.sh
-sudo apt install ./dist/modern-ime_0.4.0_amd64.deb
+(
+  set -eu
+  out=$(mktemp -d "$PWD/dist.XXXXXXXX")
+  CMAKE_BUILD_PARALLEL_LEVEL=4 ./tools/build-deb.sh build-package "$out"
+  cd "$out"
+  sha256sum --strict --check SHA256SUMS
+  dpkg-deb --field ./modern-ime_*_"$(dpkg --print-architecture)".deb Package Version Architecture
+  printf 'Packages in %s\n' "$out"
+)
 ```
 
-构建脚本使用 `/usr` 前缀，运行 Release 构建和完整 CTest，再由 `dpkg-shlibdeps` 自动补充二进制库依赖。包内包含 Fcitx ABI 插件、输入法元数据、D-Bus 激活文件、systemd 用户服务、设置程序和可选模型下载器，但不包含语音模型。安装后的程序路径和服务文件不得混用 `~/.local` 路径。
+GitHub Actions 的预览包在发行版修订号后加 `~ci.<运行编号>.g<短提交号>`。同一系统上的后续预览会升级已有预览，标签包和本地构建的版本高于同版预览。PR 取实际测试的合并提交号。用 `dpkg-query -W modern-ime` 核对已安装的完整版本，应用的 `--version` 只显示上游版本。
 
-升级后可以重新登录桌面。需要在当前会话加载新版时，先运行 `systemctl --user restart modern-ime-service.service modern-ime-ui.service`，再用 `fcitx5-remote -e` 请求旧 Fcitx 退出。确认旧进程结束后运行 `fcitx5 -d`，并检查 `/proc/<fcitx-pid>/maps` 指向新版插件文件。
+在刚才输出的目录里，用 `sudo apt install ./modern-ime_*_"$(dpkg --print-architecture)".deb` 安装。安装不会替账号改写 Fcitx 分组，也不会全局启用用户服务。打开「Modern 输入法」后，按[首次启用步骤](usage.md)操作。包内提供 D-Bus 按需启动文件和可选的 systemd 用户单元。更新运行中的插件后，保存工作并重新登录桌面。
 
-在 Ubuntu 24.04 的 X11 会话中，`fcitx5 -d --replace` 可能让已经打开的 Firefox Snap 失去输入法连接，`Ctrl+Space` 也会失效。按先退出、再启动的顺序重启 Fcitx，可以让受影响的 Firefox 重新建立输入上下文。
-
-包安装脚本只全局启用用户服务，不会以 root 身份修改任意用户的 Fcitx profile 或个人数据。用户从应用菜单打开设置后，点击“启用 Modern IME”把输入法加入当前 Fcitx 组。离线模型由用户在“语音”页明确点击后下载到自己的 XDG 数据目录。
-
-从旧源码安装迁移时，先安装 `.deb`，再在每个曾做过源码安装的账号下运行 `./tools/uninstall-user.sh`。检测到 `.deb` 后，脚本仅清理旧的用户安装文件，包括可能被终端优先找到的 `~/.local/bin/modern-ime-settings`。重新登录桌面后可用 `command -v modern-ime-settings` 检查终端解析路径。原有 Fcitx profile、个人配置、词库、模型和部署备份保留。
-
-### 源码用户安装
+在专用测试环境中安装后，可以按 `debian/tests/control` 补充依赖，从项目根目录执行下面的检查。前两个测试也可交给 autopkgtest。
 
 ```bash
-./tools/install-user.sh build-release
+bash debian/tests/installed
+bash tests/integration/run_installed_input_smoke.sh
+bash tests/integration/run_fcitx_wayland_smoke.sh --installed
 ```
 
-脚本会重新构建和测试、备份现有部署文件，并安装用户程序和 systemd user service。语音模型默认不下载；用户可在设置页按需下载，也可设置 `MODERN_IME_INSTALL_MODEL=1`，让安装脚本同时下载经过 SHA-256 校验的 sherpa-onnx 1.13.2、2025 普通话 Zipformer、Silero VAD 和中英标点模型。模型布局由各目录的 `model.json` 声明并限制为目录内文件，避免在 worker 中继续硬编码文件名。
+最后一项还需要上面的 Wayland 依赖。它会在原生输入面板中检查输入，再核对应用收到的文字。
 
-安装脚本还会把设置程序的桌面启动器改写为当前用户前缀下的绝对路径并刷新桌面应用数据库；不要把它退回为依赖图形会话 `PATH` 的裸 `Exec=modern-ime-settings`。部署后可用 `desktop-file-validate ~/.local/share/applications/modern-ime-settings.desktop` 和 `QT_QPA_PLATFORM=offscreen timeout 3 modern-ime-settings` 做无窗口启动检查（后者预期由 `timeout` 结束）。
+### 只安装到当前账号
 
-源码脚本需要 `sudo -n` 把 `libmodernime.so` 和 `libmodernimeui.so` 写入 Fcitx 系统 ABI 目录，运行前先执行 `sudo -v`。这两个路径也由 Debian 包管理。脚本会在构建和部署前检查包状态，已安装或解包时会退出。切换到源码部署需要先用 apt 移除包。
-
-常用运行态检查：
+若系统包已安装，请继续由包管理器管理。用户安装适合有完整编译环境、需要频繁试验的开发者。除构建依赖外，请按桌面补齐 Fcitx 前端、Qt Wayland、字体和所需的运行工具。可在 Debian 13 使用下列命令。
 
 ```bash
-systemctl --user status modern-ime-service.service modern-ime-ui.service
-gdbus call --session \
-  --dest org.modernime.Service1 \
-  --object-path /org/modernime/Service1 \
-  --method org.modernime.Service1.Diagnostics
-journalctl --user -u modern-ime-service.service -u modern-ime-ui.service -b
+sudo apt install fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 \
+  fonts-noto-color-emoji im-config qt6-wayland pulseaudio-utils curl bzip2
+CMAKE_BUILD_PARALLEL_LEVEL=4 ./tools/install-user.sh build-user
 ```
 
-改动引擎后必须重新安装系统 ABI 目录中的插件并重启 Fcitx；只改候选 UI 或 Service 时只需安装对应用户程序并重启相应 user service。
+只以普通用户运行安装脚本。它先编译和测试，再将程序装到 `~/.local/bin`、插件装到 `~/.local/lib/fcitx5`。加载配置直接指向个人目录里的插件。桌面启动器、D-Bus 服务等放在 `$XDG_DATA_HOME`（默认 `~/.local/share`），原有程序文件备份至用户状态目录。默认不下载语音模型。
 
-## 发布预览版本
+**GNOME Wayland 用户请在注销前**运行 `~/.local/bin/modern-ime-settings`。如果在「诊断」中看到「保留 GNOME 输入源…」，请先了解[输入源保护](usage.md#登录时使用-fcitx-5)并确认是否保留。保存工作并重新登录，再打开「Modern 输入法」。
 
-1. 同步更新 `CMakeLists.txt`、`data/fcitx5/` 下两个插件的版本号、双语首页的下载链接和安装命令、上面的安装示例和[变更日志](../CHANGELOG.md)。版本号需要与已经分发或安装过的包区分。
-2. 在基线桌面实测首次启用、拼音候选、混合输入、设置页和可选语音下载，并记录测试环境和结果。
-3. 给通过验证的提交打 `v<版本号>` tag。GitHub Actions 会校验 tag 与包版本一致，再构建、测试并验证安装。等待该 tag 的两个任务全部通过。
-4. 从该次运行下载 `modern-ime-ubuntu-24.04-amd64` 产物。将 `.deb` 和 `SHA256SUMS` 上传到 GitHub Release，按变更日志填写说明，并标记为 pre-release。
+移除时，先在设置中还原需要撤销的共享配色，再从 Fcitx 分组中移除 Modern IME。以相同账号和相同 XDG 路径运行 `./tools/uninstall-user.sh`，然后重新登录。脚本保留个人词库、设置和 Fcitx 配置。
 
-## 候选窗主题
+## 供发行版选择的本地资源模式
 
-- `ConfigSnapshot::theme` 是持久化主题字段；有效值为 `midnight`、`aurora`、`cloud`、`ink`、`starlight`、`sakura`、`matcha`、`lavender`、`peach-soda`、`moon-rabbit`、`mint-cat`、`berry-bear`。缺失或未知值回落到 `midnight`，以保持旧配置的原有外观。
-- 设置页将主题和 `font_size`、`corner_radius`、`opacity` 通过 `UpdateConfig` 保存。Service 发出 `ConfigChanged` 后，候选窗的 `CandidateController::ApplyConfig` 立即更新外观；候选窗启动时通过 `GetConfig` 读取当前配置。
-- `CandidateWindow.qml` 定义候选窗实际色板；`SettingsWindow.qml` 定义选择卡的预览色板。新增主题时，两处色值必须同步，并在 `CandidateTheme`、序列化/解析和主题单元测试中加入该主题。
-- 字号会影响候选窗宽度和高度计算。修改文字尺寸、内边距或候选结构后，运行 offscreen 与 xcb 候选窗 smoke test。
-- `starlight`、`moon-rabbit`、`mint-cat`、`berry-bear` 是大图标主题，分别使用 `anime-mascot.png`、`lunar-rabbit-mascot.png`、`mint-cat-mascot.png`、`strawberry-bear-mascot.png`。这些资源均以 `themes/<name>` 别名同时加入候选窗与设置页的 QRC；候选窗为角色预留 120 px 宽度，并将角色画布向背景框上方扩展 66 px，图标本身保留 4 px 顶部安全边距。星愿少女、月兔少女和莓果小熊使用轻摆，薄荷猫咪使用探头；语音“聆听中”统一播放呼吸缩放。
-- 所有大图标素材均为项目生成的原创角色插画；本地保存的是经背景移除后的最终 PNG，不依赖第三方主题角色或在线资源。
+可把语音和词库下载器及相应的界面入口排除在安装包之外。键盘输入、手动添加词条和已配好运行库的本地模型仍可用。下面在临时目录中核对安装内容。
 
-## 调试守则
+```bash
+cmake -S . -B build-local -G Ninja -DCMAKE_INSTALL_PREFIX=/usr \
+  -DCMAKE_BUILD_TYPE=Release -DMODERN_IME_ENABLE_DOWNLOADS=OFF
+cmake --build build-local --parallel 4
+ctest --test-dir build-local --output-on-failure --no-tests=error
+stage=$(mktemp -d)
+DESTDIR="$stage" cmake --install build-local
+test -x "$stage/usr/bin/modern-ime-settings"
+test ! -e "$stage/usr/share/modern-ime/install-voice-model.sh"
+test ! -e "$stage/usr/share/modern-ime/install-dictionary.sh"
+```
 
-- 不向真实桌面的候选 UI 注入测试快照，也不向用户正在输入的应用注入按键；使用私有 D-Bus 和 Xvfb。
-- 部署前保留当前二进制与 Fcitx profile，避免用旧构建覆盖源码基线。
-- 模型、运行时、用户配置、数据库、音频和日志不得提交到仓库。
-- 修改 D-Bus contract 时同步修改序列化测试和调用方。
-- 修改候选窗口定位、层级或大小时，同时运行 offscreen 和 xcb smoke test。
-- 修改 F8 状态机时覆盖 press、真实 release、自动重复、取消、焦点切换和服务重启。
+仓库的 Debian 配方和用户安装脚本包含下载器，Fedora 配方默认关闭。开启下载器仍需用户主动发起下载。额外资源的来源和条款见[第三方声明](../THIRD_PARTY.md)。
+
+## 改动后的检查
+
+- 调整进程间接口时，一起更新调用方、序列化和拒绝非法输入的测试。输入内容、个人配置、数据库、模型、音频和日志都不应进入仓库。
+- 修改主题时，同时检查 X11 自绘窗口、设置里的预览和 Fcitx 经典界面。Qt 侧共享 `src/shared/CandidateThemes.js`。用中英文、不同字号、分数缩放和长候选检查选中、换页和点击。
+- 调整听写时，覆盖按下、松开、自动重复、静音、取消、焦点切换、服务重启和设备失联。中间识别文本长度不稳定，仅在最终识别完成后使用离线标点模型。
+- 变更翻译后重新生成和检查 `src/settings/i18n/modern-ime_en.ts`。保持标记、换行及 `%1` 等占位符一致。
+
+## 发行前复核
+
+1. 核对 `CMakeLists.txt`、`CITATION.cff`、`data/fcitx5/modernime.conf`、`debian/changelog`、Fedora spec、更新记录和应用元数据。候选版本的上游名如 `0.5.0-rc1`，Debian 中写作 `0.5.0~rc1-1`。
+2. 在[持续集成](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml)检查三组发行版和两种架构的构建、安装和移除。Debian 13 amd64 会在不同路径和时区从 `.dsc` 重建并逐字节比较。另一路检查未定义行为、桌面文件、翻译和无下载器构建。
+3. 下载同一次运行的 `release-assets`，解压后执行 `sha256sum --strict --check SHA256SUMS`。核对六个安装包、上游源码归档和 Debian 源文件合集。打开 `INSTALL.md`，核对双语说明、包名和安装命令。中英文 README 的第一个 Bash 代码块须保持一致，组装脚本会将它写入安装指南。用干净桌面验证首次启动、输入和退出，再核对用户指南。预览构建没有正式发布签名。
+4. 只有推送形如 `v0.5.0-rc1` 的版本标签才会触发自动发布。标签须与包版本一致。工作流通过校验后生成 GitHub 构建证明并创建 Release，带连字符的版本标记为预发布。发布说明开头使用 `INSTALL.md`，其中的包链接指向该标签下的资产。CI 预览包使用同目录文件链接。发布前先确认版本、更新说明、许可证和维护者身份。完成后核对公开下载名、校验值、构建证明和文档链接。
+
+`tools/build-source.sh` 在 Git 检出目录中生成不含 `debian/` 的上游源码归档。它也可用于 RPM 构建。要重建 Debian 包，请使用仓库或解开 `*-debian-sources.tar` 后进入其中的目录，用 `dpkg-source -x` 指定目标发行版的 `.dsc`。源码合集的原始文件名和校验关系须保持不变。

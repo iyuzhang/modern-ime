@@ -3,6 +3,15 @@ build-*/
 .cache/
 compile_commands.json
 Testing/
+__pycache__/
 /dist/
 *.user
 *.user.*
+/debian/.debhelper/
+/debian/build/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/modern-ime/
+/debian/modern-ime.substvars
+/debian/modern-ime.*.debhelper
+/.pc/

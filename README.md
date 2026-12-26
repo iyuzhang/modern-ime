@@ -1,77 +1,81 @@
 # Modern IME
 
-**写代码，打中文，不必反复切换。** 一款基于 Fcitx5 的 Linux 中文输入法，支持全拼、双拼和离线听写。
+[English](README.en.md) · [使用手册](docs/usage.md) · [兼容性](docs/status.md) · [开发与打包](docs/development.md) · [隐私说明](PRIVACY.md)
 
-[**下载 Ubuntu 24.04 安装包（amd64）**](https://github.com/iyuzhang/modern-ime/releases/download/v0.4.0/modern-ime_0.4.0_amd64.deb) · [校验文件和版本说明](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) · [使用手册](docs/usage.md) · [English](README.en.md)
+**给 Linux 上经常在中文、命令和代码之间切换的人。** Modern IME 是一款 Fcitx 5 输入法，支持全拼、七种双拼、英文补全和可选的本地普通话听写。
 
-![同一个 Qt 文本框内连续输入 git status、可以使用 std::vector 和中文标点，底部显示按键序列](docs/images/mixed-input.gif)
+连续敲 `dakaigithubkankan`，按一次空格，得到「打开 GitHub 看看」。输入法会补好大小写和词间空格。
 
-*实录 · Ubuntu 24.04 / X11（Xvfb）· 智能混输模式。注意第二行，从 `key` 继续敲 `i`，就能选到「可以」。*
+![在 gedit 中连打 anzhuangdocker 和 dakaigithubkankan，各按一次空格写出“安装 Docker”和“打开 GitHub 看看”](docs/images/editor-zh.gif)
 
-## 在同一个输入框里试试
+[9 秒实录的按键与环境](docs/images/README.md) · [查看静态预览](docs/images/lookup-zh.png)
 
-| 你想写 | 怎么输入 |
-| --- | --- |
-| `git status` | 敲 `git` 后按空格，再敲 `status`，按回车原样提交。 |
-| `key` 或「可以」 | 敲完 `key` 仍可编辑。按回车保留英文，继续敲 `i` 则按 `keyi` 选词。 |
-| 可以使用 `std::vector` | 中文选词后直接输入代码，两个冒号保持半角。 |
-| `3.14` 和「中文，英文。」 | 小数点保持半角，中文选词后输入 `,` 和 `.` 得到中文标点。 |
+## 试用 0.5.0 候选版
 
-**选错词可以反悔。** 上屏后 1.5 秒内立即按退格，输入法会取消这次学习。偶尔选一次的词不会马上挤到首位。
+**Ubuntu 24.04、Ubuntu 26.04、Debian 13** 均有 `amd64` 和 `arm64` 安装包。
 
-**想用语音时，按住 `F8`。** 首次在设置的「语音」页联网下载模型。之后可离线听写，松开提交带标点的文字，松开前按 `Esc` 取消。
-
-## 安装与启用
-
-当前为早期预览版。在 Ubuntu 24.04 x86_64、KDE Plasma 5.27、X11 上验证过。Wayland 使用 Fcitx5 原生候选面板，外观与录屏不同。其他桌面和应用的验证范围见[兼容性记录](docs/status.md)。
-
-1. 从 [v0.4.0](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) 下载 `modern-ime_0.4.0_amd64.deb` 和 `SHA256SUMS`，放到同一目录。
-2. 在该目录执行以下命令，校验通过后才会安装。
-
-   ```bash
-   sha256sum --check SHA256SUMS && sudo apt install ./modern-ime_0.4.0_amd64.deb
-   ```
-
-3. 从应用菜单打开 **Modern 输入法**，点击 **启用 Modern IME**，然后在 Fcitx5 中选中它。
-
-[从源码构建与升级](docs/development.md) · [常见问题与使用手册](docs/usage.md)
-
-## 选一套喜欢的候选窗
-
-X11 下有 16 套主题。设置页可实时预览，动效可选灵动弹出、轻柔渐显或关闭。
-
-![六种候选窗实机效果，包含技术词补全、拆字和算式](docs/images/themes-showcase.png)
+1. [打开试用页，下载候选版](https://github.com/iyuzhang/modern-ime/pull/2)。登录 GitHub 后点「直接下载试用包」，解压到空目录。六个安装包中只需安装一个。
+2. 在解压目录打开终端，运行下面的命令。它会根据系统版本和处理器架构选择安装包，校验通过后才会请求安装。首次安装可能需要联网获取依赖。
 
 <details>
-<summary>查看候选窗动效与外观设置</summary>
+<summary><strong>展开安装命令</strong> · 自动选择并校验 .deb</summary>
 
-![候选词弹出、方向键移动高亮和角色动效](docs/images/candidate-motion.gif)
+```bash
+(
+  set -eu
+  . /etc/os-release
+  file="modern-ime-0.5.0-rc1-$ID-$VERSION_ID-$(dpkg --print-architecture).deb"
+  test -f "$file" || { printf 'Missing %s\n' "$file" >&2; exit 1; }
+  line=$(awk -v f="$file" '$2 == f { print; n++ } END { exit n != 1 }' SHA256SUMS) || {
+    printf 'Expected one checksum for %s\n' "$file" >&2
+    exit 1
+  }
+  printf '%s\n' "$line" | sha256sum --check --strict -
+  sudo apt install "./$file"
+)
+```
 
-![外观页的主题选择与实时预览](docs/images/appearance.png)
+若提示文件缺失或校验失败，请核对下载来源和系统版本。不要混用不同系统的安装包。
 
 </details>
 
-<details>
-<summary>更多输入方式与常用快捷键</summary>
+[公开发行页](https://github.com/iyuzhang/modern-ime/releases)列出 `v0.5.0-rc1` 后，可免登录下载对应的 `.deb` 和同版 `SHA256SUMS`，保留原文件名，按上面的步骤安装。[0.4.0](https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0) 仅提供 Ubuntu 24.04 amd64 包，功能与本页不同。预览链接过期时可[从源码构建](docs/development.md)。
 
-- 全拼和 7 种双拼方案，支持模糊音、拼写纠错和简繁切换。
-- 可选装中文维基百科、网络热词和萌娘百科词库。英文技术词支持离线补全。
-- 全拼下输入 `ujinjinjin` 查「鑫」，输入 `ux4e2d` 查「中」。用 `v` 模式算数，或用 `rq`、`sj`、`xq` 输入日期、时间和星期。
+### 打出第一行字
 
-| 操作 | 默认快捷键 |
+GNOME Wayland 有多个输入源时，请先了解[保留输入源的影响](docs/usage.md#登录时使用-fcitx-5)。看到启动提示后，可选「保留输入源并启动」。KDE Plasma Wayland 则在系统设置的「虚拟键盘」中选择 Fcitx 5。
+
+1. 从应用菜单打开 **Modern 输入法**（英文名 **Modern IME**）。还没启用时，先点「连打词组」看候选，或按 `Ctrl+F` 查自己的词。预览不写入个人词库。实际试打默认开启学习，试打前可在「词库 → 自动学习」关闭。
+2. 按概览提示启动 Fcitx 5，选「启用并试打」。输入 `nihao`，按空格，得到「你好」。已启用时，在概览按 `Alt+T` 可直接试打。点「连打词组」，跟着提示写出「打开 GitHub 看看」。
+3. 切回编辑器，在 Fcitx 菜单选中 Modern 输入法。如果切换键（通常是 `Ctrl+Space`）仍会启用另一个输入法，可以回到概览点「设为首选」。
+
+如果每次登录都要手动启动 Fcitx 5，打开「诊断 → [登录时使用 Fcitx 5](docs/usage.md#登录时使用-fcitx-5)」。在 GNOME Wayland 看到「添加启动项…」时，可直接在此设置，无需再改「语言支持」。
+
+## 适合放在手边的几个例子
+
+| 想输入 | 在默认智能混合、全拼下试试 |
 | --- | --- |
-| 切换中英文 / 临时中文优先 | 单按 `Shift` / `Ctrl+Alt+Space` |
-| 切换中英文标点 / 简繁体 | `Ctrl+.` / `Ctrl+Shift+F` |
-| 翻页 / 单字优先 | `-`、`=` 或滚轮 / `Tab` |
-| 按音节移动 / 删除整音节 | `Ctrl+←`、`Ctrl+→` / `Ctrl+Backspace` |
-| 遗忘高亮候选 / 按编号遗忘候选 | `Ctrl+Delete` / `Ctrl+Shift+1–9` |
+| 安装 Docker | `anzhuangdocker` → 空格。连打支持部分常用英文名，其他词可分段输入。 |
+| 可以用 apt install git | 点「中英混输」。输入 `key` 时首选是英文，再加 `i` 就变成「可以」。跟着提示完成命令。 |
+| `git status` | `git` → 空格 → `status` → 回车。回车原样提交，不补尾空格。 |
+| `install` | 输入 `insta`，按 `install` 旁的编号。 |
+| `fcitx5`、`qt6` | 直接输入。面板提示「数字直输」时，数字会跟着词走。 |
+| `` `v12` `` | 两侧反引号也一起输入，代码里的 `v12` 保持原样。 |
+| 鑫 | 输入 `ujinjinjin`，三个「金」组成「鑫」。 |
+| 7 | 输入 `v(1+2*3)`，按空格。 |
 
-</details>
+常写 `x86`、`foo2` 这类名称，可以在「输入 → 数字键用途」选择「优先输入数字」。要按编号选词，先用方向键移动高亮。还想直接输入 `v8`、`v2`，可关闭「日期 / 时间与 v / u 特殊模式」，上面的算式和拆字快捷输入也会随之关闭。
 
-## 下一步验证与反馈
+候选会随词库和学习记录调整。常用人名、短语和英文可以在「词库」中添加。键盘输入离线可用。可以随时清除学习记录。[查看保留内容](PRIVACY.md)。
 
-遇到中英文判断不符合预期的情况，欢迎[提交问题](https://github.com/iyuzhang/modern-ime/issues)。请附上应用名称、输入模式、脱敏后的按键顺序、期望和实际结果。多显示器、动态缩放及 Wayland 下的使用反馈尤其有帮助。
+**听写**　按需安装或导入[本地模型](docs/voice.md)，选好麦克风。按住 `F8`，看到「聆听中」后说话，默认松开提交，松开前按 `Esc` 取消。也可以[先校对再提交](docs/voice.md#先校对再提交)。不使用听写时无需模型或麦克风。
 
-如果 Modern IME 让你在 Linux 上输入中文更顺手，欢迎给项目点一颗 Star。
+**外观**　X11 默认使用自绘窗，Wayland 默认使用 Fcitx 原生面板。可以先预览 16 套主题。将配色应用到 Fcitx 经典界面会影响共用它的其他输入法，确认后才会更改，也能还原。[对比文本编辑器中应用和还原配色的效果](docs/usage.md#候选窗与配色)。
 
-[![CI](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iyuzhang/modern-ime/actions/workflows/ci.yml) · [架构与数据流](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [变更日志](CHANGELOG.md) · [MIT](LICENSE)
+![GNOME Wayland 上的外观设置，预览薄荷猫咪配色和横向候选](docs/images/appearance-zh.png)
+
+## 一起改进
+
+一段能重现的按键顺序最有用。欢迎[反馈输入体验](CONTRIBUTING.md)、[私下报告安全问题](SECURITY.md)或查看[更新记录](CHANGELOG.md)。
+
+由 [iyuzhang](https://github.com/iyuzhang) 维护 · [MIT](LICENSE) · [第三方许可与素材来源](THIRD_PARTY.md)

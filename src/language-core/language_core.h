@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -21,6 +22,8 @@
 namespace modernime {
 
 class LexiconStore;
+
+enum class DigitAction { Select, AppendLiteral, AppendExpression };
 
 struct CompositionAdvance {
     std::string composed_text;
@@ -32,6 +35,7 @@ struct CompositionAdvance {
 struct CompositionQuery {
     std::vector<Candidate> candidates;
     std::string segmented_preedit;
+    std::vector<size_t> syllable_boundaries;
     std::string top_sentence;
     bool special_mode = false;
 };
@@ -56,7 +60,7 @@ public:
     // Queries candidates together with segmented preedit and top sentence preview.
     CompositionQuery query(std::string_view input, size_t limit,
                            const InputContextFeatures &features = {},
-                           bool singleCharOnly = false) const;
+                           bool singleCharOnly = false, PinyinSession *session = nullptr) const;
 
     // Generates ranked candidates for the given input buffer.
     std::vector<Candidate> candidates(std::string_view input, size_t limit,
@@ -69,8 +73,19 @@ public:
     bool shouldAutoCommitLiteral(std::string_view input, const InputContextFeatures &features,
                                  const std::vector<Candidate> &candidates) const;
 
+    // Resolves a slash following an unconfirmed directory name.
+    bool startsRelativePath(std::string_view input, const InputContextFeatures &features) const;
+
+    // Resolve a possible identifier before assignment or indexing on the first candidate.
+    bool startsCodeIdentifier(std::string_view input, const InputContextFeatures &features,
+                              const Candidate &first, bool preserveShortcuts) const;
+
     // Reports whether a digit should be appended to input instead of selecting a candidate.
     bool shouldAppendDigit(std::string_view input, const InputContextFeatures &features = {}) const;
+
+    // Resolves number-key behavior for both the current candidate panel and its keyboard shortcuts.
+    DigitAction digitAction(std::string_view input, const InputContextFeatures &features,
+                            std::span<const Candidate> candidates) const;
 
     // Reports whether input activates v-mode when quick expressions are enabled.
     bool isSpecialInput(std::string_view input) const;
@@ -84,9 +99,6 @@ public:
     // Normalizes whitespace before committing text to an application.
     std::string normalizeForCommit(std::string_view text) const;
 
-    // Converts text to Traditional Chinese when traditional output is enabled.
-    std::string convertOutputScript(std::string_view text, bool forceTraditional = false) const;
-
     // Reloads immutable user-lexicon and preference snapshots outside the key hot path.
     void refreshUserLexicon();
 
@@ -96,6 +108,9 @@ public:
                        bool literal, const std::vector<std::string> &segments = {},
                        bool addToUserDict = false, bool recordLexeme = true,
                        double baseWeight = 0.0);
+
+    // Updates the Chinese word history without recording a language preference.
+    void learnHistory(std::string_view fullPinyin, std::string_view output, const std::vector<std::string> &segments);
 
     // Penalizes an unpinned learned lexeme in memory without erasing HistoryBigram history.
     void penalizeInMemory(std::string_view reading, std::string_view output);
@@ -122,13 +137,17 @@ public:
 
     // Predicts likely next Chinese words from recently committed word segments and trailing pinyin.
     std::vector<Candidate> predictNext(const std::vector<std::string> &recentWords, size_t limit,
-                                       std::string_view lastFullPinyin = {}) const;
+                                       std::string_view lastFullPinyin = {},
+                                       std::optional<bool> traditional = std::nullopt) const;
 
     // Returns names of all loaded system and extra dictionaries.
     std::vector<std::string> loadedDictionaries() const;
 
     // Reports whether Shuangpin mode is active.
     bool isShuangpin() const;
+
+    // Checks whether punctuation completes a Shuangpin syllable at the cursor.
+    bool acceptsShuangpinFinal(std::string_view prefix, char key) const;
 
     LexiconStore &lexicon();
     const LexiconStore &lexicon() const;
@@ -143,10 +162,13 @@ private:
     };
 
     bool isBlocked(std::string_view reading, std::string_view output) const;
+    bool isCompleteShuangpinSyllable(std::string_view input) const;
     MatchedUserLexemes collectUserLexemes(std::string_view raw, bool singleCharOnly,
                                           const std::unordered_map<std::string, const Candidate *> &decodedByText,
                                           int64_t now) const;
     void syncLexemesToPinyinEngine(const std::vector<Lexeme> &entries);
+
+    bool offerMixedPinyin(std::string_view raw, PinyinDecodeResult &decoded) const;
 
     std::unique_ptr<PinyinEngine> pinyin_;
     std::unique_ptr<LexiconStore> lexicon_;
@@ -156,11 +178,13 @@ private:
     std::unordered_map<std::string, std::vector<Lexeme>> user_lexicon_index_;
     std::unordered_set<std::string> blocked_pairs_;
     std::unordered_set<std::string> synced_user_dict_pairs_;
-    size_t last_learned_count_ = 0;
+    bool user_dictionary_checked_ = false;
     bool traditional_chinese_ = false;
     bool enable_emoji_ = true;
+    DigitPolicy digit_policy_ = DigitPolicy::Smart;
     bool enable_quick_expressions_ = true;
     bool enable_english_completion_ = true;
+    bool insert_spacing_ = true;
 };
 
 } // namespace modernime

@@ -1,15 +1,73 @@
 #include "language-core/lexicon_store.h"
+
+#include <QTemporaryDir>
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <filesystem>
 #include <limits>
 #include <sqlite3.h>
-TEST_CASE("manual entries rank ahead and export losslessly") { const auto database = std::filesystem::temp_directory_path() / "modern-ime-lexicon-test.db"; std::filesystem::remove(database); modernime::LexiconStore store(database); auto saved = store.upsert({.reading = "github actions", .output = "GitHub Actions", .language_tag = "en", .kind = "manual", .pinned = true}); REQUIRE(saved); const auto matching = store.matching("github actions"); REQUIRE(matching.size() == 1); REQUIRE(matching.front().pinned); const auto document = store.exportJson(); REQUIRE(document.find("GitHub Actions") != std::string::npos); REQUIRE(store.clearLearned()); std::filesystem::remove(database); }
-TEST_CASE("invalid lexicon import is rejected") { const auto database = std::filesystem::temp_directory_path() / "modern-ime-lexicon-import-test.db"; std::filesystem::remove(database); modernime::LexiconStore store(database); REQUIRE_FALSE(store.importJson("{}")); std::filesystem::remove(database); }
+
+TEST_CASE("lexiconStore_roundTripsManualEntries") {
+    modernime::LexiconStore store(":memory:");
+    REQUIRE(store.upsert({.reading = "github actions", .output = "GitHub Actions",
+                          .language_tag = "en", .kind = "manual", .pinned = true}));
+    modernime::LexiconStore restored(":memory:");
+    REQUIRE(restored.importJson(store.exportJson()));
+    const auto matching = restored.matching("github actions");
+    REQUIRE(matching.size() == 1);
+    CHECK(matching.front().pinned);
+    CHECK(matching.front().output == "GitHub Actions");
+}
+
+TEST_CASE("lexiconStore_rejectsInvalidBackup") {
+    modernime::LexiconStore store(":memory:");
+    REQUIRE_FALSE(store.importJson("{}"));
+}
+
+TEST_CASE("remove_rejectsStaleConfirmationAfterIdReuse") {
+    modernime::LexiconStore store(":memory:");
+    const auto first = store.upsert({.reading = "xuexi", .output = "学习"});
+    REQUIRE(first);
+    const modernime::LexemeIdentity original{first->reading, first->output};
+    REQUIRE(store.remove(first->id, original));
+    CHECK_FALSE(store.remove(first->id));
+    const auto replacement = store.upsert({.reading = "shuru", .output = "输入"});
+    REQUIRE(replacement);
+    REQUIRE(replacement->id == first->id);
+    CHECK_FALSE(store.remove(first->id, original));
+    CHECK_FALSE(store.remove(first->id, modernime::LexemeIdentity{"shuru", "学习"}));
+    CHECK_FALSE(store.remove(first->id, modernime::LexemeIdentity{"xuexi", "输入"}));
+    REQUIRE(store.matching("shuru").size() == 1);
+    CHECK(store.remove(replacement->id, modernime::LexemeIdentity{"shuru", "输入"}));
+}
+
+TEST_CASE("clearLearned_keepsWordsWithoutSelectionHistory") {
+    modernime::LexiconStore store(":memory:");
+    REQUIRE(store.recordSelection("a", "自定义"));
+    REQUIRE(store.recordSelection("b", "已屏蔽"));
+    REQUIRE(store.upsert({.reading = "a", .output = "自定义", .kind = "manual", .pinned = true}));
+    REQUIRE(store.blockEntry("b", "已屏蔽"));
+    const auto original = store.list();
+    REQUIRE(original.size() == 2);
+    CHECK(std::all_of(original.begin(), original.end(), [](auto &e) { return e.select_count > 0; }));
+    REQUIRE(store.clearLearned());
+    modernime::LexiconStore restored(":memory:");
+    REQUIRE(restored.importJson(store.exportJson()));
+    const auto entries = restored.list();
+    REQUIRE(entries.size() == 2);
+    for (const auto &word : entries) {
+        CHECK(word.select_count == 0);
+        CHECK(word.last_selected_at == 0);
+        CHECK(word.negative_count == 0);
+        CHECK((word.pinned || word.blocked));
+    }
+}
+
 TEST_CASE("recording selections increments learned statistics transactionally") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-lexicon-selection-test.db";
-    std::filesystem::remove(database);
+    QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const auto database = std::filesystem::path(temp.path().toStdString()) / "test.db";
     modernime::LexiconStore store(database);
     REQUIRE(store.recordSelection("balala", "巴拉拉"));
     REQUIRE(store.recordSelection("balala", "巴拉拉"));
@@ -18,11 +76,11 @@ TEST_CASE("recording selections increments learned statistics transactionally") 
     REQUIRE(entries.front().kind == "learned");
     REQUIRE(entries.front().select_count == 2);
     REQUIRE(entries.front().last_selected_at > 0);
-    std::filesystem::remove(database);
 }
 TEST_CASE("mixed input preferences persist globally and per application") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-input-preference-test.db";
-    std::filesystem::remove(database);
+    QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const auto database = std::filesystem::path(temp.path().toStdString()) / "test.db";
     modernime::LexiconStore store(database);
     REQUIRE(store.recordInputPreference("main", "code", true));
     REQUIRE(store.recordInputPreference("main", "code", false));
@@ -37,11 +95,11 @@ TEST_CASE("mixed input preferences persist globally and per application") {
     REQUIRE(scoped->chinese_count == 1);
     REQUIRE(store.clearLearned());
     REQUIRE(store.inputPreferences().empty());
-    std::filesystem::remove(database);
 }
 TEST_CASE("version two preference tables gain the last-choice column") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-input-preference-migration-test.db";
-    std::filesystem::remove(database);
+    QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const auto database = std::filesystem::path(temp.path().toStdString()) / "test.db";
     sqlite3 *handle = nullptr;
     REQUIRE(sqlite3_open(database.c_str(), &handle) == SQLITE_OK);
     REQUIRE(sqlite3_exec(handle,
@@ -56,7 +114,6 @@ TEST_CASE("version two preference tables gain the last-choice column") {
     const auto preferences = store.inputPreferences();
     REQUIRE(preferences.size() == 2);
     REQUIRE(std::all_of(preferences.begin(), preferences.end(), [](const modernime::InputPreference &preference) { return preference.last_literal; }));
-    std::filesystem::remove(database);
 }
 
 TEST_CASE("lexiconStore_penalizeUpsertsStatAndUpsertPreservesStats") {
@@ -87,8 +144,9 @@ TEST_CASE("lexiconStore_penalizeUpsertsStatAndUpsertPreservesStats") {
 }
 
 TEST_CASE("lexiconStore_clearLearnedPreservesPinnedAndBlockedAndPrunesStale") {
-    const auto database = std::filesystem::temp_directory_path() / "modern-ime-lexicon-prune-test.db";
-    std::filesystem::remove(database);
+    QTemporaryDir temp;
+    REQUIRE(temp.isValid());
+    const auto database = std::filesystem::path(temp.path().toStdString()) / "test.db";
     {
         modernime::LexiconStore store(database);
         REQUIRE(store.healthy());
@@ -125,5 +183,4 @@ TEST_CASE("lexiconStore_clearLearnedPreservesPinnedAndBlockedAndPrunesStale") {
         REQUIRE(blocked.size() == 1);
         CHECK(blocked.front().blocked);
     }
-    std::filesystem::remove(database);
 }

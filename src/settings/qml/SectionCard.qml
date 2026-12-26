@@ -5,11 +5,13 @@ Rectangle {
     id: card
     property string title: ""
     property string subtitle: ""
+    property bool compact: false
+    readonly property int inset: compact ? 11 : 15
     default property alias bodyData: bodyColumn.data
     property alias headerRight: headerRightSlot.data
 
     Layout.fillWidth: true
-    implicitHeight: cardLayout.implicitHeight + 30
+    implicitHeight: cardLayout.implicitHeight + 2 * inset
     radius: 12
     color: "#1b212d"
     border.color: "#293244"
@@ -17,9 +19,11 @@ Rectangle {
 
     ColumnLayout {
         id: cardLayout
-        anchors.fill: parent
-        anchors.margins: 15
-        spacing: 12
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: card.inset
+        spacing: card.compact ? 8 : 12
 
         RowLayout {
             Layout.fillWidth: true
@@ -33,8 +37,10 @@ Rectangle {
                     visible: card.title.length > 0
                     Layout.fillWidth: true
                     text: card.title
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
                     color: "#eef2fa"
-                    font.pixelSize: 15
+                    font.pixelSize: 16
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -42,7 +48,9 @@ Rectangle {
                     visible: card.subtitle.length > 0
                     Layout.fillWidth: true
                     text: card.subtitle
-                    color: "#8f9eb8"
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                    color: "#a2b1cc"
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
                 }
@@ -58,7 +66,7 @@ Rectangle {
         ColumnLayout {
             id: bodyColumn
             Layout.fillWidth: true
-            spacing: 12
+            spacing: cardLayout.spacing
         }
     }
 }

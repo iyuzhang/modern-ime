@@ -1,0 +1,9 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="icons/modern-ime.svg">../../data/icons/modern-ime.svg</file>
+    <file alias="themes/anime-mascot.png">../../assets/themes/anime-mascot.png</file>
+    <file alias="themes/lunar-rabbit-mascot.png">../../assets/themes/lunar-rabbit-mascot.png</file>
+    <file alias="themes/mint-cat-mascot.png">../../assets/themes/mint-cat-mascot.png</file>
+    <file alias="themes/strawberry-bear-mascot.png">../../assets/themes/strawberry-bear-mascot.png</file>
+  </qresource>
+</RCC>

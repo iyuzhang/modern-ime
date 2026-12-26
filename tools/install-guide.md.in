@@ -1,0 +1,37 @@
+**Modern IME @VERSION@** · Linux / Fcitx 5 · [iyuzhang](https://github.com/iyuzhang)
+
+敲 `key`，再加一个 `i`，首选从英文变成「可以」。接着打完「可以用 apt install git」，全程不用切换输入法。
+
+Type `key`, then add `i` to get 可以. Keep typing in Chinese and English without switching input methods. [更新记录 / Changes in Chinese](@DOCS@/CHANGELOG.md) · [已知差异 / Compatibility](@DOCS@/docs/status.md)
+
+## 安装 · Install
+
+从发布页下载时，把下表中适合本机的一份 `.deb` 和 [SHA256SUMS](@FILES_URL@/SHA256SUMS) 放进新建的空目录，保留原文件名。使用 CI 预览包时，解压到空目录即可。
+
+Save one package and [SHA256SUMS](@FILES_URL@/SHA256SUMS) from this release in a new, empty folder. Keep both filenames unchanged. For a CI preview, just extract the ZIP into an empty folder.
+
+| 系统 / System | Intel / AMD 64 位 | ARM 64 位 |
+| --- | --- | --- |
+| Ubuntu 24.04 | [amd64](@FILES_URL@/modern-ime-@VERSION@-ubuntu-24.04-amd64.deb) | [arm64](@FILES_URL@/modern-ime-@VERSION@-ubuntu-24.04-arm64.deb) |
+| Ubuntu 26.04 | [amd64](@FILES_URL@/modern-ime-@VERSION@-ubuntu-26.04-amd64.deb) | [arm64](@FILES_URL@/modern-ime-@VERSION@-ubuntu-26.04-arm64.deb) |
+| Debian 13 | [amd64](@FILES_URL@/modern-ime-@VERSION@-debian-13-amd64.deb) | [arm64](@FILES_URL@/modern-ime-@VERSION@-debian-13-arm64.deb) |
+
+不确定架构时运行 `dpkg --print-architecture`。核对来源后，在文件所在的目录打开终端。下面的命令会选择对应的包，校验通过后用 APT 安装。
+
+Check your CPU architecture with `dpkg --print-architecture`. Confirm the source, then run this in the download folder. APT may need a connection to fetch system dependencies.
+
+@COMMAND@
+
+## 打出第一行字 · First words
+
+**先确认桌面设置。** GNOME 用户请先看[如何保留输入源及 Ubuntu 24.04 的 Firefox Snap 注意事项](@DOCS@/docs/usage.md#登录时使用-fcitx-5)。在 Plasma Wayland 下，先在系统设置的「虚拟键盘」中选择 Fcitx 5。
+
+从应用菜单打开 **Modern 输入法**，点「加上 i」预览。按概览提示启用后，在试打区敲 `nihao`，按空格输入「你好」。切到编辑器，选中 Modern 输入法再试一次。
+
+**Check your desktop first.** On GNOME, read the [input source and Firefox Snap notes](@DOCS@/docs/status.md#english). On Plasma Wayland, choose Fcitx 5 in **System Settings → Virtual Keyboard**.
+
+Open **Modern IME** from the applications menu. Try **Add i** in the preview, then follow **Overview** to enable it. Type `nihao` and press Space to get 你好. Select Modern IME in your editor and try again.
+
+预览不写入个人词库。实际输入默认在本机学习，可在「词库」关闭。听写组件按需另装。
+
+The preview leaves your dictionary untouched. Local learning is on by default when typing. You can turn it off under **Dictionary**. Dictation is an optional download. [隐私 / Privacy](@DOCS@/PRIVACY.md)

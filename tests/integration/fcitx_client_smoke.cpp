@@ -1,5 +1,6 @@
 #include <QGuiApplication>
 #include <QQmlComponent>
+#include <QQmlEngine>
 #include <QQuickView>
 #include <QTimer>
 
@@ -11,6 +12,7 @@ int main(int argc, char **argv) {
     QQmlComponent component(view.engine());
     component.setData(R"qml(
         import QtQuick 2.15
+        import QtQuick.Window 2.15
         Rectangle {
             id: root
             width: 480
@@ -24,6 +26,9 @@ int main(int argc, char **argv) {
                 anchors.fill: parent
                 anchors.margins: 20
                 focus: true
+                onTextChanged: {
+                    if (Window.window) Window.window.title = "Modern IME Fcitx smoke " + text.length
+                }
                 font.pixelSize: 28
                 color: "black"
                 Keys.onPressed: function(event) {
@@ -37,6 +42,10 @@ int main(int argc, char **argv) {
                     event.accepted = true
                 }
                 Keys.onReleased: function(event) {
+                    if (event.key === Qt.Key_F12) {
+                        event.accepted = true
+                        Qt.quit()
+                    }
                     if (event.key === Qt.Key_Return) {
                         root.returnEvents += "RETURN_RELEASE=" + editor.text + "\n"
                     }
@@ -52,11 +61,15 @@ int main(int argc, char **argv) {
     view.setContent(QUrl(), &component, root);
     view.setTitle(QStringLiteral("Modern IME Fcitx smoke"));
     view.show();
-    QTimer::singleShot(12'500, &app, [&] {
+    QObject::connect(view.engine(), &QQmlEngine::quit, &app, [&] {
         std::cout << "RESULT=" << root->property("enteredText").toString().toStdString() << '\n';
         std::cout << root->property("returnEvents").toString().toStdString();
         std::cout << "SLASH_SHORTCUT_COUNT=" << root->property("forwardedSlashShortcuts").toInt() << '\n';
         app.quit();
+    });
+    QTimer::singleShot(45'000, &app, [] {
+        std::cerr << "Timed out waiting for the end of the keyboard sequence\n";
+        QCoreApplication::exit(3);
     });
     return app.exec();
 }

@@ -1,6 +1,10 @@
 #include "candidate-ui/candidate_controller.h"
 #include "candidate-ui/candidate_geometry.h"
 #include "contracts/contracts.h"
+#include "contracts/session_bus.h"
+#include "shared/gui_startup.h"
+#include "shared/interface_language.h"
+
 #include <QCommandLineParser>
 #include <QDBusConnection>
 #include <QFont>
@@ -9,13 +13,14 @@
 #include <QQuickItem>
 #include <QQuickView>
 #include <QQmlContext>
+#include <QQmlEngine>
 #include <QScreen>
 #include <QTimer>
 
 #include <algorithm>
 
 namespace {
-void registerEmojiFontFallback(const QGuiApplication &app) {
+QString emojiFontFamily(const QGuiApplication &app) {
     const QStringList installed = QFontDatabase().families();
     static const QStringList kPreferredEmojiFonts{
         QStringLiteral("Noto Color Emoji"),
@@ -26,12 +31,9 @@ void registerEmojiFontFallback(const QGuiApplication &app) {
         QStringLiteral("Noto Emoji"),
     };
     for (const auto &family : kPreferredEmojiFonts) {
-        if (installed.contains(family, Qt::CaseInsensitive)) {
-            QFont::insertSubstitution(app.font().family(), family);
-            QFont::insertSubstitution(QStringLiteral("Sans Serif"), family);
-            return;
-        }
+        if (installed.contains(family, Qt::CaseInsensitive)) return family;
     }
+    return app.font().family();
 }
 
 bool checkSyntheticCandidateGeometry() {
@@ -80,6 +82,25 @@ void smokeTestCandidateScroll(QGuiApplication &app, modernime::CandidateControll
     });
 }
 
+bool candidateHeaderFits(const QQuickItem &root) {
+    const auto item = [&root](const char *name) {
+        return root.findChild<QQuickItem *>(QString::fromLatin1(name));
+    };
+    const auto *mode = item("modePill");
+    const auto *preedit = item("preeditText");
+    const auto *paging = item("paging");
+    const auto *hint = item("inlineGuidance");
+    if (!hint || !hint->isVisible()) hint = item("digitLine");
+    if (!mode || !preedit || !paging || !hint || !preedit->isVisible() || !hint->isVisible()) return false;
+
+    const auto bounds = [](const QQuickItem *field) {
+        return field->mapRectToScene(field->boundingRect());
+    };
+    return !preedit->property("truncated").toBool() && !hint->property("truncated").toBool() &&
+           bounds(mode).right() <= bounds(preedit).left() && bounds(preedit).right() <= bounds(paging).left() &&
+           !bounds(hint).intersects(bounds(preedit)) && !bounds(hint).intersects(bounds(paging));
+}
+
 void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateController &controller, QQuickView &view,
                                 QQuickItem &root, QScreen &screen) {
     const int compactHeight = view.height();
@@ -115,8 +136,15 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
 
         snapshot.sequence++;
         snapshot.layout = modernime::CandidateLayout::Vertical;
+        modernime::PanelText labels;
+        labels.setEnglish(modernime::prefersEnglishInterface());
+        snapshot.mode = labels.modeBadge({modernime::InputMode::Auto, modernime::PinyinScheme::ShuangpinXiaohe,
+                                          false, false, true, false, modernime::PunctuationMode::English});
+        snapshot.preedit = "sha";
+        snapshot.pages = 5;
+        snapshot.digit_hint = labels.digitHint(true, true, {});
         snapshot.candidates.assign(9, {std::string(180, 'w'), {}, false, false});
-        controller.ApplyConfig(2, QStringLiteral(R"({"protocol_version":1,"font_size":32})"));
+        controller.ApplyConfig(2, QStringLiteral(R"({"protocol_version":1,"font_size":32,"theme":"starlight"})"));
         controller.ShowSnapshot(QString::fromUtf8(modernime::serialize(snapshot)));
         QTimer::singleShot(50, &app, [&app, &controller, &view, &root, workArea, cursor, snapshot] {
             const QRect popup(QPoint(controller.windowX(), controller.windowY()), view.size());
@@ -131,6 +159,11 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
                 app.exit(6);
                 return;
             }
+            if (!candidateHeaderFits(root)) {
+                qWarning("Candidate header overlapped or clipped a number hint at large font sizes");
+                app.exit(12);
+                return;
+            }
             smokeTestCandidateScroll(app, controller, *viewport, snapshot);
         });
     });
@@ -138,46 +171,69 @@ void smokeTestCandidateGeometry(QGuiApplication &app, modernime::CandidateContro
 }
 
 int main(int argc, char **argv) {
+    QCommandLineParser parser;
+    parser.setApplicationDescription(QStringLiteral("Display Modern IME candidates and dictation feedback on X11."));
+    parser.addOption({QStringLiteral("self-test"), QStringLiteral("Show a sample candidate window for visual verification")});
+    parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render one frame, then exit")});
+    parser.addOption({QStringLiteral("smoke-test-voice-error"), QStringLiteral("Render a silent microphone error, then exit")});
+    if (!modernime::prepareGui(argc, argv, parser, QStringLiteral("modern-ime-candidate-ui"))) return 1;
+
     // The candidate popup is a background component managed by systemd and
     // the engine's on-demand recovery. Desktop session restoration would
     // launch a second copy at login and race it for the D-Bus service name.
     QGuiApplication::setAttribute(Qt::AA_DisableSessionManager);
     QGuiApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("modern-ime-candidate-ui"));
-    registerEmojiFontFallback(app);
-    QCommandLineParser parser;
-    parser.addOption({QStringLiteral("self-test"), QStringLiteral("Show a sample candidate window for visual verification")});
-    parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load and render one frame, then exit")});
-    parser.addOption({QStringLiteral("smoke-test-voice-error"), QStringLiteral("Render a silent microphone error, then exit")});
     parser.process(app);
 
     modernime::CandidateController controller;
     auto bus = QDBusConnection::sessionBus();
-    if (!bus.registerService(QStringLiteral("org.modernime.UI1")) ||
-        !bus.registerObject(QStringLiteral("/org/modernime/UI1"), &controller, QDBusConnection::ExportAllSlots)) {
+    if (!modernime::quitOnBusDisconnect(bus, app)) return 1;
+    if (!bus.registerObject(QStringLiteral("/org/modernime/UI1"), &controller, QDBusConnection::ExportAllSlots) ||
+        !bus.registerService(QStringLiteral("org.modernime.UI1"))) {
         return 1;
     }
 
+    const bool x11 = QGuiApplication::platformName() == QStringLiteral("xcb");
+    // Avoid stale frames when the unmanaged X11 popup moves between keystrokes.
+    // Respect an explicit Qt Quick backend and leave other processes unchanged.
+    if (x11 && qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND") &&
+        qEnvironmentVariableIsEmpty("QMLSCENE_DEVICE") && qEnvironmentVariableIsEmpty("QSG_RHI_BACKEND")) {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+    }
     QQuickView view;
+    QObject::connect(&controller, &modernime::CandidateController::languageChanged, view.engine(), &QQmlEngine::retranslate);
     view.setColor(Qt::transparent);
     auto windowFlags = Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool |
                        Qt::WindowDoesNotAcceptFocus;
     // On X11, keep the candidate popup above desktop-shell popups such as the
     // Plasma launcher. WindowStaysOnTopHint alone still leaves it managed by
     // the window manager and therefore below some shell-owned popup layers.
-    if (QGuiApplication::platformName() == QStringLiteral("xcb")) {
+    if (x11) {
         windowFlags |= Qt::X11BypassWindowManagerHint;
     }
     view.setFlags(windowFlags);
     view.setResizeMode(QQuickView::SizeViewToRootObject);
     view.rootContext()->setContextProperty(QStringLiteral("controller"), &controller);
-    view.setSource(QUrl(QStringLiteral("qrc:/qml/CandidateWindow.qml")));
+    view.rootContext()->setContextProperty(QStringLiteral("emojiFontFamily"), emojiFontFamily(app));
+    view.setSource(QUrl(QStringLiteral(MODERN_IME_QML_URL)));
     auto *root = view.rootObject();
     if (view.status() == QQuickView::Error || !root) return 2;
 
-    const auto placeWindow = [&] {
-        if (controller.visible()) view.setPosition(controller.placeWindow({qRound(root->width()), qRound(root->height())}));
+    const auto placeWindow = [&view, &controller, root] {
+        const QSize size = root->size().toSize();
+        if (controller.visible() && !size.isEmpty()) {
+            view.setGeometry(QRect(controller.placeWindow(size), size));
+        }
     };
+    if (x11) {
+        // Recheck the unmanaged surface after pending X11 configure events.
+        // A late resize can leave the current candidates clipped until the next key.
+        const auto checkSize = [&view, root, placeWindow] {
+            if (view.isVisible() && view.size() != root->size().toSize()) placeWindow();
+        };
+        QObject::connect(&view, &QWindow::widthChanged, &view, checkSize, Qt::QueuedConnection);
+        QObject::connect(&view, &QWindow::heightChanged, &view, checkSize, Qt::QueuedConnection);
+    }
     QObject::connect(root, &QQuickItem::widthChanged, &view, placeWindow);
     QObject::connect(root, &QQuickItem::heightChanged, &view, placeWindow);
     QObject::connect(&controller, &modernime::CandidateController::changed, &view, [&] {
@@ -195,6 +251,8 @@ int main(int argc, char **argv) {
     const bool visualSelfTest = parser.isSet(QStringLiteral("self-test"));
     const bool smokeTest = parser.isSet(QStringLiteral("smoke-test"));
     const bool voiceErrorSmokeTest = parser.isSet(QStringLiteral("smoke-test-voice-error"));
+    modernime::PanelText expected;
+    if (voiceErrorSmokeTest) expected.setEnglish(modernime::prefersEnglishInterface());
     bool voiceStartingVisible = false;
     if (visualSelfTest || smokeTest || voiceErrorSmokeTest) {
         modernime::CandidateSnapshot snapshot;
@@ -218,7 +276,33 @@ int main(int argc, char **argv) {
             voice.session_id = "silent-device-smoke";
             voice.state = modernime::VoiceState::Starting;
             controller.ShowVoiceEvent(QString::fromUtf8(modernime::serialize(voice)));
-            voiceStartingVisible = controller.visible() && controller.mode() == QStringLiteral("↻ 正在连接麦克风");
+            voiceStartingVisible = controller.visible() &&
+                controller.mode() == QString::fromStdString(expected.voiceStatus(voice.state));
+            voice.state = modernime::VoiceState::Listening;
+            voice.level = 0.25F;
+            controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(voice)));
+            voiceStartingVisible = voiceStartingVisible && controller.listening() && controller.voiceLevel() > 0;
+            controller.ApplyConfig(2, QStringLiteral(R"({"protocol_version":1,"commit_raw_hotkey":"Control+Return","cancel_hotkey":"Alt+Escape"})"));
+            voice.state = modernime::VoiceState::Review;
+            voice.text = "你好";
+            controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(voice)));
+            const auto review = controller.candidates().value(0).toMap();
+            modernime::ConfigSnapshot controls;
+            controls.commit_raw_hotkey = "Control+Return";
+            controls.cancel_hotkey = "Alt+Escape";
+            voiceStartingVisible = voiceStartingVisible &&
+                review.value(QStringLiteral("annotation")).toString() ==
+                    QString::fromStdString(expected.voiceControlHint(voice.state, controls));
+            voice.text = std::string(48, 'a') + "句尾";
+            controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(voice)));
+            const auto reviewText = [&] { return controller.candidates().value(0).toMap().value(QStringLiteral("text")).toString(); };
+            const auto opening = QString(48, QLatin1Char('a'));
+            voiceStartingVisible = voiceStartingVisible && reviewText() == opening;
+            controller.ShowVoicePage(QStringLiteral("another-session"), 2);
+            voiceStartingVisible = voiceStartingVisible && reviewText() == opening;
+            controller.ShowVoicePage(QString::fromStdString(voice.session_id), 2);
+            voiceStartingVisible = voiceStartingVisible && reviewText() == QStringLiteral("句尾");
+            voice.text.clear();
             voice.state = modernime::VoiceState::Error;
             voice.error = modernime::ErrorCode::AudioStreamSilent;
             controller.ShowVoiceEvent(QString::fromUtf8(modernime::serialize(voice)));
@@ -236,7 +320,8 @@ int main(int argc, char **argv) {
                                     controller.windowX() == expectedX && controller.preedit() == QStringLiteral("restart-ok") &&
                                     flags.testFlag(Qt::WindowStaysOnTopHint) && flags.testFlag(Qt::WindowDoesNotAcceptFocus) &&
                                     x11LayeringOk;
-            if (!screen || !baselineOk || !checkSyntheticCandidateGeometry()) {
+            const bool exposed = controller.Status().contains(QStringLiteral("restart-ok"));
+            if (!screen || !baselineOk || !checkSyntheticCandidateGeometry() || exposed) {
                 app.exit(3);
                 return;
             }
@@ -246,11 +331,31 @@ int main(int argc, char **argv) {
         QTimer::singleShot(50, &app, [&] {
             const auto items = controller.candidates();
             const auto item = items.isEmpty() ? QVariantMap{} : items.front().toMap();
-            app.exit(voiceStartingVisible && view.isVisible() && controller.mode() == QStringLiteral("! 语音错误") &&
-                             item.value(QStringLiteral("text")).toString() == QStringLiteral("麦克风连接无音频") &&
-                             item.value(QStringLiteral("annotation")).toString().contains(QStringLiteral("蓝牙连接假在线"))
-                         ? 0
-                         : 4);
+            constexpr auto error = modernime::ErrorCode::AudioStreamSilent;
+            if (!voiceStartingVisible || !view.isVisible() ||
+                controller.mode() != QString::fromStdString(expected.voiceStatus(modernime::VoiceState::Error)) ||
+                item.value(QStringLiteral("text")).toString() != QString::fromStdString(expected.voiceErrorText(error)) ||
+                item.value(QStringLiteral("annotation")).toString() != QString::fromStdString(expected.voiceErrorHint(error))) {
+                app.exit(4);
+                return;
+            }
+
+            controller.ApplyConfig(3, QStringLiteral(R"({"protocol_version":1,"font_size":32,"theme":"moon-rabbit"})"));
+            modernime::VoiceEvent review;
+            review.session_id = "large-review";
+            review.state = modernime::VoiceState::Review;
+            for (int i = 0; i < 5; ++i) review.text += "开完会以后把文件发给我，";
+            controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(review)));
+            QTimer::singleShot(50, &app, [&] {
+                const auto *viewport = root->findChild<QQuickItem *>(QStringLiteral("candidateEntries"));
+                if (!viewport || viewport->height() <= 0 ||
+                    viewport->property("contentHeight").toReal() > viewport->height() + 1) {
+                    qWarning("Large dictation text or review shortcuts need scrolling");
+                    app.exit(12);
+                    return;
+                }
+                app.exit(0);
+            });
         });
     }
     return app.exec();

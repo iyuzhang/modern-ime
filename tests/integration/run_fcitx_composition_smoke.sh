@@ -38,13 +38,17 @@ install -m 0644 "$source_dir/data/fcitx5/modernime-inputmethod.conf" \
   "$smoke_root/data/fcitx5/inputmethod/modernime.conf"
 ln -s "$candidate_ui_executable" "$smoke_root/bin/modern-ime-candidate-ui"
 
+export HOME="$smoke_root"
+export MODERN_IME_TEST_UI_STATUS=1
+export XDG_SESSION_TYPE=x11
+unset WAYLAND_DISPLAY SESSION_MANAGER QT_IM_MODULES
 export XDG_CONFIG_HOME="$smoke_root/config"
 export XDG_DATA_HOME="$smoke_root/data"
 export XDG_STATE_HOME="$smoke_root/state"
 export XDG_RUNTIME_DIR="$smoke_root/runtime"
 export XDG_CACHE_HOME="$smoke_root/cache"
 export XDG_DATA_DIRS="$smoke_root/data:/usr/share"
-export QT_IM_MODULE=fcitx
+export QT_IM_MODULE=fcitx QT_QPA_PLATFORM=xcb
 export XMODIFIERS=@im=fcitx
 export PATH="$smoke_root/bin:$PATH"
 
@@ -132,6 +136,23 @@ if [[ $active_input_method != modernime ]]; then
   exit 4
 fi
 
+# Let the asynchronous Qt client acknowledge each burst before queueing more events.
+# This keeps key and focus requests below the session bus pending-reply limit.
+await_editor() {
+  local text=$1 title
+  for _ in {1..80}; do
+    title=$(xdotool getwindowname "$window_id")
+    if [[ $title == "Modern IME Fcitx smoke ${#text}" ]]; then return; fi
+    sleep 0.02
+  done
+  printf 'Expected a committed length of %d after %s. Last title was %s.\n' "${#text}" "$text" "$title" >&2
+  xdotool key --window "$window_id" F12 || true
+  wait "$client_pid" || true
+  client_pid=
+  cat "$smoke_root/client.log" >&2
+  exit 20
+}
+
 assert_candidate_status() {
   local expected=$1 status=
   for _ in $(seq 1 30); do
@@ -144,18 +165,58 @@ assert_candidate_status() {
   exit 14
 }
 
-move_to_candidate_popup() {
-  local x_offset=$1 y_offset=$2 status popup_x popup_y popup_width scale mouse_x mouse_y
+select_candidate_word() {
+  local word=$1 status pattern
+  pattern="\"$word\":([1-9])"
   status=$(gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
     --method org.modernime.UI1.Status)
-  popup_x=$(sed -nE 's/.*"x":(-?[0-9]+).*/\1/p' <<<"$status")
-  popup_y=$(sed -nE 's/.*"y":(-?[0-9]+).*/\1/p' <<<"$status")
-  popup_width=$(sed -nE 's/.*"window_width":([0-9]+).*/\1/p' <<<"$status")
-  scale=$(sed -nE 's/.*"device_pixel_ratio":([0-9.]+).*/\1/p' <<<"$status")
-  if (( x_offset < 0 )); then x_offset=$((popup_width + x_offset)); fi
-  read -r mouse_x mouse_y < <(awk -v x="$((popup_x + x_offset))" -v y="$((popup_y + y_offset))" -v scale="$scale" \
-    'BEGIN { printf "%.0f %.0f\n", x * scale, y * scale }')
-  xdotool mousemove "$mouse_x" "$mouse_y"
+  if [[ ! $status =~ $pattern ]]; then
+    printf 'Expected candidate %s on the first page, got %s\n' "$word" "$status" >&2
+    exit 21
+  fi
+  xdotool key --window "$window_id" "${BASH_REMATCH[1]}"
+}
+
+move_to_candidate_popup() {
+  local x_offset=$1 y_offset=$2 status popup geometry previous='' target pointer mouse_x mouse_y
+  local scale popup_x popup_y popup_width popup_height
+  # The D-Bus model can precede the X11 resize. Wait for the actual surface
+  # to settle and check the target before the test sends a single mouse press.
+  for _ in $(seq 1 30); do
+    status=$(gdbus call --session --dest org.modernime.UI1 --object-path /org/modernime/UI1 \
+      --method org.modernime.UI1.Status)
+    popup=$(xdotool search --onlyvisible --limit 1 --pid "$candidate_ui_pid" 2>/dev/null || true)
+    geometry=$(xdotool getwindowgeometry --shell "$popup" 2>/dev/null || true)
+    if [[ -n $geometry && $geometry == "$previous" ]]; then
+      popup_x=$(sed -nE 's/.*"x":(-?[0-9]+).*/\1/p' <<<"$status")
+      popup_y=$(sed -nE 's/.*"y":(-?[0-9]+).*/\1/p' <<<"$status")
+      popup_width=$(sed -nE 's/.*"window_width":([0-9]+).*/\1/p' <<<"$status")
+      popup_height=$(sed -nE 's/.*"window_height":([0-9]+).*/\1/p' <<<"$status")
+      scale=$(sed -nE 's/.*"device_pixel_ratio":([0-9.]+).*/\1/p' <<<"$status")
+      target=$(awk -F= -v x="$popup_x" -v y="$popup_y" -v w="$popup_width" -v h="$popup_height" -v scale="$scale" \
+        -v dx="$x_offset" -v dy="$y_offset" '
+        { window[$1] = $2 }
+        function matches(actual, expected) { return (actual - expected * scale)^2 <= 1 }
+        END {
+          if (scale > 0 && matches(window["X"], x) && matches(window["Y"], y) &&
+              matches(window["WIDTH"], w) && matches(window["HEIGHT"], h))
+            printf "%.0f %.0f\n", (x + dx + (dx < 0 ? w : 0)) * scale, (y + dy) * scale
+        }' <<<"$geometry")
+      if [[ -n $target ]]; then
+        read -r mouse_x mouse_y <<<"$target"
+        xdotool mousemove "$mouse_x" "$mouse_y"
+        pointer=$(xdotool getmouselocation --shell)
+        if grep -Fxq "WINDOW=$popup" <<<"$pointer" && grep -Fxq "X=$mouse_x" <<<"$pointer" &&
+           grep -Fxq "Y=$mouse_y" <<<"$pointer"; then
+          return
+        fi
+      fi
+    fi
+    previous=$geometry
+    sleep 0.02
+  done
+  printf 'Candidate popup not ready for mouse input.\n%s\n%s\n%s\n' "$status" "$geometry" "${pointer:-}" >&2
+  exit 18
 }
 
 click_candidate_popup() {
@@ -166,6 +227,14 @@ click_candidate_popup() {
     exit 18
   fi
 }
+
+xdotool type --window "$window_id" --delay 10 nihaoshijie
+xdotool key --window "$window_id" ctrl+Left ctrl+Left
+assert_candidate_status '"display_preedit":"nihao▏shijie"'
+select_candidate_word 你好
+assert_candidate_status '"preedit":"你好shijie"'
+xdotool key --window "$window_id" Escape
+assert_candidate_status '"visible":false'
 
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 assert_candidate_status '"preedit":"miaokongchumoban"'
@@ -179,7 +248,7 @@ assert_candidate_status '"page":2'
 move_to_candidate_popup -26 25
 xdotool mouseup 1 sleep 0.1 key --window "$window_id" Page_Up
 assert_candidate_status '"page":1'
-xdotool key --window "$window_id" 4
+select_candidate_word 妙
 assert_candidate_status '"preedit":"妙kongchumoban"'
 xdotool key --window "$window_id" --repeat 12 --delay 2 BackSpace
 assert_candidate_status '"preedit":"妙"'
@@ -188,15 +257,24 @@ assert_candidate_status '"preedit":"miao"'
 xdotool key --window "$window_id" Escape
 
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
-xdotool key --window "$window_id" 4
+assert_candidate_status '"preedit":"miaokongchumoban"'
+select_candidate_word 妙
 xdotool key --window "$window_id" --repeat 12 --delay 2 BackSpace
 xdotool type --window "$window_id" --delay 10 nihao
 assert_candidate_status '"preedit":"妙nihao"'
+# Reproduce a stale X11 surface after a burst of edits. The current composition
+# must recover its full hit area without waiting for another keystroke.
+move_to_candidate_popup 33 60
+popup=$(xdotool search --onlyvisible --limit 1 --pid "$candidate_ui_pid")
+xdotool windowsize "$popup" 300 76
 click_candidate_popup 33 60
 assert_candidate_status '"visible":false'
 
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
-xdotool key --window "$window_id" 4 7
+assert_candidate_status '"preedit":"miaokongchumoban"'
+select_candidate_word 妙
+assert_candidate_status '"preedit":"妙kongchumoban"'
+select_candidate_word 控触摸板
 
 # The segmented commit must also learn the complete reading/output pair and
 # refresh the running engine. Wait until the asynchronous D-Bus write is
@@ -218,6 +296,9 @@ sleep 0.2
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 xdotool key --window "$window_id" space
 
+confirmed='妙你好妙控触摸板妙控触摸板'
+await_editor "$confirmed"
+
 # Pure-lowercase developer tokens rank literal first without mid-word auto-commit
 # so prefixes like ll->llm, tr->true, or stat->status never truncate. Space commits
 # the literal token with a trailing space. Structural code tokens (uppercase, digits,
@@ -230,6 +311,8 @@ xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 ls
 xdotool key --window "$window_id" comma
 xdotool key --window "$window_id" space
+confirmed+=" git status ls, "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 ll
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 llm
@@ -241,6 +324,8 @@ xdotool type --window "$window_id" --delay 10 React
 assert_candidate_status '"visible":false'
 assert_candidate_status '"preedit":""'
 xdotool key --window "$window_id" space
+confirmed+="ll llm true React "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 'std::vector'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 main
@@ -250,6 +335,8 @@ xdotool key --window "$window_id" 1
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 sha256
 xdotool key --window "$window_id" space
+confirmed+="std::vector main make sha256 "
+await_editor "$confirmed"
 # A learned one-letter raw preference must not submit the first letter of
 # a longer pinyin word and pass the rest through as English.
 for _ in 1 2; do
@@ -270,10 +357,14 @@ xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 nihao
 xdotool key --window "$window_id" space
 xdotool key --window "$window_id" space
+confirmed+="你好 gitlab agent 你好 "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 '/usr/local/bin'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 -- '--help'
 xdotool key --window "$window_id" space
+confirmed+="/usr/local/bin --help "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 '/tmp'
 xdotool key --window "$window_id" ctrl+c
 xdotool type --window "$window_id" --delay 10 nihao
@@ -283,7 +374,7 @@ assert_candidate_status '"preedit":"git"'
 xdotool key --window "$window_id" Return
 assert_candidate_status '"preedit":""'
 xdotool key --window "$window_id" Return
-text_after_git='妙你好妙控触摸板妙控触摸板 git status ls, ll llm true React std::vector main make sha256 你好 gitlab agent 你好 /usr/local/bin --help /tmp 你好。git'
+text_after_git="${confirmed}/tmp 你好。git"
 
 for token in ok pr; do
   xdotool key --window "$window_id" space
@@ -312,6 +403,8 @@ xdotool key --window "$window_id" ctrl+alt+space
 xdotool type --window "$window_id" --delay 10 git
 xdotool key --window "$window_id" space
 
+confirmed="$text_after_git ok pr React 你好 git "
+await_editor "$confirmed"
 xdotool key --window "$window_id" ctrl+slash
 xdotool type --window "$window_id" --delay 10 shang
 assert_candidate_status '"preedit":"shang"'
@@ -324,6 +417,8 @@ xdotool type --window "$window_id" --delay 10 '(nihao'
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 gitgui
 xdotool key --window "$window_id" space
+confirmed+="上少（你好 gitgui "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 key
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 keyi
@@ -335,12 +430,16 @@ xdotool key --window "$window_id" space
 # v-mode arithmetic, and Ctrl+. punctuation toggle in the live Fcitx session.
 xdotool type --window "$window_id" --delay 10 '3.14'
 xdotool key --window "$window_id" space
+confirmed+="key 可以 3.14 "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 '3nian'
 xdotool key --window "$window_id" space
 xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 '1.nihao'
 xdotool key --window "$window_id" space
 xdotool key --window "$window_id" space
+confirmed+="3 年 1.你好 "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 React
 xdotool key --window "$window_id" --repeat 5 --delay 5 BackSpace
 xdotool type --window "$window_id" --delay 10 nihao
@@ -348,6 +447,8 @@ xdotool key --window "$window_id" space
 xdotool type --window "$window_id" --delay 10 '/nihao'
 xdotool key --window "$window_id" space
 xdotool key --window "$window_id" space
+confirmed+="你好/你好 "
+await_editor "$confirmed"
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 assert_candidate_status '"preedit":"miaokongchumoban"'
 xdotool key --window "$window_id" equal
@@ -399,7 +500,7 @@ if [[ $(service_call ReloadDictionaries) != '(true,)' ]]; then
   exit 17
 fi
 
-navigation_config='{"protocol_version":1,"next_candidate_hotkey":"Down"}'
+navigation_config='{"protocol_version":1,"next_candidate_hotkey":"Down","microphone":"unavailable-test-device"}'
 if [[ $(service_call UpdateConfig "$navigation_config") != '(true,)' ]]; then
   printf 'Could not bind Down to the next candidate.\n' >&2
   exit 15
@@ -407,12 +508,14 @@ fi
 sleep 0.2
 xdotool type --window "$window_id" --delay 10 miaokongchumoban
 assert_candidate_status '"preedit":"miaokongchumoban"'
-xdotool key --window "$window_id" Down Down
+xdotool key --window "$window_id" Down
 assert_candidate_status '"selected":1'
 assert_candidate_status '"page":1'
 xdotool key --window "$window_id" Escape
 
-xdotool key --window "$window_id" F8
+# Resolve the physical key to avoid synthesizing Alt+F8 with newer XKB maps.
+f8_keycode=$(xkbcomp -w 0 -xkb "$DISPLAY" - | awk '$1 == "<FK08>" && $2 == "=" {sub(/;$/, "", $3); print $3}')
+xdotool key --window "$window_id" "$f8_keycode"
 assert_candidate_status '"voice_error":"AudioDeviceMissing"'
 
 # Explicit English mode remains available as a predictable escape hatch and
@@ -428,13 +531,14 @@ if [[ $updated != *true* ]]; then
 fi
 sleep 0.2
 xdotool type --window "$window_id" --delay 10 EnglishMode
+xdotool key --window "$window_id" F12
 
 wait "$client_pid"
 client_pid=
 result=$(sed -n 's/^RESULT=//p' "$smoke_root/client.log")
 return_events=$(sed -n '/^RETURN_\(PRESS\|RELEASE\)=/p' "$smoke_root/client.log")
 slash_shortcut_count=$(sed -n 's/^SLASH_SHORTCUT_COUNT=//p' "$smoke_root/client.log")
-expected="$text_after_git ok pr React 你好 git 上少（你好 gitgui key 可以 3.14 3 年 1.你好 你好/你好 你好 7 你好. shifteng 鑫 kubernetes 你好 EnglishMode"
+expected="${confirmed}你好 7 你好. shifteng 鑫 kubernetes 你好 EnglishMode"
 if [[ $result != "$expected" ]]; then
   printf 'Expected %s, got %s\n' "$expected" "$result" >&2
   cat "$smoke_root/fcitx.log" >&2

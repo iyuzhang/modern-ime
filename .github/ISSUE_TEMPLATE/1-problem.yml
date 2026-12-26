@@ -1,0 +1,50 @@
+name: 使用问题 · Report a problem
+description: 输入、候选窗、安装或听写异常 · Typing, panels, installation or dictation
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎用中文或英文填写。请用虚构内容复现，先检查截图和日志。请勿上传词库、录音、密码或真实聊天记录。[安全问题请私下报告](https://github.com/iyuzhang/modern-ime/security/policy)。
+
+        Chinese and English are both welcome. Use invented examples. Keep dictionaries, recordings, credentials and private conversations out of public reports. [Report security concerns privately](https://github.com/iyuzhang/modern-ime/security/policy).
+  - type: input
+    id: version
+    attributes:
+      label: 版本和来源 · Version and source
+      description: 版本号或提交，以及从哪里安装。 · Include a version or commit and where you got it.
+      placeholder: 0.5.0-rc1 · GitHub Actions
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 桌面与应用 · Desktop and application
+      description: 发行版、架构、桌面、会话类型、应用和安装方式。 · Include the distribution, CPU, desktop, session and application package.
+      placeholder: Ubuntu 24.04 · amd64 · GNOME · Wayland · Firefox (Snap)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎样复现？ · How can we reproduce this?
+      description: 输入问题请写明模式、拼音方案和逐个按键。 · For typing, give the mode, Pinyin scheme and exact keys.
+      placeholder: |
+        智能混合，全拼 · Smart Mix, full Pinyin
+        k e y i Space
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期和实际结果 · Expected and actual results
+      description: 包含出现频率。能否在别的应用复现？ · How often does it happen? Does it happen in other apps?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断摘要 · Diagnostic summary
+      description: |
+        可选。在设置中按 Alt+7，点「复制诊断摘要」。候选窗问题可补充显示缩放，语音问题可补充模型名称和界面错误。
+        Optional. Open Settings, press Alt+7 and select Copy summary. Include display scale for panel issues, or the model name and message for dictation.
+      render: text

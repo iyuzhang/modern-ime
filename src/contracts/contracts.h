@@ -10,7 +10,12 @@
 namespace modernime {
 
 inline constexpr uint32_t kProtocolVersion = 1;
+inline constexpr auto kSmallVoiceModel = "wenetspeech-zipformer-small";
+inline constexpr auto kLargeVoiceModel = "wenetspeech-zipformer-large";
+inline constexpr auto kDefaultVoiceModel = kLargeVoiceModel;
 inline constexpr uint32_t kLexiconFormatVersion = 1;
+inline constexpr size_t kMaxConfigBytes = 64 * 1024;
+inline constexpr size_t kMaxLexiconBackupBytes = 32 * 1024 * 1024;
 
 enum class ErrorCode {
     AudioDeviceMissing,
@@ -42,6 +47,7 @@ enum class PinyinScheme {
     ShuangpinPinyinJiajia,
 };
 enum class PunctuationMode { Smart, Chinese, English };
+enum class DigitPolicy { Smart, Select, Literal };
 enum class CandidateUiMode { Auto, Modern, Native };
 enum class CandidateLayout { Horizontal, Vertical };
 enum class CandidateAction : int32_t { Select = 0, PreviousPage = 1, NextPage = 2, Forget = 3 };
@@ -53,6 +59,10 @@ enum class CandidateSource {
     Literal,
     Special,
     Prediction,
+    Correction,
+    Quantity,
+    Continuation,
+    Mixed,
 };
 inline constexpr auto CANDIDATE_UI_SERVICE = "org.modernime.UI1";
 inline constexpr auto CANDIDATE_UI_PATH = "/org/modernime/UI1";
@@ -154,6 +164,7 @@ struct CandidateSnapshot {
     int pages = 1;
     CandidateLayout layout = CandidateLayout::Horizontal;
     std::string mode = "中文";
+    std::string digit_hint;
     int cursor_x = -1;
     int cursor_y = -1;
     int cursor_height = 0;
@@ -171,15 +182,18 @@ struct ConfigSnapshot {
     PinyinScheme pinyin_scheme = PinyinScheme::FullPinyin;
     FuzzyPinyinConfig fuzzy_pinyin;
     PunctuationMode punctuation_mode = PunctuationMode::Smart;
+    DigitPolicy digit_policy = DigitPolicy::Smart;
     bool shift_tap_toggle = true;
     bool traditional_chinese = false;
     bool bracket_select_char = true;
     bool minus_equal_page = true;
+    bool learn_from_input = true;
     bool enable_prediction = false;
     bool enable_emoji = true;
     bool enable_quick_expressions = true;
     bool enable_english_completion = true;
     bool show_segmented_preedit = true;
+    bool commit_preedit_on_focus_out = false;
     CandidateUiMode candidate_ui_mode = CandidateUiMode::Auto;
     // Retain the existing on/off preference when migrating older configs.
     bool control_mode_toggle = true;
@@ -200,6 +214,8 @@ struct ConfigSnapshot {
     AnimationStyle animation_style = AnimationStyle::Pop;
     VoiceTriggerMode voice_trigger = VoiceTriggerMode::PushToTalk;
     bool voice_auto_commit = false;
+    bool voice_hold_auto_commit = true;
+    bool voice_format_numbers = true;
     // These are portable Fcitx key names (for example "F8" or
     // "Control+Return"). Keeping them in the shared snapshot lets both the
     // settings application and the engine use exactly the same bindings.
@@ -213,7 +229,7 @@ struct ConfigSnapshot {
     // Audio capture is opt-in. A machine-specific source must be selected;
     // falling back to a guessed source can silently capture the wrong device.
     std::string microphone;
-    std::string model_id = "sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30";
+    std::string model_id = kDefaultVoiceModel;
 };
 
 struct VoiceEvent {
@@ -225,6 +241,11 @@ struct VoiceEvent {
     float level = 0.0F;
     float stability = 0.0F;
     std::optional<ErrorCode> error;
+};
+
+struct PunctuatedTranscript {
+    std::string text;
+    bool fallback = false;
 };
 
 struct Lexeme {
@@ -271,6 +292,8 @@ std::string escapeJson(std::string_view value);
 // Normalizes the final ASR result and guarantees a sentence boundary when the
 // statistical punctuation model leaves a non-empty utterance unpunctuated.
 std::string finalizeVoiceTranscript(std::string_view value);
+// Keeps the recognized words intact if the punctuation model loses or changes any of them.
+PunctuatedTranscript applyVoicePunctuation(std::string_view original, std::string_view restored);
 // Normalizes a live ASR preview while removing unstable trailing punctuation.
 // Internal punctuation restored by the model is retained.
 std::string previewVoiceTranscript(std::string_view value);

@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import "CandidateLabels.js" as CandidateLabels
 
 Flickable {
     id: root
@@ -7,6 +8,7 @@ Flickable {
     required property color selTopColor
     required property color selBottomColor
     required property color mutedColor
+    required property color preeditColor
     required property color candidateColor
     required property color selectedColor
     required property color badgeTextColor
@@ -20,6 +22,15 @@ Flickable {
     readonly property bool popMode: animationStyle === "pop"
     readonly property bool motionEnabled: animationStyle !== "off"
     property Item activeCandidateItem: null
+    property bool movingSelection: false
+
+    function playEntrance() {
+        if (!motionEnabled || controller.voiceActive) return
+        for (let index = 0; index < entries.count; ++index) {
+            const item = entries.itemAt(index)
+            if (item) item.playEntrance()
+        }
+    }
 
     function highlight(opacity) {
         return Qt.rgba(accentColor.r, accentColor.g, accentColor.b, opacity)
@@ -27,9 +38,11 @@ Flickable {
 
     function syncActivePill() {
         candidateFlow.forceLayout()
-        activeCandidateItem = (!controller.voiceActive && selectedIndex >= 0 && selectedIndex < entries.count)
-                              ? entries.itemAt(selectedIndex)
-                              : null
+        const next = (!controller.voiceActive && selectedIndex >= 0 && selectedIndex < entries.count)
+                     ? entries.itemAt(selectedIndex) : null
+        if (next === activeCandidateItem) return
+        movingSelection = activeCandidateItem !== null && next !== null
+        activeCandidateItem = next
     }
 
     function revealSelectedCandidate() {
@@ -46,7 +59,11 @@ Flickable {
 
     Connections {
         target: controller
-        function onCandidatesChanged() { Qt.callLater(root.revealSelectedCandidate) }
+        function onCandidatesChanged() {
+            root.activeCandidateItem = null
+            if (controller.voiceActive) root.contentY = 0
+            Qt.callLater(root.revealSelectedCandidate)
+        }
     }
 
     clip: true
@@ -68,6 +85,7 @@ Flickable {
         Rectangle {
             id: selectionPill
             visible: root.activeCandidateItem !== null && !controller.voiceActive
+            readonly property bool glide: root.motionEnabled && visible && root.movingSelection
             z: 0
             x: root.activeCandidateItem ? root.activeCandidateItem.x : 0
             y: root.activeCandidateItem ? root.activeCandidateItem.y : 0
@@ -82,7 +100,7 @@ Flickable {
             }
 
             Behavior on x {
-                enabled: root.motionEnabled && selectionPill.visible
+                enabled: selectionPill.glide
                 NumberAnimation {
                     duration: root.popMode ? 150 : 95
                     easing.type: root.popMode ? Easing.OutBack : Easing.OutCubic
@@ -90,7 +108,7 @@ Flickable {
                 }
             }
             Behavior on y {
-                enabled: root.motionEnabled && selectionPill.visible
+                enabled: selectionPill.glide
                 NumberAnimation {
                     duration: root.popMode ? 150 : 95
                     easing.type: root.popMode ? Easing.OutBack : Easing.OutCubic
@@ -98,14 +116,14 @@ Flickable {
                 }
             }
             Behavior on width {
-                enabled: root.motionEnabled && selectionPill.visible
+                enabled: selectionPill.glide
                 NumberAnimation {
                     duration: root.popMode ? 150 : 95
                     easing.type: Easing.OutCubic
                 }
             }
             Behavior on height {
-                enabled: root.motionEnabled && selectionPill.visible
+                enabled: selectionPill.glide
                 NumberAnimation {
                     duration: root.popMode ? 150 : 95
                     easing.type: Easing.OutCubic
@@ -153,6 +171,7 @@ Flickable {
                 delegate: Rectangle {
                     id: entry
                     readonly property bool voice: controller.voiceActive
+                    readonly property string hint: voice ? modelData.annotation : CandidateLabels.annotation(modelData.annotation)
                     readonly property bool selected: !voice && index === controller.selected
                     readonly property bool fullWidth: voice || controller.vertical
                     readonly property int paddingLeft: 10
@@ -160,14 +179,18 @@ Flickable {
                     width: fullWidth ? candidateFlow.width : Math.min(candidateFlow.width, implicitWidth)
                     implicitWidth: paddingLeft + paddingRight
                                    + (numberBadge.visible ? numberBadge.width + 6 : 0)
-                                   + candidateLabel.implicitWidth
+                                   + Math.ceil(naturalLabel.implicitWidth)
                                    + (inlineHint.visible ? inlineHint.implicitWidth + 6 : 0)
                     height: Math.max(root.candidateRowHeight, labels.implicitHeight + 10)
                     radius: 9
+                    Accessible.role: voice ? Accessible.StaticText : Accessible.ListItem
+                    Accessible.name: (numberBadge.visible ? modelData.number + " " : "") + modelData.text
+                    Accessible.description: entry.hint
+                    Accessible.selected: selected
                     color: !selected && pointer.containsMouse
                            ? root.highlight(root.isDarkTheme ? 0.16 : 0.12)
                            : "transparent"
-                    Behavior on color { ColorAnimation { duration: 75 } }
+                    Behavior on color { enabled: root.motionEnabled; ColorAnimation { duration: 75 } }
 
                     // Staggered spring "pop-out" entrance via transforms so layout/contentY stay deterministic.
                     transform: [
@@ -184,11 +207,7 @@ Flickable {
                         }
                     ]
 
-                    Component.onCompleted: {
-                        if (root.motionEnabled) {
-                            entryPopAnim.start()
-                        }
-                    }
+                    function playEntrance() { entryPopAnim.restart() }
 
                     SequentialAnimation {
                         id: entryPopAnim
@@ -232,6 +251,22 @@ Flickable {
                         }
                     }
 
+                    // Measure the complete line including overhanging glyphs such as the y in “key”.
+                    // Keep the measurement independent of the width assigned to the wrapping label.
+                    Text {
+                        id: naturalLabel
+                        visible: false
+                        font: candidateLabel.font
+                        text: candidateLabel.text
+                        textFormat: Text.PlainText
+                    }
+
+                    TextMetrics {
+                        id: hintMetrics
+                        font: inlineHintText.font
+                        text: entry.hint
+                    }
+
                     Column {
                         id: labels
                         width: Math.max(0, entry.width - entry.paddingLeft - entry.paddingRight)
@@ -247,42 +282,38 @@ Flickable {
 
                             Rectangle {
                                 id: numberBadge
-                                visible: !entry.voice
+                                visible: !entry.voice && controller.digitHint.length === 0
                                 width: Math.max(18, numberLabel.implicitWidth + 8)
                                 height: Math.max(18, numberLabel.implicitHeight + 4)
                                 radius: 5
                                 anchors.verticalCenter: candidateLabel.verticalCenter
                                 color: entry.selected ? root.accentColor : root.highlight(root.isDarkTheme ? 0.14 : 0.10)
-                                Behavior on color { ColorAnimation { duration: 100 } }
-
-                                scale: entry.selected && root.popMode ? 1.05 : 1.0
-                                Behavior on scale {
-                                    enabled: root.motionEnabled
-                                    NumberAnimation { duration: 140; easing.type: Easing.OutBack; easing.overshoot: 2.0 }
-                                }
+                                Behavior on color { enabled: root.motionEnabled; ColorAnimation { duration: 100 } }
 
                                 Text {
                                     id: numberLabel
                                     anchors.centerIn: parent
                                     text: modelData.number
-                                    color: entry.selected ? root.badgeTextColor : root.mutedColor
-                                    font.pixelSize: Math.max(10, controller.fontSize - 3)
-                                    font.bold: entry.selected
+                                    color: entry.selected ? root.badgeTextColor : root.preeditColor
+                                    font.pixelSize: Math.max(11, controller.fontSize - 3)
+                                    font.weight: entry.selected ? Font.Bold : Font.DemiBold
                                 }
                             }
 
                             Text {
                                 id: candidateLabel
+                                objectName: "candidateText"
                                 width: Math.max(0, candidateLine.width
                                                - (numberBadge.visible ? numberBadge.width + candidateLine.spacing : 0)
                                                - (inlineHint.visible ? inlineHint.width + candidateLine.spacing : 0))
                                 text: modelData.text
                                 color: entry.selected ? root.selectedColor : root.candidateColor
                                 font.pixelSize: controller.fontSize + 1
-                                font.weight: entry.selected ? Font.DemiBold : Font.Normal
+                                font.family: modelData.emoji ? emojiFontFamily : Qt.application.font.family
+                                font.weight: entry.selected && !modelData.emoji ? Font.DemiBold : Font.Normal
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
-                                maximumLineCount: entry.voice ? 8 : 2
+                                maximumLineCount: controller.reviewing ? undefined : entry.voice ? 8 : 2
                                 elide: Text.ElideRight
                             }
 
@@ -292,7 +323,7 @@ Flickable {
                                 width: entry.fullWidth
                                        ? Math.min(implicitWidth, Math.floor(candidateLine.width * 0.38))
                                        : Math.min(implicitWidth, Math.max(64, Math.floor(candidateFlow.width * 0.28)))
-                                implicitWidth: inlineHintText.implicitWidth + 10
+                                implicitWidth: Math.ceil(hintMetrics.advanceWidth) + 10
                                 implicitHeight: Math.max(18, inlineHintText.implicitHeight + 4)
                                 anchors.verticalCenter: candidateLabel.verticalCenter
                                 radius: 5
@@ -302,10 +333,11 @@ Flickable {
 
                                 Text {
                                     id: inlineHintText
+                                    objectName: "candidateAnnotation"
                                     anchors.centerIn: parent
                                     width: Math.max(0, parent.width - 8)
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: modelData.annotation
+                                    text: entry.hint
                                     color: entry.selected ? root.selectedColor : root.mutedColor
                                     font.pixelSize: Math.max(10, controller.fontSize - 3)
                                     textFormat: Text.PlainText
@@ -317,7 +349,7 @@ Flickable {
                         Text {
                             visible: entry.voice && text.length > 0
                             width: parent.width
-                            text: modelData.annotation
+                            text: entry.hint
                             color: root.mutedColor
                             font.pixelSize: Math.max(11, controller.fontSize - 3)
                             textFormat: Text.PlainText

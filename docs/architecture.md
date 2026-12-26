@@ -1,82 +1,111 @@
 # 架构与关键约束
 
-## 进程与数据流
+[使用手册](usage.md) · [数据与隐私](../PRIVACY.md) · [开发和测试](development.md)
+
+按键进入 Fcitx 5 后，插件在当前进程内解码和排序。配置、个人词库的持久化、候选窗和听写可以独立工作。设置中的查词预览也能在用户尚未启用 Fcitx 时运行。
+
+## 从按键到上屏
 
 ```mermaid
-flowchart LR
-    App["应用输入框"] -->|按键| Engine["Fcitx5 插件<br/>libmodernime.so"]
-    Engine -->|上屏| App
-    Engine <-->|解码与排序| Core["language-core / libime"]
-    Core -->|刷新时读取词库| Store[("本地 SQLite")]
-    Engine -->|候选快照| UI["候选窗 / Qt Quick"]
-    UI -->|鼠标选词与翻页| Engine
-    Engine -->|学习与语音会话| Service["Modern IME Service"]
-    Service -->|更新通知与语音结果| Engine
-    Settings["设置 / Qt Quick"] <-->|配置、词库与设备| Service
-    Service -->|写入词库与偏好| Store
-    Service <-->|语音控制与转写| Worker["语音 Worker / sherpa-onnx"]
-    Mic["麦克风"] -->|PipeWire 音频| Worker
+flowchart TD
+    App["应用输入框"] -->|"按键、焦点、上下文"| Engine["Fcitx 5 插件 libmodernime.so"]
+    Engine -->|"提交文本"| App
+    Engine <-->|"组合与候选"| Core["语言核心 · libime / OpenCC"]
+    Engine -->|"原生面板"| Panel["Fcitx InputPanel"]
+    Engine -->|"X11 候选快照"| UI["Qt Quick 候选窗"]
+    UI -->|"选词、遗忘、翻页"| Engine
+    Engine -->|"学习、听写控制"| Service["modern-ime-service"]
+    Service -->|"配置、词库通知、听写结果"| Engine
+    Settings["modern-ime-settings"] <-->|"设置、词库、设备"| Service
+    Service -->|"保存词条与偏好"| Store[("个人词库")]
+    Core -->|"刷新时读取"| Store
+    Service <-->|"会话与转写"| Worker["modern-ime-voice-worker"]
+    Mic["PipeWire 麦克风"] -->|"仅在听写时采集"| Worker
 ```
 
-引擎、候选窗、设置、Service 和语音 Worker 之间的跨进程消息通过会话 D-Bus 传递。
-
-| 组件 | 职责 |
+| 入口 | 责任边界 |
 | --- | --- |
-| `libmodernime.so` | Fcitx5 输入法引擎（拆分主编排 `engine.cpp`、组合/编辑/标点 `engine_composition.cpp`、X11/Wayland 候选窗桥接 `engine_ui.cpp` 与语音控制 `engine_voice.cpp`）。 |
-| `language-core` | 编排层 `LanguageCore` 协调 `PinyinEngine`（libime 全拼/7 种双拼、模糊音与 `CommonTypo`/`AdvancedTypo` 纠错、多词库热重载、`UserDict` + `HistoryBigram` 持久学习、`PinyinPrediction` 联想）、`InputClassifier`（中英智能判定）、`EnglishCompleter`（离线英文与技术词前缀补全）、`PunctuationEngine`（智能标点与成对引号）、`SpecialInputResolver`（`v` 模式/日期时间/Emoji/动态短语模板）、`UModeResolver`（全拼拆字/Unicode/符号）与 `OpenCCConverter`（动态加载 `libopencc` 简繁转换）。 |
-| `modern-ime-candidate-ui` | 通过 `org.modernime.UI1` 接收完整快照并渲染无焦点候选窗，支持分词预编辑、光标编辑指示、鼠标滚轮翻页、右键遗忘词条与胶囊标签；Wayland 前端自动回退到 Fcitx5 原生面板定位。 |
-| `modern-ime-service` | 直接持有轻量 `LexiconStore`（不常驻 libime 语料模型），保存配置与合并提交事务、发现并热重载/删除扩展词库、管理 voice worker、修复 Fcitx profile。 |
-| `modern-ime-voice-worker` | 常驻但暂停指定 PipeWire source，按会话采集音频并执行 VAD、流式 ASR 和标点恢复。 |
-| `modern-ime-settings` | 通过 Service D-Bus 管理输入策略、全拼/双拼、模糊音与纠错、英文补全、标点、词库搜索/备份/一键安装扩展词库、外观、快捷键与语音设备。 |
+| [Fcitx 插件](../src/fcitx-engine/engine.cpp) | 按输入上下文维护预编辑、光标、焦点和快捷键。将同一次提交交给应用，处理客户端后续的文本更新。 |
+| [语言核心](../src/language-core/language_core.cpp) | 组织全拼、双拼、英文补全、技术词、标点、快捷短语、候选合并和简繁转换。解码器和词库快照在本机复用。 |
+| [候选窗](../src/candidate-ui/candidate_controller.cpp) | 在独立进程中接收快照，渲染不抢焦点的候选窗，向产生快照的引擎返回带版本的操作。 |
+| [本地服务](../src/service/service.cpp) | 持有轻量词库存储，处理配置、学习、备份、扩展词库、桌面接入、设备发现和听写进程生命周期。 |
+| [设置](../src/settings/qml/SettingsWindow.qml) | 管理启动和启用引导、预览、试打、词库、模型、外观、快捷键和诊断。 |
+| [听写进程](../src/voice-worker/voice_worker.cpp) | 预载本地模型，按需建立音频流，完成语音活动检测、识别、标点和数字格式化。 |
 
-键盘链路：`KeyEvent → engine → language-core → Fcitx InputPanel/UI1 → commitString`。
+跨进程协作使用当前用户的会话 D-Bus。主要入口见[服务接口](../data/dbus/org.modernime.Service1.xml)和[消息定义](../src/contracts/contracts.h)。组件在同一个受信任的桌面会话中运行。候选和语音事件可能含有正在输入的内容。
 
-语音链路：`F8 → engine → Service → worker → PipeWire/ASR → Service/UI1 → engine commitString`。
+## 输入决策
 
-## 持久化与接口
+1. 插件先检查焦点和应用声明的输入能力。密码框直接透传按键。仅标记为敏感的输入框仍支持本机转换，使用 Fcitx 原生面板。两者都禁止学习和听写。网址或邮箱字段也会停用自动学习。上下文信息缺失时不能假定已识别出所有敏感文字。
+2. 按键可能属于快捷键、已有组合的编辑、数字续写、技术词原文、快捷表达或拼音。单按 Shift 与组合键分开处理。智能混合下临时中文只作用于当前上下文，失焦后恢复。
+3. 以 `key` 为例，开发词能排在第一位，同时保留可继续编辑的输入。再输入 `i` 时会为 `keyi` 重新解码。带路径、网址、大小写或版本号特征的输入由[原文处理](../src/fcitx-engine/engine_passthrough.cpp)和[候选快捷键](../src/fcitx-engine/engine_shortcuts.cpp)共同决定。[语言核心](../src/language-core/language_core.cpp)结合首选来源、快捷表达、拼音方案和数字键偏好，确定数字用于选词、续写名称还是输入算式。面板和按键处理共用这一判断，面板只显示当前能按的数字编号。
+4. [拼音窗口](../src/language-core/pinyin_window.cpp)限制单次解码的规模。全拼最多取 96 键和 36 音节，双拼最多 48 键和 18 音节。连续声母和高歧义路径另有限制。窗口在音节边界截取，后续输入保留供下一段使用。
+5. 候选带有 libime 路径上的输入终点。选中前缀后，汉字保留在预编辑区，余下拼音继续解码。[同音词排序](../src/language-core/pinyin_continuation.cpp)在完整读音相同的候选中比较前一个词与首词分开或合并时的分数，保留原解码的拼写代价。比较两个完整的多字词时，会用前词之后的搭配概率替换句首的历史加权。这样刚选过「邮件」，续打「鼠标」时仍有机会先看到「右键」。单字和多词组句沿用原解码的学习权重。前词只取已选词，或位置经应用回报核实的最近上屏词。跨上屏调整的首选不会单独写入学习记录。最后一段完成后一起上屏。提交时需考虑只保留同一批次最后一条提交的 Wayland 客户端。
+6. [客户端更新](../src/fcitx-engine/engine_client_updates.cpp)处理前后文可能落后于应用收到的文字这一情况。自动空格和标点依赖实际光标位置。遇到连续的中文和数字时，[提交记录](../src/fcitx-engine/engine_pending_text.cpp)最多核对 8 次尚未确认的编辑。刚提交汉字、编辑器尚未回报新文字时，如果英文单词也在 90 毫秒内提交，插件可按原光标处的提交顺序补空格。应用必须提供可核对的插入位置。若编辑器只确认了前几笔提交，文字与光标都符合预期时，剩余提交沿用原截止时间。暂时停止回报前后文后，必须重新核对才可补空格。重复回报、位置不符或输入框类型改变都会取消这次推断。500 毫秒内可以用刚刚提交的词和数字判断量词，手动输入的空格和后续数字一同交给应用处理。应用换行、移动光标、切换焦点或撤销后，旧的上下文不能无条件用于下一次提交。
 
-- Service 接口定义：`data/dbus/org.modernime.Service1.xml`。
-- 配置：`$XDG_CONFIG_HOME/modern-ime/config.json`。
-- 个人词库与中英文选择偏好：`$XDG_DATA_HOME/modern-ime/user.db`。
-- libime 动态用户词典与二元语言模型历史：`$XDG_DATA_HOME/modern-ime/libime/user.dict`、`user.history`。
-- 扩展词库目录：`$XDG_DATA_HOME/modern-ime/dicts/`（自动加载 `.dict`/`.txt`，同时自动加载 `/usr/share/libime/extb.dict` 并兼容 `/usr/share/fcitx5/pinyin/dictionaries/`）。
-- 模型和运行时：`$XDG_DATA_HOME/modern-ime/models/`、`runtime/`。
-- 日志：`$XDG_STATE_HOME/modern-ime/modern-ime.jsonl`。
-- 音频使用内存环形缓冲，不写入音频文件。
+[智能标点](../src/language-core/punctuation_engine.cpp)区分「请看 PDF！」和文件名里的 `PDF.md`。输入法打开中文书名号或方头括号后，会记住配对关系。结束英文词时，右侧标点会先核对尚未闭合的符号和可用的光标上下文。光标移到其他行或选中文字时，旧配对不再生效。
 
-## 不应破坏的实现约束
+如果编辑器只回报了部分英文，插件会核对插入位置、已确认的前缀和前文摘要。最近一次直接输入后的 500 毫秒内，可以用最多三个尚未确认的字符类别判断标点。这些类别只参与当前决定，不写入词库，也不会回头替换已提交的文本。
 
-1. `CandidateSnapshot` 使用每次引擎启动唯一的 `producer_id`，同一 producer 内才比较全局递增 `sequence`。否则 Fcitx 重启后，新快照会被候选 UI 当作旧数据丢弃。
-2. Qt/X11 的 Fcitx 光标矩形是物理像素，独立 Qt 候选窗使用逻辑坐标。`CandidateController` 必须按目标屏幕 DPR 逆变换，避免 150% 缩放被应用两次。
-3. X11 候选窗必须不接受焦点，并使用 `X11BypassWindowManagerHint`；每次可见快照后重新 `raise()`，避免被 Plasma popup 遮挡。
-4. 候选窗不参与桌面会话恢复，避免与 systemd/引擎按需拉起的实例争抢 `org.modernime.UI1`。systemd 单元只能挂到 `graphical-session.target`，安装时需导入当前图形会话环境。
-5. X11 长按 F8 会产生自动重复的 release/press 对。引擎需忽略明确的 repeat，并保留短 release debounce，不能在每个合成 release 上结束录音。
-6. 引擎异步发起语音启动和结束请求，通过 Service 的 `VoiceUpdated` 接收结果。最终提交在 Fcitx 延迟事件中完成，并校验 session、当前焦点和 focus generation。
-7. `RepairFcitx` 只能向当前输入法组补回 `modernime`，不得调用会重置整个列表的 `ResetIMList`。
-8. `.monitor` source 是输出监听设备，不能作为麦克风保存。敏感输入上下文不得启动语音。
-9. 所选麦克风在线时，worker 必须先建立暂停的 PipeWire 流并后台预热模型；设备离线时不得无意义常驻大模型。冷启动会话需先激活采集再等待模型，保证首句音频进入环形缓冲。暂停状态不得接收或保存采样。
-10. ASR 模型通过受限的 `model.json` manifest 解析。只有 transducer + `modified_beam_search` 可启用热词；`cjkchar+bpe` 模型必须同时提供 `bpe_vocab`。
-11. 个人词条的选择计数必须和词条 upsert 在同一 SQLite 事务中分别执行；`sqlite3_prepare_v2` 不会自动执行同一字符串中的后续 SQL。分段组句结束时必须额外记录完整读音和完整输出。Service 成功修改词库后发出 `LexiconChanged`；引擎通过挂接到 Fcitx 事件循环的原生 D-Bus 监听刷新不可变词库快照，不能依赖未运行的 Qt 事件循环，也不能在按键热路径查询 SQLite。
-12. 语音热词最多 256 条，必须去重并按词条类型/晋升状态筛选（仅人工词条、固定词或达到晋升门槛且未衰减的自动学习多字词进入热词）；`cjkchar` 模型还要逐字符校验 `tokens.txt`，不能把 OOV 字符交给解码器。
-13. 中英文偏好使用独立的 `input_preference` 表，按全局和应用作用域同时计数，最近一次选择用于平局裁决。原文选择不得写成拼音词条或进入语音热词。引擎只读取 `LexiconChanged` 后刷新的不可变偏好快照，不得在按键热路径查询 SQLite，也不得持久化光标周边文本。
-14. 用户级桌面启动器不能依赖交互式 shell 的 `PATH`。安装脚本必须把 `modern-ime-settings.desktop` 的 `Exec` 改写为当前用户前缀下的绝对路径，并刷新桌面应用数据库。
-15. 流式 ASR 的中间假设不得送入离线标点模型；只在会话最终化时对完整文本恢复标点。标点推理异常必须降级为原始识别文本，不能越过动态加载的 C API 导致 worker 退出。
-16. 麦克风收到持续数字零不等于用户静音。达到 500 ms 时销毁并重建 PipeWire 流一次；重连后仍为数字零则以 `AudioStreamSilent` 结束会话，不要把蓝牙 SCO 假在线误报为 `EmptySpeech`。
-17. 候选窗把鼠标动作定向发回快照的 D-Bus 发送方。引擎校验候选 UI 的当前总线所有者、producer、候选页版本、焦点和当前 Fcitx 候选列表，再复用正常的选择或翻页流程。候选列表、页码或输入上下文切换会使旧版本失效，光标位置刷新仍可使用同一版本。
-18. 引擎在中文上屏后使用 1.5s 延迟学习缓冲（`pending_commit`）：紧跟退格反悔直接零写入丢弃，对已晋升词条退格删光或改选竞争词则记负反馈降权（不破坏性清空全局 `HistoryBigram`）；仅非默认选词、多段组句或续命已有词条且通过无纠错拼音校验的多字纯汉字才写入 `user.db`，单次选词进试用期第 2 位，确认 2 次或 72 小时内新造词才晋升首位，按 30 天半衰期自然衰减；通过 `RecordCommitV2`/`PenalizeLexeme` 落盘，清空学习通过 `LearnedCleared` 显式清空 `libime` 用户模型；`user.dict` / `user.history` 采用延迟防抖原子落盘，按键热路径零磁盘 I/O。
-19. Wayland 前端在默认 `candidate_ui_mode=auto` 下不接管 `customInputPanelCallback`，把渲染与光标跟随交还 Fcitx5 原生 `InputPanel`，避免客户端窗口无法定位；X11 前端保持使用自绘 Qt Quick 候选窗。
-20. `OpenCCConverter` 通过 `dlopen` 按需动态加载系统 `libopencc`，在无 OpenCC 环境下优雅降级为原文，不引入硬性构建依赖。
-21. 扩展词库热重载只卸载 `extra_dict_start_index_` 之后的外部词库槽位（不动 `SystemDict`、`UserDict` 与 `extb.dict`），通过 `DictionariesChanged` 信号通知引擎立即刷新；`DeleteDictionary` 仅允许删除 `$XDG_DATA_HOME/modern-ime/dicts/` 目录下的单级 `.dict`/`.txt` 文件。
-22. `u` 模式（拆字/Unicode/符号）仅在全拼下启用，避免劫持双拼中的 `u`（`sh` 声母），且不覆盖已识别的开发词或英文词；英文前缀补全选中时将偏好记录到补全后的完整英文词而非残缺前缀。
+部分客户端只报告光标矩形。未提供前后文时，插件只为刚提交的汉字、直接输入的数字或临时英文保留字符类别和光标位置。下一键必须在 500 毫秒内到达，其间光标只能在同一行变动一次。选区、方向键、手动空格、焦点或输入法变化会阻止沿用这个提示。此路径不读取系统英文键盘输入的内容，也不会为终端、网址、邮箱、数字专用或敏感字段推测空格。
 
-## 当前候选和提交规则
+全拼的 `u` 拆字、Unicode 和符号入口避免占用双拼里的声母。英文补全按完整单词记录语言偏好。运行时链接系统 OpenCC，按需打开简转繁配置，转换失败时保留原文。
 
-自动模式把输入视为一个尚未决定语言的词元。大写/驼峰、数字混合、`._-/@:+#>` 等代码结构、内置开发词和低歧义 Shell 命令（包括 `ls`、`ll`、`llm`、`cd`、`pwd`、`rg`、`git` 等）、URL/邮箱能力标记、路径/参数前缀和光标前代码分隔符会提高原文优先级；应用名只作为个人偏好的作用域，不会把整个 IDE 粗暴切成英文。为了彻底杜绝纯小写前缀在键入途中截断更长英文词或中文词（如 `ll` 截断 `llm`/`llama`、`tr` 截断 `true`、`int` 截断 `interface`、`stat` 截断 `status`、`key` 截断 `keyi`），只有强结构化代码信号（大写字母、数字、代码符号、URL/邮箱/路径前缀上下文）才会触发即刻自动提交并在当前词元内直通（空格、回车或普通分隔符结束直通）；所有纯小写词元（包括开发词与个人英文偏好）均保留可编辑预编辑，首位展示原文并附带英文补全，通过边界键确认（`Space` 提交词元加空格、`Enter` 提交原文、标点键按智能标点提交）。若没有强信号，则沿用中文候选顺序：未禁用用户词条 → 高分整句 → 少量单字/短词前缀 → 其余整句/前缀 → 原文回退。中文优先模式始终使用后一顺序，英文直输模式不建立组合。
+离开输入框时，插件默认给[输入框里的预编辑文本](../src/fcitx-engine/engine_panel.cpp)设置 `DontCommit`，覆盖已选前缀和未选拼音。这样，异步前端在切换焦点时无需再次写入等待确认的拼音。用户可以开启离开时提交。显式选词、提交原文和切换输入法的路径各自处理，插件不会向新焦点重发旧内容。
 
-智能模式下，`Ctrl+Alt+Space` 默认切换当前输入上下文的“智能混合 / 临时中文”，快捷键可配置。临时中文使用与固定中文优先相同的候选和提交规则，禁止开发词自动直输；已有预编辑会立即按中文模式重新生成候选。其它 Ctrl 组合键交给应用，不触发模式切换；输入上下文失焦或重置后恢复智能模式。该行为由 `control_mode_toggle` 开关及 `mode_toggle_hotkey` 快捷键控制，旧版 `shift_mode_toggle` 仍可读取为开关；固定中文优先和英文直输模式不受此快捷键影响。
+## 面板与桌面会话
 
-用户选择原文或中文候选后，Service 在一个事务中更新全局与当前应用两条偏好记录，再通过 `LexiconChanged` 热更新引擎。应用内记录权重高于全局记录；计数相同时以最近一次选择为准。普通小写拼音的一次原文选择只视为弱信号，至少重复选择两次才提升为英文，避免一次误按让 `nihao` 永久排在首位；已知开发词仍可在一次明确选择后学习。强结构代码词元已经自动直通，因此后续 `Space` 和 `Enter` 是应用收到的正常边界键。预编辑期间，默认由输入法消费 `Enter` 并提交原文；原文排在首位时，`Space` 同时提交词元和空格，标点键在提交词元后通过同一顺序通道提交对应中英文标点。候选窗以“代码”“开发词”“个人英文”“英文”等注释说明原文与补全来源。
+- [X11 候选进程](../src/candidate-ui/main.cpp)默认使用 Qt Quick 软件绘制，减少移动窗口时画面滞留的风险。若显式设置了 `QT_QUICK_BACKEND`、`QMLSCENE_DEVICE` 或 `QSG_RHI_BACKEND`，则交给 Qt 选择后端。设置程序沿用自身的绘制方式。
+- [面板选择](../src/fcitx-engine/engine_panel.cpp)以实际输入前端为准。Wayland 保留原生输入面板，X11 默认可使用自绘窗。客户端自绘能力、用户设置和候选进程的可用性都会影响结果。原生面板不依赖独立 Qt 窗口的全局坐标。
+- 自绘窗通过 `org.modernime.UI1` 接收 `CandidateSnapshot`。每个引擎实例有独立的 `producer_id`，只在同一实例内比较递增的 `sequence`。引擎重启后可以从新的序号重新开始。
+- X11 光标矩形使用物理像素，Qt 窗口使用逻辑坐标。按目标屏幕原点和缩放比例换算，把位置和尺寸一起交给窗口系统。延迟的尺寸事件处理完后再次核对候选大小，避免可点击区域停留在上一次输入。
+- 自绘窗使用 `X11BypassWindowManagerHint`，显示新快照时提升层级，不激活窗口，不参与桌面会话恢复。鼠标操作定向返回快照发送者。引擎核对当前总线所有者、生产者、页版本、焦点和候选列表，过期点击不再有效。
+- 只有用户请求后才启动或添加 Fcitx 输入法。添加时保留当前组的布局、顺序和原有输入法。在 GNOME Wayland 上，修改 Fcitx 对系统 XKB 的接管选项前单独说明作用范围。个人安装的启动器、D-Bus 服务和插件均使用安装时的完整路径。
+- [试打](../src/fcitx-engine/engine_setup.cpp)只切换获得焦点的设置窗口。用户另行确认更改当前组首选时，[服务](../src/service/fcitx_controller.cpp)会核对 Fcitx 总线所有者、组名和原首选，由引擎在当前组内复核后执行。成功后回读首选和完整组项。设置窗口仅在内存中保留还原目标。
+- `src/shared/CandidateThemes.js` 提供预览及自绘配色。Fcitx 经典界面的预览、导出和应用互相分开。应用需要用户确认，原始常规和深色配色保存在用户状态目录供还原。切换界面语言会更新提示，不会改写候选内容或学习键。
 
-libime 候选同时保存其格路径的输入终点；选择前缀候选时，引擎把已选汉字保留在预编辑区，只对剩余拼音重新生成候选，最后一段选完后才一次性提交整句，并学习完整“原始拼音 → 组句结果”映射。启用 `insert_spacing` 时，提交链路根据临时的光标前一个字符为中英文边界补空格，但不会保存周边文本。
+## 配置和学习
 
-`normalizeForCommit` 合并连续空白并去掉尾部空白。语音 worker 的流式预览只做轻量文本清理；松开 F8 后使用本地 CT-Transformer 对完整结果恢复一次标点，清理标点前空格并保证句末标点。模型漏判、临时不可用或 ONNX Runtime 推理异常时，提交链路为中文/英文分别补 `。`/`.`，但不终止识别进程。Service 将固定/手动词条和达到门槛的已学习词条写入 `voice-hotwords.txt`，模型重载后用于 ASR 上下文偏置。单字学习词不进入热词，两字学习词至少被选择两次，三字及以上学习词可以保留；热词文件经过字符安全校验和模型词表过滤。数字、日期和单位尚未做完整逆规范化。
+设置通过 `UpdateConfig` 提交变更。服务检查协议版本、配置版本、字段和快捷键，保存后发出 `ConfigChanged`。关键文件写入、备份和恢复需要处理失败及并发修改，遇到不可用的配置应先向用户报告。
+
+普通输入中的学习先进入[延迟缓冲](../src/fcitx-engine/engine_learning.cpp)，定时窗口为 1.5 秒。紧随上屏的退格可以取消尚未保存的选择。部分已晋升词条可收到负反馈。后续按键、失焦和关闭学习会影响缓冲的处理。
+
+- 服务在事务中分别记录个人词条和选词统计。分段组句还要保留完整读音和输出。原文选择单独记录中英文偏好，可按应用区分，不能成为听写热词。引擎收到 `LexiconChanged` 等通知后更新读取快照。
+- [内置词表](../src/language-core/pinyin_vocabulary.cpp)为系统拼音词典补充时间表达、日常用语和技术术语。按读音和文字检查已有词条，仅把缺少的词放入独立的只读子词典。补充词和系统词一起参与组句，仍受个人置顶和屏蔽控制。
+- libime 维护个人词典和历史。扩展词库拥有独立加载范围，收到 `DictionariesChanged` 后只更新扩展部分。系统和个人目录里的同源词库会去重。用户删除操作仅作用于允许的个人目录。
+- 导出文件包含可读的个人内容。手动词条、固定词、短语和屏蔽项与自动学习数据有不同的清理规则。默认路径、保留范围和外部下载见[隐私说明](../PRIVACY.md)。
+
+## 听写会话
+
+```mermaid
+sequenceDiagram
+    participant E as Fcitx 插件
+    participant S as 本地服务
+    participant W as 听写进程
+    participant A as 原输入框
+    E->>S: 请求开始，记录会话和焦点
+    S->>W: 选择模型和设备
+    W->>W: 打开 PipeWire 流，处理音频
+    W-->>S: 临时转写
+    S-->>E: 更新预览
+    alt 取消、失焦或错误
+        E->>S: 放弃会话
+        S->>W: 停止采集
+    else 请求提交
+        E->>S: 结束会话
+        S->>W: 停止采集并处理句尾
+        W-->>S: 最终转写
+        S-->>E: VoiceUpdated
+        E->>E: 核对会话、当前焦点及焦点代次
+        opt 开始听写时选择手动确认
+            E->>E: 从句首分页，等待确认或取消
+        end
+        E->>A: 仍有效且允许提交时写入整段
+    end
+```
+
+- 输入引擎异步处理开始、松键和取消。X11 自动重复可能产生松开和按下事件对，需要识别重复标记并为松开事件短暂去抖。没有选定麦克风时，默认 F8 不占用应用快捷键。
+- 输出监听设备不能作为麦克风。预热和空闲时不建立 PipeWire 采集流。冷启动先采集到内存环形缓冲，加载模型后再解码。结束、取消和异常路径都释放麦克风。
+- [采集监测](../src/contracts/audio_health.cpp)对持续数字静音单独处理。按 16 kHz 计，连续 2.5 秒全零后尝试重连一次，再连续 2.5 秒全零返回 `AudioStreamSilent`。未重连且不足 500 毫秒的短按不会仅凭静音报设备错误。
+- 模型由受限的 `model.json` 描述。热词只用于支持它的 transducer 和 `modified_beam_search` 组合，最多取 256 条符合条件的多字词。字符模型需核对词表，混合 BPE 模型需要配套词表。
+- 中间结果只做轻量清理。离线标点模型只处理最终文本。推理不可用时保留识别文字，数字处理按配置和上下文执行。听写进程异常结束后，过期结果不能提交到新窗口。

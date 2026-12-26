@@ -1,14 +1,18 @@
 #include "language-core/lexicon_store.h"
 
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
+#include "contracts/xdg.h"
+
 #include <sqlite3.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <string>
+#include <utility>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 namespace modernime {
 namespace {
@@ -16,6 +20,8 @@ namespace {
 constexpr int kPruneBatchLimit = 500;
 constexpr uint64_t kPruneWriteInterval = 200;
 constexpr uint64_t kCheckpointWriteInterval = 100;
+
+bool prepareDatabase(std::filesystem::path &database);
 
 int64_t nowSeconds() {
     return std::chrono::duration_cast<std::chrono::seconds>(
@@ -60,12 +66,6 @@ InputPreference preferenceRow(sqlite3_stmt *statement) {
     };
 }
 
-QString asQString(std::string_view value) {
-    return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
-}
-
-std::string asString(const QString &value) { return value.toUtf8().toStdString(); }
-
 double sanitizeBaseWeight(double value) {
     if (!std::isfinite(value)) return 0.0;
     return std::clamp(value, 0.0, 100.0);
@@ -73,18 +73,25 @@ double sanitizeBaseWeight(double value) {
 
 } // namespace
 
-LexiconStore::LexiconStore(std::filesystem::path database) : database_(std::move(database)) {
-    if (sqlite3_open_v2(database_.c_str(), &database_handle_,
-                        SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nullptr) != SQLITE_OK) {
+LexiconStore::LexiconStore(std::filesystem::path database) {
+    int flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX;
+    if (database.empty() || database == ":memory:") {
+        flags |= SQLITE_OPEN_CREATE;
+    } else {
+        if (!prepareDatabase(database)) {
+            setError("cannot prepare private database file");
+            return;
+        }
+        flags |= SQLITE_OPEN_NOFOLLOW;
+    }
+    if (sqlite3_open_v2(database.c_str(), &database_handle_, flags, nullptr) != SQLITE_OK) {
         setError(database_handle_ ? sqlite3_errmsg(database_handle_) : "cannot open database");
+    } else if (enableWriteAheadLogging() && execute("PRAGMA busy_timeout=1000") &&
+               execute("PRAGMA foreign_keys=ON") && migrate()) {
+        initialized_ = true;
         return;
     }
-    // Apply busy_timeout first so concurrent readers/writers do not fail during WAL/FK setup.
-    if (!execute("PRAGMA busy_timeout=1000") || !execute("PRAGMA journal_mode=WAL") ||
-        !execute("PRAGMA foreign_keys=ON") || !migrate()) {
-        return;
-    }
-    initialized_ = true;
+    if (database_handle_) sqlite3_close_v2(std::exchange(database_handle_, nullptr));
 }
 
 LexiconStore::~LexiconStore() {
@@ -122,6 +129,34 @@ bool LexiconStore::executeQuiet(const char *sql) const {
     return ok;
 }
 
+bool LexiconStore::enableWriteAheadLogging() {
+    // Let the writer with the RESERVED lock wait for the other reader to exit.
+    // The reader may get BUSY without a callback, so it must retry the pragma.
+    // Both paths share one deadline and neither replays a migration or a write.
+    using Clock = std::chrono::steady_clock;
+    const auto deadline = Clock::now() + std::chrono::seconds(1);
+    const auto remainingMs = [deadline] {
+        return static_cast<int>(std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now()).count());
+    };
+    int delayMs = 1;
+    for (;;) {
+        if (sqlite3_busy_timeout(database_handle_, std::max(1, remainingMs())) != SQLITE_OK) {
+            setError(sqlite3_errmsg(database_handle_));
+            return false;
+        }
+        if (execute("PRAGMA journal_mode=WAL")) {
+            clearError();
+            return true;
+        }
+        if (sqlite3_errcode(database_handle_) != SQLITE_BUSY) return false;
+        const int remaining = remainingMs();
+        if (remaining <= 0) return false;
+        sqlite3_sleep(std::min(delayMs, remaining));
+        if (Clock::now() >= deadline) return false;
+        delayMs = std::min(delayMs * 2, 16);
+    }
+}
+
 bool LexiconStore::migrate() {
     std::scoped_lock lock(mutex_);
     if (!execute("BEGIN IMMEDIATE")) return false;
@@ -146,10 +181,15 @@ bool LexiconStore::migrate() {
         setError(sqlite3_errmsg(database_handle_));
         return rollback();
     }
-    while (sqlite3_step(statement) == SQLITE_ROW) {
+    int status;
+    while ((status = sqlite3_step(statement)) == SQLITE_ROW) {
         if (columnText(statement, 1) == "last_literal") hasLastLiteral = true;
     }
     sqlite3_finalize(statement);
+    if (status != SQLITE_DONE) {
+        setError(sqlite3_errmsg(database_handle_));
+        return rollback();
+    }
     if (!hasLastLiteral && !execute("ALTER TABLE input_preference ADD COLUMN last_literal INTEGER NOT NULL DEFAULT 0")) {
         return rollback();
     }
@@ -159,7 +199,7 @@ bool LexiconStore::migrate() {
 }
 
 void LexiconStore::maybeMaintainLocked() {
-    if (!database_handle_) return;
+    if (!initialized_) return;
     ++write_count_;
     if (write_count_ % kPruneWriteInterval == 0) {
         pruneLearnedLocked(5000, 90 * 86400, true);
@@ -169,10 +209,30 @@ void LexiconStore::maybeMaintainLocked() {
     }
 }
 
-std::vector<Lexeme> LexiconStore::list(std::string_view query) const {
+std::optional<LexiconSnapshot> LexiconStore::snapshot() const {
     std::scoped_lock lock(mutex_);
+    if (!initialized_ || !execute("BEGIN")) return std::nullopt;
+    auto entries = listLocked({});
+    auto preferences = entries ? inputPreferencesLocked() : std::nullopt;
+    if (!entries || !preferences || !execute("COMMIT")) {
+        executeQuiet("ROLLBACK");
+        return std::nullopt;
+    }
+    return LexiconSnapshot{std::move(*entries), std::move(*preferences)};
+}
+
+std::vector<Lexeme> LexiconStore::list(std::string_view query) const {
+    return tryList(query).value_or(std::vector<Lexeme>{});
+}
+
+std::optional<std::vector<Lexeme>> LexiconStore::tryList(std::string_view query) const {
+    std::scoped_lock lock(mutex_);
+    return listLocked(query);
+}
+
+std::optional<std::vector<Lexeme>> LexiconStore::listLocked(std::string_view query) const {
     std::vector<Lexeme> result;
-    if (!database_handle_) return result;
+    if (!initialized_) return std::nullopt;
     clearError();
     const char *sql = "SELECT l.id,l.reading,l.output,l.language_tag,l.kind,l.pinned,l.blocked,l.base_weight,"
                       "COALESCE(s.select_count,0),COALESCE(s.last_selected_at,0),COALESCE(s.negative_count,0) "
@@ -182,18 +242,23 @@ std::vector<Lexeme> LexiconStore::list(std::string_view query) const {
     sqlite3_stmt *statement = nullptr;
     if (sqlite3_prepare_v2(database_handle_, sql, -1, &statement, nullptr) != SQLITE_OK) {
         setError(sqlite3_errmsg(database_handle_));
-        return result;
+        return std::nullopt;
     }
     bindText(statement, 1, query);
-    while (sqlite3_step(statement) == SQLITE_ROW) result.push_back(row(statement));
+    int status;
+    while ((status = sqlite3_step(statement)) == SQLITE_ROW) result.push_back(row(statement));
     sqlite3_finalize(statement);
+    if (status != SQLITE_DONE) {
+        setError(sqlite3_errmsg(database_handle_));
+        return std::nullopt;
+    }
     return result;
 }
 
 std::vector<Lexeme> LexiconStore::matching(std::string_view reading) const {
     std::scoped_lock lock(mutex_);
     std::vector<Lexeme> result;
-    if (!database_handle_) return result;
+    if (!initialized_) return result;
     clearError();
     const char *sql = "SELECT l.id,l.reading,l.output,l.language_tag,l.kind,l.pinned,l.blocked,l.base_weight,"
                       "COALESCE(s.select_count,0),COALESCE(s.last_selected_at,0),COALESCE(s.negative_count,0) "
@@ -207,33 +272,49 @@ std::vector<Lexeme> LexiconStore::matching(std::string_view reading) const {
         return result;
     }
     bindText(statement, 1, reading);
-    while (sqlite3_step(statement) == SQLITE_ROW) result.push_back(row(statement));
+    int status;
+    while ((status = sqlite3_step(statement)) == SQLITE_ROW) result.push_back(row(statement));
     sqlite3_finalize(statement);
+    if (status != SQLITE_DONE) {
+        setError(sqlite3_errmsg(database_handle_));
+        return {};
+    }
     return result;
 }
 
 std::vector<InputPreference> LexiconStore::inputPreferences() const {
     std::scoped_lock lock(mutex_);
+    return inputPreferencesLocked().value_or(std::vector<InputPreference>{});
+}
+
+std::optional<std::vector<InputPreference>> LexiconStore::inputPreferencesLocked() const {
     std::vector<InputPreference> result;
-    if (!database_handle_) return result;
+    if (!initialized_) return std::nullopt;
     clearError();
     sqlite3_stmt *statement = nullptr;
     const char *sql = "SELECT token,scope,literal_count,chinese_count,last_selected_at,last_literal FROM input_preference";
     if (sqlite3_prepare_v2(database_handle_, sql, -1, &statement, nullptr) != SQLITE_OK) {
         setError(sqlite3_errmsg(database_handle_));
-        return result;
+        return std::nullopt;
     }
-    while (sqlite3_step(statement) == SQLITE_ROW) result.push_back(preferenceRow(statement));
+    int status;
+    while ((status = sqlite3_step(statement)) == SQLITE_ROW) result.push_back(preferenceRow(statement));
     sqlite3_finalize(statement);
+    if (status != SQLITE_DONE) {
+        setError(sqlite3_errmsg(database_handle_));
+        return std::nullopt;
+    }
     return result;
 }
 
 std::optional<Lexeme> LexiconStore::upsert(Lexeme lexeme) {
-    if (lexeme.reading.empty() || lexeme.output.empty() || lexeme.reading.size() > 256 || lexeme.output.size() > 1024) {
+    if (lexeme.reading.empty() || lexeme.output.empty() || lexeme.reading.size() > 256 || lexeme.output.size() > 1024 ||
+        lexeme.reading.find('\0') != std::string::npos || lexeme.output.find('\0') != std::string::npos ||
+        lexeme.language_tag.size() > 64 || lexeme.language_tag.find('\0') != std::string::npos) {
         return std::nullopt;
     }
     std::scoped_lock lock(mutex_);
-    if (!database_handle_) return std::nullopt;
+    if (!initialized_) return std::nullopt;
     clearError();
     if (!execute("BEGIN IMMEDIATE")) return std::nullopt;
     const auto rollback = [this] {
@@ -287,26 +368,33 @@ std::optional<Lexeme> LexiconStore::upsert(Lexeme lexeme) {
     return result;
 }
 
-bool LexiconStore::remove(int64_t id) {
+bool LexiconStore::remove(int64_t id, std::optional<LexemeIdentity> expected) {
     std::scoped_lock lock(mutex_);
-    if (!database_handle_) return false;
+    if (!initialized_) return false;
     clearError();
     sqlite3_stmt *statement = nullptr;
-    if (sqlite3_prepare_v2(database_handle_, "DELETE FROM lexeme WHERE id=?1", -1, &statement, nullptr) != SQLITE_OK) {
+    const char *sql = expected ? "DELETE FROM lexeme WHERE id=?1 AND reading=?2 AND output=?3"
+                               : "DELETE FROM lexeme WHERE id=?1";
+    if (sqlite3_prepare_v2(database_handle_, sql, -1, &statement, nullptr) != SQLITE_OK) {
         setError(sqlite3_errmsg(database_handle_));
         return false;
     }
     sqlite3_bind_int64(statement, 1, id);
-    const bool result = sqlite3_step(statement) == SQLITE_DONE;
-    if (!result) setError(sqlite3_errmsg(database_handle_));
+    if (expected) {
+        bindText(statement, 2, expected->reading);
+        bindText(statement, 3, expected->output);
+    }
+    const bool done = sqlite3_step(statement) == SQLITE_DONE;
+    const bool removed = done && sqlite3_changes(database_handle_) == 1;
+    if (!done) setError(sqlite3_errmsg(database_handle_));
     sqlite3_finalize(statement);
-    if (result) maybeMaintainLocked();
-    return result;
+    if (removed) maybeMaintainLocked();
+    return removed;
 }
 
 bool LexiconStore::clearLearned() {
     std::scoped_lock lock(mutex_);
-    if (!database_handle_) return false;
+    if (!initialized_) return false;
     clearError();
     if (!execute("BEGIN IMMEDIATE")) return false;
     const auto rollback = [this] {
@@ -314,6 +402,7 @@ bool LexiconStore::clearLearned() {
         return false;
     };
     if (!execute("DELETE FROM lexeme WHERE kind='learned' AND pinned=0 AND blocked=0")) return rollback();
+    if (!execute("DELETE FROM selection_stat")) return rollback();
     if (!execute("DELETE FROM input_preference")) return rollback();
     if (!execute("COMMIT")) return rollback();
     maybeMaintainLocked();
@@ -323,7 +412,7 @@ bool LexiconStore::clearLearned() {
 bool LexiconStore::recordSelection(std::string_view reading, std::string_view output) {
     if (reading.empty() || output.empty() || reading.size() > 256 || output.size() > 1024) return false;
     std::scoped_lock lock(mutex_);
-    if (!database_handle_) return false;
+    if (!initialized_) return false;
     clearError();
     if (!execute("BEGIN IMMEDIATE")) return false;
     const auto rollback = [this] {
@@ -378,7 +467,7 @@ bool LexiconStore::recordCommit(std::string_view reading, std::string_view outpu
     if (reading.empty() || reading.size() > 256 || scope.size() > 128) return false;
     if (!literal && recordLexeme && (output.empty() || output.size() > 1024)) return false;
     std::scoped_lock lock(mutex_);
-    if (!database_handle_) return false;
+    if (!initialized_) return false;
     clearError();
     if (!execute("BEGIN IMMEDIATE")) return false;
     const auto rollback = [this] {
@@ -460,7 +549,7 @@ bool LexiconStore::recordCommit(std::string_view reading, std::string_view outpu
 bool LexiconStore::penalizeEntry(std::string_view reading, std::string_view output) {
     if (reading.empty() || output.empty() || reading.size() > 256 || output.size() > 1024) return false;
     std::scoped_lock lock(mutex_);
-    if (!database_handle_) return false;
+    if (!initialized_) return false;
     clearError();
     if (!execute("BEGIN IMMEDIATE")) return false;
     const auto rollback = [this] {
@@ -491,7 +580,7 @@ bool LexiconStore::penalizeEntry(std::string_view reading, std::string_view outp
 bool LexiconStore::blockEntry(std::string_view reading, std::string_view output) {
     if (reading.empty() || output.empty() || reading.size() > 256 || output.size() > 1024) return false;
     std::scoped_lock lock(mutex_);
-    if (!database_handle_) return false;
+    if (!initialized_) return false;
     clearError();
     const int64_t now = nowSeconds();
     const char *sql = "INSERT INTO lexeme(reading,output,language_tag,kind,pinned,blocked,created_at,updated_at) "
@@ -514,13 +603,13 @@ bool LexiconStore::blockEntry(std::string_view reading, std::string_view output)
 
 bool LexiconStore::pruneLearned(size_t maxLearned, int64_t staleSeconds) {
     std::scoped_lock lock(mutex_);
-    if (!database_handle_) return false;
+    if (!initialized_) return false;
     clearError();
     return pruneLearnedLocked(maxLearned, staleSeconds, false);
 }
 
 bool LexiconStore::pruneLearnedLocked(size_t maxLearned, int64_t staleSeconds, bool quiet) {
-    if (!database_handle_) return false;
+    if (!initialized_) return false;
     const auto beginOk = quiet ? executeQuiet("BEGIN IMMEDIATE") : execute("BEGIN IMMEDIATE");
     if (!beginOk) return false;
     const auto fail = [this, quiet](const char *errorMessage) {
@@ -611,7 +700,7 @@ bool LexiconStore::pruneLearnedLocked(size_t maxLearned, int64_t staleSeconds, b
 bool LexiconStore::recordInputPreference(std::string_view token, std::string_view scope, bool literal) {
     if (token.empty() || token.size() > 256 || scope.size() > 128) return false;
     std::scoped_lock lock(mutex_);
-    if (!database_handle_) return false;
+    if (!initialized_) return false;
     clearError();
     if (!execute("BEGIN IMMEDIATE")) return false;
     const auto rollback = [this] {
@@ -647,66 +736,28 @@ bool LexiconStore::recordInputPreference(std::string_view token, std::string_vie
     return true;
 }
 
-std::string LexiconStore::exportJson() const {
-    QJsonArray entries;
-    for (const auto &item : list()) {
-        entries.append(QJsonObject{
-            {QStringLiteral("reading"), asQString(item.reading)},
-            {QStringLiteral("output"), asQString(item.output)},
-            {QStringLiteral("language_tag"), asQString(item.language_tag)},
-            {QStringLiteral("kind"), asQString(item.kind)},
-            {QStringLiteral("pinned"), item.pinned},
-            {QStringLiteral("blocked"), item.blocked},
-            {QStringLiteral("base_weight"), item.base_weight},
-        });
+namespace {
+
+bool prepareDatabase(std::filesystem::path &database) {
+    // Resolve user-selected XDG roots, but never a link in place of the database.
+    std::error_code ec;
+    const auto parent = std::filesystem::canonical(database.has_parent_path() ? database.parent_path() : ".", ec);
+    if (ec) return false;
+    database = parent / database.filename();
+
+    // Closing a second descriptor on an open database can drop SQLite's POSIX locks.
+    // Serialize first creation and never open an existing database outside SQLite.
+    static std::mutex creation;
+    std::scoped_lock lock(creation);
+    for (const auto *suffix : {"-wal", "-shm", "-journal"}) {
+        if (userFileState(database.string() + suffix) == UserFileState::Unavailable) return false;
     }
-    return QJsonDocument(QJsonObject{
-                             {QStringLiteral("format"), QStringLiteral("modern-ime-lexicon")},
-                             {QStringLiteral("version"), static_cast<int>(kLexiconFormatVersion)},
-                             {QStringLiteral("entries"), entries},
-                         })
-        .toJson(QJsonDocument::Compact)
-        .toStdString();
+    const auto state = userFileState(database);
+    if (state != UserFileState::Missing) return state == UserFileState::Regular;
+    const int fd = ::open(database.c_str(), O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd >= 0) return ::close(fd) == 0;
+    return errno == EEXIST && userFileState(database) == UserFileState::Regular;
 }
 
-bool LexiconStore::importJson(std::string_view document, std::string *reason) {
-    const auto parsed = QJsonDocument::fromJson(QByteArray(document.data(), static_cast<qsizetype>(document.size())));
-    if (!parsed.isObject() || parsed.object().value(QStringLiteral("format")) != QStringLiteral("modern-ime-lexicon") ||
-        parsed.object().value(QStringLiteral("version")).toInt() != static_cast<int>(kLexiconFormatVersion)) {
-        if (reason) *reason = "unsupported lexicon format";
-        return false;
-    }
-    const auto entries = parsed.object().value(QStringLiteral("entries")).toArray();
-    if (entries.size() > 100000) {
-        if (reason) *reason = "too many entries";
-        return false;
-    }
-    std::vector<Lexeme> parsed_entries;
-    parsed_entries.reserve(static_cast<size_t>(entries.size()));
-    for (const auto value : entries) {
-        const auto entry = value.toObject();
-        Lexeme lexeme;
-        lexeme.reading = asString(entry.value(QStringLiteral("reading")).toString());
-        lexeme.output = asString(entry.value(QStringLiteral("output")).toString());
-        lexeme.language_tag = asString(entry.value(QStringLiteral("language_tag")).toString(QStringLiteral("und")));
-        lexeme.kind = asString(entry.value(QStringLiteral("kind")).toString(QStringLiteral("manual")));
-        lexeme.pinned = entry.value(QStringLiteral("pinned")).toBool();
-        lexeme.blocked = entry.value(QStringLiteral("blocked")).toBool();
-        lexeme.base_weight = sanitizeBaseWeight(entry.value(QStringLiteral("base_weight")).toDouble());
-        if (lexeme.reading.empty() || lexeme.output.empty() ||
-            (lexeme.kind != "manual" && lexeme.kind != "learned" && lexeme.kind != "replacement")) {
-            if (reason) *reason = "invalid entry";
-            return false;
-        }
-        parsed_entries.push_back(std::move(lexeme));
-    }
-    for (auto &entry : parsed_entries) {
-        if (!upsert(std::move(entry))) {
-            if (reason) *reason = lastError();
-            return false;
-        }
-    }
-    return true;
-}
-
+} // namespace
 } // namespace modernime

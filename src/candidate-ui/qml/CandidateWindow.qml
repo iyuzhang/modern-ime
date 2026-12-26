@@ -1,4 +1,6 @@
 import QtQuick 2.15
+import "CandidateLabels.js" as CandidateLabels
+import "CandidateThemes.js" as CandidateThemes
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 
@@ -6,181 +8,46 @@ Item {
     id: root
     width: controller.windowWidth
     height: Math.min(controller.windowHeightLimit, preferredHeight)
-    readonly property real preferredHeight: mascotTopInset + 26 + header.height
+    readonly property real preferredHeight: mascotTopInset + 26 + header.height + digitLine.height
                                             + (candidateViewport.preferredHeight > 0 ? 11 + candidateViewport.preferredHeight : 0)
 
     readonly property bool popAnimation: controller.animationStyle === "pop"
     readonly property bool softAnimation: controller.animationStyle === "soft"
     readonly property bool motionEnabled: controller.animationStyle !== "off"
 
-    function mascotSourceFor(theme) {
-        if (theme === "starlight") return "qrc:/themes/anime-mascot.png"
-        if (theme === "moon-rabbit") return "qrc:/themes/lunar-rabbit-mascot.png"
-        if (theme === "mint-cat") return "qrc:/themes/mint-cat-mascot.png"
-        if (theme === "berry-bear") return "qrc:/themes/strawberry-bear-mascot.png"
-        return ""
-    }
     function usesClassicSway(theme) {
         return theme === "starlight" || theme === "moon-rabbit" || theme === "berry-bear"
     }
-    readonly property string mascotSource: mascotSourceFor(controller.theme)
+    readonly property string mascotSource: themeColors.mascot ? "qrc:/themes/" + themeColors.mascot : ""
     readonly property rect mascotClipRect: controller.theme === "starlight"
-                                             ? Qt.rect(300, 70, 650, 1100)
-                                             : Qt.rect(0, 0, 1254, 1254)
+                                             ? Qt.rect(61, 14, 133, 225)
+                                             : Qt.rect(0, 0, 0, 0)
     readonly property bool showMascot: mascotSource.length > 0
     readonly property real mascotAspectRatio: controller.theme === "starlight" ? 650 / 1100 : 1
     readonly property int mascotTopInset: showMascot ? 66 : 0
 
-    function paletteFor(theme) {
-        const palettes = {
-            midnight: {
-                bgTop: "#1d2434", bgBottom: "#121722", border: "#4d6386",
-                accent: "#6ea8ff", accent2: "#a78bfa",
-                selTop: "#2b4269", selBottom: "#203252",
-                preedit: "#c9d6ea", muted: "#8da0bd", candidate: "#dde6f5", selected: "#ffffff", badgeText: "#0b1220",
-                isDark: true
-            },
-            aurora: {
-                bgTop: "#0f2c2f", bgBottom: "#0a1c24", border: "#3d8ba8",
-                accent: "#4ef0c0", accent2: "#52a9ff",
-                selTop: "#17484f", selBottom: "#123742",
-                preedit: "#c7f2e7", muted: "#86b7ae", candidate: "#e0faf2", selected: "#ffffff", badgeText: "#06201c",
-                isDark: true
-            },
-            cloud: {
-                bgTop: "#ffffff", bgBottom: "#eef4fb", border: "#bccbe0",
-                accent: "#2563eb", accent2: "#0ea5e9",
-                selTop: "#dbeafe", selBottom: "#cbe3ff",
-                preedit: "#475569", muted: "#64748b", candidate: "#1e293b", selected: "#0f172a", badgeText: "#ffffff",
-                isDark: false
-            },
-            ink: {
-                bgTop: "#2c2421", bgBottom: "#1d1715", border: "#7d604e",
-                accent: "#e3b36e", accent2: "#d47f57",
-                selTop: "#49372c", selBottom: "#3a2b22",
-                preedit: "#e7cdb0", muted: "#b59b84", candidate: "#f0e1cf", selected: "#fff9ef", badgeText: "#1f1612",
-                isDark: true
-            },
-            "cyber-neon": {
-                bgTop: "#121329", bgBottom: "#090a18", border: "#43d6f5",
-                accent: "#38f2ff", accent2: "#ff4fd8",
-                selTop: "#231e4d", selBottom: "#182c4a",
-                preedit: "#c4efff", muted: "#8c99c4", candidate: "#e6f4ff", selected: "#ffffff", badgeText: "#090c1a",
-                isDark: true
-            },
-            "sunset-glow": {
-                bgTop: "#2a182d", bgBottom: "#1a1021", border: "#c76b8f",
-                accent: "#ff9a62", accent2: "#ff5e8e",
-                selTop: "#522543", selBottom: "#3e1d36",
-                preedit: "#fbd4cc", muted: "#be92a4", candidate: "#fcebe7", selected: "#ffffff", badgeText: "#240e19",
-                isDark: true
-            },
-            "obsidian-gold": {
-                bgTop: "#1a181c", bgBottom: "#0f0e11", border: "#9c7c40",
-                accent: "#f3c969", accent2: "#d99b38",
-                selTop: "#362c1c", selBottom: "#261f14",
-                preedit: "#eadab8", muted: "#a6977d", candidate: "#f4ebd7", selected: "#fffaf0", badgeText: "#17130d",
-                isDark: true
-            },
-            "crystal-sky": {
-                bgTop: "#f7fcff", bgBottom: "#e3f2ff", border: "#90c8f5",
-                accent: "#2563eb", accent2: "#06b6d4",
-                selTop: "#d2ecff", selBottom: "#bce1ff",
-                preedit: "#3b6587", muted: "#688eae", candidate: "#173c5c", selected: "#0c2d4a", badgeText: "#ffffff",
-                isDark: false
-            },
-            starlight: {
-                bgTop: "#fffaf8", bgBottom: "#ffeef3", border: "#eb9eb6",
-                accent: "#d94f78", accent2: "#f59e6c",
-                selTop: "#ffdbe7", selBottom: "#ffc8da",
-                preedit: "#764d5e", muted: "#ad788b", candidate: "#472c38", selected: "#8f1943", badgeText: "#ffffff",
-                isDark: false
-            },
-            sakura: {
-                bgTop: "#fff9fb", bgBottom: "#ffebf2", border: "#f0acc3",
-                accent: "#e05382", accent2: "#f48fb1",
-                selTop: "#ffd9e6", selBottom: "#ffc7db",
-                preedit: "#995770", muted: "#b8748d", candidate: "#542c3d", selected: "#b82d5b", badgeText: "#ffffff",
-                isDark: false
-            },
-            matcha: {
-                bgTop: "#f9fcf5", bgBottom: "#e9f5dd", border: "#a5cc7f",
-                accent: "#4d8a4b", accent2: "#7cb342",
-                selTop: "#d6ecc2", selBottom: "#c5e2ab",
-                preedit: "#587552", muted: "#7e9e77", candidate: "#26492e", selected: "#1e592d", badgeText: "#ffffff",
-                isDark: false
-            },
-            lavender: {
-                bgTop: "#fbf9ff", bgBottom: "#efe8ff", border: "#bfa9f2",
-                accent: "#7c5ce0", accent2: "#b076f5",
-                selTop: "#e2d4ff", selBottom: "#d4c1ff",
-                preedit: "#6a5c96", muted: "#8f80b8", candidate: "#342961", selected: "#5232a8", badgeText: "#ffffff",
-                isDark: false
-            },
-            "peach-soda": {
-                bgTop: "#f5fcff", bgBottom: "#e1f6ff", border: "#8cd0e8",
-                accent: "#1d8fc2", accent2: "#ff8c7a",
-                selTop: "#cbeeff", selBottom: "#b8e4fc",
-                preedit: "#467085", muted: "#6f9db3", candidate: "#21495c", selected: "#0c5c85", badgeText: "#ffffff",
-                isDark: false
-            },
-            "moon-rabbit": {
-                bgTop: "#fcfaff", bgBottom: "#efe8ff", border: "#cdb5f2",
-                accent: "#7e5dc4", accent2: "#b68cf0",
-                selTop: "#e3d6fc", selBottom: "#d5c4fa",
-                preedit: "#6c5987", muted: "#9685b0", candidate: "#382d54", selected: "#4f368f", badgeText: "#ffffff",
-                isDark: false
-            },
-            "mint-cat": {
-                bgTop: "#f5fff8", bgBottom: "#e0f7ea", border: "#8ad4ab",
-                accent: "#2e9664", accent2: "#4bc296",
-                selTop: "#c4f0d8", selBottom: "#ade8c8",
-                preedit: "#3f6e56", muted: "#66997d", candidate: "#1c4a35", selected: "#125c39", badgeText: "#ffffff",
-                isDark: false
-            },
-            "berry-bear": {
-                bgTop: "#fffaf7", bgBottom: "#ffece3", border: "#f0b097",
-                accent: "#d96543", accent2: "#f08c67",
-                selTop: "#ffdad0", selBottom: "#ffc8b8",
-                preedit: "#8c5b4c", muted: "#b88172", candidate: "#57322a", selected: "#a63829", badgeText: "#ffffff",
-                isDark: false
-            }
-        }
-        return palettes[theme] || palettes.midnight
-    }
-    function motifFor(theme) {
-        if (theme === "sakura") return "✿"
-        if (theme === "matcha") return "● ● ●"
-        if (theme === "lavender") return "✦"
-        if (theme === "peach-soda") return "♡"
-        if (theme === "cyber-neon") return "⚡"
-        if (theme === "sunset-glow") return "◐"
-        if (theme === "obsidian-gold") return "◆"
-        if (theme === "crystal-sky") return "◇"
-        return ""
-    }
     function translucent(color, opacity) {
         const source = Qt.color(color)
         return Qt.rgba(source.r, source.g, source.b, opacity)
     }
 
-    readonly property var palette: paletteFor(controller.theme)
-    readonly property string motif: motifFor(controller.theme)
+    readonly property var themeColors: CandidateThemes.paletteFor(controller.theme)
+    readonly property string motif: themeColors.motif
     readonly property real baseOpacity: Math.max(0.65, Math.min(1.0, controller.backgroundOpacity / 100))
-    readonly property real bottomOpacity: Math.min(1.0, baseOpacity + (palette.isDark ? 0.05 : 0.09))
-    readonly property color bgTopColor: palette.bgTop
-    readonly property color bgBottomColor: palette.bgBottom
-    readonly property color borderColor: palette.border
-    readonly property color accentColor: palette.accent
-    readonly property color accent2Color: palette.accent2
-    readonly property color selTopColor: palette.selTop
-    readonly property color selBottomColor: palette.selBottom
-    readonly property color preeditColor: palette.preedit
-    readonly property color mutedColor: palette.muted
-    readonly property color candidateColor: palette.candidate
-    readonly property color selectedColor: palette.selected
-    readonly property color badgeTextColor: palette.badgeText
-    readonly property bool isDarkTheme: palette.isDark
+    readonly property real bottomOpacity: Math.min(1.0, baseOpacity + (themeColors.isDark ? 0.05 : 0.09))
+    readonly property color bgTopColor: themeColors.bgTop
+    readonly property color bgBottomColor: themeColors.bgBottom
+    readonly property color borderColor: themeColors.border
+    readonly property color accentColor: themeColors.accent
+    readonly property color accent2Color: themeColors.accent2
+    readonly property color selTopColor: themeColors.selTop
+    readonly property color selBottomColor: themeColors.selBottom
+    readonly property color preeditColor: themeColors.preedit
+    readonly property color mutedColor: themeColors.muted
+    readonly property color candidateColor: themeColors.candidate
+    readonly property color selectedColor: themeColors.selected
+    readonly property color badgeTextColor: themeColors.badgeText
+    readonly property bool isDarkTheme: themeColors.isDark
 
     function triggerPopIn() {
         if (!motionEnabled) {
@@ -191,6 +58,8 @@ Item {
             return
         }
         popupEnterAnim.restart()
+        // Play the stagger once per opening. Replacing candidates must keep the next choice readable.
+        candidateViewport.playEntrance()
     }
 
     function triggerKeyPulse() {
@@ -387,9 +256,10 @@ Item {
 
                 Rectangle {
                     id: modePill
+                    objectName: "modePill"
                     radius: 7
                     implicitWidth: modeRow.implicitWidth + 14
-                    implicitHeight: Math.max(23, modeRow.implicitHeight + 5)
+                    implicitHeight: Math.max(23, modeLabel.contentHeight + 5)
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0.0; color: root.accentColor }
@@ -401,26 +271,23 @@ Item {
                         anchors.centerIn: parent
                         spacing: 5
 
-                        // Animated equalizer bars while voice is actively listening.
                         Row {
-                            visible: controller.mode.indexOf("聆听") !== -1
+                            id: levelMeter
+                            visible: controller.listening
+                            height: 14
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 2
                             Repeater {
-                                model: 3
+                                model: [0.48, 0.8, 1.0, 0.72, 0.4]
                                 delegate: Rectangle {
-                                    id: eqBar
-                                    width: 2.5
-                                    height: 6
-                                    radius: 1.5
+                                    width: 2
+                                    height: 3 + 11 * modelData * controller.voiceLevel
+                                    radius: 1
                                     anchors.verticalCenter: parent.verticalCenter
                                     color: root.badgeTextColor
-                                    SequentialAnimation on height {
-                                        running: controller.visible && controller.mode.indexOf("聆听") !== -1
-                                        loops: Animation.Infinite
-                                        PauseAnimation { duration: index * 110 }
-                                        NumberAnimation { to: 12; duration: 240; easing.type: Easing.InOutSine }
-                                        NumberAnimation { to: 4; duration: 240; easing.type: Easing.InOutSine }
+                                    Behavior on height {
+                                        enabled: root.motionEnabled
+                                        NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
                                     }
                                 }
                             }
@@ -428,7 +295,17 @@ Item {
 
                         Text {
                             id: modeLabel
+                            readonly property real available: header.width - header.spacing
+                                - (paging.visible ? paging.implicitWidth + header.spacing : 0)
+                            readonly property real reserved: Math.min(available * 0.44, preeditText.implicitWidth + 12)
+                            width: Math.max(0, Math.min(implicitWidth, available - reserved - 14
+                                            - (levelMeter.visible ? levelMeter.implicitWidth + modeRow.spacing : 0)))
                             text: controller.mode
+                            minimumPixelSize: 11
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            fontSizeMode: Text.HorizontalFit
+                            elide: Text.ElideRight
                             color: root.badgeTextColor
                             font.pixelSize: Math.max(11, controller.fontSize - 2)
                             font.bold: true
@@ -441,6 +318,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     implicitHeight: preeditRow.implicitHeight
+                    clip: true
 
                     Row {
                         id: preeditRow
@@ -456,6 +334,8 @@ Item {
 
                         Text {
                             id: preeditText
+                            objectName: "preeditText"
+                            visible: width > 0
                             width: Math.min(implicitWidth, Math.max(0, preeditRow.width - 8))
                             text: controller.displayPreedit
                             color: root.preeditColor
@@ -467,14 +347,15 @@ Item {
 
                         // Subtle live caret indicator when composing.
                         Rectangle {
-                            visible: controller.displayPreedit.length > 0 && !controller.voiceActive
+                            visible: preeditText.visible && controller.displayPreedit.length > 0 &&
+                                     !controller.editingPreedit && !controller.voiceActive
                             width: 2
                             height: Math.max(12, controller.fontSize - 2)
                             radius: 1
                             anchors.verticalCenter: preeditText.verticalCenter
                             color: root.accentColor
                             SequentialAnimation on opacity {
-                                running: visible && controller.visible
+                                running: root.motionEnabled && visible && controller.visible
                                 loops: Animation.Infinite
                                 NumberAnimation { to: 0.25; duration: 480; easing.type: Easing.InOutSine }
                                 NumberAnimation { to: 0.95; duration: 480; easing.type: Easing.InOutSine }
@@ -489,13 +370,26 @@ Item {
                     }
                 }
 
+                DigitGuidance {
+                    id: inlineGuidance
+                    objectName: "inlineGuidance"
+                    readonly property real available: header.width - modePill.implicitWidth
+                        - (paging.visible ? paging.implicitWidth + header.spacing : 0)
+                        - Math.min(110, preeditText.implicitWidth) - 28
+                    readonly property bool fits: implicitWidth <= available
+                    visible: text.length > 0 && fits
+                    Layout.minimumWidth: implicitWidth
+                }
+
                 Row {
+                    id: paging
+                    objectName: "paging"
                     spacing: 4
                     visible: controller.pageIndicator.length > 0
 
                     PageButton {
                         text: "‹"
-                        Accessible.name: "上一页"
+                        Accessible.name: CandidateLabels.previousPage()
                         enabled: controller.previousPageAvailable
                         onClicked: controller.changePage(false, pressedToken)
                     }
@@ -510,18 +404,28 @@ Item {
 
                     PageButton {
                         text: "›"
-                        Accessible.name: "下一页"
+                        Accessible.name: CandidateLabels.nextPage()
                         enabled: controller.nextPageAvailable
                         onClicked: controller.changePage(true, pressedToken)
                     }
                 }
             }
 
+            DigitGuidance {
+                id: digitLine
+                objectName: "digitLine"
+                anchors.top: header.bottom
+                width: parent.width
+                height: visible ? Math.ceil(font.pixelSize * 1.8) : 0
+                visible: text.length > 0 && !inlineGuidance.fits
+                verticalAlignment: Text.AlignVCenter
+            }
+
             // Hairline separator between preedit header and candidates.
             Rectangle {
                 id: headerDivider
                 visible: candidateViewport.preferredHeight > 0
-                anchors.top: header.bottom
+                anchors.top: digitLine.bottom
                 anchors.topMargin: 5
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -547,6 +451,7 @@ Item {
                 selTopColor: root.selTopColor
                 selBottomColor: root.selBottomColor
                 mutedColor: root.mutedColor
+                preeditColor: root.preeditColor
                 candidateColor: root.candidateColor
                 selectedColor: root.selectedColor
                 badgeTextColor: root.badgeTextColor
@@ -554,6 +459,17 @@ Item {
                 animationStyle: controller.animationStyle
             }
         }
+    }
+
+    component DigitGuidance: Text {
+        text: controller.digitHint
+        color: root.preeditColor
+        font.pixelSize: Math.min(17, Math.max(12, controller.fontSize - 2))
+        minimumPixelSize: 11
+        fontSizeMode: Text.HorizontalFit
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        Accessible.name: text
     }
 
     component PageButton: ToolButton {
@@ -594,6 +510,7 @@ Item {
             width: height * root.mascotAspectRatio
             height: Math.max(0, Math.min(parent.height - 4, 126))
             source: root.mascotSource
+            sourceSize: Qt.size(256, 256)
             sourceClipRect: root.mascotClipRect
             fillMode: Image.PreserveAspectFit
             smooth: true
@@ -604,7 +521,7 @@ Item {
             property real typingHopY: 0
             property real typingScale: 1
             property string animationTheme: controller.theme
-            property bool listening: controller.mode.indexOf("聆听") !== -1
+            property bool listening: controller.listening
             property bool idle: mascot.visible && !mascot.listening
             transform: [
                 Scale {
@@ -661,7 +578,7 @@ Item {
             }
 
             SequentialAnimation {
-                running: mascot.visible && mascot.listening
+                running: root.motionEnabled && mascot.visible && mascot.listening
                 loops: Animation.Infinite
                 NumberAnimation { target: mascot; property: "scale"; from: 1; to: 1.06; duration: 680; easing.type: Easing.InOutSine }
                 NumberAnimation { target: mascot; property: "scale"; from: 1.06; to: 1; duration: 680; easing.type: Easing.InOutSine }

@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 
 Rectangle {
@@ -12,7 +13,6 @@ Rectangle {
     radius: 8
     color: "#10141c"
     border.color: "#323d52"
-    border.width: 1
 
     RowLayout {
         id: row
@@ -21,38 +21,35 @@ Rectangle {
         spacing: 3
 
         Repeater {
-            model: root.model
-            delegate: Rectangle {
+            model: root.model.length
+            delegate: Button {
+                id: segment
                 readonly property bool selected: index === root.currentIndex
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                implicitWidth: label.implicitWidth + 24
-                radius: 6
-                color: selected ? "#2b4675" : (itemMouse.containsMouse ? "#1c2434" : "transparent")
-                border.width: selected ? 1 : 0
-                border.color: "#5282d4"
-                Behavior on color { ColorAnimation { duration: 90 } }
+                horizontalPadding: 10
+                verticalPadding: 0
+                text: root.model[index]
+                hoverEnabled: true
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: selected
+                onClicked: if (!selected) root.activated(index)
 
-                Text {
-                    id: label
-                    anchors.centerIn: parent
-                    text: modelData
-                    color: selected ? "#ffffff" : "#a8b6ce"
+                contentItem: Text {
+                    text: segment.text
+                    color: segment.selected ? "#ffffff" : "#b4c2db"
                     font.pixelSize: 13
-                    font.weight: selected ? Font.DemiBold : Font.Normal
+                    font.weight: segment.selected ? Font.DemiBold : Font.Normal
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
 
-                MouseArea {
-                    id: itemMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (root.currentIndex !== index) {
-                            root.currentIndex = index
-                            root.activated(index)
-                        }
-                    }
+                background: Rectangle {
+                    radius: 6
+                    color: segment.selected ? "#2b4675" : (segment.hovered ? "#1c2434" : "transparent")
+                    border.width: segment.visualFocus || segment.selected ? 1 : 0
+                    border.color: segment.visualFocus ? "#a3c8ff" : "#5282d4"
+                    Behavior on color { ColorAnimation { duration: 90 } }
                 }
             }
         }

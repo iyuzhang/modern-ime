@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 iyuzhang
 #include "voice-worker/sherpa_api.h"
+
+#include <vector>
 
 namespace modernime {
 namespace {
@@ -13,10 +16,18 @@ bool loadSymbol(QLibrary &library, Function &target, const char *name, QString *
 }
 
 bool SherpaApi::load(const QString &libraryPath, QString *error) {
+    if (error) error->clear();
     if (ready()) return true;
     library_.setFileName(libraryPath);
     if (!library_.load()) {
         if (error) *error = QStringLiteral("无法载入 sherpa-onnx 运行时: %1").arg(library_.errorString());
+        return false;
+    }
+    // Check the ABI before passing any version-dependent structures to the runtime.
+    const char *(*version)() = nullptr;
+    if (!loadSymbol(library_, version, "SherpaOnnxGetVersionStr", error)) return false;
+    if (qstrcmp(version(), kSherpaVersion) != 0) {
+        if (error) *error = QStringLiteral("需要 sherpa-onnx %1，请校验并修复语音组件。").arg(QString::fromLatin1(kSherpaVersion));
         return false;
     }
     return loadSymbol(library_, createRecognizer, "SherpaOnnxCreateOnlineRecognizer", error) &&
@@ -43,6 +54,19 @@ bool SherpaApi::load(const QString &libraryPath, QString *error) {
 }
 
 bool SherpaApi::ready() const {
-    return library_.isLoaded() && createRecognizer && destroyRecognizer && createStream && destroyStream && acceptWaveform && isReady && decode && getResult && destroyResult && inputFinished && createVoiceActivityDetector && destroyVoiceActivityDetector && vadAcceptWaveform && vadEmpty && vadDetected && vadReset && vadFlush && createOfflinePunctuation && destroyOfflinePunctuation && addOfflinePunctuation && freeOfflinePunctuationText;
+    return library_.isLoaded() && createRecognizer && destroyRecognizer && createStream && destroyStream &&
+           acceptWaveform && isReady && decode && getResult && destroyResult && inputFinished &&
+           createVoiceActivityDetector && destroyVoiceActivityDetector && vadAcceptWaveform && vadEmpty &&
+           vadDetected && vadReset && vadFlush && createOfflinePunctuation && destroyOfflinePunctuation &&
+           addOfflinePunctuation && freeOfflinePunctuationText;
+}
+
+void SherpaApi::finishStream(const SherpaOnnxOnlineRecognizer *recognizer, const SherpaOnnxOnlineStream *stream, int32_t sampleRate) const {
+    // Supply 50 feature frames for the final Zipformer window (45 frames, stride 32).
+    // Keep this silence inside the recognizer, outside microphone capture and VAD.
+    const std::vector<float> padding(static_cast<size_t>(sampleRate) / 2, 0.0F);
+    acceptWaveform(stream, sampleRate, padding.data(), static_cast<int32_t>(padding.size()));
+    inputFinished(stream);
+    while (isReady(recognizer, stream)) decode(recognizer, stream);
 }
 } // namespace modernime

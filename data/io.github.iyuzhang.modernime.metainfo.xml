@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="inputmethod">
+  <id>io.github.iyuzhang.modernime</id>
+  <name>Modern IME</name>
+  <name xml:lang="zh_CN">Modern 输入法</name>
+  <summary>Type Chinese and English with Fcitx 5</summary>
+  <summary xml:lang="zh_CN">在 Fcitx 5 中输入中文和英文</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT AND Apache-2.0</project_license>
+  <developer id="io.github.iyuzhang">
+    <name>iyuzhang</name>
+  </developer>
+  <description>
+    <p>Type Pinyin and a familiar English name together. For example, type
+    “dakaigithubkankan” and press Space once for 打开 GitHub 看看. Preview
+    the suggestions in Settings before enabling the input method.</p>
+    <p xml:lang="zh_CN">把拼音和常用英文名连起来打。例如输入 dakaigithubkankan，按一次空格写出「打开 GitHub 看看」。启用前就能在设置中预览候选。</p>
+    <p>Choose full Pinyin or one of seven Shuangpin layouts, save names and
+    phrases in a personal dictionary and preview 16 candidate themes.</p>
+    <p xml:lang="zh_CN">支持全拼和七种双拼，可在个人词库里保存人名和短语，预览 16 套候选窗主题。</p>
+    <p>Keyboard input works offline. Optional Mandarin dictation uses a
+    local speech model, a compatible runtime and a PipeWire microphone.</p>
+    <p xml:lang="zh_CN">键盘输入无需联网。本地普通话听写需另备语音模型、配套运行库和 PipeWire 麦克风。</p>
+  </description>
+  <keywords>
+    <keyword>Pinyin</keyword>
+    <keyword>Shuangpin</keyword>
+    <keyword>Mandarin</keyword>
+    <keyword>Fcitx</keyword>
+    <keyword xml:lang="zh_CN">拼音</keyword>
+    <keyword xml:lang="zh_CN">双拼</keyword>
+    <keyword xml:lang="zh_CN">中英混输</keyword>
+    <keyword xml:lang="zh_CN">语音输入</keyword>
+  </keywords>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Preview a phrase with both Pinyin and an English name</caption>
+      <caption xml:lang="zh_CN">启用前预览拼音与英文名连打的候选</caption>
+      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/1cc88ce608eccda5156f24245bf6178e57fca868/docs/images/lookup-en.png</image>
+      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/1cc88ce608eccda5156f24245bf6178e57fca868/docs/images/lookup-zh.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Preview the Mint Cat color scheme for Fcitx Classic UI</caption>
+      <caption xml:lang="zh_CN">为 Fcitx 经典界面预览薄荷猫咪配色</caption>
+      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/1cc88ce608eccda5156f24245bf6178e57fca868/docs/images/appearance-en.png</image>
+      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/1cc88ce608eccda5156f24245bf6178e57fca868/docs/images/appearance-zh.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Type in GNOME Text Editor with Mint Cat applied to Fcitx</caption>
+      <caption xml:lang="zh_CN">在 GNOME 文本编辑器中使用薄荷猫咪配色输入拼音</caption>
+      <image type="source" width="800" height="600">https://raw.githubusercontent.com/iyuzhang/modern-ime/1cc88ce608eccda5156f24245bf6178e57fca868/docs/images/native-mint.png</image>
+    </screenshot>
+  </screenshots>
+  <icon type="stock">modern-ime</icon>
+  <launchable type="desktop-id">modern-ime-settings.desktop</launchable>
+  <provides>
+    <binary>modern-ime-settings</binary>
+  </provides>
+  <url type="homepage">https://github.com/iyuzhang/modern-ime</url>
+  <url type="help">https://github.com/iyuzhang/modern-ime/blob/main/docs/usage.md</url>
+  <url type="bugtracker">https://github.com/iyuzhang/modern-ime/issues</url>
+  <url type="vcs-browser">https://github.com/iyuzhang/modern-ime</url>
+  <releases>
+    <release version="0.4.0" date="2026-12-16">
+      <url type="details">https://github.com/iyuzhang/modern-ime/releases/tag/v0.4.0</url>
+    </release>
+  </releases>
+</component>

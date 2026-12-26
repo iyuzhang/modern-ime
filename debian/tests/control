@@ -1,0 +1,11 @@
+Tests: installed
+Depends: @, appstream, dbus-daemon, desktop-file-utils, fonts-noto-cjk,
+ libglib2.0-bin, python3, xauth, xdotool, xvfb
+Restrictions: allow-stderr
+
+Test-Command: bash tests/integration/run_installed_input_smoke.sh
+Features: test-name=gtk-frontends
+Depends: @, dbus-daemon, fcitx5-frontend-gtk3, fcitx5-frontend-gtk4,
+ fonts-noto-cjk, gir1.2-gtk-3.0, gir1.2-gtk-4.0, libglib2.0-bin,
+ python3-gi, xauth, xdotool, xvfb
+Restrictions: allow-stderr

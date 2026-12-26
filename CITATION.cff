@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: >-
+  If you use Modern IME in a paper or benchmark, please cite the software
+  and include the version or commit you tested.
+title: Modern IME
+type: software
+authors:
+  - alias: iyuzhang
+    website: https://github.com/iyuzhang
+version: 0.5.0-rc1
+repository-code: https://github.com/iyuzhang/modern-ime
+url: https://github.com/iyuzhang/modern-ime
+abstract: >-
+  Modern IME is an Fcitx 5 input method for Linux. It combines Chinese Pinyin
+  and Shuangpin with English completion, literal input for commands and code,
+  and optional offline Mandarin dictation.
+keywords:
+  - Linux
+  - Fcitx 5
+  - Chinese input method
+  - Pinyin
+  - Shuangpin
+  - offline dictation

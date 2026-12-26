@@ -1,0 +1,7 @@
+modern-ime (0.5.0~rc1-1) UNRELEASED; urgency=medium
+
+  * Package the Fcitx 5 engine, settings and local speech components.
+  * Add AppStream metadata, manual pages and installed-session tests.
+  * Activate services on demand without enabling them for every user.
+
+ -- iyuzhang <i.yuzhang@foxmail.com>  Tue, 22 Dec 2026 22:00:00 +0800

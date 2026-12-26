@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Modern IME</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#188ce3"/>
+      <stop offset="0.52" stop-color="#345cdf"/>
+      <stop offset="1" stop-color="#4330af"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="32" fill="url(#face)"/>
+  <g stroke="#fff" stroke-width="11" stroke-linecap="round" fill="none">
+    <rect x="29" y="41" width="70" height="36" rx="7"/>
+    <path d="M64 25v77"/>
+  </g>
+  <path d="M83 99h19" fill="none" stroke="#66f5dc" stroke-width="10" stroke-linecap="round"/>
+</svg>

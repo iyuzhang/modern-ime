@@ -23,86 +23,37 @@
 #include <fcitx/instance.h>
 
 #include <algorithm>
-#include <cstdlib>
 
 namespace modernime {
-namespace {
-
-bool isWaylandFrontend(const fcitx::InputContext *context) {
-    if (!context) return false;
-    const auto frontend = context->frontendName();
-    if (frontend.find("wayland") != std::string::npos) return true;
-    const char *sessionType = std::getenv("XDG_SESSION_TYPE");
-    const char *display = std::getenv("DISPLAY");
-    return sessionType && std::string_view(sessionType) == "wayland" && (!display || *display == '\0');
-}
-
-const char *shuangpinShortLabel(PinyinScheme scheme) {
-    switch (scheme) {
-    case PinyinScheme::ShuangpinXiaohe: return "小鹤";
-    case PinyinScheme::ShuangpinZiranma: return "自然码";
-    case PinyinScheme::ShuangpinMS: return "微软";
-    case PinyinScheme::ShuangpinZiguang: return "紫光";
-    case PinyinScheme::ShuangpinABC: return "ABC";
-    case PinyinScheme::ShuangpinZhongwenzhixing: return "中星";
-    case PinyinScheme::ShuangpinPinyinJiajia: return "加加";
-    default: return "";
+std::string ModernEngine::modeBadge(const CompositionState *current, bool showSmartPunctuation) const {
+    if (current && !showSmartPunctuation) {
+        if (current->voice_preedit_hint && current->hasComposition()) return panel_text_.finishTypingHint();
+        if (current->after_voice) return panel_text_.voiceStatus(VoiceState::Finalizing);
     }
-}
-
-} // namespace
-
-bool ModernEngine::shouldUseModernUi(fcitx::InputContext *context) const {
-    if (config_.candidate_ui_mode == CandidateUiMode::Modern) return true;
-    if (config_.candidate_ui_mode == CandidateUiMode::Native) return false;
-    // Automatically yield to Fcitx5 native InputPanel on Wayland frontends so
-    // the compositor places the candidate popup accurately at the caret.
-    return !isWaylandFrontend(context);
-}
-
-void ModernEngine::installInputPanelCallback(fcitx::InputContext *context) {
-    if (!shouldUseModernUi(context)) {
-        context->inputPanel().setCustomInputPanelCallback({});
-        return;
-    }
-    context->inputPanel().setCustomInputPanelCallback([this](fcitx::InputContext *input) {
-        publish(input, state(input)->hasVisibleCandidates());
-    });
-}
-
-std::string ModernEngine::modeBadge(const CompositionState *current) const {
-    const auto mode = effectiveInputMode(current);
-    std::string label = mode == InputMode::Auto ? "智能"
-                      : mode == InputMode::English ? "英文"
-                      : current->manual_chinese ? "临时中文"
-                                                : "中文";
-    if (current && current->prediction_active && !current->hasComposition()) {
-        return "联想";
-    }
-    if (mode != InputMode::English) {
-        if (const char *sp = shuangpinShortLabel(config_.pinyin_scheme); *sp != '\0') {
-            label += "·";
-            label += sp;
-        }
-        if (effectiveTraditional(current)) label += "·繁";
-        if (current && current->single_char_only) label += "·单字";
-        if (effectivePunctuationMode(current) == PunctuationMode::English) label += "·英标";
-    }
-    return label;
+    return panel_text_.modeBadge({
+        effectiveInputMode(current), config_.pinyin_scheme,
+        current && current->prediction_active && !current->hasComposition(),
+        current && current->manual_chinese,
+        effectiveTraditional(current),
+        current && current->single_char_only,
+        effectivePunctuationMode(current),
+        current && current->selecting_prefix,
+    }, showSmartPunctuation);
 }
 
 void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
-    if (!shouldUseModernUi(context)) {
-        if (candidate_snapshot_ && candidate_snapshot_->visible) {
-            CandidateSnapshot hidden;
-            hidden.producer_id = producer_id_;
-            hidden.sequence = ++next_sequence_;
-            hidden.visible = false;
-            candidate_snapshot_ = std::move(hidden);
-            sendCandidateSnapshot();
-        }
+    if (!visible || !shouldUseModernUi(context)) {
+        if (!candidate_snapshot_ || !candidate_snapshot_->visible ||
+            (candidate_context_.get() && candidate_context_.get() != context)) return;
+        candidate_context_.unwatch();
+        candidate_list_.reset();
+        candidate_snapshot_.emplace();
+        candidate_snapshot_->producer_id = producer_id_;
+        candidate_snapshot_->sequence = ++next_sequence_;
+        sendCandidateSnapshot();
         return;
     }
+    if (!context->hasFocus() || instance_->inputMethod(context) != "modernime") return;
 
     auto *current = state(context);
     CandidateSnapshot snapshot;
@@ -119,6 +70,7 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
                                   ? static_cast<int>(current->selected_text.size() + current->buffer_cursor)
                                   : -1;
     snapshot.mode = modeBadge(current);
+    snapshot.digit_hint = digitHint(current);
     snapshot.layout = current->candidate_layout;
     snapshot.visible = visible;
 
@@ -135,7 +87,7 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
                                 static_cast<size_t>(index);
             const auto annotation = global < current->candidates.size() ? current->candidates[global].annotation : std::string{};
             const auto *modern = dynamic_cast<const ModernCandidate *>(&list->candidate(index));
-            snapshot.candidates.push_back({list->candidate(index).text().toString(),
+            snapshot.candidates.push_back({list->candidate(index).text().toStringForCommit(),
                                            annotation,
                                            modern && modern->candidate().pinned,
                                            modern && modern->candidate().literal});
@@ -149,10 +101,6 @@ void ModernEngine::publish(fcitx::InputContext *context, bool visible) {
     trackCandidatePage(context, list, snapshot);
     candidate_snapshot_ = std::move(snapshot);
 
-    if (candidate_ui_owner_.empty()) {
-        if (visible) ensureCandidateUi();
-        return;
-    }
     if (candidate_ui_publish_ && candidate_ui_publish_->isEnabled()) return;
     candidate_ui_publish_ = instance_->eventLoop().addDeferEvent([this](fcitx::EventSource *) {
         sendCandidateSnapshot();
@@ -196,13 +144,13 @@ void ModernEngine::handleCandidateAction(fcitx::dbus::Message &message) {
 
     auto *context = candidate_context_.get();
     if (!context || !context->hasFocus() || instance_->lastFocusedInputContext() != context ||
-        instance_->inputMethod(context) != "modernime") {
+        instance_->inputMethod(context) != "modernime" || !shouldUseModernUi(context)) {
         return;
     }
     auto *current = state(context);
     const auto list = candidate_list_.lock();
     if (!list || list != context->inputPanel().candidateList() || !current->hasVisibleCandidates() ||
-        !current->voice_session_id.empty() || effectiveInputMode(current) == InputMode::English) {
+        (!current->voice_session_id.empty() && !current->after_voice) || effectiveInputMode(current) == InputMode::English) {
         return;
     }
 
@@ -226,7 +174,7 @@ void ModernEngine::handleCandidateAction(fcitx::dbus::Message &message) {
     default:
         return;
     }
-    publish(context, true);
+    refreshAfterNavigation(context);
 }
 
 void ModernEngine::sendCandidateSnapshot() {
