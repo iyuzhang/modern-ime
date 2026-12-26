@@ -2450,8 +2450,72 @@
         <translation>Press Alt+T to switch to Modern IME.</translation>
     </message>
     <message>
-        <source>输入 key，按 %1 保留英文。再输入 key，接着敲 i，按空格选择「可以」。</source>
-        <translation>Type key and press %1 to keep it in English. Type key again, add i, then press Space for 可以.</translation>
+        <source>先输入 key，暂时不要选词。</source>
+        <translation>Type key. Leave the suggestions open.</translation>
+    </message>
+    <message>
+        <source>现在接着敲 i，看看首选有什么变化。</source>
+        <translation>Now add i and watch the first suggestion change.</translation>
+    </message>
+    <message>
+        <source>选择「可以」。如果它排在第一位，按空格即可。</source>
+        <translation>Choose 可以. Press Space if it’s the first suggestion.</translation>
+    </message>
+    <message>
+        <source>输入 yong，按空格选「用」。</source>
+        <translation>Type yong and press Space for 用.</translation>
+    </message>
+    <message>
+        <source>先按空格，再输入 apt，按空格确认。</source>
+        <translation>Press Space, type apt, then press Space to confirm.</translation>
+    </message>
+    <message>
+        <source>直接输入 apt，按空格确认。</source>
+        <translation>Type apt and press Space to confirm.</translation>
+    </message>
+    <message>
+        <source>在 apt 后按一次空格。</source>
+        <translation>Press Space once after apt.</translation>
+    </message>
+    <message>
+        <source>输入完整的 install，按空格确认。</source>
+        <translation>Type install in full and press Space to confirm.</translation>
+    </message>
+    <message>
+        <source>输入 insta，按 install 旁的编号。也可以打完整个单词。</source>
+        <translation>Type insta and press the number beside install, or type the whole word.</translation>
+    </message>
+    <message>
+        <source>在 install 后按一次空格。</source>
+        <translation>Press Space once after install.</translation>
+    </message>
+    <message>
+        <source>最后输入 git，按 %1 提交原文。</source>
+        <translation>Finish with git and press %1 to insert it as typed.</translation>
+    </message>
+    <message>
+        <source>在其他应用里，如果 apt 前没有空格，选完「用」后再按一次空格。</source>
+        <translation>If another app omits the space before apt, press Space again after selecting 用.</translation>
+    </message>
+    <message>
+        <source>退格删掉 key，再连续输入 keyi，按空格。</source>
+        <translation>Backspace over key, then type keyi in one go and press Space.</translation>
+    </message>
+    <message>
+        <source>在「用」和 apt 之间补一个空格。</source>
+        <translation>Add a space between 用 and apt.</translation>
+    </message>
+    <message>
+        <source>可以直接改字。再点「中英混输」能保留文字，重新练习。</source>
+        <translation>Edit the text or select Mixed again to start over without clearing your work.</translation>
+    </message>
+    <message>
+        <source>试着输入 %1</source>
+        <translation>Try typing %1</translation>
+    </message>
+    <message>
+        <source>目标</source>
+        <translation>Target</translation>
     </message>
     <message>
         <source>听写</source>

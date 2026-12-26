@@ -44,7 +44,7 @@ Run this from the directory containing `SHA256SUMS`. It selects the package for 
 
 1. Open **Modern IME** from the applications menu, or run `modern-ime-settings`. Before setup, choose **Add i** to see the suggestions change. Use `Ctrl+F` to look up your own Pinyin. The preview leaves your personal dictionary untouched. The practice area learns by default. To opt out before typing, switch off **Dictionary → Learn as I type**.
 2. Follow **Overview** to start Fcitx 5. On GNOME Wayland with multiple input sources, [review the change](docs/status.md#english) before choosing **Keep sources and start**. On Plasma Wayland, select Fcitx 5 in **System Settings → Virtual Keyboard**.
-3. Choose **Enable and try**. Type `nihao` and press Space to get 你好. If already enabled, press `Alt+T` to focus the practice area.
+3. Choose **Enable and try**. Type `nihao` and press Space to get 你好. If already enabled, press `Alt+T` in **Overview** to focus the practice area. Select **Mixed** to type the line from the recording with step-by-step hints.
 4. Open an editor and choose Modern IME from the Fcitx menu. If the Fcitx shortcut (often `Ctrl+Space`) activates a different input method, choose **Make default** in **Overview**.
 
 If you need to start Fcitx 5 manually after each login, open **Diagnostics → Use Fcitx 5 at sign-in**. On Ubuntu 26.04 with GNOME Wayland, you can [add or remove a startup entry](docs/status.md#english) there.

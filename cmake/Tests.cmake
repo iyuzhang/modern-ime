@@ -119,6 +119,15 @@ if(MODERN_IME_SETTINGS_ENGLISH_AVAILABLE)
             TIMEOUT 10)
     endforeach()
 endif()
+add_executable(modern-ime-practice-smoke tests/integration/typing_practice_smoke.cpp)
+target_link_libraries(modern-ime-practice-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+modern_ime_target_defaults(modern-ime-practice-smoke)
+add_test(NAME modern-ime-settings-practice-smoke
+    COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-practice-smoke>
+            ${CMAKE_SOURCE_DIR}/src/settings/qml/TypingPractice.qml)
+set_tests_properties(modern-ime-settings-practice-smoke PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+    TIMEOUT 10)
 add_test(NAME modern-ime-settings-smoke
     COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS} $<TARGET_FILE:modern-ime-settings> --smoke-test)
 set_tests_properties(modern-ime-settings-smoke PROPERTIES

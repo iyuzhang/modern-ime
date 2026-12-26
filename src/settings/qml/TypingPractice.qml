@@ -17,8 +17,21 @@ SectionCard {
     readonly property var examples: buildExamples()
     readonly property var sample: examples[selected] || examples[0]
     property string previousText: ""
-    readonly property string attempt: scratch.text.slice(previousText.length).trim()
+    readonly property string entered: scratch.text.slice(previousText.length).replace(/^\s+/, "")
+    readonly property string attempt: entered.trim()
+    readonly property var mixedParts: ["可以", "用", " apt", " install", " git"]
+    readonly property int mixedStep: {
+        if (!sample.mixed) return 0
+        let prefix = ""
+        for (let i = 0; i < mixedParts.length; ++i) {
+            prefix += mixedParts[i]
+            if (!entered.startsWith(prefix)) return i
+        }
+        return mixedParts.length
+    }
+    readonly property string guidance: sample.mixed ? mixedHint() : sample.hint
     readonly property bool matched: {
+        if (scratch.preeditText.length) return false
         if (sample.dictation) return attempt.replace(/[。！？.!?]$/, "") === sample.target
         if (sample.date) {
             const today = new Date()
@@ -50,6 +63,36 @@ SectionCard {
         }
     ]
 
+    // Derive each prompt from the editor so backspacing or typing the full command works too.
+    function mixedHint() {
+        if (matched) return qsTr("在其他应用里，如果 apt 前没有空格，选完「用」后再按一次空格。")
+        if (entered === "key") return qsTr("退格删掉 key，再连续输入 keyi，按空格。")
+        if (entered.startsWith("可以用apt")) return qsTr("在「用」和 apt 之间补一个空格。")
+        if (!sample.target.startsWith(entered))
+            return qsTr("可以直接改字。再点「中英混输」能保留文字，重新练习。")
+        const pending = scratch.preeditText.toLowerCase()
+        switch (mixedStep) {
+        case 0:
+            if (pending === "key") return qsTr("现在接着敲 i，看看首选有什么变化。")
+            if (pending === "keyi") return qsTr("选择「可以」。如果它排在第一位，按空格即可。")
+            return sample.hint
+        case 1:
+            return qsTr("输入 yong，按空格选「用」。")
+        case 2:
+            if (config.insert_spacing === false && entered === "可以用")
+                return qsTr("先按空格，再输入 apt，按空格确认。")
+            return qsTr("直接输入 apt，按空格确认。")
+        case 3:
+            if (entered.endsWith("apt")) return qsTr("在 apt 后按一次空格。")
+            if (!config.enable_english_completion || config.digit_policy === "literal" || pending === "install")
+                return qsTr("输入完整的 install，按空格确认。")
+            return qsTr("输入 insta，按 install 旁的编号。也可以打完整个单词。")
+        default:
+            if (entered.endsWith("install")) return qsTr("在 install 后按一次空格。")
+            return qsTr("最后输入 git，按 %1 提交原文。").arg(settings.formatHotkey(config.commit_raw_hotkey || "Return"))
+        }
+    }
+
     function buildExamples() {
         const english = config.input_mode === "english"
         const mixed = config.input_mode === "auto"
@@ -61,8 +104,8 @@ SectionCard {
             result.push({label: full ? qsTr("拼音") : qsTr("双拼"),
                          hint: qsTr("输入 %1，按空格选择「你好」。").arg(keys), target: "你好"})
             if (mixed && full)
-                result.push({label: qsTr("中英混输"), hint: qsTr("输入 key，按 %1 保留英文。再输入 key，接着敲 i，按空格选择「可以」。").arg(rawKey),
-                             target: config.insert_spacing === false ? "key可以" : "key 可以"})
+                result.push({label: qsTr("中英混输"), mixed: true, target: mixedParts.join(""),
+                             hint: qsTr("先输入 key，暂时不要选词。")})
         }
         if (mixed || english)
             result.push({label: qsTr("命令"), hint: english ? qsTr("当前为英文直输。输入 git status，或在「输入」页切换到智能混合。")
@@ -145,12 +188,40 @@ SectionCard {
         }
     }
 
+    Row {
+        visible: practice.sample.mixed === true
+        spacing: 12
+        Accessible.role: Accessible.StaticText
+        Accessible.name: qsTr("试着输入 %1").arg(practice.sample.target || "")
+        Text {
+            text: qsTr("目标")
+            color: "#a9bbd6"
+            font.pixelSize: 15
+            Accessible.ignored: true
+        }
+        Row {
+            Repeater {
+                model: practice.mixedParts
+                delegate: Text {
+                    required property string modelData
+                    required property int index
+                    text: modelData
+                    color: index < practice.mixedStep ? "#72dfb1" : (index === practice.mixedStep ? "#a3c7ff" : "#c3d2ec")
+                    font.underline: index === practice.mixedStep
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    Accessible.ignored: true
+                }
+            }
+        }
+    }
+
     RowLayout {
         Layout.fillWidth: true
         spacing: 12
         Text {
             Layout.fillWidth: true
-            text: practice.sample.hint
+            text: practice.guidance
             textFormat: Text.PlainText
             Accessible.role: Accessible.StaticText
             Accessible.name: text
@@ -198,7 +269,7 @@ SectionCard {
             placeholderText: practice.needsSwitch ? qsTr("按 Alt+T 切换到 Modern IME。")
                                                  : qsTr("在这里试打，切换示例会保留已输入的文字。")
             Accessible.name: qsTr("试打区")
-            Accessible.description: practice.needsSwitch ? placeholderText : practice.sample.hint
+            Accessible.description: practice.needsSwitch ? placeholderText : practice.guidance
             color: "#eef2fa"
             placeholderTextColor: "#92a3c2"
             selectionColor: "#355a9c"
