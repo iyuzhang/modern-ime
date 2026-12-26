@@ -563,7 +563,8 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         }
         if (event.isRelease()) {
             current->pending_voice_release.reset();
-            if (matchesPressedVoiceKey && current->voice_trigger == VoiceTriggerMode::PushToTalk) {
+            if (matchesPressedVoiceKey && current->voice_trigger == VoiceTriggerMode::PushToTalk &&
+                !current->voice_session_id.empty()) {
                 const auto generation = current->focus_generation;
                 auto release = instance_->eventLoop().addTimeEvent(
                     CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + kVoiceReleaseTailUs, kVoiceReleaseAccuracyUs,
@@ -592,6 +593,10 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     }
 
     if (event.isRelease()) return;
+    if (current->voice_preedit_hint && !key.isModifier()) {
+        current->voice_preedit_hint = false;
+        refreshInputPanel(context);
+    }
 
     const bool shortcutModifier = hasShortcutModifier(event);
     if (!key.isModifier()) current->cursor_hint.beginKey(current->hasComposition(), !shortcutModifier && key.isLAZ());
@@ -626,11 +631,8 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
             return;
         }
         if (!current->voice_session_id.empty()) {
-            if (current->voice_state == VoiceState::Finalizing || current->voice_stop_requested) {
-                current->voice_commit_requested = true;
-            } else {
-                commitVoiceResult(context);
-            }
+            // Require a visible result before accepting manual confirmation.
+            commitVoiceResult(context);
             event.filterAndAccept();
         } else {
             current->last_commit_was_ascii_word = false;

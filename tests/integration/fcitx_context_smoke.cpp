@@ -90,6 +90,17 @@ void FcitxContextClient::checkNativePanel() {
     require(!voiceKey(KeyState::NoState, true), "Unconfigured dictation intercepted the release");
     config_.microphone = "unavailable-test-device";
     configure();
+    type("nihao");
+    await([&] { return !candidates_.empty() && clientPreedit_ == "nihao"; }, "Missing preedit before dictation");
+    const auto page = candidates_;
+    require(voiceKey(KeyState::NoState, false), "Voice hotkey escaped a pending composition");
+    await([&] { return auxUp_.contains("选词后听写"); }, "No guidance when starting dictation during typing");
+    require(voiceKey(KeyState::NoState, true), "Voice release escaped a pending composition");
+    require(candidates_ == page && clientPreedit_ == "nihao", "Dictation replaced the active candidate page");
+    key(FcitxKey_space);
+    expectSingleCommit("你好");
+
+    QThread::msleep(200);
     require(voiceKey(KeyState::NoState, false), "Voice hotkey leaked to the application");
     await([&] { return auxUp_.contains("麦克风") && auxUp_.contains("未找到"); }, "Missing native microphone error");
     require(voiceKey(KeyState::Repeat, false), "Repeated voice hotkey leaked to the application");

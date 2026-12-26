@@ -2130,6 +2130,10 @@
         <translation>Add digits</translation>
     </message>
     <message>
+        <source>选词后听写</source>
+        <translation>Finish typing first</translation>
+    </message>
+    <message>
         <source>↻ 正在连接麦克风</source>
         <translation>↻ Connecting microphone</translation>
     </message>

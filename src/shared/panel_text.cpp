@@ -68,6 +68,10 @@ QString PanelText::annotation(const QString &tag) const {
     return components ? text.arg(tag.mid(3)) : text;
 }
 
+std::string PanelText::finishTypingHint() const {
+    return label(QT_TRANSLATE_NOOP("Panel", "选词后听写"));
+}
+
 std::string PanelText::voiceStatus(VoiceState state) const {
     switch (state) {
     case VoiceState::Starting: return label(QT_TRANSLATE_NOOP("Panel", "↻ 正在连接麦克风"));

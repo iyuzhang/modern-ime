@@ -161,6 +161,7 @@ std::string trailingWordFullPinyin(std::string_view fullPinyin, std::string_view
 void ModernEngine::clear(fcitx::InputContext *context, bool resetContextMemory) {
     auto *current = state(context);
     current->voice_notice_timeout.reset();
+    current->voice_preedit_hint = false;
     current->buffer.clear();
     current->preedit_origin.reset();
     current->unconfirmed_space = false;

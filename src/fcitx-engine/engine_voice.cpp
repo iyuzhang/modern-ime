@@ -28,7 +28,7 @@ void clearVoiceSession(CompositionState &current) {
     current.voice_native_panel = false;
     current.voice_result.clear();
     current.voice_stop_requested = false;
-    current.voice_commit_requested = false;
+    current.voice_followup_requested = false;
     if (current.voice_result_timeout) current.voice_result_timeout->setEnabled(false);
 }
 
@@ -82,11 +82,20 @@ void ModernEngine::watchVoiceService() {
 void ModernEngine::requestVoice(fcitx::InputContext *context) {
     if (!acceptsVoice(*context)) return;
     auto *current = state(context);
-    if (current->voice_state == VoiceState::Starting || current->voice_state == VoiceState::Listening) {
+    if (current->hasComposition()) {
+        current->voice_preedit_hint = true;
+        refreshInputPanel(context);
+        return;
+    }
+    if (current->voice_state == VoiceState::Finalizing || current->voice_stop_requested) {
+        current->voice_followup_requested = current->voice_trigger == VoiceTriggerMode::PushToTalk;
+        return;
+    }
+    if (!current->voice_session_id.empty()) {
+        // Stop active dictation. Keep a transcript awaiting confirmation intact.
         stopVoice(context);
         return;
     }
-    cancelVoice(context);
     clear(context);
     const auto generation = current->focus_generation;
     const auto session = producer_id_ + "-" + std::to_string(++next_sequence_);
@@ -196,7 +205,7 @@ void ModernEngine::handleVoiceEvent(const VoiceEvent &event) {
             if (current->voice_result_timeout) current->voice_result_timeout->setEnabled(false);
             current->voice_state = VoiceState::Review;
             current->voice_result = event.text;
-            if (current->voice_commit_requested || current->voice_trigger == VoiceTriggerMode::PushToTalk || current->voice_auto_commit) {
+            if (current->voice_trigger == VoiceTriggerMode::PushToTalk || current->voice_auto_commit) {
                 commitVoiceResult(context);
             } else if (current->voice_native_panel) {
                 showNativeProgress(context, panel_text_, config_, VoiceState::Review, event.text);
@@ -212,13 +221,23 @@ void ModernEngine::commitVoiceResult(fcitx::InputContext *context) {
     auto *current = state(context);
     if (current->voice_state != VoiceState::Review || !acceptsVoice(*context)) return;
     const auto text = language_.normalizeForCommit(current->voice_result);
+    const bool followup = current->voice_followup_requested;
     hideVoicePanel(context);
     clearVoiceSession(*current);
     const auto generation = current->focus_generation;
     current->pending_voice_commit = instance_->eventLoop().addDeferEvent(
-        [this, input = context->watch(), generation, text](fcitx::EventSource *) {
+        [this, input = context->watch(), generation, text, followup](fcitx::EventSource *) {
             auto *target = input.get();
-            if (target && acceptsVoice(*target) && state(target)->focus_generation == generation) target->commitString(text);
+            if (!target || !acceptsVoice(*target) || state(target)->focus_generation != generation) return false;
+            target->commitString(text);
+            // Recheck focus and the physical hold after any callbacks triggered by committing.
+            target = input.get();
+            if (!followup || !target || !acceptsVoice(*target)) return false;
+            const auto *next = state(target);
+            if (next->focus_generation == generation && next->voice_pressed_key && !next->pending_voice_release &&
+                next->voice_session_id.empty() && !next->hasComposition()) {
+                requestVoice(target);
+            }
             return false;
         });
 }

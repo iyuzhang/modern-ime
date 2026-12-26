@@ -33,6 +33,7 @@ public:
     std::string digitHint(bool literal, bool canChoose, const ConfigSnapshot &config) const;
     std::string correctionLabel() const;
     QString annotation(const QString &tag) const;
+    std::string finishTypingHint() const;
     std::string voiceStatus(VoiceState state) const;
     std::string voiceControlHint(VoiceState state, const ConfigSnapshot &config) const;
     std::string voiceErrorText(ErrorCode error) const;

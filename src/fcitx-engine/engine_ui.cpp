@@ -26,6 +26,9 @@
 
 namespace modernime {
 std::string ModernEngine::modeBadge(const CompositionState *current, bool showSmartPunctuation) const {
+    if (current && current->voice_preedit_hint && current->hasComposition() && !showSmartPunctuation) {
+        return panel_text_.finishTypingHint();
+    }
     return panel_text_.modeBadge({
         effectiveInputMode(current), config_.pinyin_scheme,
         current && current->prediction_active && !current->hasComposition(),

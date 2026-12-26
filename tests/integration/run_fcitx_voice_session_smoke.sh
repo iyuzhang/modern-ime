@@ -160,9 +160,15 @@ finish_request CompleteStart 1
 wait_for 'StopVoice after a quick F8 release' fixture_has '"stops":1'
 xdotool key ctrl+slash
 wait_for 'application shortcut while StopVoice is pending' fixture_has '"firstShortcuts":2'
+xdotool key "$f8_keycode"
+fcitx_controller CurrentInputMethod >/dev/null
+fixture_has '"starts":1'
+fixture_has '"cancels":0'
 finish_request CompleteStop 1 '语音测试'
 wait_for 'first voice transcript' fixture_has '"firstText":"语音测试"'
 
+sleep 0.2
+fixture_has '"starts":1'
 xdotool key "$f8_keycode"
 wait_for 'pending second voice start' fixture_has '"starts":2'
 sleep 0.25
@@ -170,6 +176,10 @@ xdotool type --delay 10 nihao
 wait_for 'first composition after a pending start' candidate_has '"preedit":"nihao"'
 finish_request CompleteStart 2
 finish_request PublishResult 2 '过期开始'
+xdotool key "$f8_keycode"
+wait_for 'dictation blocked by uncommitted typing' candidate_has '"mode":"选词后听写"'
+candidate_has '"preedit":"nihao"'
+fixture_has '"starts":2'
 xdotool key space
 wait_for 'first composition preserved after a stale start' fixture_has '"firstText":"语音测试你好"'
 fixture_has '"stops":1'
@@ -182,9 +192,13 @@ finish_request CompleteStart 3
 xdotool key "$f8_keycode"
 wait_for 'pending toggle voice stop' fixture_has '"stops":2'
 transcript='手动语音完整保留超过原生面板预览宽度的内容再提交到当前输入框'
+xdotool key Return
 finish_request CompleteStop 2 "$transcript"
 fcitx_controller CurrentInputMethod >/dev/null
 fixture_has '"firstText":"语音测试你好"'
+xdotool key "$f8_keycode"
+fcitx_controller CurrentInputMethod >/dev/null
+fixture_has '"starts":3'
 xdotool key Return
 wait_for 'manual transcript after Enter' fixture_has "\"firstText\":\"语音测试你好${transcript}\""
 fixture_has '"firstReturns":0'
@@ -242,7 +256,9 @@ fixture_has '"starts":8'
 fixture_has '"stops":4'
 xdotool keyup "$f8_keycode"
 wait_for 'pending voice stop before the focus switch' fixture_has '"stops":5'
+xdotool keydown "$f8_keycode"
 xdotool windowfocus --sync "$second_window"
+xdotool keyup "$f8_keycode"
 wait_for 'second Qt window focus' fixture_has '"activeWindow":"Modern IME voice smoke B"'
 wait_for 'cancellation in the old focus' fixture_has '"cancels":4'
 xdotool key ctrl+slash
@@ -253,4 +269,26 @@ xdotool key ctrl+slash
 wait_for 'second window shortcut after a stale stop' fixture_has '"secondShortcuts":2'
 fixture_has '"secondText":""'
 fixture_has "\"firstText\":\"语音测试你好${transcript}恢复输入\""
+fixture_has '"starts":8'
+
+xdotool windowfocus --sync "$first_window"
+wait_for 'first Qt window focus restored' fixture_has '"activeWindow":"Modern IME voice smoke A"'
+wait_for 'Modern IME on return' activate_modernime
+entered="语音测试你好${transcript}恢复输入"
+xdotool key "$f8_keycode"
+wait_for 'first phrase on return' fixture_has '"starts":9'
+finish_request CompleteStart 9
+wait_for 'processing the first phrase' fixture_has '"stops":6'
+xdotool keydown "$f8_keycode"
+fcitx_controller CurrentInputMethod >/dev/null
+fixture_has '"starts":9'
+finish_request CompleteStop 6 '第一句。'
+wait_for 'first phrase before the next recording' fixture_has "\"firstText\":\"${entered}第一句。\""
+wait_for 'next recording while the key remains down' fixture_has '"starts":10'
+finish_request CompleteStart 10
+xdotool keyup "$f8_keycode"
+wait_for 'processing the second phrase' fixture_has '"stops":7'
+finish_request CompleteStop 7 '第二句。'
+wait_for 'consecutive phrases' fixture_has "\"firstText\":\"${entered}第一句。第二句。\""
+
 printf 'Fcitx voice responsiveness, cancellation, service recovery and stale-session isolation verified.\n'

@@ -260,7 +260,8 @@ public:
     std::string voice_result;
     bool voice_native_panel = false;
     bool voice_stop_requested = false;
-    bool voice_commit_requested = false;
+    bool voice_followup_requested = false;
+    bool voice_preedit_hint = false;
     std::optional<fcitx::Key> voice_pressed_key;
     bool shift_pressed = false;
     bool shift_pressed_alone = false;
