@@ -5,6 +5,31 @@
 
 namespace {
 
+bool checkCandidateRefresh(QQuickView &view) {
+    auto *root = view.rootObject();
+    root->setProperty("fontSize", 19);
+    root->setProperty("selected", 0);
+    const auto render = [&](const QString &preedit) {
+        root->setProperty("preedit", preedit);
+        QCoreApplication::processEvents();
+        return view.grabWindow();
+    };
+    const auto complete = render(QStringLiteral("nihao"));
+    const auto partial = render(QStringLiteral("niha"));
+    if (complete.isNull() || partial.isNull() || partial == complete) {
+        qCritical() << "Could not distinguish the two candidate lists";
+        return false;
+    }
+    for (const auto &style : {QStringLiteral("pop"), QStringLiteral("soft")}) {
+        root->setProperty("animationStyle", style);
+        if (render(QStringLiteral("nihao")) != complete || render(QStringLiteral("niha")) != partial) {
+            qCritical() << "Updated candidates were not fully visible on the first frame with" << style;
+            return false;
+        }
+    }
+    return true;
+}
+
 bool checkLabels(QQuickItem *item, int &words, int &hints) {
     const bool word = item->objectName() == QStringLiteral("candidateText");
     const bool hint = item->objectName() == QStringLiteral("candidateAnnotation");
@@ -51,5 +76,5 @@ int main(int argc, char **argv) {
             }
         }
     }
-    return 0;
+    return checkCandidateRefresh(view) ? 0 : 1;
 }

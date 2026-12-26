@@ -58,6 +58,8 @@ Item {
             return
         }
         popupEnterAnim.restart()
+        // Play the stagger once per opening. Replacing candidates must keep the next choice readable.
+        candidateViewport.playEntrance()
     }
 
     function triggerKeyPulse() {

@@ -193,6 +193,13 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    const bool x11 = QGuiApplication::platformName() == QStringLiteral("xcb");
+    // Avoid stale frames when the unmanaged X11 popup moves between keystrokes.
+    // Respect an explicit Qt Quick backend and leave other processes unchanged.
+    if (x11 && qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND") &&
+        qEnvironmentVariableIsEmpty("QMLSCENE_DEVICE") && qEnvironmentVariableIsEmpty("QSG_RHI_BACKEND")) {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+    }
     QQuickView view;
     QObject::connect(&controller, &modernime::CandidateController::languageChanged, view.engine(), &QQmlEngine::retranslate);
     view.setColor(Qt::transparent);
@@ -201,7 +208,6 @@ int main(int argc, char **argv) {
     // On X11, keep the candidate popup above desktop-shell popups such as the
     // Plasma launcher. WindowStaysOnTopHint alone still leaves it managed by
     // the window manager and therefore below some shell-owned popup layers.
-    const bool x11 = QGuiApplication::platformName() == QStringLiteral("xcb");
     if (x11) {
         windowFlags |= Qt::X11BypassWindowManagerHint;
     }

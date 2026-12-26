@@ -55,6 +55,7 @@ flowchart TD
 
 ## 面板与桌面会话
 
+- [X11 候选进程](../src/candidate-ui/main.cpp)默认使用 Qt Quick 软件绘制，减少移动窗口时画面滞留的风险。若显式设置了 `QT_QUICK_BACKEND`、`QMLSCENE_DEVICE` 或 `QSG_RHI_BACKEND`，则交给 Qt 选择后端。设置程序沿用自身的绘制方式。
 - [面板选择](../src/fcitx-engine/engine_panel.cpp)以实际输入前端为准。Wayland 保留原生输入面板，X11 默认可使用自绘窗。客户端自绘能力、用户设置和候选进程的可用性都会影响结果。原生面板不依赖独立 Qt 窗口的全局坐标。
 - 自绘窗通过 `org.modernime.UI1` 接收 `CandidateSnapshot`。每个引擎实例有独立的 `producer_id`，只在同一实例内比较递增的 `sequence`。引擎重启后可以从新的序号重新开始。
 - X11 光标矩形使用物理像素，Qt 窗口使用逻辑坐标。按目标屏幕原点和缩放比例换算，把位置和尺寸一起交给窗口系统。延迟的尺寸事件处理完后再次核对候选大小，避免可点击区域停留在上一次输入。

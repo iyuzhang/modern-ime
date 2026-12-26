@@ -22,6 +22,15 @@ Flickable {
     readonly property bool popMode: animationStyle === "pop"
     readonly property bool motionEnabled: animationStyle !== "off"
     property Item activeCandidateItem: null
+    property bool movingSelection: false
+
+    function playEntrance() {
+        if (!motionEnabled || controller.voiceActive) return
+        for (let index = 0; index < entries.count; ++index) {
+            const item = entries.itemAt(index)
+            if (item) item.playEntrance()
+        }
+    }
 
     function highlight(opacity) {
         return Qt.rgba(accentColor.r, accentColor.g, accentColor.b, opacity)
@@ -29,9 +38,11 @@ Flickable {
 
     function syncActivePill() {
         candidateFlow.forceLayout()
-        activeCandidateItem = (!controller.voiceActive && selectedIndex >= 0 && selectedIndex < entries.count)
-                              ? entries.itemAt(selectedIndex)
-                              : null
+        const next = (!controller.voiceActive && selectedIndex >= 0 && selectedIndex < entries.count)
+                     ? entries.itemAt(selectedIndex) : null
+        if (next === activeCandidateItem) return
+        movingSelection = activeCandidateItem !== null && next !== null
+        activeCandidateItem = next
     }
 
     function revealSelectedCandidate() {
@@ -49,6 +60,7 @@ Flickable {
     Connections {
         target: controller
         function onCandidatesChanged() {
+            root.activeCandidateItem = null
             if (controller.voiceActive) root.contentY = 0
             Qt.callLater(root.revealSelectedCandidate)
         }
@@ -73,6 +85,7 @@ Flickable {
         Rectangle {
             id: selectionPill
             visible: root.activeCandidateItem !== null && !controller.voiceActive
+            readonly property bool glide: root.motionEnabled && visible && root.movingSelection
             z: 0
             x: root.activeCandidateItem ? root.activeCandidateItem.x : 0
             y: root.activeCandidateItem ? root.activeCandidateItem.y : 0
@@ -87,7 +100,7 @@ Flickable {
             }
 
             Behavior on x {
-                enabled: root.motionEnabled && selectionPill.visible
+                enabled: selectionPill.glide
                 NumberAnimation {
                     duration: root.popMode ? 150 : 95
                     easing.type: root.popMode ? Easing.OutBack : Easing.OutCubic
@@ -95,7 +108,7 @@ Flickable {
                 }
             }
             Behavior on y {
-                enabled: root.motionEnabled && selectionPill.visible
+                enabled: selectionPill.glide
                 NumberAnimation {
                     duration: root.popMode ? 150 : 95
                     easing.type: root.popMode ? Easing.OutBack : Easing.OutCubic
@@ -103,14 +116,14 @@ Flickable {
                 }
             }
             Behavior on width {
-                enabled: root.motionEnabled && selectionPill.visible
+                enabled: selectionPill.glide
                 NumberAnimation {
                     duration: root.popMode ? 150 : 95
                     easing.type: Easing.OutCubic
                 }
             }
             Behavior on height {
-                enabled: root.motionEnabled && selectionPill.visible
+                enabled: selectionPill.glide
                 NumberAnimation {
                     duration: root.popMode ? 150 : 95
                     easing.type: Easing.OutCubic
@@ -194,11 +207,7 @@ Flickable {
                         }
                     ]
 
-                    Component.onCompleted: {
-                        if (!entry.voice && root.motionEnabled) {
-                            entryPopAnim.start()
-                        }
-                    }
+                    function playEntrance() { entryPopAnim.restart() }
 
                     SequentialAnimation {
                         id: entryPopAnim
