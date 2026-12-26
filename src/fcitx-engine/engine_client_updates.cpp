@@ -152,6 +152,9 @@ bool matchesContinuation(const fcitx::InputContext *context, CompositionState::L
     // Consecutive backspaces can remove both known endings. Once the client
     // has confirmed the corrected token, track further edits from that reply.
     if (!token.expected.bytes) token.expected.append(text.substr(start.byte_offset, reported));
+    // Remember when only the original commit is confirmed after reporting resumes.
+    token.awaiting_first_direct_key = !pendingCaret && length < token.length &&
+                                      token.pending_prefixes.front().bytes == length;
     token.next_acknowledgement = length + 1;
     token.pending_prefixes = {};
     return true;
@@ -290,6 +293,7 @@ void CompositionState::LiteralToken::removeByte() {
     --length;
     leading_letters = std::min(leading_letters, length);
     pending_prefixes = {};
+    awaiting_first_direct_key = false;
     expected = prefixes.back();
     prefixes = {};
     tail_classes = {};
@@ -331,10 +335,14 @@ bool CompositionState::LiteralToken::matchesEdit(std::string_view suffix, bool p
     if (offset + 1 == length && offset >= next_acknowledgement) {
         return exact(pendingCaret ? expected : prefixes.back());
     }
-    // Accept a longer delay only for the first reply after reporting was suspended.
+    if (pendingCaret || std::chrono::steady_clock::now() >= pending_until) return false;
+    // Accept the first direct key even if two more keys have overtaken its reply.
+    // Require one step of progress, its exact prefix and the original deadline.
+    if (awaiting_first_direct_key && offset == next_acknowledgement && length - offset == 2) {
+        return exact(prefixes[kTailLimit - 2]);
+    }
     const auto first = pending_prefixes.front().bytes;
-    if (pendingCaret || !first || offset < first || offset - first >= pending_prefixes.size() ||
-        std::chrono::steady_clock::now() >= pending_until) return false;
+    if (!first || offset < first || offset - first >= pending_prefixes.size()) return false;
     return exact(pending_prefixes[offset - first]);
 }
 
@@ -419,6 +427,7 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
 void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
     auto *current = state(context);
     current->cursor_hint = {};
+    current->literal.awaiting_first_direct_key = false;
     current->observePairedEdit(context);
     auto &sent = current->pending_text;
     const bool command = current->subcommands.active() || sent.interrupted_command.active();

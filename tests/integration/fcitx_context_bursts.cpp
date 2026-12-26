@@ -60,6 +60,55 @@ void FcitxContextClient::checkDelayedLiteralCommit() {
     context("Reset");
     report("中 helloWo");
     direct("d ");
+    const auto delayedTail = [&](const QString &preedit, size_t earlyKeys = 1, bool expire = false) {
+        constexpr std::string_view tail = "orl";
+        start();
+        resume(preedit);
+        direct(tail.substr(0, earlyKeys));
+        context("Reset");
+        report("中 helloW");
+        direct(tail.substr(earlyKeys));
+        if (expire) QThread::msleep(600);
+        context("Reset");
+    };
+    for (const auto &preedit : {"中 hell", "中 hello"}) {
+        for (size_t earlyKeys : {1u, 2u}) {
+            delayedTail(preedit, earlyKeys);
+            report("中 helloWo");
+            direct("d ");
+        }
+    }
+    for (const auto &changed : {"中 helloW", "中 helloWx", "尾 helloWo", "中 helloWo "}) {
+        delayedTail("中 hello");
+        report(changed);
+        expectFresh();
+    }
+    delayedTail("中 hello");
+    context("SetSurroundingText", {"中 helloWo", 9u, 8u});
+    expectFresh();
+    delayedTail("中 hell");
+    context("SetSurroundingText", {"中 helloWo", 9u, 8u});
+    report("中 helloWo");
+    expectFresh();
+    delayedTail("中 hell");
+    context("FocusOut");
+    context("FocusIn");
+    report("中 helloWo");
+    expectFresh();
+    delayedTail("中 hello");
+    capabilities(CapabilityFlag::Sensitive);
+    capabilities();
+    report("中 helloWo");
+    expectFresh();
+    delayedTail("中 hello");
+    report("中 helloWo");
+    direct("d");
+    context("Reset");
+    report("中 helloWor");
+    expectFresh();
+    delayedTail("中 hello", 2, true);
+    report("中 helloWo");
+    expectFresh();
     for (const auto &changed : {"中 hello", "中 helloX", "中 otherWo", "中 helloWx", "中 helloWo ", "尾 helloW"}) {
         start();
         resume("中 hel");

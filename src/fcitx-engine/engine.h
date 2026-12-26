@@ -133,6 +133,7 @@ public:
         // Retain a bounded series of prefixes only while the first commit is unconfirmed.
         std::array<EditFingerprint, 4> pending_prefixes{};
         std::chrono::steady_clock::time_point pending_until{};
+        bool awaiting_first_direct_key = false;
 
         void noteSyntax(std::string_view text);
         void noteInitialLetters(std::string_view text);
