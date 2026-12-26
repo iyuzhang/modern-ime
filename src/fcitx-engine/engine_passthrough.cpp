@@ -338,7 +338,9 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
         token = {};
         return false;
     }
-    const bool continues = text.size() == 1 && (token.inline_code
+    const bool closeMark = smartToken && canMap && !token.inline_code && token.syntax != Syntax::Subscript &&
+                           current->punctuation.closesChineseMark(text.front());
+    const bool continues = text.size() == 1 && !closeMark && (token.inline_code
         ? literal::isInlineCodeByte(text.front()) : literal::isTokenByte(text.front(), url, smartToken));
     if (!shortcutModifier && !wordPeriod && continues) {
         if (hasCaret(context)) token.recordProgress(context);
@@ -374,7 +376,7 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
     if (glob) token.syntax = Syntax::AfterStar;
     current->unconfirmed_space = !shortcutModifier && key.check(FcitxKey_space);
     current->last_commit_was_digit = false;
-    if (clause || pair || (mode == PunctuationMode::Chinese && PunctuationEngine::isMappable(ch))) {
+    if (clause || pair || closeMark || (mode == PunctuationMode::Chinese && PunctuationEngine::isMappable(ch))) {
         current->last_commit_was_ascii_word = true;
         handlePunctuationKey(context, event, nullptr, pending);
     }

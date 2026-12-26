@@ -212,6 +212,7 @@ bool ModernEngine::prepareTokenJoin(fcitx::InputContext *context, const fcitx::K
     auto *current = state(context);
     const auto *choice = list && list->size() ? dynamic_cast<const ModernCandidate *>(
         &list->candidate(std::max(0, list->cursorIndex()))) : nullptr;
+    if (current->punctuation.closesChineseMark(text.front())) return false;
     if (text == "." && effectivePunctuationMode(current) == PunctuationMode::Chinese &&
         literal::leadingLetters(current->buffer) == current->buffer.size() &&
         allowsProseHints(context)) return false;

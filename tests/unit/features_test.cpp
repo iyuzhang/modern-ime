@@ -183,6 +183,31 @@ TEST_CASE("punctuationEngine_pairsSmartDelimitersAcrossLanguageChanges") {
     CHECK(engine.map(')', ascii) == "）");
 }
 
+TEST_CASE("Chinese titles and labels keep their closing mark after a Latin word") {
+    modernime::PunctuationEngine engine;
+    modernime::PunctuationContext prose;
+    auto latin = prose;
+    latin.after_ascii_word = true;
+    CHECK(engine.map('<', prose) == "《");
+    CHECK(engine.map('[', prose) == "【");
+    CHECK_FALSE(engine.map('>', latin));
+    CHECK(engine.map(']', latin) == "】");
+    CHECK(engine.map('>', latin) == "》");
+    CHECK_FALSE(engine.hasOpenPair());
+    CHECK_FALSE(engine.map('>', latin));
+    CHECK_FALSE(engine.map('[', latin));
+    CHECK_FALSE(engine.map('<', latin));
+    CHECK_FALSE(engine.hasOpenPair());
+
+    CHECK(engine.map('<', prose) == "《");
+    engine.resetPairs();
+    CHECK_FALSE(engine.map('>', latin));
+    CHECK(engine.map('[', prose) == "【");
+    latin.terminal = true;
+    CHECK_FALSE(engine.map(']', latin));
+    CHECK_FALSE(engine.hasOpenPair());
+}
+
 TEST_CASE("punctuationEngine_resetsSmartPairsOnExternalEditsOrExplicitModes") {
     modernime::PunctuationEngine engine;
     modernime::PunctuationContext ctx;

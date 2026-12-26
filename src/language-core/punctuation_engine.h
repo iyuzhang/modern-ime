@@ -32,8 +32,11 @@ public:
     // Discards unmatched delimiters after a focus change or an external edit.
     void resetPairs();
 
-    // Reports whether a smart quote or parenthesis is waiting for its closing key.
+    // Reports whether a smart opening delimiter is waiting for its closing key.
     bool hasOpenPair() const { return depth_ != 0; }
+
+    // Distinguish a Chinese title or label from an operator or subscript.
+    bool closesChineseMark(char key) const;
 
     // Only a quoted ASCII argument can close with the same key used for xi'an.
     bool inSingleQuotedArgument() const { return depth_ && openings_[depth_ - 1] == Opening::AsciiSingleQuote; }
@@ -55,7 +58,9 @@ public:
     static bool isNumberSeparator(char ascii) { return ascii == '.' || ascii == ':' || ascii == ','; }
 
 private:
-    enum class Opening : unsigned char { None, AsciiParen, ChineseParen, AsciiQuote, ChineseQuote, AsciiSingleQuote };
+    enum class Opening : unsigned char {
+        None, AsciiParen, ChineseParen, AsciiQuote, ChineseQuote, AsciiSingleQuote, ChineseTitle, ChineseLabel
+    };
     std::optional<std::string> mapSmartPair(char ascii, bool chinese, const PunctuationContext &context);
     bool shouldUseChinese(char ascii, const PunctuationContext &context) const;
 

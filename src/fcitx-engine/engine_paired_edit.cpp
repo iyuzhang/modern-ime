@@ -15,6 +15,30 @@ using Reply = CompositionState::PairedEdit::Reply;
 constexpr auto kPairTimeout = std::chrono::milliseconds(500);
 constexpr unsigned kMaxPendingDigits = 6;
 
+// Reject a stale pair when a client reports a mouse move without a reset.
+bool insideMark(const fcitx::InputContext *context, char closer) {
+    const auto &surrounding = context->surroundingText();
+    if (!context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) || !surrounding.isValid()) return true;
+    if (surrounding.cursor() != surrounding.anchor()) return false;
+    const auto point = caretPosition(context);
+    if (!point || surrounding.text().empty()) return true;
+    const auto start = point->byte_offset > kMaxContextScanBytes ? point->byte_offset - kMaxContextScanBytes : 0;
+    auto before = std::string_view(surrounding.text()).substr(start, point->byte_offset - start);
+    const std::string_view left = closer == '>' ? "《" : "【";
+    const std::string_view right = closer == '>' ? "》" : "】";
+    size_t nested = 0;
+    while (!before.empty() && before.back() != '\n' && before.back() != '\r') {
+        if (before.ends_with(left)) {
+            if (nested == 0) return true;
+            --nested;
+        } else if (before.ends_with(right)) {
+            ++nested;
+        }
+        before.remove_suffix(1);
+    }
+    return false;
+}
+
 } // namespace
 
 bool CompositionState::PairedEdit::matchesText(const fcitx::InputContext *context) const {
@@ -103,6 +127,12 @@ void CompositionState::observePairedEdit(const fcitx::InputContext *context) {
 }
 
 void CompositionState::checkPairedEdit(const fcitx::InputContext *context, const fcitx::Key &key, bool shortcut) {
+    if (key.sym() == FcitxKey_greater || key.sym() == FcitxKey_bracketright) {
+        const auto ch = static_cast<char>(key.sym());
+        if (punctuation.closesChineseMark(ch) && !pending_text.awaitingReply(context) && !insideMark(context, ch)) {
+            resetPairs();
+        }
+    }
     if (!paired_edit) return;
     auto &edit = *paired_edit;
     if (!shortcut && allowsProseHints(context) && std::chrono::steady_clock::now() < edit.expires) {

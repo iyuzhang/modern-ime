@@ -4,6 +4,26 @@ namespace modernime::test {
 
 void FcitxContextClient::checkSmartPairs() {
     context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("nihao<hello>shijie ");
+    expectCommit("你好《hello》世界");
+    context("Reset");
+    type("[P");
+    expectCommit("【P");
+    context("SetSurroundingText", {"【P", 2u, 2u});
+    direct("DF");
+    context("SetSurroundingText", {"【PDF", 4u, 4u});
+    type("]shijie ");
+    expectCommit("】世界");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("<");
+    expectSingleCommit("《");
+    context("SetSurroundingText", {"《", 1u, 1u});
+    context("SetSurroundingText", {"API 《", 3u, 3u});
+    require(!key(FcitxKey_greater), "A mouse move kept an unrelated Chinese title open");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
     type("nihao(hello)");
     expectCommit("你好（hello）");
     type("nihao\"hello\"");

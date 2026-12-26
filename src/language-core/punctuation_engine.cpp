@@ -148,7 +148,17 @@ bool PunctuationEngine::isMappable(char ascii) {
     }
 }
 
+bool PunctuationEngine::closesChineseMark(char key) const {
+    if (!depth_) return false;
+    const auto open = openings_[depth_ - 1];
+    return (key == '>' && open == Opening::ChineseTitle) || (key == ']' && open == Opening::ChineseLabel);
+}
+
 std::optional<std::string> PunctuationEngine::mapSmartPair(char ascii, bool chinese, const PunctuationContext &context) {
+    if (closesChineseMark(ascii)) {
+        --depth_;
+        return ascii == '>' ? "》" : "】";
+    }
     const auto open = depth_ ? openings_[depth_ - 1] : Opening::None;
     if (ascii == ')' && (open == Opening::AsciiParen || open == Opening::ChineseParen)) {
         --depth_;
@@ -165,10 +175,15 @@ std::optional<std::string> PunctuationEngine::mapSmartPair(char ascii, bool chin
     const bool asciiArgument = open == Opening::AsciiParen && !context.after_chinese_word;
     if (asciiArgument && ascii == ',') return ",";
     const bool argumentQuote = ascii == '\'' && (asciiArgument || context.ascii_syntax);
-    if (ascii != '"' && ascii != '(' && !argumentQuote) return std::nullopt;
+    const bool chineseMark = chinese && (ascii == '<' || ascii == '[');
+    if (ascii != '"' && ascii != '(' && !argumentQuote && !chineseMark) return std::nullopt;
     if (depth_ == openings_.size()) {
         resetPairs();
         return std::nullopt;
+    }
+    if (chineseMark) {
+        openings_[depth_++] = ascii == '<' ? Opening::ChineseTitle : Opening::ChineseLabel;
+        return ascii == '<' ? "《" : "【";
     }
     if (argumentQuote) {
         openings_[depth_++] = Opening::AsciiSingleQuote;
