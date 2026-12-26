@@ -20,9 +20,9 @@ The English and Chinese takes use the same sequence. Dictionaries and learned pr
 
 ## Settings windows
 
-The lookup and Appearance PNGs are window captures from Ubuntu 24.04, GNOME 46 on Wayland. The lookup screenshots use [7c7abbe](https://github.com/iyuzhang/modern-ime/commit/7c7abbef22b9bc75466924b02605ba40eeaf607d) with the default GNOME login configuration. Launch Modern IME before starting Fcitx and select **Add i** in the lookup preview.
+The lookup and Appearance PNGs are GNOME 46 window captures from Ubuntu 24.04 on Wayland. Both use [7c7abbe](https://github.com/iyuzhang/modern-ime/commit/7c7abbef22b9bc75466924b02605ba40eeaf607d) with the default GNOME login configuration. Launch Modern IME before starting Fcitx and select **Add i** in the lookup preview.
 
-The Appearance screenshots use [3c2c47d](https://github.com/iyuzhang/modern-ime/commit/3c2c47ddc2ad15ec77254d4751aa33dc0e086a68). Start Fcitx, open **Appearance** and select **Mint Cat** in the Classic UI preview. Previewing a color scheme leaves the running Fcitx theme unchanged.
+For the Appearance screenshots, start Fcitx, open **Appearance** and select **Mint Cat** in the Classic UI preview. Previewing a color scheme leaves the running Fcitx theme unchanged.
 
 ## Native candidate window
 
