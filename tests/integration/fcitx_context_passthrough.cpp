@@ -423,6 +423,53 @@ void FcitxContextClient::checkInlineCode() {
 }
 
 void FcitxContextClient::checkGlobsAndSubscripts() {
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct("*");
+    context("SetSurroundingText", {"", 0u, 0u});
+    context("SetSurroundingText", {"*", 1u, 1u});
+    direct(".js ");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    direct("*");
+    context("SetSurroundingText", {"*", 1u, 1u});
+    context("SetSurroundingText", {"", 0u, 0u});
+    context("SetSurroundingText", {"好", 1u, 1u});
+    require(key(FcitxKey_period), "A removed star started a glob");
+    expectSingleCommit("。");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("shijie ");
+    expectSingleCommit("世界");
+    context("SetSurroundingText", {"shijie", 2u, 2u});
+    require(!key(FcitxKey_Return), "Return after an inline preedit was intercepted");
+    direct("*");
+    context("SetSurroundingText", {"世界\n", 3u, 3u});
+    context("SetSurroundingText", {"*", 1u, 1u});
+    direct(".mjs ");
+    const auto afterReturn = [&] {
+        context("Reset");
+        context("SetSurroundingText", {"世界", 2u, 2u});
+        require(!key(FcitxKey_Return), "Return before a glob was intercepted");
+        direct("*");
+    };
+    afterReturn();
+    context("SetSurroundingText", {"世界\n", 3u, 3u});
+    context("SetSurroundingText", {"*", 1u, 1u});
+    direct(".js ");
+    afterReturn();
+    context("SetSurroundingText", {"世界", 2u, 2u});
+    context("SetSurroundingText", {"世界\n*", 4u, 4u});
+    direct(".cpp ");
+    afterReturn();
+    context("SetSurroundingText", {"世界*", 3u, 3u});
+    require(key(FcitxKey_period), "Return without a newline started a glob");
+    expectSingleCommit("。");
+    afterReturn();
+    context("SetSurroundingText", {"编辑\n", 3u, 3u});
+    context("SetSurroundingText", {"*", 1u, 1u});
+    require(key(FcitxKey_period), "Another line inherited the glob");
+    expectSingleCommit("。");
     const auto delayedGlob = [&] {
         context("Reset");
         context("SetSurroundingText", {"", 0u, 0u});
@@ -488,6 +535,32 @@ void FcitxContextClient::checkGlobsAndSubscripts() {
     context("Reset");
     context("SetSurroundingText", {"~/src/file*", 11u, 11u});
     direct(".log ");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("A");
+    expectSingleCommit("A");
+    direct("rray[0");
+    context("SetSurroundingText", {"Array[0", 7u, 7u});
+    direct("]");
+    context("SetSurroundingText", {"Array[0", 7u, 7u});
+    context("SetSurroundingText", {"Array[0]", 8u, 8u});
+    direct(".name ");
+    context("Reset");
+    context("SetSurroundingText", {"", 0u, 0u});
+    type("shijie ");
+    expectSingleCommit("世界");
+    context("SetSurroundingText", {"shijie", 2u, 2u});
+    require(!key(FcitxKey_Return), "Return before an array was intercepted");
+    type("A");
+    expectSingleCommit("A");
+    context("SetSurroundingText", {"世界\n", 3u, 3u});
+    context("SetSurroundingText", {"A", 1u, 1u});
+    direct("rray[0");
+    context("SetSurroundingText", {"Array[0", 7u, 7u});
+    direct("]");
+    context("SetSurroundingText", {"Array[0", 7u, 7u});
+    context("SetSurroundingText", {"Array[0]", 8u, 8u});
+    direct(".next ");
     const auto interrupt = [&] {
         context("Reset");
         context("SetSurroundingText", {"", 0u, 0u});

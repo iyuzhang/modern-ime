@@ -138,6 +138,10 @@ bool isDigitChar(uint32_t ch) {
     return ch >= '0' && ch <= '9';
 }
 
+bool isChineseCloser(std::string_view text) {
+    return text == "”" || text == "）" || text == "】" || text == "》";
+}
+
 bool isAsciiAlphaChar(uint32_t ch) {
     return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
 }
@@ -501,7 +505,7 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     // A Unicode lookup for ux20 explicitly requests a space.
     if (text != " ") text = language_.normalizeForCommit(text);
     const bool paired = current->punctuation.hasOpenPair();
-    const bool closingWord = !paired && !isChinese && (suffix == "”" || suffix == "）");
+    const bool closingWord = !paired && !isChinese && isChineseCloser(suffix);
     const auto point = (config_.insert_spacing || paired || closingWord) ? insertionPoint(context, *current)
                                                                         : std::nullopt;
     if (config_.insert_spacing) {
@@ -531,6 +535,10 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     current->recent_chinese_ending = trackChinese && isAllHan(current->recent_chinese_words.back())
         ? CompositionState::EditFingerprint::trailing(text) : CompositionState::EditFingerprint{};
     auto pending = trackChinese ? pendingInlineCommit(context, *current, text) : std::nullopt;
+    if (isChinese && isChineseCloser(suffix)) {
+        // A client can report the new cursor (including the closer) against the Latin preedit.
+        pending = pendingInlineCommit(context, *current, text + std::string(suffix));
+    }
     auto sent = current->pending_text;
     const bool previousPending = suffix == " " && sent.awaitingReply(context);
     const bool trackSeparator = previousPending || next.active();
@@ -602,7 +610,8 @@ PunctuationContext ModernEngine::buildPunctuationContext(fcitx::InputContext *co
     pctx.email = features.email;
     pctx.code_context = features.code_context;
     const auto &edit = current->paired_edit;
-    const bool closingEcho = edit && edit->before_closer && edit->complete(context);
+    const bool closingEcho = (edit && edit->before_closer && edit->complete(context)) ||
+                             current->pending_text.pendingCloser(context);
     const auto prevChar = current->hasInlineEcho() || closingEcho ? fcitx::utf8::INVALID_CHAR
                                                                  : characterBeforeCursor(context);
     pctx.after_ascii_word = current->last_commit_was_ascii_word || isAsciiAlphaChar(prevChar);
@@ -681,7 +690,8 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
 
     const auto pctx = buildPunctuationContext(context, current, ascii, pending);
     if (const auto mapped = current->punctuation.map(ascii, pctx)) {
-        current->pending_text.append(context, *mapped);
+        using Ending = CompositionState::PendingText::Ending;
+        current->pending_text.append(context, *mapped, isChineseCloser(*mapped) ? Ending::ChineseCloser : Ending::Other);
         if (current->punctuation.hasOpenPair()) current->trackPairedEdit(context, caretPosition(context), *mapped);
         commitTypedText(context, *mapped);
         current->last_commit_was_ascii_word = false;

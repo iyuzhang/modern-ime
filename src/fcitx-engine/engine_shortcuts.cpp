@@ -286,6 +286,7 @@ bool ModernEngine::handleBracketKey(fcitx::InputContext *context, fcitx::KeyEven
     const bool selectFirst = key.check(FcitxKey_bracketleft);
     const bool selectLast = key.check(FcitxKey_bracketright);
     if (!selectFirst && !selectLast) return false;
+    if (selectLast && current->punctuation.closesChineseMark(']')) return false;
 
     // Respect explicit user hotkey bindings if they mapped brackets to paging.
     if (matchesHotkey(event, config_.previous_page_hotkey) || matchesHotkey(event, config_.next_page_hotkey)) {
@@ -368,7 +369,8 @@ bool ModernEngine::navigateCandidates(const fcitx::KeyEvent &event, fcitx::Candi
         previousPage = key.check(FcitxKey_Page_Up) || key.check(FcitxKey_Up) ||
                        (!config_.bracket_select_char && key.check(FcitxKey_bracketleft));
         nextPage = key.check(FcitxKey_Page_Down) || key.check(FcitxKey_Down) ||
-                   (!config_.bracket_select_char && key.check(FcitxKey_bracketright));
+                   (!config_.bracket_select_char && key.check(FcitxKey_bracketright) &&
+                    !state(event.inputContext())->punctuation.closesChineseMark(']'));
         previousCandidate = key.check(FcitxKey_Left);
         nextCandidate = key.check(FcitxKey_Right);
     }

@@ -207,16 +207,45 @@ bool leftInlineCode(const fcitx::InputContext *context, CompositionState::Litera
            !token.expected.matchesEnd(text.substr(0, start.byte_offset + progress));
 }
 
+// A client can repeat the original field or the entire subscript up to (but not including) ']'.
+bool repeatsSeparatorPrefix(const fcitx::InputContext *context, const CompositionState::LiteralToken &token) {
+    if (token.next_acknowledgement || !hasCaret(context)) return false;
+    const auto &start = *token.start;
+    const auto &prefix = token.prefixes.back();
+    const auto &surrounding = context->surroundingText();
+    const std::string_view text = surrounding.text();
+    const auto end = start.byte_offset + prefix.bytes;
+    if (prefix.bytes > kMaxTokenBytes || surrounding.cursor() != start.cursor + prefix.bytes ||
+        text.size() != end + start.following_bytes) return false;
+    if (!end) return text.empty();
+    return (!start.byte_offset || token.before.matchesEnd(text.substr(0, start.byte_offset))) &&
+           (!prefix.bytes || prefix.matchesEnd(text.substr(0, end)));
+}
+
 bool leftSeparator(const fcitx::InputContext *context, CompositionState::LiteralToken &token) {
-    if (token.length || !token.start || !token.expected.bytes) return false;
+    using Syntax = CompositionState::LiteralToken::Syntax;
+    if (token.length || !token.start || (!token.expected.bytes && token.syntax != Syntax::AfterReturn)) return false;
     const auto &surrounding = context->surroundingText();
     if (!context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) || !surrounding.isValid()) return false;
-    // Allow the preceding space to arrive on its own, but never return to it after the separator.
-    const auto &start = *token.start;
+    if (repeatsSeparatorPrefix(context, token)) return false;
     const std::string_view text = surrounding.text();
-    if (!token.next_acknowledgement && hasCaret(context) && surrounding.cursor() == start.cursor &&
-        text.size() == start.byte_offset + start.following_bytes &&
-        token.before.matchesEnd(text.substr(0, start.byte_offset))) return false;
+    if (token.syntax == Syntax::AfterReturn) return true;
+    // Verify the committed line at its character offset, never at a stale preedit byte offset.
+    if (token.syntax == Syntax::AwaitingLineBreak) {
+        const auto point = caretPosition(context, kMaxContextScanBytes, token.start->cursor);
+        if (!point || !point->following_bytes || text[point->byte_offset] != '\n' ||
+            !token.before.matchesEnd(text.substr(0, point->byte_offset))) return true;
+        token.noteOrigin(context, {point->cursor + 1, point->byte_offset + 1, 0, true}, false);
+        token.syntax = Syntax::AfterWildcard;
+        if (surrounding.cursor() == token.start->cursor && text.size() == token.start->byte_offset) return false;
+    }
+    const auto &start = *token.start;
+    if (start.starts_line && !start.following_bytes && token.syntax == Syntax::AfterWildcard &&
+        hasCaret(context) && surrounding.cursor() == 1 && text == "*" && token.expected.matchesEnd(text)) {
+        token.start = CaretPosition{};
+        token.before = {};
+        return false;
+    }
     return !matchesContinuation(context, token);
 }
 
@@ -422,6 +451,7 @@ void CompositionState::LiteralToken::recordProgress(const fcitx::InputContext *c
     const auto cursor = context->surroundingText().cursor();
     if (cursor <= start->cursor) return;
     const auto offset = cursor - start->cursor;
+    if (!length && offset < expected.bytes) return;
     // Never reconstruct a word when the caret returns after the client has acknowledged it.
     if (length && length <= kTailLimit) tail_classes[kTailLimit - length] = 0;
     if (pending_prefixes.front().bytes && offset >= pending_prefixes.front().bytes) pending_prefixes = {};
@@ -437,6 +467,8 @@ std::optional<CompositionState::InterruptedLiteral> ModernEngine::interruptedLit
     if (event.type() != fcitx::EventType::InputContextReset ||
         !context->hasFocus() || isPrivateInput(context)) return std::nullopt;
     if (!token.start) return splitAcknowledgement(context, current->interrupted_literal);
+    using Syntax = CompositionState::LiteralToken::Syntax;
+    if (token.syntax == Syntax::AfterReturn || token.syntax == Syntax::AwaitingLineBreak) return std::nullopt;
     if (context->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) && !hasCaret(context)) {
         return std::nullopt;
     }
@@ -468,7 +500,8 @@ void ModernEngine::noteSurroundingTextUpdate(fcitx::InputContext *context) {
         if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) current->clearChineseContext();
         if (auto &commit = current->inline_commit; !commit || !updateInlineCommit(context, *commit)) {
             commit.reset();
-            if (!acknowledged) sent = {};
+            // A repeated snapshot before the closing mark is not an edit to the word inside it.
+            if (!acknowledged && !sent.pendingCloser(context)) sent = {};
         } else if (sent.count == 1) {
             // Firefox may switch from whole-document to line-local offsets.
             sent.origin = commit->origin;

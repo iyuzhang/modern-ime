@@ -111,6 +111,17 @@ bool CompositionState::PendingText::pendingHan(const fcitx::InputContext *contex
            allowsProseHints(context) && awaitingReply(context);
 }
 
+bool CompositionState::PendingText::pendingCloser(const fcitx::InputContext *context) const {
+    // Some clients only refresh the word inside a closed pair at the next key.
+    // Match both sides of the caret even if the user paused between keystrokes.
+    if (!count || ending != Ending::ChineseCloser || !allowsProseHints(context)) return false;
+    const auto point = caretPosition(context);
+    if (!point || point->cursor != origin.cursor) return false;
+    const std::string_view text = context->surroundingText().text();
+    return text.size() == origin.document_bytes && before.matchesEnd(text.substr(0, point->byte_offset)) &&
+           (!point->following_bytes || after.matchesEnd(text.substr(point->byte_offset, after.bytes)));
+}
+
 std::string_view CompositionState::PendingText::pendingNumber(const fcitx::InputContext *context) const {
     if (number_context.empty() || !awaitingReply(context)) return {};
     return number_context;

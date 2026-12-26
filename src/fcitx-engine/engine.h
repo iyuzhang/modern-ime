@@ -53,7 +53,7 @@ public:
     };
     // Tracks a short burst of commits until the editor reports their exact text and caret.
     struct PendingText {
-        enum class Ending { Other, Han, Number };
+        enum class Ending { Other, Han, Number, ChineseCloser };
         PreeditOrigin origin{};
         EditFingerprint before;
         EditFingerprint after;
@@ -70,6 +70,7 @@ public:
         bool atOrigin(const fcitx::InputContext *context) const;
         bool awaitingReply(const fcitx::InputContext *context) const { return count && atOrigin(context); }
         bool pendingHan(const fcitx::InputContext *context) const;
+        bool pendingCloser(const fcitx::InputContext *context) const;
         std::string_view pendingNumber(const fcitx::InputContext *context) const;
         void append(const fcitx::InputContext *context, std::string_view text, Ending tail = Ending::Other);
         bool acknowledge(const fcitx::InputContext *context);
@@ -116,7 +117,9 @@ public:
         size_t length = 0;
         size_t leading_letters = 0;
         size_t colon = 0;
-        enum class Syntax { Plain, Path, Subscript, AfterWildcard, AfterBracket, AfterBacktick };
+        enum class Syntax {
+            Plain, Path, Subscript, AfterWildcard, AfterBracket, AfterBacktick, AfterReturn, AwaitingLineBreak
+        };
         enum class Prefix { Other, Han, Star };
         Syntax syntax = Syntax::Plain;
         Prefix prefix = Prefix::Other;

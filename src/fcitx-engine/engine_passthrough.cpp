@@ -57,14 +57,41 @@ void noteSeparator(const fcitx::InputContext *context, CompositionState::Literal
     separator.syntax = text == "]" ? Syntax::AfterBracket : Syntax::AfterWildcard;
     // Verify the whole edit when the client reports the subscript or path in one update.
     if (token.length && token.start && token.expected.bytes == token.length) {
+        // A multi-line editor can switch to just the new line after the first key.
+        if (point && !point->following_bytes && point->cursor == token.length && point->byte_offset == token.length) {
+            token.anchorAtCaret(context);
+        }
         separator.start = token.start;
         separator.before = token.before;
+        separator.prefixes.back() = token.expected;
         separator.expected = token.expected;
     } else if (point) {
         separator.noteOrigin(context, *point, afterSpace);
     }
     if (separator.start) separator.expected.append(text);
     token = separator;
+}
+
+bool noteLineEnd(const fcitx::InputContext *context, CompositionState &state) {
+    const auto point = caretPosition(context);
+    if (!point || !point->byte_offset || !allowsProseHints(context)) return false;
+    auto &token = state.literal;
+    if (state.hasInlineEcho()) {
+        // The client can report the new cursor against the old Latin preedit.
+        const auto &echo = *state.inline_commit;
+        if (!echo.han_ending.bytes || echo.origin.document_bytes != echo.byte_offset || echo.cursor != point->cursor) {
+            return false;
+        }
+        token = {};
+        token.start = point;
+        token.before = echo.han_ending;
+    } else {
+        if (point->following_bytes) return false;
+        token = {};
+        token.noteOrigin(context, *point, false);
+    }
+    token.syntax = Syntax::AfterReturn;
+    return true;
 }
 
 bool pendingStar(const fcitx::InputContext *context, const CompositionState::LiteralToken &token) {
@@ -317,6 +344,12 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
         else if (!token.length && key.check(FcitxKey_BackSpace)) forgetLastCharacter(*current);
     }
     if (shortcutModifier) current->pending_text = {};
+    using Ending = CompositionState::PendingText::Ending;
+    auto &ending = current->pending_text.ending;
+    if (ending == Ending::ChineseCloser &&
+        (key.sym() > 127 || !PunctuationEngine::isMappable(static_cast<char>(key.sym())))) {
+        ending = Ending::Other;
+    }
 
     current->checkPairedEdit(context, key, shortcutModifier);
     applyClientUpdates(context, current, shortcutModifier);
@@ -324,12 +357,25 @@ bool ModernEngine::handleLiteralPassthrough(fcitx::InputContext *context, fcitx:
         (shortcutModifier || key.isCursorMove() || key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter) ||
          key.check(FcitxKey_Tab) || key.check(FcitxKey_Escape) || key.check(FcitxKey_Delete) ||
          (!token.length && key.check(FcitxKey_BackSpace)))) {
+        const bool newline = !shortcutModifier && (key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter)) &&
+                             effectiveInputMode(current) == InputMode::Auto &&
+                             effectivePunctuationMode(current) == PunctuationMode::Smart &&
+                             noteLineEnd(context, *current);
         current->resetPairs();
         current->inline_commit.reset();
         current->unconfirmed_space = false;
         current->unconfirmed_number = {};
         current->pending_text = {};
         current->spaced_digit.reset();
+        if (newline) return false;
+    }
+    // Return can submit a form. Wait for the actual line break before accepting a glob.
+    if (token.syntax == Syntax::AfterReturn && key.check(FcitxKey_asterisk) && !shortcutModifier &&
+        allowsProseHints(context) && effectiveInputMode(current) == InputMode::Auto &&
+        effectivePunctuationMode(current) == PunctuationMode::Smart) {
+        token.syntax = Syntax::AwaitingLineBreak;
+        token.expected.append("*");
+        return true;
     }
     if (!token.length) {
         const bool star = pendingStar(context, token);
