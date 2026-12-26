@@ -565,8 +565,10 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
         }
         if (event.isRelease()) {
             current->pending_voice_release.reset();
+            // Debounce only a release that can end recording. A key used during review must
+            // not suppress the next press after the user cancels and immediately retries.
             if (matchesPressedVoiceKey && current->voice_trigger == VoiceTriggerMode::PushToTalk &&
-                !current->voice_session_id.empty()) {
+                (current->voice_state == VoiceState::Starting || current->voice_state == VoiceState::Listening)) {
                 const auto generation = current->focus_generation;
                 auto release = instance_->eventLoop().addTimeEvent(
                     CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + kVoiceReleaseTailUs, kVoiceReleaseAccuracyUs,
