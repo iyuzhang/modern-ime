@@ -4,25 +4,24 @@ All images here show installed builds of the Modern IME 0.5.0 release candidate.
 
 ## Editor recording
 
-Both GIFs show the [Debian 13 amd64 package from CI #54](https://github.com/iyuzhang/modern-ime/actions/runs/51904017508) at [76b64d7](https://github.com/iyuzhang/modern-ime/commit/76b64d744225193a0b9ecfcaa3c561c27dae9a0d) in gedit 48.1 with GTK 3, Fcitx 5.1.12 and X11. Recording starts with `key` already typed so the suggestions are visible when autoplay is off. The next key is `i`.
+Both GIFs use the [Debian 13 amd64 package from CI #56](https://github.com/iyuzhang/modern-ime/actions/runs/51930590272) at [edfe01a](https://github.com/iyuzhang/modern-ime/commit/edfe01a576b6737945fb33a4043c7b547f670785) in gedit 48.1 with GTK 3, Fcitx 5.1.12 and X11. Each recording starts with the first set of candidates visible so the example also works when autoplay is off.
 
-A test driver sent ordinary key events to the editor, checked the loaded plugin and candidate counts, then read back the completed document. FFmpeg converted each continuous 2560 × 1440 recording to 1280 × 720 at 15 frames per second. We checked the visible suggestions in both GIFs. There are no overlays or simulated suggestions.
+A test driver sent key events to the editor, checked the loaded plugin, inspected the suggestions and read back both lines. FFmpeg converted each continuous 2560 × 1440 recording to 1280 × 720 at 15 frames per second. The panel and editor text are part of the original recording.
 
-To repeat it, choose Smart Mix, full Pinyin, Simplified Chinese, automatic spacing, English completion, five candidates, Aurora, horizontal layout and font size 31. In gedit, open a Markdown document with the Cobalt scheme and Noto Sans Mono CJK SC at 40 pt. Put the cursor after two spaces on an empty line. Start with a fresh profile.
+To repeat it, start with a fresh profile. Choose Smart Mix, full Pinyin, Simplified Chinese, automatic spacing, English completion, three candidates, Aurora, horizontal layout and font size 31. In gedit, open a Markdown document with the Cobalt scheme and Noto Sans Mono CJK SC at 40 pt.
 
 | Keys | What to watch |
 | --- | --- |
-| `key` | The first suggestion is `key`. |
-| `i` | The composition is now `keyi`. 可以 moves to the first position. |
-| `Space` `yong` `Space` | The editor receives 可以用. |
-| `apt` `Space` `insta` | `install` appears next to the literal prefix. |
-| `2` `Space` `git` `Enter` | The completed line reads `可以用 apt install git`. |
+| `anzhuangdocker` | The first suggestion is 安装 Docker. |
+| `Space` `Enter` | The first line is committed. The cursor moves to a new line. |
+| `dakaigithubkankan` | The first suggestion includes the capitalization and both spaces in 打开 GitHub 看看. |
+| `Space` | The complete phrase appears in the editor. |
 
-The English and Chinese takes use the same sequence. Dictionaries and learned preferences may change the order of suggestions.
+Both languages use the same sequence. This shortcut recognizes a selection of common names. Dictionaries and learned preferences can change the order of suggestions. To try the second line without starting Fcitx, choose **One Space** in **Overview**.
 
 ## Settings windows
 
-The lookup and Appearance PNGs are GNOME 46 window captures from Ubuntu 24.04 on Wayland. Both use [7c7abbe](https://github.com/iyuzhang/modern-ime/commit/7c7abbef22b9bc75466924b02605ba40eeaf607d) with the default GNOME login configuration. Launch Modern IME before starting Fcitx and select **Add i** in the lookup preview.
+The lookup and Appearance PNGs are GNOME 46 window captures from Ubuntu 24.04 on Wayland. For lookup, install the Ubuntu 24.04 amd64 package from CI #56 and select **One Space** before starting Fcitx. The Appearance examples use [7c7abbe](https://github.com/iyuzhang/modern-ime/commit/7c7abbef22b9bc75466924b02605ba40eeaf607d).
 
 For the Appearance screenshots, start Fcitx, open **Appearance** and select **Mint Cat** in the Classic UI preview. Previewing a color scheme leaves the running Fcitx theme unchanged.
 

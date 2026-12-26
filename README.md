@@ -4,11 +4,11 @@
 
 **给 Linux 上经常在中文、命令和代码之间切换的人。** Modern IME 是一款 Fcitx 5 输入法，支持全拼、七种双拼、英文补全和可选的本地普通话听写。
 
-敲 `key`，首选是英文。再敲一个 `i`，首选就变成「可以」。接着写完「可以用 apt install git」，全程不用切换输入法。
+连续敲 `dakaigithubkankan`，按一次空格，得到「打开 GitHub 看看」。输入法会补好大小写和词间空格。
 
-![在 gedit 中连续输入 key、keyi，选中「可以」，再用英文补全写出「可以用 apt install git」](docs/images/editor-zh.gif)
+![在 gedit 中连打 anzhuangdocker 和 dakaigithubkankan，各按一次空格写出“安装 Docker”和“打开 GitHub 看看”](docs/images/editor-zh.gif)
 
-[12 秒实录的按键与环境](docs/images/README.md) · [查看静态预览](docs/images/lookup-zh.png)
+[9 秒实录的按键与环境](docs/images/README.md) · [查看静态预览](docs/images/lookup-zh.png)
 
 ## 试用 0.5.0 候选版
 
@@ -45,8 +45,8 @@
 
 GNOME Wayland 有多个输入源时，请先了解[保留输入源的影响](docs/usage.md#登录时使用-fcitx-5)。看到启动提示后，可选「保留输入源并启动」。KDE Plasma Wayland 则在系统设置的「虚拟键盘」中选择 Fcitx 5。
 
-1. 从应用菜单打开 **Modern 输入法**（英文名 **Modern IME**）。还没启用时，先点「加上 i」看候选变化，或按 `Ctrl+F` 查自己的词。预览不写入个人词库。实际试打默认开启学习，试打前可在「词库 → 自动学习」关闭。
-2. 按概览提示启动 Fcitx 5，选「启用并试打」。输入 `nihao`，按空格，得到「你好」。已启用时，在概览按 `Alt+T` 可直接试打。点「中英混输」，跟着提示打出上面的整行文字。
+1. 从应用菜单打开 **Modern 输入法**（英文名 **Modern IME**）。还没启用时，先点「连打词组」看候选，或按 `Ctrl+F` 查自己的词。预览不写入个人词库。实际试打默认开启学习，试打前可在「词库 → 自动学习」关闭。
+2. 按概览提示启动 Fcitx 5，选「启用并试打」。输入 `nihao`，按空格，得到「你好」。已启用时，在概览按 `Alt+T` 可直接试打。点「连打词组」，跟着提示写出「打开 GitHub 看看」。
 3. 切回编辑器，在 Fcitx 菜单选中 Modern 输入法。如果切换键（通常是 `Ctrl+Space`）仍会启用另一个输入法，可以回到概览点「设为首选」。
 
 如果每次登录都要手动启动 Fcitx 5，打开「诊断 → [登录时使用 Fcitx 5](docs/usage.md#登录时使用-fcitx-5)」。在 GNOME Wayland 看到「添加启动项…」时，可直接在此设置，无需再改「语言支持」。
@@ -55,7 +55,8 @@ GNOME Wayland 有多个输入源时，请先了解[保留输入源的影响](doc
 
 | 想输入 | 在默认智能混合、全拼下试试 |
 | --- | --- |
-| 打开 GitHub 看看 | 选「连打词组」，输入 `dakaigithubkankan`，最后只按一次空格。 |
+| 安装 Docker | `anzhuangdocker` → 空格。连打支持部分常用英文名，其他词可分段输入。 |
+| 可以用 apt install git | 点「中英混输」。输入 `key` 时首选是英文，再加 `i` 就变成「可以」。跟着提示完成命令。 |
 | `git status` | `git` → 空格 → `status` → 回车。回车原样提交，不补尾空格。 |
 | `install` | 输入 `insta`，按 `install` 旁的编号。 |
 | `fcitx5`、`qt6` | 直接输入。面板提示「数字直输」时，数字会跟着词走。 |

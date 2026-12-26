@@ -27,15 +27,15 @@
 
 | 范围 | 环境与结果 |
 | --- | --- |
-| 构建和安装 | [20bd547 的 CI](https://github.com/iyuzhang/modern-ime/actions/runs/51831202559) 通过 Ubuntu 24.04、Ubuntu 26.04、Debian 13 的 amd64 和 arm64 构建及装卸检查。另有无下载器构建、UBSan、原生 Wayland 和发布文件校验。 |
+| 构建和安装 | [edfe01a 的 CI](https://github.com/iyuzhang/modern-ime/actions/runs/51930590272) 通过 Ubuntu 24.04、Ubuntu 26.04、Debian 13 的 amd64 和 arm64 构建及装卸检查。另有无下载器构建、UBSan、原生 Wayland 和发布文件校验。 |
 | 本地重建 | 在上述三个系统的 amd64 环境中，从同一提交的各套 `.dsc` 换目录和时区重建，`.deb`、`.dsc` 和两份源码归档与各自第一次本地构建逐字节一致。在 Debian sid 中用 `sbuild` 构建，`piuparts` 验证安装和清除，`autopkgtest` 验证已安装的 GTK 前端。 |
-| 编辑器和办公软件 | 同一提交在 CI 构建的 Debian 13 amd64 包在 65 个独立会话中通过 535 项检查，覆盖 gedit、Mousepad、FeatherPad、Firefox ESR、LibreOffice Writer 和 Calc、终端及设置页。含同一操作的多次重复。 |
+| 编辑器和办公软件 | 该提交的 Debian 13 amd64 包在 gedit、Mousepad、FeatherPad、Firefox ESR、LibreOffice Writer 和 Calc、终端及设置页跑了 65 组检查。首次有两组异常，Firefox 文本正确但仍报告预编辑，FeatherPad 窗口等待超时。单独复测这两组后，合计 535 项通过，含重复操作。 |
 | 命令与参数 | 用同一个包在 gedit、Mousepad、FeatherPad 和 Firefox ESR 中实测。240 次命令与参数输入和 20 次移动光标后的输入均符合预期。其中 Firefox ESR 分别用了两种键入速度。 |
 | 另外测试的浏览器与 IDE | Chromium 沙箱中 74 项通过 73 项。用本地构建的 Debian 13 包在 VS Code 1.151.1 中测试 16 项常见输入，X11 通过 16 项，Sway 原生 Wayland 通过 14 项。未通过的项目都涉及上文的自动空格。VS Code 常规测试键间隔为 85 毫秒。另用 16 毫秒间隔重复输入 7 组内容各 3 次，X11 通过 21 项，Sway 通过 15 项。 |
-| GNOME Wayland | 在 Ubuntu 24.04、26.04 和 Debian 13 的中文虚拟桌面安装各自的 CI 包。验证首次启用、文本编辑器保存和读回、保留两个输入源，以及重启后使用 Fcitx 5 和恢复 IBus。Ubuntu 26.04 用诊断页添加和移除登录启动项。Debian 13 另测了只有美式键盘的首次启用。 |
-| 桌面与缩放 | 同一提交在 Debian 13 本地构建，嵌套 KWin 6.3.6 验证 GTK 与 Qt 输入和 150%、200% 缩放。实体多显示器切换仍需验证。 |
+| GNOME Wayland | 使用 [CI #51](https://github.com/iyuzhang/modern-ime/actions/runs/51831202559) 的包，在 Ubuntu 24.04、26.04 和 Debian 13 的中文虚拟桌面验证首次启用、文本编辑器保存和读回、保留两个输入源，以及重启后使用 Fcitx 5 和恢复 IBus。Ubuntu 26.04 用诊断页添加和移除登录启动项。Debian 13 另测了只有美式键盘的首次启用。 |
+| 桌面与缩放 | 20bd547 在 Debian 13 本地构建，嵌套 KWin 6.3.6 验证 GTK 与 Qt 输入和 150%、200% 缩放。实体多显示器切换仍需验证。 |
 | Plasma 首次启用 | [CI #53](https://github.com/iyuzhang/modern-ime/actions/runs/51886663348) 的 Debian 13 amd64 包在中文 Plasma 6.3.6 虚拟机上通过设置页进入「虚拟键盘」，在 KWrite 保存并读回中英文混排及同音词。重启后再次验证混排。 |
-| 其他打包方式 | Fedora 45 x86_64 在隔离环境中完成 RPM 构建、离线安装、GTK 和 Sway 输入检查。仓库提供[打包示例](../packaging/fedora/README.md)，未向发行版提交。 |
+| 中英连打 | [CI #56](https://github.com/iyuzhang/modern-ime/actions/runs/51930590272) 的 Ubuntu 24.04 包在 GNOME Wayland 虚拟桌面通过[两行示例](images/README.md)的保存与读回。保留输入源并添加登录启动项后，重新登录，在 Firefox Snap 里输入 `dakaigithubkankan` 再按一次空格，得到「打开 GitHub 看看」。 |
 
 这些结果只反映列出的操作和环境。桌面实测主要使用 x86_64。arm64 有原生 CI，语音样例另在模拟环境中运行。测试项目的通过比例无法用来估算其他应用的兼容率。
 
@@ -45,7 +45,7 @@
 
 ## English
 
-These notes cover the **0.5.0 release candidate**. Check `modern-ime-settings --version` first. The [CI run for 20bd547](https://github.com/iyuzhang/modern-ime/actions/runs/51831202559) covers amd64 and arm64 builds and installation tests on Ubuntu 24.04, Ubuntu 26.04 and Debian 13. Local amd64 rebuilds from the three source packages produced byte-identical binary packages after changing the build directory and time zone. On Chinese GNOME Wayland desktops in x86_64 VMs, the CI packages for all three systems passed activation, text editing, login with Fcitx 5 and a return to IBus while retaining both GNOME input sources. Interactive desktop tests primarily used x86_64. The [Fedora RPM](../packaging/fedora/README.md) is a local packaging example.
+These notes cover the **0.5.0 release candidate**. Check `modern-ime-settings --version` first. The [CI run for edfe01a](https://github.com/iyuzhang/modern-ime/actions/runs/51930590272) covers amd64 and arm64 builds and installation tests on Ubuntu 24.04, Ubuntu 26.04 and Debian 13. Local amd64 rebuilds from the three source packages produced byte-identical binary packages after changing the build directory and time zone. On Chinese GNOME Wayland desktops in x86_64 VMs, the [CI #51 packages](https://github.com/iyuzhang/modern-ime/actions/runs/51831202559) for all three systems passed activation, text editing, login with Fcitx 5 and a return to IBus while retaining both GNOME input sources. Interactive desktop tests primarily used x86_64. On Ubuntu 24.04, CI #56 also passed the [two-line example](images/README.md) in GNOME Text Editor and the GitHub example in Firefox Snap after signing in again.
 
 - On GNOME Wayland, open **Modern IME** before starting Fcitx 5. The option to keep GNOME input sources can be used on its own. It disables Fcitx’s XKB override for this account across Wayland desktops. If you plan to keep using Fcitx 5, leaving this protection in place helps preserve your input sources. To undo it, save your work, exit Fcitx 5 (`fcitx5-remote -e`), then choose **Diagnostics → Undo input source protection** before uninstalling. This restores only the XKB setting. Starting Fcitx 5 again may replace your GNOME input sources. If the setting was already off or another tool removed the comment in `~/.config/fcitx5/conf/wayland.conf`, the undo button will be unavailable.
 - On Plasma Wayland, choose **Fcitx 5** under **System Settings → Virtual Keyboard** and click **Apply**. On Debian 13 with Plasma 6.3.6 and [CI #53](https://github.com/iyuzhang/modern-ime/actions/runs/51886663348), KWrite accepted Chinese and commands before and after a reboot. Use `Ctrl+Space` to switch in the editor.

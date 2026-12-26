@@ -4,9 +4,9 @@
 
 **Type Chinese, English and code in the same Linux text field.** Modern IME is a Fcitx 5 input method with full Pinyin, seven Shuangpin layouts, English completion and optional local Mandarin dictation.
 
-Type `key` and the first suggestion is the English word. Add `i` and 可以 moves to the front. Keep typing to finish `可以用 apt install git` (“You can use apt install git”) without switching modes.
+Type `dakaigithubkankan` and press Space once to get **打开 GitHub 看看** (“Take a look at GitHub”). Modern IME handles the capitalization and spaces without a mode switch.
 
-![Typing key, adding i to get 可以, then completing an apt command in gedit](docs/images/editor-en.gif)
+![Typing anzhuangdocker and dakaigithubkankan in gedit and pressing Space once per phrase to enter 安装 Docker and 打开 GitHub 看看](docs/images/editor-en.gif)
 
 [Keystrokes and recording setup](docs/images/README.md) · [Still image](docs/images/lookup-en.png)
 
@@ -43,9 +43,9 @@ Once [Releases](https://github.com/iyuzhang/modern-ime/releases) lists `v0.5.0-r
 
 ### Start typing
 
-1. Open **Modern IME** from the applications menu, or run `modern-ime-settings`. Before setup, choose **Add i** to see the suggestions change. Use `Ctrl+F` to look up your own Pinyin. The preview leaves your personal dictionary untouched. The practice area learns by default. To opt out before typing, switch off **Dictionary → Learn as I type**.
+1. Open **Modern IME** from the applications menu, or run `modern-ime-settings`. Before setup, choose **One Space** to preview the GitHub example. Use `Ctrl+F` to look up your own Pinyin. The preview leaves your personal dictionary untouched. The practice area learns by default. To opt out before typing, switch off **Dictionary → Learn as I type**.
 2. Follow **Overview** to start Fcitx 5. On GNOME Wayland with multiple input sources, [review the change](docs/status.md#english) before choosing **Keep sources and start**. On Plasma Wayland, select Fcitx 5 in **System Settings → Virtual Keyboard**.
-3. Choose **Enable and try**. Type `nihao` and press Space to get 你好. If already enabled, press `Alt+T` in **Overview** to focus the practice area. Select **Mixed** to type the line from the recording with step-by-step hints.
+3. Choose **Enable and try**. Type `nihao` and press Space to get 你好. If already enabled, press `Alt+T` in **Overview** to focus the practice area. Select **One Space** to practice typing 打开 GitHub 看看.
 4. Open an editor and choose Modern IME from the Fcitx menu. If the Fcitx shortcut (often `Ctrl+Space`) activates a different input method, choose **Make default** in **Overview**.
 
 If you need to start Fcitx 5 manually after each login, open **Diagnostics → Use Fcitx 5 at sign-in**. On GNOME Wayland, use [Add startup entry](docs/status.md#english) if offered. You can leave Language Support unchanged.
@@ -56,7 +56,8 @@ These examples use Smart Mix with full Pinyin and a fresh dictionary.
 
 | Result | Keys |
 | --- | --- |
-| 打开 GitHub 看看 (“Take a look at GitHub”) | Choose **One Space**. Type `dakaigithubkankan` and press Space once. |
+| 安装 Docker (“Install Docker”) | Type `anzhuangdocker` and press Space. This works with a selection of common names. For other names, enter each part separately. |
+| 可以用 apt install git | Choose **Mixed**. Type `key` for the English word. Add `i` to bring 可以 to the top, then follow the prompts. |
 | `git status` | `git` → Space → `status` → Enter. Enter commits the literal text without adding a trailing space. |
 | `install` | Type `insta` and press the number shown next to `install`. |
 | `fcitx5`, `qt6` | Type the name including the digit. The panel shows when digits belong to the text. |
