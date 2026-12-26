@@ -111,10 +111,14 @@ using CursorEnding = CompositionState::CursorHint::Ending;
 std::string withContextSpacing(const fcitx::InputContext *context, const CompositionState &current,
                                const std::optional<CaretPosition> &point, std::string text) {
     if (text.empty()) return text;
-    const auto previous = characterBeforeCursor(context, point);
+    // During recognition, the caret still describes the text before dictation.
+    const auto previous = current.after_voice ? fcitx::utf8::getLastChar(*current.after_voice)
+                                              : characterBeforeCursor(context, point);
     const auto first = fcitx::utf8::getChar(text);
     auto fallback = current.cursor_hint.before;
-    if (!point && first < 128 && std::isalpha(static_cast<unsigned char>(first)) &&
+    if (current.after_voice) {
+        fallback = CursorEnding::None;
+    } else if (!point && first < 128 && std::isalpha(static_cast<unsigned char>(first)) &&
         current.pending_text.pendingHan(context)) {
         fallback = CursorEnding::Han;
     } else if (!point && current.last_commit_was_digit && !current.pending_text.pendingNumber(context).empty()) {
@@ -370,7 +374,7 @@ void ModernEngine::update(fcitx::InputContext *context, UpdateReason reason) {
     current->candidates = std::move(queried.candidates);
     current->segmented_preedit = queried.segmented_preedit.empty() ? current->buffer : std::move(queried.segmented_preedit);
 
-    if (reason == UpdateReason::Typing && current->selected_text.empty() &&
+    if (reason == UpdateReason::Typing && current->selected_text.empty() && !current->after_voice &&
         language_.shouldAutoCommitLiteral(current->buffer, features, current->candidates)) {
         const auto start = insertionPoint(context, *current, kMaxLiteralScanBytes);
         auto text = language_.normalizeForCommit(current->buffer);
@@ -548,7 +552,7 @@ void ModernEngine::commitComposition(fcitx::InputContext *context, std::string t
     if (closingWord) current->trackPairedEdit(context, point, text);
     text.append(suffix);
     if (paired) current->trackPairedEdit(context, point, text);
-    context->commitString(text);
+    commitTypedText(context, text);
 }
 
 void ModernEngine::showPredictions(fcitx::InputContext *context) {
@@ -668,7 +672,7 @@ bool ModernEngine::handlePunctuationKey(fcitx::InputContext *context, fcitx::Key
     if (const auto mapped = current->punctuation.map(ascii, pctx)) {
         current->pending_text.append(context, *mapped);
         if (current->punctuation.hasOpenPair()) current->trackPairedEdit(context, caretPosition(context), *mapped);
-        context->commitString(*mapped);
+        commitTypedText(context, *mapped);
         current->last_commit_was_ascii_word = false;
         current->last_commit_was_digit = false;
         event.filterAndAccept();

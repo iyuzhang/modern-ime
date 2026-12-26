@@ -258,6 +258,8 @@ public:
     std::string voice_session_id;
     VoiceState voice_state = VoiceState::Idle;
     std::string voice_result;
+    // Hold confirmed text only while the preceding automatic transcript is in flight.
+    std::optional<std::string> after_voice;
     bool voice_native_panel = false;
     bool voice_stop_requested = false;
     bool voice_followup_requested = false;
@@ -394,7 +396,10 @@ private:
     void requestVoice(fcitx::InputContext *context);
     void stopVoice(fcitx::InputContext *context);
     void cancelVoice(fcitx::InputContext *context);
+    bool handleVoiceTyping(fcitx::InputContext *context, fcitx::KeyEvent &event, bool shiftedLetter);
+    void commitTypedText(fcitx::InputContext *context, const std::string &text);
     void commitVoiceResult(fcitx::InputContext *context);
+    void finishVoice(fcitx::InputContext *context, std::string transcript = {});
     void handleVoiceEvent(const VoiceEvent &event);
     void hideVoicePanel(fcitx::InputContext *context);
     void showVoiceNotice(fcitx::InputContext *context, ErrorCode error);

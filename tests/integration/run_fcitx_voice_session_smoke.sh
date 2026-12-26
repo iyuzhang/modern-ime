@@ -102,6 +102,15 @@ fcitx_controller() {
     --method "org.fcitx.Fcitx.Controller1.$method" "$@"
 }
 
+release_phrase() {
+  local start=$1
+  xdotool keydown "$f8_keycode"
+  wait_for "voice start $start" fixture_has "\"starts\":$start"
+  finish_request CompleteStart "$start"
+  fcitx_controller CurrentInputMethod >/dev/null
+  xdotool keyup "$f8_keycode"
+}
+
 set_voice_trigger() {
   printf '{"protocol_version":1,"microphone":"synthetic-test","voice_trigger":"%s","voice_auto_commit":false,"voice_hotkey":"%s","candidate_ui_mode":"%s"}\n' \
     "$1" "${2:-F8}" "${3:-auto}" > "$XDG_CONFIG_HOME/modern-ime/config.json"
@@ -290,5 +299,66 @@ xdotool keyup "$f8_keycode"
 wait_for 'processing the second phrase' fixture_has '"stops":7'
 finish_request CompleteStop 7 '第二句。'
 wait_for 'consecutive phrases' fixture_has "\"firstText\":\"${entered}第一句。第二句。\""
+
+entered+="第一句。第二句。"
+set_voice_trigger push_to_talk
+release_phrase 11
+xdotool type --delay 10 ni
+wait_for 'stop while resuming Pinyin' fixture_has '"stops":8'
+wait_for 'Pinyin without waiting for recognition' candidate_has '"preedit":"ni"'
+finish_request CompleteStop 8 '第三句。'
+entered+="第三句。"
+wait_for 'speech during composition' fixture_has "\"firstText\":\"$entered\""
+wait_for 'same composition after speech' candidate_has '"preedit":"ni"'
+xdotool type --delay 10 hao
+xdotool key space
+entered+="你好"
+wait_for 'uninterrupted Pinyin' fixture_has "\"firstText\":\"$entered\""
+
+set_voice_trigger push_to_talk F8 native
+release_phrase 12
+wait_for 'recognition before selection' fixture_has '"stops":9'
+xdotool type --delay 10 nihao
+xdotool key space
+fcitx_controller CurrentInputMethod >/dev/null
+fixture_has "\"firstText\":\"$entered\""
+finish_request CompleteStop 9 '第四句。'
+entered+="第四句。你好"
+wait_for 'speech before a fully selected word' fixture_has "\"firstText\":\"$entered\""
+
+release_phrase 13
+wait_for 'recognition before service loss' fixture_has '"stops":10'
+xdotool type --delay 10 nihao
+xdotool key space
+fcitx_controller CurrentInputMethod >/dev/null
+finish_request RestartService
+entered+="你好"
+wait_for 'keep a selected word on service loss' fixture_has "\"firstText\":\"$entered\""
+finish_request CompleteStop 10 '丢失连接'
+fcitx_controller CurrentInputMethod >/dev/null
+fixture_has "\"firstText\":\"$entered\""
+fixture_has '"cancels":4'
+
+release_phrase 14
+wait_for 'recognition before editing a selection' fixture_has '"stops":11'
+xdotool type --delay 10 nihao
+xdotool key space BackSpace 2 space Left
+fcitx_controller CurrentInputMethod >/dev/null
+fixture_has "\"firstText\":\"$entered\""
+finish_request CompleteStop 11 '第五句。'
+entered+="第五句。你2 "
+wait_for 'edit only the pending selection' fixture_has "\"firstText\":\"$entered\""
+
+release_phrase 15
+wait_for 'recognition on a focus change' fixture_has '"stops":12'
+xdotool type --delay 10 nihao
+xdotool key space
+xdotool windowfocus --sync "$second_window"
+wait_for 'discarding pending text on blur' fixture_has '"cancels":5'
+finish_request CompleteStop 12 '不要跨窗口提交'
+xdotool key ctrl+slash
+wait_for 'application still responds' fixture_has '"secondShortcuts":3'
+fixture_has '"secondText":""'
+fixture_has "\"firstText\":\"$entered\""
 
 printf 'Fcitx voice responsiveness, cancellation, service recovery and stale-session isolation verified.\n'

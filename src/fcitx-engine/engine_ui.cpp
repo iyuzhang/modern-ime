@@ -26,8 +26,9 @@
 
 namespace modernime {
 std::string ModernEngine::modeBadge(const CompositionState *current, bool showSmartPunctuation) const {
-    if (current && current->voice_preedit_hint && current->hasComposition() && !showSmartPunctuation) {
-        return panel_text_.finishTypingHint();
+    if (current && !showSmartPunctuation) {
+        if (current->voice_preedit_hint && current->hasComposition()) return panel_text_.finishTypingHint();
+        if (current->after_voice) return panel_text_.voiceStatus(VoiceState::Finalizing);
     }
     return panel_text_.modeBadge({
         effectiveInputMode(current), config_.pinyin_scheme,
@@ -149,7 +150,7 @@ void ModernEngine::handleCandidateAction(fcitx::dbus::Message &message) {
     auto *current = state(context);
     const auto list = candidate_list_.lock();
     if (!list || list != context->inputPanel().candidateList() || !current->hasVisibleCandidates() ||
-        !current->voice_session_id.empty() || effectiveInputMode(current) == InputMode::English) {
+        (!current->voice_session_id.empty() && !current->after_voice) || effectiveInputMode(current) == InputMode::English) {
         return;
     }
 

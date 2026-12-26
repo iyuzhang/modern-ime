@@ -266,7 +266,7 @@ if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE AND XDOTOOL_EXECUTABLE AND XKBCOMP_E
                 $<TARGET_FILE:modern-ime-service>)
     set_tests_properties(modern-ime-fcitx-context-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 90)
     set_tests_properties(modern-ime-fcitx-composition-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 55)
-    set_tests_properties(modern-ime-fcitx-voice-session-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 20)
+    set_tests_properties(modern-ime-fcitx-voice-session-smoke PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8" TIMEOUT 30)
 elseif(MODERN_IME_REQUIRE_X11_TESTS)
     message(FATAL_ERROR "X11 tests require xvfb-run, xauth, xdotool, xkbcomp, fcitx5, fcitx5-remote and gdbus")
 endif()

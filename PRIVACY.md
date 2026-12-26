@@ -11,7 +11,7 @@ Modern IME 在本机生成候选和识别语音。键盘输入无需账号或网
 | 输入、选词 | Fcitx 插件接收按键。应用提供光标附近的文字时，插件用它判断空格、标点和编辑位置，也用它确认刚选的词是否仍在光标前，以便临时调整同音词顺序。候选和预编辑内容可传给同一桌面会话中的面板。 |
 | 自动学习 | 符合条件的选择会留下读音、文字、次数、时间以及中英文选择偏好。偏好可以关联应用标识，例如编辑器的程序名。libime 也可以保留用户词典和组词历史。 |
 | 查词与试打 | 「无需启用，先试试」使用系统词典和内置补充词表，点复制会把所选文字放进系统剪贴板。「试打」走实际输入路径，遵循与其他应用相同的学习设置。 |
-| 听写 | 选择麦克风后，识别模型可以预先载入。听写时才打开音频流，结束时释放。音频在内存里处理，Modern IME 不保存录音或听写记录。确认上屏的文字交给目标应用。符合条件的个人词条会生成本地热词文件。 |
+| 听写 | 选择麦克风后，识别模型可以预先载入。听写时才打开音频流，结束时释放。音频在内存里处理，Modern IME 不保存录音或听写记录。整理语音期间，接着选好的词临时留在当前输入框的内存中，不参与学习，切换输入框后丢弃尚未提交的内容。确认上屏的文字交给目标应用。符合条件的个人词条会生成本地热词文件。 |
 | 诊断 | 「诊断 → 复制诊断摘要」把版本、显示平台和状态标志放进剪贴板，排除路径、设备名和输入内容。服务日志记录启动、状态和错误代码，也会输出到标准错误。 |
 
 输入框类型依赖应用及输入框架正确标记。密码框直接透传按键。仅标记为敏感的输入框仍可用本机拼音转换，候选由 Fcitx 原生面板显示。两者都会停用学习、外部自绘候选窗和听写。标记为邮箱或网址的字段也会跳过自动学习。普通文本框里的密钥和私人信息可能没有任何标记。处理这类文字时，可以关闭自动学习或切换到系统键盘。
@@ -45,7 +45,7 @@ Modern IME runs keyboard conversion and speech recognition locally. It has no ac
 
 - The Fcitx plugin handles keystrokes. When an application supplies surrounding text, the plugin uses it to place spaces and punctuation, track edits and check whether the last word it committed still precedes the caret before ranking homophones. Learned data can include readings, text, counts, timestamps and Chinese or English preferences associated with application identifiers. The practice field follows the same learning settings. The dictionary preview uses the system dictionary and the built-in vocabulary.
 - Password fields pass keys through. Fields marked only as sensitive can still use local Pinyin conversion with the native Fcitx panel. Both flags disable learning, the separate Modern IME popup and dictation. Email and URL flags also prevent automatic learning. Applications may omit flags, especially for private text in ordinary fields. For sensitive work, turn off learning or switch to a system keyboard.
-- The recognizer may preload a model. It opens the audio stream for dictation and releases it afterwards. Modern IME processes audio in memory and keeps no archive of recordings or transcripts. Committed text goes to the target application. Eligible dictionary entries can become speech hotwords.
+- The recognizer may preload a model. It opens the audio stream for dictation and releases it afterwards. Modern IME processes audio in memory and keeps no archive of recordings or transcripts. While speech is being finalized, subsequent selections wait in memory for the same input field. They do not train the personal dictionary. Changing focus discards any pending text. Committed text goes to the target application. Eligible dictionary entries can become speech hotwords.
 - Components exchange data on the local desktop, including the session bus. Use a trusted account and desktop. Clipboard managers, applications, other processes running as your user and system backups can retain data independently. **Diagnostics → Copy summary** copies versions, display platform and status flags. Review any additional material before sharing it.
 
 Settings, microphone selection and language live under `~/.config/modern-ime/`. Personal data, downloads and the plain-text `lexicon-backup.json` live under `~/.local/share/modern-ime/`. Status logs and the Classic UI undo record live under `~/.local/state/modern-ime/`. These paths follow the XDG environment. Exported themes live under the Fcitx data directory.

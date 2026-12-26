@@ -222,7 +222,8 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
             // A global Fcitx switch (including its default left Shift binding)
             // bypasses our local tap handler. Preserve the same raw input.
             auto *current = state(context);
-            if (current->hasComposition()) rawCommit = current->selected_text + current->buffer;
+            if (current->after_voice) rawCommit = *current->after_voice;
+            if (current->hasComposition()) rawCommit += current->selected_text + current->buffer;
             current->shift_mode_override = false;
         }
     }
@@ -272,6 +273,7 @@ void ModernEngine::resetContext(fcitx::InputContext *context) {
     current->manual_chinese = false;
     current->pending_voice_release.reset();
     current->pending_voice_commit.reset();
+    current->after_voice.reset();
     current->resetPairs();
     current->clearChineseContext();
     cancelVoice(context);
@@ -354,6 +356,7 @@ void ModernEngine::reloadConfig() {
         }
         if (bindingChanged || previous.microphone != config_.microphone || previous.model_id != config_.model_id) {
             current->pending_voice_commit.reset();
+            current->after_voice.reset();
             cancelVoice(context);
         }
         if (previous.input_mode != config_.input_mode || !config_.shift_tap_toggle) {
@@ -648,6 +651,8 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
 
     // Handle preedit cursor movement and deletion (Ctrl+Left/Right, Home/End, Delete, Ctrl+BackSpace).
     if (handleCompositionEditKeys(context, event)) return;
+    if ((!current->voice_session_id.empty() || current->after_voice) &&
+        handleVoiceTyping(context, event, shiftedLetter)) return;
 
     // Handle candidate navigation (PageUp/PageDown/Left/Right/Up/Down).
     if (candidateList && candidateList->size() && !current->prediction_active && navigateCandidates(event, *candidateList)) {
@@ -736,7 +741,7 @@ void ModernEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &ev
     }
 
     if (prepareTokenJoin(context, key, candidateList)) {
-        if (!current->voice_session_id.empty()) cancelVoice(context);
+        if (!current->voice_session_id.empty() && !current->after_voice) cancelVoice(context);
         insertIntoBuffer(context, key, shiftedLetter);
         update(context, UpdateReason::Typing);
         event.filterAndAccept();

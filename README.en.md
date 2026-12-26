@@ -68,7 +68,7 @@ When leaving a text field, Modern IME asks the app to cancel unfinished input. P
 
 Keyboard conversion works offline. **Dictionary** lets you add names, phrases and English words. You can clear learned entries at any time. [See what is kept](PRIVACY.md#data-and-privacy).
 
-**Dictation** is optional. Download or import a [local model](docs/voice.md) and select a microphone. Hold `F8`, wait for the listening prompt and speak. Release to commit, or press `Esc` first to cancel. If you are composing Pinyin, select a candidate or cancel before starting dictation. For consecutive phrases, wait for the listening prompt each time. Without a selected microphone, `F8` remains available to your applications.
+**Dictation** is optional. Download or import a [local model](docs/voice.md) and select a microphone. Hold `F8`, wait for the listening prompt and speak. Release to commit, or press `Esc` first to cancel. If you are composing Pinyin, select a candidate or cancel before starting dictation. You can resume typing Pinyin right after release. If recognition is still running, selected words wait for the transcript in the same field. For consecutive phrases, wait for the listening prompt each time. Without a selected microphone, `F8` remains available to your applications.
 
 **Appearance** offers 16 themes. X11 uses the custom panel by default. Wayland uses the native Fcitx panel. **Prefer horizontal** requests a vertical list for very long rows to keep the first candidate in view. The desktop may choose its own layout.
 

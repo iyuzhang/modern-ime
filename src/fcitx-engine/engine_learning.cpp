@@ -114,6 +114,8 @@ void ModernEngine::queuePendingCommit(fcitx::InputContext *context, CompositionS
     flushPendingCommit(context);
     if (!canLearn(context)) return;
     auto *current = state(context);
+    // A pending selection can still be edited or discarded on a focus change.
+    if (current->after_voice) return;
     current->pending_commit = std::move(commit);
     auto contextRef = context->watch();
     current->pending_commit_timer = instance_->eventLoop().addTimeEvent(
