@@ -36,19 +36,19 @@
     <screenshot type="default">
       <caption>Try Pinyin and English suggestions before setup</caption>
       <caption xml:lang="zh_CN">启用前预览中英文候选</caption>
-      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/2730f1613be50da9ffebe2cbfe3b369155bcf7ba/docs/images/lookup-en.png</image>
-      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/2730f1613be50da9ffebe2cbfe3b369155bcf7ba/docs/images/lookup-zh.png</image>
+      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/044478869c5a8ba5399afe96d3b76bef819f3f9d/docs/images/lookup-en.png</image>
+      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/044478869c5a8ba5399afe96d3b76bef819f3f9d/docs/images/lookup-zh.png</image>
     </screenshot>
     <screenshot>
       <caption>Preview the Mint Cat color scheme for Fcitx Classic UI</caption>
       <caption xml:lang="zh_CN">为 Fcitx 经典界面预览薄荷猫咪配色</caption>
-      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/appearance-en.png</image>
-      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/af7aad397b8e186a2eee07de7d86df0bf0fd253f/docs/images/appearance-zh.png</image>
+      <image type="source" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/044478869c5a8ba5399afe96d3b76bef819f3f9d/docs/images/appearance-en.png</image>
+      <image type="source" xml:lang="zh_CN" width="1126" height="825">https://raw.githubusercontent.com/iyuzhang/modern-ime/044478869c5a8ba5399afe96d3b76bef819f3f9d/docs/images/appearance-zh.png</image>
     </screenshot>
     <screenshot>
       <caption>Type in GNOME Text Editor with Mint Cat applied to Fcitx</caption>
       <caption xml:lang="zh_CN">在 GNOME 文本编辑器中使用薄荷猫咪配色输入拼音</caption>
-      <image type="source" width="800" height="600">https://raw.githubusercontent.com/iyuzhang/modern-ime/2730f1613be50da9ffebe2cbfe3b369155bcf7ba/docs/images/native-mint.png</image>
+      <image type="source" width="800" height="600">https://raw.githubusercontent.com/iyuzhang/modern-ime/044478869c5a8ba5399afe96d3b76bef819f3f9d/docs/images/native-mint.png</image>
     </screenshot>
   </screenshots>
   <icon type="stock">modern-ime</icon>
