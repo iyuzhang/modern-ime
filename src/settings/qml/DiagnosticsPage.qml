@@ -105,7 +105,8 @@ PageScroll {
     }
 
     DesktopSetup {
-        visible: settings.connected || gnomeLogin
+        showUndo: true
+        visible: settings.connected || gnomeLogin || canUndo
     }
 
     SectionCard {

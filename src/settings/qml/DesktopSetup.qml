@@ -5,6 +5,8 @@ import QtQuick.Layouts 1.15
 SectionCard {
     id: setup
     property bool showAction: true
+    property bool showUndo: false
+    readonly property bool canUndo: showUndo && settings.canUndoSourceProtection
     readonly property bool languageSupport: settings.desktopSetup === "language-support"
     readonly property bool plasma: settings.desktopSetup === "plasma-wayland"
     readonly property bool command: settings.desktopSetup === "im-config"
@@ -48,8 +50,9 @@ SectionCard {
     Flow {
         Layout.fillWidth: true
         spacing: 8
-        visible: setup.canKeepSources || setup.canOpenSettings
+        visible: setup.canKeepSources || setup.canOpenSettings || setup.canUndo
         DarkButton {
+            id: keepSources
             visible: setup.canKeepSources
             text: qsTr("保留 GNOME 输入源…")
             onClicked: protection.request(qsTr("保留 GNOME 输入源？"), "", "", qsTr("保留输入源"), function() {
@@ -69,6 +72,18 @@ SectionCard {
                 if (setup.gnomeLogin) setup.changeLogin()
                 else protection.request(qsTr("打开语言支持？"), "", "", qsTr("保留输入源并打开"),
                                         function() { settings.openDesktopSetup() })
+            }
+        }
+        DarkButton {
+            visible: setup.canUndo
+            text: qsTr("撤销输入源保护…")
+            accelerator: "Alt+U"
+            onClicked: {
+                const message = qsTr("请先保存工作并退出 Fcitx 5。这里只还原本程序改过的键盘设置。下次启动 Fcitx 5 时，它可能会覆盖 GNOME 输入源。")
+                const startup = setup.login === "enabled" ? "\n\n" + qsTr("本程序添加的登录启动项会暂停，仍可单独移除。") : ""
+                protection.ask(qsTr("撤销输入源保护？"), message + startup, qsTr("撤销保护"), true, function() {
+                    if (settings.undoSourceProtection()) keepSources.forceActiveFocus(Qt.TabFocusReason)
+                })
             }
         }
     }

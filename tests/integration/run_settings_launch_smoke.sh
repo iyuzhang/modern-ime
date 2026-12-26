@@ -211,10 +211,15 @@ SH
     keys alt+d
     keys Tab space
     [[ ! -e $entry && -e $layout && ! -e $root/.xinputrc ]]
+    keys alt+7 alt+u
+    keys Escape
+    grep -Fxq 'Allow Overriding System XKB Settings=False' "$layout"
+    keys alt+u
+    keys Tab space
+    [[ ! -e $entry && ! -e $layout && ! -e $root/.xinputrc ]]
     kill "$settings_pid"
     wait "$settings_pid" || true
     settings_pid=
-    rm "$layout"
 }
 
 check_desktop_actions() {
@@ -256,6 +261,11 @@ check_desktop_actions() {
     keys Tab space
     grep -Fxq 'Allow Overriding System XKB Settings=False' "$layout"
     [[ ! -e $root/child-module && ! -e $root/fcitx.pid && ! -e $root/.xinputrc ]]
+    keys alt+7 alt+u
+    printf "Other=10\nAllow Overriding System XKB Settings=False\n" > "$layout"
+    cp "$layout" "$root/manual"
+    keys Tab space
+    cmp "$layout" "$root/manual"
     kill "$settings_pid"
     wait "$settings_pid" || true
     settings_pid=

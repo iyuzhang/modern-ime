@@ -9,6 +9,7 @@
 #include <QTemporaryFile>
 
 #include <fcitx-config/iniparser.h>
+#include <fcitx-utils/unixfd.h>
 #if __has_include(<fcitx-utils/standardpaths.h>)
 #include <fcitx-utils/standardpaths.h>
 #endif
@@ -16,6 +17,7 @@
 #include <cstdio>
 #include <fcntl.h>
 #include <optional>
+#include <sys/mman.h>
 #include <unistd.h>
 
 namespace modernime {
@@ -23,6 +25,9 @@ namespace {
 
 constexpr auto kOverride = "Allow Overriding System XKB Settings";
 constexpr auto kDisabled = "Allow Overriding System XKB Settings=False";
+constexpr auto kCreated = "# Modern IME: created wayland.conf";
+constexpr auto kAdded = "# Modern IME: added XKB override";
+constexpr auto kPrevious = "# Modern IME: previous line: ";
 constexpr qint64 kMaxConfigBytes = 256 * 1024;
 
 struct Settings {
@@ -31,8 +36,14 @@ struct Settings {
     bool missing = false;
 };
 
+struct Undo {
+    QByteArray contents;
+    bool removeFile = false;
+};
+
 std::filesystem::path addonConfigDirectory();
 std::optional<Settings> readSettings(const std::filesystem::path &file);
+std::optional<Undo> undoPlan(const Settings &settings);
 bool createSettings(const QString &path, const QByteArray &contents);
 bool updateSettings(const std::filesystem::path &file, const Settings &previous, const QByteArray &contents);
 
@@ -83,26 +94,46 @@ bool preservesInputSources(const std::filesystem::path &file) {
     return option && option->value() == "False";
 }
 
+bool canUndoInputSourceProtection(const std::filesystem::path &file) {
+    const auto settings = readSettings(file);
+    return settings && undoPlan(*settings).has_value();
+}
+
+bool undoInputSourceProtection(const std::filesystem::path &file) {
+    const auto settings = readSettings(file);
+    if (!settings) return false;
+    const auto plan = undoPlan(*settings);
+    if (!plan) return false;
+    if (!plan->removeFile) return updateSettings(file, *settings, plan->contents);
+
+    // Remove only the unchanged file we created. An empty user file can hide system defaults.
+    const auto current = readSettings(file);
+    return current && current->contents == settings->contents && QFile::remove(QString::fromStdString(file.string()));
+}
+
 bool preserveInputSources(const std::filesystem::path &file) {
     const auto settings = readSettings(file);
     if (!settings) return false;
     const auto option = settings->options.get(kOverride);
     if (option && option->value() == "False") return true;
 
-    // Change only the effective top-level option. Keep comments, other
-    // sections and line endings as written by the user.
+    // Save the prior line next to the edit so both changes are published together.
     auto lines = settings->contents.split('\n');
-    const bool crlf = settings->contents.contains("\r\n");
-    if (option && option->lineNumber()) {
+    if (option) {
+        if (!option->lineNumber() || option->value() != "True") return false;
         const auto index = option->lineNumber() - 1;
         if (index >= lines.size()) return false;
-        auto &line = lines[index];
+        const auto line = lines.at(index);
         if (!line.trimmed().startsWith(QByteArray(kOverride) + '=')) return false;
-        line = QByteArray(kDisabled) + (line.endsWith('\r') ? "\r" : "");
+        lines[index] = QByteArray(kDisabled) + (line.endsWith('\r') ? "\r" : "");
+        lines.insert(index, QByteArray(kPrevious) + line);
     } else {
-        lines.prepend(QByteArray(kDisabled) + (crlf ? "\r" : ""));
+        const auto cr = settings->contents.contains("\r\n") ? "\r" : "";
+        lines.prepend(QByteArray(kDisabled) + cr);
+        lines.prepend(QByteArray(settings->missing ? kCreated : kAdded) + cr);
     }
     const auto contents = lines.join('\n');
+    if (contents.size() > kMaxConfigBytes) return false;
     const bool saved = settings->missing ? createSettings(QString::fromStdString(file.string()), contents)
                                          : updateSettings(file, *settings, contents);
     return saved && preservesInputSources(file);
@@ -144,6 +175,51 @@ std::optional<Settings> readSettings(const std::filesystem::path &file) {
     if (::lseek(fd, 0, SEEK_SET) != 0) return std::nullopt;
     fcitx::readFromIni(settings.options, fd);
     return settings;
+}
+
+bool parseProposedSettings(Settings &settings) {
+    if (settings.contents.isEmpty()) return true;
+    // Parse the draft without a disk copy. Newer Fcitx versions require a real descriptor even for FILE*.
+    const auto draft = fcitx::UnixFD::own(::memfd_create("modern-ime-layout", MFD_CLOEXEC));
+    const auto size = settings.contents.size();
+    if (!draft.isValid() || ::write(draft.fd(), settings.contents.constData(), size) != size ||
+        ::lseek(draft.fd(), 0, SEEK_SET) != 0) return false;
+    fcitx::readFromIni(settings.options, draft.fd());
+    return true;
+}
+
+std::optional<Undo> undoPlan(const Settings &settings) {
+    const auto option = settings.options.get(kOverride);
+    if (!option || option->value() != "False" || option->lineNumber() < 2) return std::nullopt;
+    auto lines = settings.contents.split('\n');
+    const auto index = option->lineNumber() - 1;
+    if (index >= lines.size()) return std::nullopt;
+    const auto cr = lines.at(index).endsWith('\r') ? "\r" : "";
+    if (lines.at(index) != QByteArray(kDisabled) + cr) return std::nullopt;
+    const auto marker = lines.at(index - 1);
+    const bool original = marker.startsWith(kPrevious);
+    if (original) {
+        const auto prior = marker.sliced(qstrlen(kPrevious));
+        if (!prior.trimmed().startsWith(QByteArray(kOverride) + '=')) return std::nullopt;
+        lines[index] = prior;
+    } else {
+        if (marker != QByteArray(kCreated) + cr && marker != QByteArray(kAdded) + cr) return std::nullopt;
+        lines.removeAt(index);
+    }
+    lines.removeAt(index - 1);
+
+    // Never expose a hidden duplicate or activate an unrelated line from a modified comment.
+    Settings restored;
+    restored.contents = lines.join('\n');
+    if (!parseProposedSettings(restored)) return std::nullopt;
+    const auto previous = restored.options.get(kOverride);
+    if (original) {
+        if (!previous || previous->value() != "True" || previous->lineNumber() != index) return std::nullopt;
+    } else if (previous) {
+        return std::nullopt;
+    }
+    const bool created = settings.contents == QByteArray(kCreated) + '\n' + kDisabled + '\n';
+    return Undo{restored.contents, created};
 }
 
 bool createSettings(const QString &path, const QByteArray &contents) {

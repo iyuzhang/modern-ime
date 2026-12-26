@@ -26,6 +26,13 @@ bool launch(const QString &executable, const QStringList &arguments = {}) {
     return !path.isEmpty() && QProcess::startDetached(path, arguments);
 }
 
+bool fcitxStopped() {
+    const auto bus = QDBusConnection::sessionBus();
+    if (!bus.interface()) return false;
+    const auto running = bus.interface()->isServiceRegistered(fcitxbus::kService);
+    return running.isValid() && !running.value();
+}
+
 } // namespace
 
 QString SettingsController::desktopSetup() const {
@@ -77,10 +84,25 @@ bool SettingsController::protectInputSources() {
     return true;
 }
 
+bool SettingsController::canUndoSourceProtection() const {
+    return gnomeWaylandSession() && canUndoInputSourceProtection(fcitxWaylandConfig());
+}
+
+bool SettingsController::undoSourceProtection() {
+    if (!fcitxStopped()) {
+        emit notification(tr("请先保存工作并退出 Fcitx 5，再撤销输入源保护。"), true);
+        return false;
+    }
+    const bool ok = gnomeWaylandSession() && undoInputSourceProtection(fcitxWaylandConfig());
+    emit statusChanged();
+    emit notification(ok ? tr("已还原 Fcitx 5 的键盘设置。登录启动项保持不变。")
+                         : tr("无法撤销。请检查 wayland.conf 中的保护记录和写入权限。"), !ok);
+    return ok;
+}
+
 bool SettingsController::startFcitx() {
     if (!connected() || desktopSetup() == QStringLiteral("plasma-wayland")) return false;
-    const auto bus = QDBusConnection::sessionBus();
-    if (!bus.interface() || bus.interface()->isServiceRegistered(fcitxbus::kService).value()) {
+    if (!fcitxStopped()) {
         refresh();
         return false;
     }

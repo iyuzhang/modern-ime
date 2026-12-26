@@ -30,10 +30,14 @@ TEST_CASE("preserveInputSources_createsOnlyOnRequestAndIsIdempotent") {
     CHECK_FALSE(modernime::preservesInputSources(path));
     CHECK_FALSE(std::filesystem::exists(path.parent_path()));
     REQUIRE(modernime::preserveInputSources(path));
-    CHECK(contents(path) == "Allow Overriding System XKB Settings=False\n");
+    CHECK(contents(path).endsWith("Allow Overriding System XKB Settings=False\n"));
     const auto time = std::filesystem::last_write_time(path);
     CHECK(modernime::preserveInputSources(path));
     CHECK(std::filesystem::last_write_time(path) == time);
+    CHECK(modernime::canUndoInputSourceProtection(path));
+    REQUIRE(modernime::undoInputSourceProtection(path));
+    CHECK_FALSE(std::filesystem::exists(path));
+    CHECK_FALSE(modernime::undoInputSourceProtection(path));
 }
 
 TEST_CASE("preserveInputSources_preservesUnrelatedValuesAndTheUsersLineEndings") {
@@ -45,7 +49,9 @@ TEST_CASE("preserveInputSources_preservesUnrelatedValuesAndTheUsersLineEndings")
         writeFile(path, initial + other);
         CHECK_FALSE(modernime::preservesInputSources(path));
         REQUIRE(modernime::preserveInputSources(path));
-        CHECK(contents(path) == "Allow Overriding System XKB Settings=False\r\n" + other);
+        CHECK(contents(path).endsWith("Allow Overriding System XKB Settings=False\r\n" + other));
+        REQUIRE(modernime::undoInputSourceProtection(path));
+        CHECK(contents(path) == initial + other);
     }
 }
 
@@ -80,10 +86,71 @@ TEST_CASE("preserveInputSources_usesTheEffectiveFcitxOption") {
     REQUIRE(modernime::preservesInputSources(path));
     CHECK(modernime::preserveInputSources(path));
     CHECK(contents(path) == enabled + disabled);
+    CHECK_FALSE(modernime::canUndoInputSourceProtection(path));
+    CHECK_FALSE(modernime::undoInputSourceProtection(path));
     writeFile(path, disabled + enabled);
     CHECK_FALSE(modernime::preservesInputSources(path));
     REQUIRE(modernime::preserveInputSources(path));
-    CHECK(contents(path) == disabled + disabled);
+    CHECK(modernime::preservesInputSources(path));
+    REQUIRE(modernime::undoInputSourceProtection(path));
+    CHECK(contents(path) == disabled + enabled);
+}
+
+TEST_CASE("Undoing input source protection preserves later edits and the original file") {
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const auto path = std::filesystem::path(root.path().toStdString()) / "wayland.conf";
+    const QByteArray other("Foo=1\n[Group]\nAllow Overriding System XKB Settings=True\n");
+    REQUIRE(modernime::preserveInputSources(path));
+    writeFile(path, contents(path) + other);
+    REQUIRE(modernime::undoInputSourceProtection(path));
+    CHECK(contents(path) == other);
+    for (const QByteArray &before : {QByteArray(), QByteArray("  Allow Overriding System XKB Settings=\"True\""),
+                                     QByteArray("# custom\nAllow Overriding System XKB Settings=True\n")}) {
+        writeFile(path, before);
+        REQUIRE(modernime::preserveInputSources(path));
+        writeFile(path, "Another=2\n" + contents(path));
+        REQUIRE(modernime::undoInputSourceProtection(path));
+        CHECK(contents(path) == "Another=2\n" + before);
+        CHECK_FALSE(modernime::canUndoInputSourceProtection(path));
+    }
+    writeFile(path, {});
+    REQUIRE(modernime::preserveInputSources(path));
+    REQUIRE(modernime::undoInputSourceProtection(path));
+    CHECK(contents(path).isEmpty());
+}
+
+TEST_CASE("Undoing input source protection requires the effective line and its marker") {
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const auto base = std::filesystem::path(root.path().toStdString());
+    const auto path = base / "wayland.conf";
+    const QByteArray enabled("Allow Overriding System XKB Settings=True\n");
+    const QByteArray disabled("Allow Overriding System XKB Settings=False\n");
+    REQUIRE(modernime::preserveInputSources(path));
+    const auto marked = contents(path);
+    for (const auto &changed : {disabled, enabled + marked, marked + disabled, marked + enabled, marked + marked,
+                                QByteArray(marked).replace(disabled, "# moved\n" + disabled),
+                                QByteArray(marked).replace(disabled, enabled)}) {
+        writeFile(path, changed);
+        CHECK_FALSE(modernime::canUndoInputSourceProtection(path));
+        CHECK_FALSE(modernime::undoInputSourceProtection(path));
+        CHECK(contents(path) == changed);
+    }
+    writeFile(path, marked);
+    std::filesystem::create_hard_link(path, base / "link");
+    CHECK_FALSE(modernime::undoInputSourceProtection(path));
+    CHECK(contents(path) == marked);
+}
+
+TEST_CASE("Input source protection leaves room for the undo record before publishing") {
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const auto path = std::filesystem::path(root.path().toStdString()) / "wayland.conf";
+    const QByteArray full(256 * 1024 - 8, '#');
+    writeFile(path, full);
+    CHECK_FALSE(modernime::preserveInputSources(path));
+    CHECK(contents(path).compare(full) == 0);
 }
 
 TEST_CASE("preserveInputSources_refusesLinkedFcitxDirectoriesAndRelativePaths") {

@@ -393,6 +393,26 @@
 <context>
     <name>DesktopSetup</name>
     <message>
+        <source>撤销输入源保护…</source>
+        <translation>Undo input source protection…</translation>
+    </message>
+    <message>
+        <source>请先保存工作并退出 Fcitx 5。这里只还原本程序改过的键盘设置。下次启动 Fcitx 5 时，它可能会覆盖 GNOME 输入源。</source>
+        <translation>Save your work and exit Fcitx 5 first. This restores only the keyboard setting that Modern IME changed. Fcitx 5 may replace your GNOME input sources the next time it starts.</translation>
+    </message>
+    <message>
+        <source>本程序添加的登录启动项会暂停，仍可单独移除。</source>
+        <translation>The startup entry added by Modern IME will be paused. You can still remove it separately.</translation>
+    </message>
+    <message>
+        <source>撤销输入源保护？</source>
+        <translation>Undo input source protection?</translation>
+    </message>
+    <message>
+        <source>撤销保护</source>
+        <translation>Undo protection</translation>
+    </message>
+    <message>
         <source>移除登录启动项？</source>
         <translation>Remove the startup entry?</translation>
     </message>
@@ -2332,8 +2352,8 @@
         <translation>Keep your keyboard layouts and input methods so Fcitx 5 won’t replace the GNOME input source list with a single layout.</translation>
     </message>
     <message>
-        <source>这会关闭 Fcitx 5 的「允许覆盖系统 XKB 设置」，对当前账号的所有 Wayland 桌面持续生效。可在 wayland.conf 中恢复。</source>
-        <translation>This turns off “Allow Overriding System XKB Settings” in Fcitx 5 for this account across Wayland sessions. You can restore the setting in wayland.conf.</translation>
+        <source>这会关闭 Fcitx 5 的「允许覆盖系统 XKB 设置」，对当前账号的所有 Wayland 桌面持续生效。原设置会记在 wayland.conf 的注释中，可在「诊断」撤销。</source>
+        <translation>This turns off “Allow Overriding System XKB Settings” in Fcitx 5 for this account across Wayland sessions. A comment in wayland.conf records the previous setting so you can undo this in Diagnostics.</translation>
     </message>
 </context>
 <context>
@@ -2908,6 +2928,18 @@
 </context>
 <context>
     <name>modernime::SettingsController</name>
+    <message>
+        <source>请先保存工作并退出 Fcitx 5，再撤销输入源保护。</source>
+        <translation>Save your work and exit Fcitx 5 before undoing input source protection.</translation>
+    </message>
+    <message>
+        <source>已还原 Fcitx 5 的键盘设置。登录启动项保持不变。</source>
+        <translation>Restored the Fcitx 5 keyboard setting. Startup entries are unchanged.</translation>
+    </message>
+    <message>
+        <source>无法撤销。请检查 wayland.conf 中的保护记录和写入权限。</source>
+        <translation>Could not undo the change. Check the protection comment and write permissions in wayland.conf.</translation>
+    </message>
     <message>
         <source>无法更改登录启动项。请检查当前账号的自启动目录和输入源保护设置。</source>
         <translation>Could not change the startup entry. Check your autostart directory and input source protection settings.</translation>

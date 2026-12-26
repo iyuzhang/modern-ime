@@ -28,7 +28,8 @@ Fcitx、设置、候选窗、服务和听写进程在当前登录会话中协作
 | `~/.local/share/modern-ime/` | `user.db`、SQLite 辅助文件、`libime/`、`voice-hotwords.txt` 和手动导出的 `lexicon-backup.json`。同一目录下的 `dicts/`、`models/` 和 `runtime/` 存放额外资源。 |
 | `~/.local/state/modern-ime/` | `classic-colors.json` 用于还原配色。`modern-ime.jsonl` 达到约 1 MiB 后轮换，保留上一份 `.1`。 |
 | `~/.config/autostart/modern-ime-fcitx5.desktop` | 仅在你确认添加登录启动项后创建。可在「诊断」移除本工具创建且内容未变的启动项。[登录设置与撤销](docs/usage.md#登录时使用-fcitx-5) |
-| `~/.local/share/fcitx5/themes/modern-ime-*/` | 你主动导出或应用的主题。Fcitx 自己管理输入法分组、经典界面和 Wayland 配置。 |
+| `~/.config/fcitx5/conf/wayland.conf` | 确认保留 GNOME 输入源后，若需修改键盘覆盖选项，在同一文件中用一行注释记录原状态。退出 Fcitx 5 后可在「诊断」[撤销](docs/usage.md#撤销输入源保护)。 |
+| `~/.local/share/fcitx5/themes/modern-ime-*/` | 你主动导出或应用的主题。 |
 
 - 「词库 → 自动学习」控制后续学习。关闭后，已有词条仍可参与候选。
 - 「词库 → 清空学习」清除自动学习的普通词条、选词统计、动态词典历史和中英文偏好。手动词条、固定词、短语、屏蔽项和备份会保留。请按需单独删除。此操作无法撤销。
@@ -49,6 +50,8 @@ Modern IME runs keyboard conversion and speech recognition locally. It has no ac
 - Components exchange data on the local desktop, including the session bus. Use a trusted account and desktop. Clipboard managers, applications, other processes running as your user and system backups can retain data independently. **Diagnostics → Copy summary** copies versions, display platform and status flags. Review any additional material before sharing it.
 
 Settings, microphone selection and language live under `~/.config/modern-ime/`. Personal data, downloads and the plain-text `lexicon-backup.json` live under `~/.local/share/modern-ime/`. Status logs and the Classic UI undo record live under `~/.local/state/modern-ime/`. These paths follow the XDG environment. Exported themes live under the Fcitx data directory.
+
+If you choose to keep GNOME input sources, Modern IME records any change it makes to the XKB override in a comment in `~/.config/fcitx5/conf/wayland.conf`. Exit Fcitx 5 and use **Diagnostics → Undo input source protection** to restore the setting.
 
 The optional GNOME Wayland login entry is stored in `~/.config/autostart/modern-ime-fcitx5.desktop`. Use **Diagnostics → Remove startup entry** before uninstalling. If you leave the file in place, reinstalling at the same path can enable it again.
 
