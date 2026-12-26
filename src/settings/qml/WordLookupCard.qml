@@ -4,6 +4,7 @@ import QtQuick.Layouts 1.15
 
 SectionCard {
     id: lookup
+    required property bool nativePanel
     signal revealRequested(Item item)
     property bool initialized: false
     property bool copyPending: false
@@ -19,7 +20,8 @@ SectionCard {
     ]
 
     title: qsTr("无需启用，先试试")
-    subtitle: qsTr("候选预览 · 默认全拼 · 不读写个人词库")
+    subtitle: nativePanel ? qsTr("全拼预览 · 不读写个人词库 · 实际输入时，原生候选窗的样式可能不同")
+                          : qsTr("候选预览 · 默认全拼 · 不读写个人词库")
 
     function showResults() {
         if (!visible || !field.activeFocus) return

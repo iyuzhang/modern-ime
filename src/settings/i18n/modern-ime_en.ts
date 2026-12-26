@@ -1923,8 +1923,12 @@
         <translation>Candidates</translation>
     </message>
     <message>
-        <source>原生面板</source>
+        <source>原生候选窗</source>
         <translation>Native panel</translation>
+    </message>
+    <message>
+        <source>预览配色</source>
+        <translation>Try colors</translation>
     </message>
     <message>
         <source>离线听写</source>
@@ -2877,6 +2881,10 @@
     <message>
         <source>请输入最多 64 个半角字母、数字或符号，中间不加空格。</source>
         <translation>Use up to 64 ASCII letters, digits or symbols without spaces between them.</translation>
+    </message>
+    <message>
+        <source>全拼预览 · 不读写个人词库 · 实际输入时，原生候选窗的样式可能不同</source>
+        <translation>Full pinyin preview · Personal dictionary off · The native panel may look different</translation>
     </message>
     <message>
         <source>候选预览 · 默认全拼 · 不读写个人词库</source>

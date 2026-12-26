@@ -245,6 +245,7 @@ PageScroll {
     }
 
     WordLookupCard {
+        nativePanel: page.nativePanel
         visible: settings.connected && !page.added
         compact: page.height < 410
         onRevealRequested: function(item) { page.reveal(item) }
@@ -328,8 +329,8 @@ PageScroll {
         }
         QuickLink {
             iconName: "appearance"
-            label: qsTr("候选窗")
-            value: page.nativePanel ? qsTr("原生面板") : page.themeName
+            label: page.nativePanel ? qsTr("原生候选窗") : qsTr("候选窗")
+            value: page.nativePanel ? qsTr("预览配色") : page.themeName
             onClicked: page.navigate(4)
         }
         QuickLink {
