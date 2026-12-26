@@ -12,7 +12,7 @@ export XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" XDG_STATE_HOME="$
 export XDG_DATA_DIRS="$root/data:/usr/share" XDG_CONFIG_DIRS=/etc/xdg XDG_SESSION_TYPE=x11
 export PULSE_SERVER="unix:$root/run/pulse/native" PATH="$root/bin:$PATH"
 export XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software QT_SCALE_FACTOR=1.5
-unset WAYLAND_DISPLAY SESSION_MANAGER MODERN_IME_TEST_UI_STATUS
+unset WAYLAND_DISPLAY SESSION_MANAGER QT_IM_MODULES MODERN_IME_TEST_UI_STATUS
 pids=()
 
 cleanup() {

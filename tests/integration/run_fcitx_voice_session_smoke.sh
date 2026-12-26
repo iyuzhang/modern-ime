@@ -129,7 +129,7 @@ ln -s "$candidate_ui_executable" "$smoke_root/bin/modern-ime-candidate-ui"
 export MODERN_IME_TEST_UI_STATUS=1
 export HOME="$smoke_root"
 export XDG_SESSION_TYPE=x11
-unset WAYLAND_DISPLAY SESSION_MANAGER
+unset WAYLAND_DISPLAY SESSION_MANAGER QT_IM_MODULES
 export XDG_CONFIG_HOME="$smoke_root/config"
 export XDG_DATA_HOME="$smoke_root/data"
 export XDG_STATE_HOME="$smoke_root/state"

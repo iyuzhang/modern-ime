@@ -41,14 +41,14 @@ ln -s "$candidate_ui_executable" "$smoke_root/bin/modern-ime-candidate-ui"
 export HOME="$smoke_root"
 export MODERN_IME_TEST_UI_STATUS=1
 export XDG_SESSION_TYPE=x11
-unset WAYLAND_DISPLAY SESSION_MANAGER
+unset WAYLAND_DISPLAY SESSION_MANAGER QT_IM_MODULES
 export XDG_CONFIG_HOME="$smoke_root/config"
 export XDG_DATA_HOME="$smoke_root/data"
 export XDG_STATE_HOME="$smoke_root/state"
 export XDG_RUNTIME_DIR="$smoke_root/runtime"
 export XDG_CACHE_HOME="$smoke_root/cache"
 export XDG_DATA_DIRS="$smoke_root/data:/usr/share"
-export QT_IM_MODULE=fcitx
+export QT_IM_MODULE=fcitx QT_QPA_PLATFORM=xcb
 export XMODIFIERS=@im=fcitx
 export PATH="$smoke_root/bin:$PATH"
 

@@ -199,7 +199,12 @@ jobs:
           test ! -e /build/stage/usr/share/modern-ime/install-voice-model.sh
           test ! -e /build/stage/usr/share/modern-ime/install-dictionary.sh
           runuser -u builder -- ctest --test-dir /build/debug --output-on-failure --no-tests=error \
-            -R '^modern-ime-(unit|model-installer-smoke|settings-x11-smoke|service-voice-smoke|fcitx-context-smoke|fcitx-wayland-smoke)$'
+            -R '^modern-ime-(unit|model-installer-smoke|service-voice-smoke|fcitx-context-smoke|fcitx-wayland-smoke)$'
+      - name: Exercise isolated X11 input tests with GNOME session variables
+        run: |
+          runuser -u builder -- env QT_IM_MODULE=ibus QT_IM_MODULES='wayland;ibus' QT_QPA_PLATFORM=wayland \
+            ctest --test-dir /build/debug --output-on-failure --no-tests=error \
+            -R '^modern-ime-(fcitx-composition|fcitx-voice-session|settings-x11|settings-x11-preference)-smoke$'
 
   assemble:
     name: Verify release assets
