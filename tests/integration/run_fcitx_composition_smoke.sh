@@ -206,7 +206,10 @@ move_to_candidate_popup() {
         read -r mouse_x mouse_y <<<"$target"
         xdotool mousemove "$mouse_x" "$mouse_y"
         pointer=$(xdotool getmouselocation --shell)
-        if grep -Fxq "WINDOW=$popup" <<<"$pointer"; then return; fi
+        if grep -Fxq "WINDOW=$popup" <<<"$pointer" && grep -Fxq "X=$mouse_x" <<<"$pointer" &&
+           grep -Fxq "Y=$mouse_y" <<<"$pointer"; then
+          return
+        fi
       fi
     fi
     previous=$geometry

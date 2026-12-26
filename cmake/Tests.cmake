@@ -209,8 +209,10 @@ if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE)
 endif()
 if(XVFB_RUN_EXECUTABLE AND XAUTH_EXECUTABLE AND XDOTOOL_EXECUTABLE AND XKBCOMP_EXECUTABLE
    AND FCITX5_EXECUTABLE AND FCITX5_REMOTE_EXECUTABLE AND GDBUS_EXECUTABLE)
+    # Give the pointer room to reach the paging buttons even on 640x480 Xvfb defaults.
     add_test(NAME modern-ime-fcitx-composition-smoke
-        COMMAND ${XVFB_RUN_EXECUTABLE} -a ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
+        COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1280x1024x24 -noreset"
+                ${DBUS_RUN_SESSION_EXECUTABLE} ${MODERN_IME_ISOLATED_DBUS_ARGS}
                 bash ${CMAKE_SOURCE_DIR}/tests/integration/run_fcitx_composition_smoke.sh
                 ${CMAKE_SOURCE_DIR}
                 $<TARGET_FILE:modern-ime-engine-addon>
