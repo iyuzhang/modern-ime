@@ -27,6 +27,7 @@ class CandidateController final : public QObject, protected QDBusContext {
     Q_PROPERTY(bool nextPageAvailable READ nextPageAvailable NOTIFY changed)
     Q_PROPERTY(bool voiceActive READ voiceActive NOTIFY changed)
     Q_PROPERTY(bool listening READ listening NOTIFY changed)
+    Q_PROPERTY(bool reviewing READ reviewing NOTIFY changed)
     Q_PROPERTY(qreal voiceLevel READ voiceLevel NOTIFY voiceLevelChanged)
     Q_PROPERTY(int windowWidth READ windowWidth NOTIFY changed)
     Q_PROPERTY(int windowHeight READ windowHeight NOTIFY changed)
@@ -69,6 +70,7 @@ public:
     bool nextPageAvailable() const;
     bool voiceActive() const;
     bool listening() const;
+    bool reviewing() const;
     qreal voiceLevel() const;
     Q_INVOKABLE void selectCandidate(int index, const QString &token);
     Q_INVOKABLE void forgetCandidate(int index, const QString &token);
@@ -79,6 +81,7 @@ public slots:
     void Hide();
     void HideSession(const QString &sessionId);
     void ShowVoiceEvent(const QString &serialized);
+    void ShowVoicePage(const QString &sessionId, uint page);
     void ApplyConfig(qulonglong version, const QString &serialized);
     QString Status() const;
 signals:
@@ -103,6 +106,7 @@ private:
     QString snapshot_sender_;
     ConfigSnapshot appearance_;
     VoiceEvent voice_;
+    uint voice_review_page_ = 1;
     QString hidden_voice_session_;
     QTimer error_timer_;
     bool visible_ = false;

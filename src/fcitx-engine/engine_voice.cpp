@@ -32,6 +32,7 @@ void clearVoiceSession(CompositionState &current) {
     current.voice_state = VoiceState::Idle;
     current.voice_native_panel = false;
     current.voice_result.clear();
+    current.voice_review_page = 1;
     current.voice_stop_requested = false;
     current.voice_followup_requested = false;
     if (current.voice_result_timeout) current.voice_result_timeout->setEnabled(false);
@@ -57,6 +58,12 @@ void setNativeFeedback(fcitx::InputContext *context, const std::string &title, c
     panel.setAuxUp(title.empty() ? fcitx::Text{} : fcitx::Text(title));
     panel.setAuxDown(hint.empty() ? fcitx::Text{} : fcitx::Text(hint));
     context->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
+}
+
+void showNativeReview(fcitx::InputContext *context, const PanelText &labels, const ConfigSnapshot &config,
+                      const VoiceReviewPage &review) {
+    setNativeFeedback(context, labels.voiceStatus(VoiceState::Review) + "  " + review.text,
+                      labels.voiceControlHint(VoiceState::Review, config, review.page, review.pages));
 }
 
 void showNativeProgress(fcitx::InputContext *context, const PanelText &labels, const ConfigSnapshot &config,
@@ -212,19 +219,44 @@ void ModernEngine::handleVoiceEvent(const VoiceEvent &event) {
             if (autoCommitsVoice(*current)) {
                 commitVoiceResult(context);
             } else if (current->voice_native_panel) {
-                showNativeProgress(context, panel_text_, config_, VoiceState::Review, event.text);
+                showNativeReview(context, panel_text_, config_, voiceReviewPage(event.text, 1, true));
             }
-        } else if (current->voice_native_panel && !current->after_voice && current->voice_state == event.state) {
+        } else if (event.state != VoiceState::Review && current->voice_native_panel && !current->after_voice &&
+                   current->voice_state == event.state) {
             showNativeProgress(context, panel_text_, config_, event.state, event.text);
         }
         return false;
     });
 }
 
+bool ModernEngine::navigateVoiceReview(fcitx::InputContext *context, fcitx::KeyEvent &event) {
+    auto *current = state(context);
+    bool previous = matchesHotkey(event, config_.previous_page_hotkey);
+    if (!previous && !matchesHotkey(event, config_.next_page_hotkey)) {
+        if (hasShortcutModifier(event)) return false;
+        previous = event.key().check(FcitxKey_Page_Up);
+        if (!previous && !event.key().check(FcitxKey_Page_Down)) return false;
+    }
+    const auto requested = previous ? current->voice_review_page - 1 : current->voice_review_page + 1;
+    const auto review = voiceReviewPage(current->voice_result, requested, current->voice_native_panel);
+    if (review.pages == 1) return false;
+    event.filterAndAccept();
+    if (review.page == current->voice_review_page) return true;
+    current->voice_review_page = review.page;
+    if (current->voice_native_panel) {
+        showNativeReview(context, panel_text_, config_, review);
+    } else {
+        auto message = bus_.createMethodCall(CANDIDATE_UI_SERVICE, CANDIDATE_UI_PATH, CANDIDATE_UI_SERVICE, "ShowVoicePage");
+        (message << current->voice_session_id << review.page).send();
+    }
+    return true;
+}
+
 bool ModernEngine::handleVoiceTyping(fcitx::InputContext *context, fcitx::KeyEvent &event, bool shiftedLetter) {
     auto *current = state(context);
     const auto key = event.key();
     if (current->hasComposition() || key.isModifier()) return false;
+    if (current->voice_state == VoiceState::Review) return navigateVoiceReview(context, event);
     auto &selected = current->after_voice;
     if (selected && (key.check(FcitxKey_BackSpace) || key.check(FcitxKey_BackSpace, fcitx::KeyState::Ctrl))) {
         // The editor still contains the text preceding dictation. Do not delete it.

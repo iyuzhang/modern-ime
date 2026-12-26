@@ -2158,6 +2158,10 @@
         <translation>%1 Insert  %2 Cancel</translation>
     </message>
     <message>
+        <source>%1/%2  %3/%4 翻页  %5 提交  %6 取消</source>
+        <translation>%1/%2  %3/%4 Pages  %5 Insert  %6 Cancel</translation>
+    </message>
+    <message>
         <source>再按 %1 结束  %2 取消</source>
         <translation>Press %1 again to stop  %2 Cancel</translation>
     </message>

@@ -91,7 +91,13 @@ QString CandidateController::digitHint() const {
 }
 
 QVariantList CandidateController::candidates() const {
-    const bool showingVoice = voice_.state == VoiceState::Starting || voice_.state == VoiceState::Listening || voice_.state == VoiceState::Finalizing || voice_.state == VoiceState::Review || voice_.state == VoiceState::Error;
+    if (reviewing()) {
+        const auto review = voiceReviewPage(voice_.text, voice_review_page_, false);
+        const auto hint = panel_text_.voiceControlHint(voice_.state, appearance_, review.page, review.pages);
+        return candidateItems({{review.text, hint, false, false}}, true);
+    }
+    const bool showingVoice = voice_.state == VoiceState::Starting || voice_.state == VoiceState::Listening ||
+                              voice_.state == VoiceState::Finalizing || voice_.state == VoiceState::Error;
     std::vector<Candidate> voiceItems;
     const auto *items = &snapshot_.candidates;
     if (showingVoice) {
@@ -118,6 +124,7 @@ bool CandidateController::previousPageAvailable() const { return !actionToken().
 bool CandidateController::nextPageAvailable() const { return !actionToken().isEmpty() && snapshot_.page < snapshot_.pages; }
 bool CandidateController::voiceActive() const { return voice_.state != VoiceState::Idle; }
 bool CandidateController::listening() const { return voice_.state == VoiceState::Listening; }
+bool CandidateController::reviewing() const { return voice_.state == VoiceState::Review; }
 qreal CandidateController::voiceLevel() const {
     if (!listening() || !std::isfinite(voice_.level) || voice_.level <= 0) return 0;
     return std::clamp(std::sqrt(static_cast<qreal>(voice_.level)) * 2.5, 0.0, 1.0);
@@ -327,7 +334,9 @@ void CandidateController::ShowVoiceEvent(const QString &serialized) {
     const auto value = parseVoiceEvent(serialized.toUtf8().toStdString());
     if (!value) return;
     if (QString::fromUtf8(value->session_id) == hidden_voice_session_) return;
-    const bool changedVisually = voice_.state != value->state || voice_.text != value->text || voice_.error != value->error;
+    const bool changedVisually = voice_.session_id != value->session_id || voice_.state != value->state ||
+                                 voice_.text != value->text || voice_.error != value->error;
+    if (changedVisually) voice_review_page_ = 1;
     const bool wasVisible = visible_;
     const auto level = voiceLevel();
     voice_ = *value;
@@ -337,10 +346,19 @@ void CandidateController::ShowVoiceEvent(const QString &serialized) {
     if (changedVisually) emit candidatesChanged();
     if (changedVisually || wasVisible != visible_) emit changed();
 }
+void CandidateController::ShowVoicePage(const QString &sessionId, uint page) {
+    if (!reviewing() || sessionId.isEmpty() || sessionId != QString::fromUtf8(voice_.session_id)) return;
+    const auto review = voiceReviewPage(voice_.text, page, false);
+    if (voice_review_page_ == review.page) return;
+    voice_review_page_ = review.page;
+    emit candidatesChanged();
+    emit changed();
+}
 QString CandidateController::Status() const {
     QJsonObject value;
     value.insert(QStringLiteral("visible"), visible_);
     if (qEnvironmentVariableIntValue("MODERN_IME_TEST_UI_STATUS") == 1) {
+        if (reviewing()) value.insert(QStringLiteral("voice_review_page"), static_cast<int>(voice_review_page_));
         value.insert(QStringLiteral("preedit"), preedit());
         value.insert(QStringLiteral("display_preedit"), displayPreedit());
         value.insert(QStringLiteral("mode"), mode());

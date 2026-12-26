@@ -287,6 +287,15 @@ int main(int argc, char **argv) {
             voiceStartingVisible = voiceStartingVisible &&
                 review.value(QStringLiteral("annotation")).toString() ==
                     QString::fromStdString(expected.voiceControlHint(voice.state, controls));
+            voice.text = std::string(48, 'a') + "句尾";
+            controller.ShowVoiceEvent(QString::fromStdString(modernime::serialize(voice)));
+            const auto reviewText = [&] { return controller.candidates().value(0).toMap().value(QStringLiteral("text")).toString(); };
+            const auto opening = QString(48, QLatin1Char('a'));
+            voiceStartingVisible = voiceStartingVisible && reviewText() == opening;
+            controller.ShowVoicePage(QStringLiteral("another-session"), 2);
+            voiceStartingVisible = voiceStartingVisible && reviewText() == opening;
+            controller.ShowVoicePage(QString::fromStdString(voice.session_id), 2);
+            voiceStartingVisible = voiceStartingVisible && reviewText() == QStringLiteral("句尾");
             voice.text.clear();
             voice.state = modernime::VoiceState::Error;
             voice.error = modernime::ErrorCode::AudioStreamSilent;

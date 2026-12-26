@@ -34,7 +34,9 @@ public slots:
 
     bool StartVoiceForInputPanel(const QString &session, qulonglong generation) {
         ++native_starts_;
-        return StartVoice(session, generation);
+        StartVoice(session, generation);
+        starts_.back().native = true;
+        return false;
     }
 
     bool StopVoice(const QString &session) {
@@ -96,6 +98,7 @@ public slots:
             {"cancels", cancel_count_},
             {"nativeStarts", native_starts_},
             {"firstReturns", first_input_.property("returns").toInt()},
+            {"firstPages", first_input_.property("pages").toInt()},
             {"firstShortcuts", first_input_.property("shortcuts").toInt()},
             {"firstText", first_input_.property("enteredText").toString()},
             {"secondShortcuts", second_input_.property("shortcuts").toInt()},
@@ -112,6 +115,7 @@ private:
         QString session;
         std::optional<QDBusMessage> request;
         qulonglong generation;
+        bool native = false;
     };
 
     static PendingCall *requestAt(std::vector<PendingCall> &calls, int request) {
@@ -130,7 +134,15 @@ private:
         result.focus_generation = start.generation;
         result.state = modernime::VoiceState::Review;
         result.text = text.toStdString();
-        emit VoiceUpdated(QString::fromUtf8(modernime::serialize(result)));
+        const auto payload = QString::fromUtf8(modernime::serialize(result));
+        if (!start.native) {
+            const auto panel = QStringLiteral("org.modernime.UI1");
+            auto message = QDBusMessage::createMethodCall(panel, QStringLiteral("/org/modernime/UI1"), panel,
+                                                           QStringLiteral("ShowVoiceEvent"));
+            message << payload;
+            QDBusConnection::sessionBus().send(message);
+        }
+        emit VoiceUpdated(payload);
     }
 
     QObject &first_input_;
@@ -157,6 +169,7 @@ int main(int argc, char **argv) {
             color: "white"
             property alias enteredText: input.text
             property int returns: 0
+            property int pages: 0
             property int shortcuts: 0
             TextInput {
                 id: input
@@ -167,6 +180,9 @@ int main(int argc, char **argv) {
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                         root.returns += 1
+                        event.accepted = true
+                    } else if (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) {
+                        root.pages += 1
                         event.accepted = true
                     } else if (event.key === Qt.Key_Slash && (event.modifiers & Qt.ControlModifier)) {
                         root.shortcuts += 1

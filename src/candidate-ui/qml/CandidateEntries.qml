@@ -48,7 +48,10 @@ Flickable {
 
     Connections {
         target: controller
-        function onCandidatesChanged() { Qt.callLater(root.revealSelectedCandidate) }
+        function onCandidatesChanged() {
+            if (controller.voiceActive) root.contentY = 0
+            Qt.callLater(root.revealSelectedCandidate)
+        }
     }
 
     clip: true
@@ -301,7 +304,7 @@ Flickable {
                                 font.weight: entry.selected && !modelData.emoji ? Font.DemiBold : Font.Normal
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
-                                maximumLineCount: entry.voice ? 8 : 2
+                                maximumLineCount: controller.reviewing ? undefined : entry.voice ? 8 : 2
                                 elide: Text.ElideRight
                             }
 

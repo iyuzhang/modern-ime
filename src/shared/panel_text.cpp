@@ -2,9 +2,43 @@
 
 #include "contracts/hotkeys.h"
 
+#include <QTextBoundaryFinder>
 #include <QTranslator>
 
+#include <algorithm>
+
 namespace modernime {
+
+VoiceReviewPage voiceReviewPage(std::string_view transcript, uint32_t page, bool nativePanel) {
+    if (transcript.empty()) return {};
+    const auto text = QString::fromUtf8(transcript.data(), static_cast<qsizetype>(transcript.size()));
+    const size_t width = nativePanel ? 24 : 48;
+    QTextBoundaryFinder graphemes(QTextBoundaryFinder::Grapheme, text);
+    QTextBoundaryFinder lines(QTextBoundaryFinder::Line, text);
+    std::vector<qsizetype> boundaries{0};
+    for (auto end = graphemes.toNextBoundary(); end >= 0; end = graphemes.toNextBoundary()) {
+        boundaries.push_back(end);
+    }
+
+    // Prefer a natural break near the end. Even long unbroken strings must fit the panel.
+    std::vector<qsizetype> offsets{0};
+    for (size_t begin = 0; begin + width < boundaries.size() - 1;) {
+        size_t end = begin + width;
+        lines.setPosition(boundaries[end]);
+        if (!lines.isAtBoundary()) {
+            const auto previous = lines.toPreviousBoundary();
+            while (end > begin + 3 * width / 4 && boundaries[end] > previous) --end;
+            if (boundaries[end] != previous) end = begin + width;
+        }
+        offsets.push_back(boundaries[end]);
+        begin = end;
+    }
+    const auto pages = static_cast<uint32_t>(offsets.size());
+    offsets.push_back(text.size());
+    page = std::clamp(page, 1U, pages);
+    const auto start = offsets[page - 1];
+    return {text.mid(start, offsets[page] - start).toStdString(), page, pages};
+}
 
 PanelText::PanelText() = default;
 PanelText::~PanelText() = default;
@@ -83,11 +117,18 @@ std::string PanelText::voiceStatus(VoiceState state) const {
     }
 }
 
-std::string PanelText::voiceControlHint(VoiceState state, const ConfigSnapshot &config) const {
+std::string PanelText::voiceControlHint(VoiceState state, const ConfigSnapshot &config,
+                                        uint32_t page, uint32_t pages) const {
     const auto cancel = QString::fromStdString(hotkeyLabel(config.cancel_hotkey));
     if (state == VoiceState::Review) {
-        return localized(QT_TRANSLATE_NOOP("Panel", "%1 提交  %2 取消"))
-            .arg(QString::fromStdString(hotkeyLabel(config.commit_raw_hotkey)), cancel).toStdString();
+        const auto commit = QString::fromStdString(hotkeyLabel(config.commit_raw_hotkey));
+        if (pages > 1) {
+            return localized(QT_TRANSLATE_NOOP("Panel", "%1/%2  %3/%4 翻页  %5 提交  %6 取消"))
+                .arg(page).arg(pages)
+                .arg(QString::fromStdString(hotkeyLabel(config.previous_page_hotkey)),
+                     QString::fromStdString(hotkeyLabel(config.next_page_hotkey)), commit, cancel).toStdString();
+        }
+        return localized(QT_TRANSLATE_NOOP("Panel", "%1 提交  %2 取消")).arg(commit, cancel).toStdString();
     }
     if (state == VoiceState::Listening && !config.voice_hotkey.empty()) {
         const auto *pattern = config.voice_trigger == VoiceTriggerMode::Toggle

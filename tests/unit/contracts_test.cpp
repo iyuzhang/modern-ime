@@ -378,11 +378,40 @@ TEST_CASE("restoreInvalidHotkeys_protectsEditingAndForgetActions") {
     CHECK(modernime::hotkeyIdentity("Control+Shift+K") == modernime::hotkeyIdentity("Control+Shift+k"));
 }
 
+TEST_CASE("voiceReviewPage_preservesEveryGraphemeAndClampsNavigation") {
+    using namespace modernime;
+    const auto first = std::string(23, 'a') + "e\u0301";
+    const auto second = std::string(23, 'b') + "👩‍💻";
+    const auto transcript = first + second + "最后一段。";
+    const auto start = voiceReviewPage(transcript, 0, true);
+    CHECK(start.page == 1);
+    CHECK(start.pages == 3);
+    CHECK(start.text == first);
+    CHECK(voiceReviewPage(transcript, 2, true).text == second);
+    const auto end = voiceReviewPage(transcript, 42, true);
+    CHECK(end.page == 3);
+    CHECK(end.text == "最后一段。");
+    const auto wide = voiceReviewPage(transcript, 1, false);
+    CHECK(wide.text == first + second);
+    CHECK(wide.pages == 2);
+    CHECK(voiceReviewPage(first, 1, true).pages == 1);
+    CHECK(voiceReviewPage("", 1, true).text.empty());
+}
+
+TEST_CASE("voiceReviewPage_keepsMeasurementsTogetherAtALineBreak") {
+    using namespace modernime;
+    const auto start = std::string(22, 'x') + " ";
+    const auto transcript = start + "3.5公里。";
+    CHECK(voiceReviewPage(transcript, 1, true).text == start);
+    CHECK(voiceReviewPage(transcript, 2, true).text == "3.5公里。");
+}
+
 TEST_CASE("voiceControlHint_describesTheConfiguredShortcutsInBothPanels") {
     using namespace modernime;
     ConfigSnapshot config;
     PanelText text;
     CHECK(text.voiceControlHint(VoiceState::Review, config) == "Enter 提交  Esc 取消");
+    CHECK(text.voiceControlHint(VoiceState::Review, config, 1, 3) == "1/3  PgUp/PgDn 翻页  Enter 提交  Esc 取消");
     CHECK(text.voiceControlHint(VoiceState::Listening, config) == "松开 F8 结束  Esc 取消");
     config.voice_trigger = VoiceTriggerMode::Toggle;
     config.voice_hotkey = "Control+Shift+k";
@@ -480,6 +509,9 @@ TEST_CASE("panelText_localizesOnlyPresentationAndFollowsTheSelectedLanguage") {
     config.cancel_hotkey = "Alt+Escape";
     config.voice_hotkey = "Control+Shift+k";
     CHECK(text.voiceControlHint(VoiceState::Review, config) == "Enter Insert  Alt+Esc Cancel");
+    config.previous_page_hotkey = "Control+Page_Up";
+    config.next_page_hotkey = "Control+Page_Down";
+    CHECK(text.voiceControlHint(VoiceState::Review, config, 2, 3) == "2/3  Ctrl+PgUp/Ctrl+PgDn Pages  Enter Insert  Alt+Esc Cancel");
     CHECK(text.voiceControlHint(VoiceState::Listening, config) == "Release Ctrl+Shift+K to stop  Alt+Esc Cancel");
     config.voice_trigger = VoiceTriggerMode::Toggle;
     CHECK(text.voiceControlHint(VoiceState::Listening, config) == "Press Ctrl+Shift+K again to stop  Alt+Esc Cancel");

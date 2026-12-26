@@ -20,6 +20,14 @@ struct PanelMode {
     bool selecting_prefix = false;
 };
 
+struct VoiceReviewPage {
+    std::string text;
+    uint32_t page = 1;
+    uint32_t pages = 1;
+};
+
+VoiceReviewPage voiceReviewPage(std::string_view transcript, uint32_t page, bool nativePanel);
+
 // Keeps the addon's translations private to Modern IME inside the Fcitx process.
 class PanelText final {
 public:
@@ -35,7 +43,8 @@ public:
     QString annotation(const QString &tag) const;
     std::string finishTypingHint() const;
     std::string voiceStatus(VoiceState state) const;
-    std::string voiceControlHint(VoiceState state, const ConfigSnapshot &config) const;
+    std::string voiceControlHint(VoiceState state, const ConfigSnapshot &config,
+                                 uint32_t page = 1, uint32_t pages = 1) const;
     std::string voiceErrorText(ErrorCode error) const;
     std::string voiceErrorHint(ErrorCode error) const;
     std::string listeningPrompt() const;

@@ -208,9 +208,15 @@ fixture_has '"firstText":"语音测试你好"'
 xdotool key "$f8_keycode"
 fcitx_controller CurrentInputMethod >/dev/null
 fixture_has '"starts":3'
+xdotool key Page_Up Page_Down Page_Down Page_Up
+fcitx_controller CurrentInputMethod >/dev/null
+fixture_has '"firstPages":0'
 xdotool key Return
 wait_for 'manual transcript after Enter' fixture_has "\"firstText\":\"语音测试你好${transcript}\""
 fixture_has '"firstReturns":0'
+
+xdotool key Page_Down
+wait_for 'page key released to the editor' fixture_has '"firstPages":1'
 
 set_voice_trigger push_to_talk Control+F8
 xdotool keydown Control_L keydown "$f8_keycode"
@@ -360,5 +366,27 @@ xdotool key ctrl+slash
 wait_for 'application still responds' fixture_has '"secondShortcuts":3'
 fixture_has '"secondText":""'
 fixture_has "\"firstText\":\"$entered\""
+
+xdotool windowfocus --sync "$first_window"
+wait_for 'first editor for manual review' fixture_has '"activeWindow":"Modern IME voice smoke A"'
+wait_for 'reactivating the input method' activate_modernime
+set_voice_trigger toggle
+xdotool key "$f8_keycode"
+wait_for 'long dictation in the custom panel' fixture_has '"starts":16'
+finish_request CompleteStart 16
+xdotool key "$f8_keycode"
+wait_for 'waiting for a long phrase' fixture_has '"stops":13'
+long_phrase="$transcript$transcript$transcript"
+finish_request CompleteStop 13 "$long_phrase"
+wait_for 'first review page' candidate_has '"voice_review_page":1'
+xdotool key Page_Up Page_Down Page_Down
+wait_for 'last review page' candidate_has '"voice_review_page":2'
+xdotool key Page_Up
+wait_for 'returning to the opening' candidate_has '"voice_review_page":1'
+xdotool key Page_Down Return
+entered+="$long_phrase"
+wait_for 'one complete transcript from the last page' fixture_has "\"firstText\":\"$entered\""
+wait_for 'review hidden on confirmation' candidate_has '"visible":false'
+fixture_has '"firstPages":1'
 
 printf 'Fcitx voice responsiveness, cancellation, service recovery and stale-session isolation verified.\n'
