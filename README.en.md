@@ -18,6 +18,7 @@ This page shows `0.5.0-rc1`, currently in testing. The [published 0.4.0 release]
 | --- | --- |
 | Ubuntu 24.04, Ubuntu 26.04 and Debian 13 | Separate amd64 and arm64 packages for each release |
 | Fedora | [Build an RPM locally](packaging/fedora/README.md). The default recipe omits the downloaders. |
+| Arch Linux x86_64 | [Build for your account](docs/arch.md#per-user-installation). On GNOME, check the sign-in notes before installing dependencies. |
 | Other Linux systems | [Build and install from source](docs/development.md) |
 
 - **Public download.** If `v0.5.0-rc1` is listed under [Releases](https://github.com/iyuzhang/modern-ime/releases), you can download it without signing in. Use `dpkg --print-architecture` to check your CPU architecture. Save the matching `.deb` and `SHA256SUMS` from that release in an empty folder without renaming either file.

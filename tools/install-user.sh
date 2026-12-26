@@ -24,7 +24,10 @@ main() {
   changed=()
   modern_ime_refresh_desktop
   exec 8<&-
-  printf 'Installed Modern IME for this user. Sign out and back in, then open Modern IME settings.\n'
+  printf 'Installed Modern IME for this user.\n'
+  printf 'On GNOME Wayland, open "%s/bin/modern-ime-settings" before signing out.\n' "$prefix"
+  printf 'To keep your keyboard layouts and input methods, choose Diagnostics → Keep GNOME input sources if available.\n'
+  printf 'Sign out and back in to load the Fcitx 5 add-on.\n'
   if [[ -n $backup ]]; then printf 'Previous program files are in %s.\n' "$backup"; fi
   if [[ ${MODERN_IME_INSTALL_MODEL:-0} == 1 ]]; then "$project_root/tools/install-voice-model.sh"; fi
 }

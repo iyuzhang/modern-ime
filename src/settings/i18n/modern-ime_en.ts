@@ -453,6 +453,10 @@
         <translation>Other login settings take priority. The Modern IME startup entry is paused. You can remove it if you no longer need it.</translation>
     </message>
     <message>
+        <source>已有 Fcitx 5 启动项。下次登录时，它可能把 GNOME 输入源替换为单一布局。请在注销前选择是否保留。</source>
+        <translation>Fcitx 5 may replace your GNOME input sources with one keyboard layout at the next sign-in. Choose whether to keep them before signing out.</translation>
+    </message>
+    <message>
         <source>已发现其他 Fcitx 5 启动项。请用创建它的工具管理，避免重复启动。</source>
         <translation>Another Fcitx 5 startup entry exists. Manage it with the tool that created it to avoid starting Fcitx twice.</translation>
     </message>

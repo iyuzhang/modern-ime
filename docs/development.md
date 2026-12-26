@@ -14,6 +14,8 @@ sudo apt install --no-install-recommends build-essential git ca-certificates
 sudo apt build-dep --no-install-recommends .
 ```
 
+在 Arch Linux 上，请先看[依赖、个人安装与 GNOME 登录说明](arch.md)。安装 Fcitx 5 后，系统可能会在下次登录时启动它。
+
 从其他发行版移植时，准备 C++20 编译器、CMake 3.28 以上、Ninja、pkg-config、Qt 6.4 以上（Core、DBus、Gui、QML、Quick、Quick Controls、SVG 和翻译工具）、SQLite、OpenCC、PipeWire、Fcitx 5、libime 和 Boost.Iostreams。已测试的下限为 Fcitx 5.1.7、libime 1.1.5。运行时需有拼音词典和语言模型。测试另用 Catch2 3、中文字体、私有 D-Bus、Fcitx Qt 6 前端和 Xvfb 等工具。[Fedora 打包示例](../packaging/fedora/README.md)列有 RPM 依赖。
 
 ### 编译与测试
@@ -94,7 +96,9 @@ sudo apt install fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 \
 CMAKE_BUILD_PARALLEL_LEVEL=4 ./tools/install-user.sh build-user
 ```
 
-只以普通用户运行安装脚本。它先编译和测试，再将程序装到 `~/.local/bin`、插件装到 `~/.local/lib/fcitx5`。加载配置直接指向个人目录里的插件。桌面启动器、D-Bus 服务等放在 `$XDG_DATA_HOME`（默认 `~/.local/share`），原有程序文件备份至用户状态目录。默认不下载语音模型。重新登录后打开「Modern 输入法」。
+只以普通用户运行安装脚本。它先编译和测试，再将程序装到 `~/.local/bin`、插件装到 `~/.local/lib/fcitx5`。加载配置直接指向个人目录里的插件。桌面启动器、D-Bus 服务等放在 `$XDG_DATA_HOME`（默认 `~/.local/share`），原有程序文件备份至用户状态目录。默认不下载语音模型。
+
+**GNOME Wayland 用户请在注销前**运行 `~/.local/bin/modern-ime-settings`。如果在「诊断」中看到「保留 GNOME 输入源…」，请先了解[输入源保护](usage.md#登录时使用-fcitx-5)并确认是否保留。保存工作并重新登录，再打开「Modern 输入法」。
 
 移除时，先在设置中还原需要撤销的共享配色，再从 Fcitx 分组中移除 Modern IME。以相同账号和相同 XDG 路径运行 `./tools/uninstall-user.sh`，然后重新登录。脚本保留个人词库、设置和 Fcitx 配置。
 

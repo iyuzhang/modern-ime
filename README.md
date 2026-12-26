@@ -18,6 +18,7 @@
 | --- | --- |
 | Ubuntu 24.04、26.04 和 Debian 13 | 每个系统各有 amd64、arm64 两个 `.deb` |
 | Fedora | [本地 RPM 构建说明](packaging/fedora/README.md)，默认不带下载器 |
+| Arch Linux x86_64 | [源码试用与恢复](docs/arch.md)。GNOME 用户请在安装依赖前查看登录提示。 |
 | 其他 Linux 发行版 | [源码构建和个人目录安装](docs/development.md) |
 
 - **公开下载**　如果 [Releases](https://github.com/iyuzhang/modern-ime/releases) 已列出 `v0.5.0-rc1`，可免登录下载。按该版的安装表选择一份 `.deb`，与同一版的 `SHA256SUMS` 一起放进空目录，保留原文件名。用 `dpkg --print-architecture` 确认架构。

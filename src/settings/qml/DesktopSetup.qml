@@ -36,6 +36,8 @@ SectionCard {
                                                    : qsTr("已设置在登录 GNOME Wayland 时启动 Fcitx 5。仅对当前账号生效。")
         }
         if (login === "paused") return qsTr("检测到其他登录设置，已暂停此启动项。如不再需要，可以移除。")
+        if (login === "external" && settings.sourceProtectionNeeded)
+            return qsTr("已有 Fcitx 5 启动项。下次登录时，它可能把 GNOME 输入源替换为单一布局。请在注销前选择是否保留。")
         if (login === "external") return qsTr("已发现其他 Fcitx 5 启动项。请用创建它的工具管理，避免重复启动。")
         if (login === "conflict") return qsTr("启动项内容已变更或无法读取。请检查自启动目录中的 modern-ime-fcitx5.desktop。")
         if (login === "off") return qsTr("如果每次登录 GNOME Wayland 后都需要手动启动 Fcitx 5，可以在这里添加启动项。")
