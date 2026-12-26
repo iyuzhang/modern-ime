@@ -239,26 +239,33 @@ void ModernEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEve
 void ModernEngine::handleCapabilityChange(const fcitx::CapabilityChangedEvent &event) {
     auto *context = event.inputContext();
     if (!context->hasFocus() || instance_->inputMethod(context) != "modernime") return;
-    state(context)->cursor_hint = {};
-    state(context)->pending_text.han_spacing_until = {};
+    auto *current = state(context);
+    current->cursor_hint = {};
+    auto &pending = current->pending_text;
+    // Wait for an exact reply when Qt briefly stops reporting text between commits.
+    if ((event.oldFlags() ^ event.newFlags()) == fcitx::CapabilityFlag::SurroundingText) {
+        pending.han_spacing_suspended = true;
+    } else {
+        pending.han_spacing_until = {};
+    }
     const auto privacy = fcitx::CapabilityFlag::PasswordOrSensitive;
     if ((event.oldFlags() & privacy) != (event.newFlags() & privacy)) {
-        state(context)->discardPendingCommit();
+        current->discardPendingCommit();
         resetContext(context);
         return;
     }
-    if (!allowsProseHints(event.newFlags())) state(context)->resetPairs();
-    if (state(context)->pending_text.deferred_command_reply &&
+    if (!allowsProseHints(event.newFlags())) current->resetPairs();
+    if (pending.deferred_command_reply &&
         event.newFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
         noteSurroundingTextUpdate(context);
     }
     if (event.oldFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
         !event.newFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
-        state(context)->literal.suspendReporting();
+        current->literal.suspendReporting();
     }
     if (event.oldFlags().test(fcitx::CapabilityFlag::ClientSideInputPanel) !=
             event.newFlags().test(fcitx::CapabilityFlag::ClientSideInputPanel) &&
-        state(context)->hasVisibleCandidates()) {
+        current->hasVisibleCandidates()) {
         renderCandidates(context, true);
     }
 }

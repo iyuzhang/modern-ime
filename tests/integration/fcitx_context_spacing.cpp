@@ -93,6 +93,63 @@ void FcitxContextClient::checkConsecutiveCommits() {
     type(" ");
     expectSingleCommit(" gitgui ");
 
+    const auto resumeReporting = [&] {
+        capabilities(CapabilityFlag::NoFlag, false);
+        capabilities();
+    };
+    const auto queued = [&] {
+        start();
+        type("nihao ");
+        expectSingleCommit("你好");
+        type("git");
+    };
+    const auto confirmPrefix = [&] {
+        context("SetSurroundingText", {"上少（。", 3u, 3u});
+    };
+    const auto submit = [&](const QString &expected) {
+        type(" ");
+        expectSingleCommit(expected);
+    };
+    queued();
+    type("gui");
+    resumeReporting();
+    context("SetSurroundingText", {"上少。", 2u, 2u});
+    resumeReporting();
+    confirmPrefix();
+    submit(" gitgui ");
+    context("SetSurroundingText", {"上少（你好。", 5u, 5u});
+
+    queued();
+    confirmPrefix();
+    submit(" git ");
+    queued();
+    resumeReporting();
+    submit("git ");
+    queued();
+    confirmPrefix();
+    resumeReporting();
+    submit("git ");
+    queued();
+    confirmPrefix();
+    confirmPrefix();
+    submit("git ");
+    queued();
+    context("SetSurroundingText", {"上多。", 2u, 2u});
+    confirmPrefix();
+    submit("git ");
+    queued();
+    context("SetSurroundingText", {"上少。", 2u, 1u});
+    confirmPrefix();
+    submit("git ");
+    queued();
+    context("SetSurroundingTextPosition", {0u, 0u});
+    confirmPrefix();
+    submit("git ");
+    queued();
+    QThread::msleep(150);
+    confirmPrefix();
+    submit("git ");
+
     start();
     type("nihao ");
     expectSingleCommit("你好");

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <utility>
 
 namespace modernime {
 namespace {
@@ -106,7 +107,8 @@ bool CompositionState::PendingText::atOrigin(const fcitx::InputContext *context)
 }
 
 bool CompositionState::PendingText::pendingHan(const fcitx::InputContext *context) const {
-    return std::chrono::steady_clock::now() < han_spacing_until && allowsProseHints(context) && awaitingReply(context);
+    return !han_spacing_suspended && std::chrono::steady_clock::now() < han_spacing_until &&
+           allowsProseHints(context) && awaitingReply(context);
 }
 
 std::string_view CompositionState::PendingText::pendingNumber(const fcitx::InputContext *context) const {
@@ -120,7 +122,8 @@ void CompositionState::PendingText::append(const fcitx::InputContext *context, s
     const auto now = std::chrono::steady_clock::now();
     expires = now + kReplyTimeout;
     // A second word can already be queued when the client receives the first commit.
-    han_spacing_until = tail == Ending::Han && allowsProseHints(context)
+    han_spacing_suspended = false;
+    han_spacing_until = tail == Ending::Han && allowsProseHints(context) && hasCaret(context)
                             ? now + kInlineReplacement : std::chrono::steady_clock::time_point{};
     if (text.empty() || text.size() > kMaxContextScanBytes || isPrivateInput(context)) {
         count = 0;
@@ -153,8 +156,9 @@ bool CompositionState::PendingText::repeatsCommit(const fcitx::InputContext *con
 }
 
 bool CompositionState::PendingText::acknowledge(const fcitx::InputContext *context) {
-    // Any client response ends the short interval for inferring a space.
-    han_spacing_until = {};
+    // Keep the original window only if the reply confirms a strict prefix of our edits.
+    const auto deadline = std::exchange(han_spacing_until, {});
+    han_spacing_suspended = false;
     if (!count || !hasCaret(context)) return false;
     const auto &surrounding = context->surroundingText();
     const std::string_view document = surrounding.text();
@@ -179,7 +183,8 @@ bool CompositionState::PendingText::acknowledge(const fcitx::InputContext *conte
     }
     std::move(edits.begin() + consumed, edits.begin() + count, edits.begin());
     count -= consumed;
-    if (!count) number_context.clear();
+    if (count) han_spacing_until = deadline;
+    else number_context.clear();
     origin = {surrounding.cursor(), document.size()};
     before = EditFingerprint::trailing(document.substr(0, point->byte_offset + added));
     return true;

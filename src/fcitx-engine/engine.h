@@ -63,6 +63,7 @@ public:
         std::string number_context;
         SubcommandHints interrupted_command;
         bool deferred_command_reply = false;
+        bool han_spacing_suspended = false;
         std::chrono::steady_clock::time_point expires{};
         std::chrono::steady_clock::time_point han_spacing_until{};
 
