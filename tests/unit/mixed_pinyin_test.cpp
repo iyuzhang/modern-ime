@@ -52,6 +52,8 @@ TEST_CASE("query_composesOneTechnicalTermAtChineseWordBoundaries") {
     check("dakaigithub", "打开 GitHub", "da kai github", {0, 2, 5, 11}, "");
     check("ubuntuanzhuang", "Ubuntu 安装", "ubuntu an zhuang", {0, 6, 8, 14}, "an'zhuang");
     check("dakaigithubkankan", "打开 GitHub 看看", "da kai github kan kan", {0, 2, 5, 11, 14, 17}, "kan'kan");
+    check("gitde", "Git 的", "git de", {0, 3, 5}, "de");
+    check("hegit", "和 Git", "he git", {0, 2, 5}, "");
     CHECK(core.query("anzhuangdocker", 1).candidates.at(0).text == "安装 Docker");
     CHECK(core.query("qugithub", 5).candidates.at(0).text == "去 GitHub");
     CHECK(core.query("githuba", 5).candidates.at(0).text == "GitHub 啊");
@@ -103,7 +105,8 @@ TEST_CASE("query_limitsTechnicalTermsToFullPinyinInAutomaticProse") {
 
 TEST_CASE("query_keepsCompleteChineseReadingsIdentifiersAndPersonalEntries") {
     LanguageCore core(":memory:");
-    for (const auto raw : {"zhegeapifu", "zhegebug", "github", "vscodedemo", "usbmode",
+    for (const auto raw : {"bugou", "apima", "debug", "github", "vscodedemo", "usbmode",
+                           "zhegeapifu", "zhegebug",
                            "dakaigithub/dir", "dakaigithub=1", "dakaiGitHub", "dakai'github"}) {
         CAPTURE(raw);
         CHECK_FALSE(containsMixed(core.query(raw, 9)));

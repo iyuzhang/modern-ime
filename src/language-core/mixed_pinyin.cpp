@@ -10,7 +10,8 @@
 namespace modernime {
 namespace {
 
-constexpr size_t kMinPinyinLetters = 3;
+constexpr size_t kMinPinyinLetters = 2;
+constexpr size_t kMinEnglishLetters = 3;
 constexpr size_t kLongTermLetters = 5;
 constexpr size_t kMaxMixedLength = 48;
 constexpr size_t kMaxMixedCandidates = 3;
@@ -49,10 +50,10 @@ bool possibleReading(std::string_view part, bool longTerm) {
 }
 
 std::optional<Split> splitInput(std::string_view input) {
-    if (input.size() < 6 || input.size() > kMaxMixedLength ||
+    if (input.size() < kMinEnglishLetters + kMinPinyinLetters || input.size() > kMaxMixedLength ||
         input.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != std::string_view::npos) return std::nullopt;
     for (const auto &[key, text] : terms()) {
-        // Allow short syllables beside long names, for example qu + github.
+        // Require two letters for short names (git + de). Only longer names can take a lone vowel.
         const bool longTerm = key.size() >= kLongTermLetters;
         if (input.size() <= key.size() || (!longTerm && input.size() < key.size() + kMinPinyinLetters)) continue;
         const auto start = input.find(key);
@@ -87,7 +88,7 @@ bool keepPinyin(std::string_view raw, const PinyinDecodeResult &decoded) {
 }
 
 bool knownEnglish(const EnglishCompleter &english, std::string_view part) {
-    if (part.size() < kMinPinyinLetters) return false;
+    if (part.size() < kMinEnglishLetters) return false;
     return InputClassifier::isDeveloperWord(part) || InputClassifier::isDirectoryName(part) ||
            InputClassifier::isAssignmentName(part) || english.hasWord(part);
 }
